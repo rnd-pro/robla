@@ -159,6 +159,24 @@ describe('robla ShowMD v1 toolchain', () => {
       let { releaseId: _releaseId, revision: _revision, ...projection } = manifest;
       assert.equal(manifest.revision, sha256Hex(canonicalizeJson(projection)));
       assert.equal(manifest.releaseId, `cv-show-web-audio-release-v1:${manifest.revision}`);
+
+      let strictSeq = buildAlignedSequence({
+        audioBytes: Buffer.from('mp3'),
+        durationMs: 1000,
+        locale: 'ru',
+        speaker: 'v',
+        transcript: 'раз два три',
+        words: [
+          { text: 'раз', startMs: 100, endMs: 100 },
+          { text: 'два', startMs: 90, endMs: 250 },
+          { text: 'три', startMs: 240, endMs: 240 },
+        ],
+      });
+      let strictWords = strictSeq.turns[0].words;
+      for (let i = 0; i < strictWords.length; i += 1) {
+        assert.ok(strictWords[i].endMs > strictWords[i].startMs);
+        if (i > 0) assert.ok(strictWords[i].startMs >= strictWords[i - 1].endMs);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

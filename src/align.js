@@ -152,10 +152,18 @@ export function buildAlignedSequence({
   for (let raw of words) {
     let text = String(raw.text ?? raw.word ?? '').normalize('NFC').replace(/\s+/gu, ' ').trim();
     if (!text) continue;
-    let startMs = Math.max(cursorMs, Math.min(clampedDurationMs, Math.round(Number(raw.startMs))));
-    let endMs = Math.max(startMs, Math.min(clampedDurationMs, Math.round(Number(raw.endMs))));
+    let rawStart = Math.round(Number(raw.startMs));
+    let rawEnd = Math.round(Number(raw.endMs));
+    let startMs = Math.max(
+      cursorMs,
+      Math.min(clampedDurationMs - 1, Number.isFinite(rawStart) ? rawStart : cursorMs),
+    );
+    let endMs = Math.max(
+      startMs + 1,
+      Math.min(clampedDurationMs, Number.isFinite(rawEnd) ? rawEnd : startMs + 1),
+    );
     normalizedWords.push({ endMs, startMs, text });
-    cursorMs = startMs;
+    cursorMs = endMs;
   }
   let cleanTranscript = String(transcript || normalizedWords.map((w) => w.text).join(' '))
     .normalize('NFC')

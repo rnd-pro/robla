@@ -126,10 +126,9 @@ export function buildAudioManifest({
     narrationLocale,
     clips: builtClips.map(({ id, kind, order, speechSha256 }) => ({ id, kind, order, speechSha256 })),
   }));
-  let revision = sha256Hex(canonicalizeJson({
+  let masterDigest = sha256Hex(canonicalizeJson({
     voiceId,
     locale,
-    profile: resolvedProfile,
     clips: builtClips.map(({ id, deliverySha256, alignedSequenceSha256, speechSha256 }) => ({
       id,
       deliverySha256,
@@ -137,16 +136,13 @@ export function buildAudioManifest({
       speechSha256,
     })),
   }));
-  let releaseId = `${WEB_AUDIO_RELEASE_SCHEMA}:${revision}`;
-  let masterReleaseId = `cv-show-audio-release-v1:${revision}`;
+  let masterReleaseId = `cv-show-audio-release-v1:${masterDigest}`;
 
-  let manifest = {
+  let projection = {
     alignedSequenceVersion: ALIGNED_SEQUENCE_VERSION,
     clips: builtClips,
     locale,
     profile: resolvedProfile,
-    releaseId,
-    revision,
     schemaVersion: WEB_AUDIO_RELEASE_SCHEMA,
     source: {
       masterReleaseId,
@@ -160,6 +156,13 @@ export function buildAudioManifest({
       version: storyVersion,
     },
     voiceId,
+  };
+  let revision = sha256Hex(canonicalizeJson(projection));
+  let releaseId = `${WEB_AUDIO_RELEASE_SCHEMA}:${revision}`;
+  let manifest = {
+    ...projection,
+    releaseId,
+    revision,
   };
   let manifestJson = `${canonicalizeJson(manifest)}\n`;
   let manifestBytes = Buffer.byteLength(manifestJson, 'utf8');
@@ -195,6 +198,13 @@ export function validateAudioManifest(manifest) {
   }
   if (manifest.alignedSequenceVersion !== ALIGNED_SEQUENCE_VERSION) {
     errors.push(`unexpected alignedSequenceVersion "${manifest.alignedSequenceVersion}"`);
+  }
+  if (manifest.revision && manifest.releaseId) {
+    let { releaseId: _releaseId, revision: _revision, ...projection } = manifest;
+    let expectedRevision = sha256Hex(canonicalizeJson(projection));
+    if (manifest.revision !== expectedRevision || manifest.releaseId !== `${WEB_AUDIO_RELEASE_SCHEMA}:${expectedRevision}`) {
+      errors.push('manifest revision/releaseId does not match canonical projection SHA-256');
+    }
   }
   if (!Array.isArray(manifest.clips) || !manifest.clips.length) {
     errors.push('manifest.clips must be a non-empty array');

@@ -9,10 +9,12 @@ import {
   analyzeTourRhythm,
   buildAlignedSequence,
   buildAudioManifest,
+  canonicalizeJson,
   checkShowMdScene,
   compileShowCatalog,
   parseShowMdV1,
   readShowCatalog,
+  sha256Hex,
   validateAudioManifest,
 } from '../src/index.js';
 
@@ -153,6 +155,10 @@ describe('robla ShowMD v1 toolchain', () => {
       );
       assert.equal(paired.paired, 2);
       assert.equal(paired.startMs[1], 3000);
+
+      let { releaseId: _releaseId, revision: _revision, ...projection } = manifest;
+      assert.equal(manifest.revision, sha256Hex(canonicalizeJson(projection)));
+      assert.equal(manifest.releaseId, `cv-show-web-audio-release-v1:${manifest.revision}`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

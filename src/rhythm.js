@@ -1,0 +1,372 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+
+import { alignNarrationWords } from './align.js';
+import { readShowCatalog } from './catalog.js';
+
+export const DEFAULT_RHYTHM_RULES = Object.freeze({
+  dwellMs: Object.freeze({ go: 3000, show: 2500, mark: 2000, select: 2000, do: 1500, media: 2000 }),
+  voidStepFactor: 2.5,
+  voidFloorMs: 10_000,
+  denseStepFactor: 0.5,
+  sparseFactor: 0.5,
+  sparseMinMs: 40_000,
+  pauseShare: 0.2,
+  searchWords: 4,
+  topicBeforeWords: 8,
+  topicAfterWords: 16,
+  stemLength: 5,
+  monotonyRun: 4,
+  backtrackBlocks: 2,
+  unusedListed: 6,
+});
+
+const PHRASE_END_RE = /[.!?…:;,—–]$/u;
+const STOP_WORDS = new Set([
+  'и', 'а', 'но', 'или', 'это', 'этот', 'эта', 'эти', 'в', 'во', 'на', 'с', 'со', 'по', 'к', 'ко', 'о', 'об',
+  'из', 'за', 'для', 'до', 'от', 'при', 'про', 'что', 'чтобы', 'как', 'так', 'же', 'ли', 'бы', 'не', 'ни', 'я',
+  'мы', 'он', 'она', 'они', 'оно', 'его', 'её', 'ее', 'их', 'то', 'там', 'тут', 'здесь', 'все', 'всё', 'уже',
+  'ещё', 'еще', 'был', 'была', 'было', 'были', 'есть', 'мне', 'меня', 'у', 'где', 'когда', 'который', 'которая',
+  'которые', 'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'it', 'this', 'that', 'is', 'was',
+  'with', 'at', 'by', 'from', 'as', 'el', 'la', 'los', 'las', 'de', 'y', 'en', 'un', 'una', 'que', 'con', 'por',
+]);
+
+function median(values) {
+  if (!values.length) return 0;
+  let sorted = [...values].sort((a, b) => a - b);
+  let middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function seconds(ms) {
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function normalize(text, locale = 'ru') {
+  return String(text || '').toLocaleLowerCase(locale).replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+function readSceneWords(sceneFile, scene) {
+  if (!scene.audio || !scene.align) return null;
+  let audioFile = resolve(dirname(sceneFile), scene.audio.path);
+  let manifestFile = join(dirname(dirname(audioFile)), 'manifest.json');
+  if (!existsSync(manifestFile)) return null;
+  let manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  let clip = manifest.clips?.find((item) => item.id === scene.id);
+  if (!clip) return null;
+  let alignPath = resolve(dirname(sceneFile), scene.align.path);
+  if (!existsSync(alignPath)) return null;
+  let aligned = JSON.parse(readFileSync(alignPath, 'utf8'));
+  let words = (aligned.turns || []).flatMap((turn) => (turn.words || []).map((word) => ({
+    text: word.text,
+    startMs: Number(word.startMs),
+    endMs: Number(word.endMs),
+  })));
+  return {
+    durationMs: Number(clip.masterDurationMs || aligned.media?.durationMs || 0),
+    words,
+  };
+}
+
+function stems(text, locale, stemLength) {
+  let result = new Set();
+  for (let raw of String(text || '').split(/\s+/u)) {
+    let word = normalize(raw, locale);
+    if (word.length < 4 || STOP_WORDS.has(word)) continue;
+    result.add(word.slice(0, stemLength));
+  }
+  return result;
+}
+
+function nearestWord(words, from, accept, searchWords, min = 1) {
+  for (let distance = 0; distance <= searchWords; distance += 1) {
+    for (let index of [from + distance, from - distance]) {
+      if (index >= min && index < words.length && accept(index)) return index;
+    }
+  }
+  return -1;
+}
+
+function estimatePauseMs(event) {
+  if (event.frames && event.holdMs) return 1000 + event.frames * (event.holdMs + 900);
+  let durations = { go: 800, show: 1200, mark: 1200, select: 650, do: 800, media: 800 };
+  return 1000 + (durations[event.intent] ?? 0);
+}
+
+/**
+ * @param {{
+ *   root: string,
+ *   locale?: string,
+ *   defaultSpeechWait?: 'explicit' | 'all',
+ *   rules?: Partial<typeof DEFAULT_RHYTHM_RULES>,
+ *   resolveBlockPosition?: (target: string, locale: string) => { page: string, block: string, index: number, text?: string } | null,
+ * }} options
+ */
+export function analyzeTourRhythm({
+  root,
+  locale = 'ru',
+  defaultSpeechWait = 'explicit',
+  rules: customRules = {},
+  resolveBlockPosition = null,
+}) {
+  let rules = { ...DEFAULT_RHYTHM_RULES, ...customRules };
+  let catalog = readShowCatalog(root);
+  let mains = catalog.scenes.filter((item) => item.locale === locale);
+  let items = [];
+  for (let main of mains) {
+    items.push({ file: main.mainFile, frontmatter: main.frontmatter, scene: main.scene, parent: null });
+    if (main.details) {
+      items.push({
+        file: main.detailsFile,
+        frontmatter: main.detailsFrontmatter,
+        scene: main.details,
+        parent: main.scene.id,
+      });
+    }
+  }
+
+  let measured = [];
+  let allSteps = [];
+  let allDensities = [];
+  for (let item of items) {
+    let media = readSceneWords(join(root, item.file), item.scene);
+    if (!media || !media.words.length || !media.durationMs) continue;
+    let startMs = alignNarrationWords(item.scene.words, media.words, locale).startMs;
+    let waitPolicy = item.frontmatter.speechWait || defaultSpeechWait;
+    let events = item.scene.anchors
+      .filter((anchor) => anchor.wordIndex > 0 && anchor.wordIndex < item.scene.words.length)
+      .map((anchor) => {
+        let waits = anchor.options?.wait === 'yes'
+          ? true
+          : anchor.options?.wait === 'no'
+            ? false
+            : waitPolicy === 'all';
+        return {
+          intent: anchor.intent,
+          target: anchor.target,
+          line: anchor.line,
+          wordIndex: anchor.wordIndex,
+          atMs: startMs[anchor.wordIndex],
+          waits,
+          frames: anchor.options?.frames ? anchor.options.frames.split(',').length : 0,
+          holdMs: Number(anchor.options?.hold) || 0,
+        };
+      })
+      .sort((a, b) => a.atMs - b.atMs || a.line - b.line);
+    let steps = [];
+    for (let index = 1; index < events.length; index += 1) {
+      steps.push(events[index].atMs - events[index - 1].atMs);
+    }
+    let density = (events.length / media.durationMs) * 60_000;
+    allSteps.push(...steps);
+    if (events.length) allDensities.push(density);
+    measured.push({
+      id: item.scene.id,
+      file: item.file,
+      parent: item.parent,
+      scene: item.scene,
+      durationMs: media.durationMs,
+      startMs,
+      events,
+      steps,
+      density,
+      medianStepMs: median(steps),
+    });
+  }
+
+  let tourMedianStepMs = median(allSteps) || 5000;
+  let tourMedianDensity = median(allDensities) || 6;
+  let hints = [];
+
+  for (let entry of measured) {
+    let { file, scene, events, durationMs } = entry;
+    let voidThreshold = Math.max(
+      rules.voidFloorMs,
+      tourMedianStepMs * rules.voidStepFactor,
+      entry.medianStepMs ? entry.medianStepMs * 2 : 0,
+    );
+    let boundaries = [0, ...events.map((ev) => ev.atMs), durationMs];
+    for (let index = 1; index < boundaries.length; index += 1) {
+      let gap = boundaries[index] - boundaries[index - 1];
+      if (gap > voidThreshold) {
+        hints.push({
+          file,
+          line: events[index - 1]?.line ?? scene.heading,
+          kind: 'void',
+          level: gap > voidThreshold * 1.5 ? 'important' : 'hint',
+          measure: `${seconds(gap)} without events`,
+          suggestion: 'consider placing a visual cue near a phrase boundary in this span',
+        });
+      }
+    }
+
+    let pauseTotal = 0;
+    let runIntent = '';
+    let runCount = 0;
+    let prevTarget = '';
+    let prevPos = null;
+    for (let index = 0; index < events.length; index += 1) {
+      let ev = events[index];
+      let nextAt = events[index + 1]?.atMs ?? durationMs;
+      let dwell = nextAt - ev.atMs;
+      let minDwell = rules.dwellMs[ev.intent] ?? 2000;
+      if (dwell < minDwell) {
+        hints.push({
+          file,
+          line: ev.line,
+          kind: 'short',
+          level: 'important',
+          measure: `${seconds(dwell)} before next event (min ${seconds(minDwell)})`,
+          suggestion: 'space out adjacent cues or drop a redundant cue',
+        });
+      }
+      if (ev.waits) {
+        pauseTotal += estimatePauseMs(ev);
+        let prevWord = scene.words[ev.wordIndex - 1]?.text || '';
+        if (!PHRASE_END_RE.test(prevWord)) {
+          let near = nearestWord(
+            scene.words,
+            ev.wordIndex,
+            (idx) => PHRASE_END_RE.test(scene.words[idx - 1]?.text || ''),
+            rules.searchWords,
+          );
+          if (near >= 0) {
+            hints.push({
+              file,
+              line: ev.line,
+              kind: 'mid-phrase',
+              level: 'hint',
+              measure: `speech pause on "${scene.words[ev.wordIndex].text}" mid-phrase`,
+              suggestion: `move before "${scene.words[near].text}" or mark wait:no`,
+            });
+          }
+        }
+      }
+      let wordNorm = normalize(scene.words[ev.wordIndex]?.text, locale);
+      if (wordNorm && (wordNorm.length < 3 || STOP_WORDS.has(wordNorm))) {
+        hints.push({
+          file,
+          line: ev.line,
+          kind: 'weak-anchor',
+          level: 'hint',
+          measure: `anchored on service word "${scene.words[ev.wordIndex].text}"`,
+          suggestion: 'anchor on the next content word',
+        });
+      }
+      if (ev.target === prevTarget) {
+        hints.push({
+          file,
+          line: ev.line,
+          kind: 'repeat-target',
+          level: 'hint',
+          measure: `same target "${ev.target}" twice in a row`,
+          suggestion: 'combine cues or pick a distinct target',
+        });
+      }
+      prevTarget = ev.target;
+      if (ev.intent === runIntent) runCount += 1;
+      else {
+        runIntent = ev.intent;
+        runCount = 1;
+      }
+      if (runCount === rules.monotonyRun) {
+        hints.push({
+          file,
+          line: ev.line,
+          kind: 'monotony',
+          level: 'hint',
+          measure: `${runCount} @${ev.intent} cues in a row`,
+          suggestion: 'vary intent or remove repetitive highlights',
+        });
+      }
+      if (resolveBlockPosition) {
+        let pos = resolveBlockPosition(ev.target, locale);
+        if (pos) {
+          if (prevPos && prevPos.page === pos.page && prevPos.index - pos.index >= rules.backtrackBlocks) {
+            hints.push({
+              file,
+              line: ev.line,
+              kind: 'backtrack',
+              level: 'important',
+              measure: `jumps back ${prevPos.index - pos.index} blocks on ${pos.page}`,
+              suggestion: 'keep visual flow top-to-bottom where possible',
+            });
+          }
+          if (pos.text) {
+            let blockStems = stems(pos.text, locale, rules.stemLength);
+            let slice = scene.words.slice(
+              Math.max(0, ev.wordIndex - rules.topicBeforeWords),
+              Math.min(scene.words.length, ev.wordIndex + rules.topicAfterWords),
+            ).map((w) => w.text).join(' ');
+            let speechStems = stems(slice, locale, rules.stemLength);
+            let overlap = [...blockStems].some((stem) => speechStems.has(stem));
+            if (blockStems.size && !overlap) {
+              hints.push({
+                file,
+                line: ev.line,
+                kind: 'off-topic',
+                level: 'hint',
+                measure: `nearby speech shares no stems with "${ev.target}"`,
+                suggestion: 'verify anchor placement matches spoken phrase',
+              });
+            }
+          }
+          prevPos = pos;
+        }
+      }
+    }
+
+    if (pauseTotal > durationMs * rules.pauseShare) {
+      hints.push({
+        file,
+        line: scene.heading,
+        kind: 'pauses',
+        level: 'important',
+        measure: `${Math.round((pauseTotal / durationMs) * 100)}% of scene paused for gestures`,
+        suggestion: 'use speechWait: explicit or wait:no on non-blocking cues',
+      });
+    }
+    if (durationMs >= rules.sparseMinMs && entry.density < tourMedianDensity * rules.sparseFactor) {
+      hints.push({
+        file,
+        line: scene.heading,
+        kind: 'sparse',
+        level: 'hint',
+        measure: `${entry.density.toFixed(1)} events/min vs tour median ${tourMedianDensity.toFixed(1)}`,
+        suggestion: 'add a visual anchor if a key element is mentioned',
+      });
+    }
+  }
+
+  return {
+    scenes: measured.map(({ id, file, durationMs, events, density, medianStepMs }) => ({
+      id,
+      file,
+      durationMs,
+      events: events.length,
+      density: Number(density.toFixed(2)),
+      medianStepMs: Math.round(medianStepMs),
+    })),
+    hints,
+    tour: {
+      medianStepMs: Math.round(tourMedianStepMs),
+      medianDensity: Number(tourMedianDensity.toFixed(2)),
+    },
+  };
+}
+
+/**
+ * @param {ReturnType<typeof analyzeTourRhythm>} report
+ * @returns {string}
+ */
+export function formatRhythmReport(report) {
+  let lines = [
+    `Tour rhythm: ${report.scenes.length} scenes, median step ${seconds(report.tour.medianStepMs)}, `
+      + `median density ${report.tour.medianDensity} events/min`,
+  ];
+  for (let hint of report.hints) {
+    lines.push(`  [${hint.level}] ${hint.file}:${hint.line} (${hint.kind}): ${hint.measure} — ${hint.suggestion}`);
+  }
+  if (!report.hints.length) lines.push('  No rhythm hints.');
+  return `${lines.join('\n')}\n`;
+}

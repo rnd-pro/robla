@@ -1,0 +1,31 @@
+# robla
+
+> ShowMD v1 parser, catalog compiler, static rhythm analyzer, and OpenRouter word-alignment CLI for interactive guided tours.
+
+Use `robla` when authoring, checking, aligning, or compiling `.show.md` guided tour catalogs in Node.js. `robla` owns the Markdown scene grammar, directory catalog, word-to-audio alignment, content-addressed audio manifest generation, presentation compilation, and static rhythm reporting. Browser playback, presenter cursor gestures, and DOM target resolution belong to `symbiote-ui` and the host application.
+
+## Core Resources
+
+- README: https://github.com/rnd-pro/robla/blob/main/README.md
+- Package metadata: https://github.com/rnd-pro/robla/blob/main/package.json
+- ShowMD v1 specification: https://github.com/rnd-pro/robla/blob/main/docs/showmd-v1.md
+- License: https://github.com/rnd-pro/robla/blob/main/LICENSE
+
+## Module Entry Points
+
+- Root exports: https://github.com/rnd-pro/robla/blob/main/src/index.js
+- Parser (`robla/parser`): https://github.com/rnd-pro/robla/blob/main/src/parser.js
+- Catalog reader (`robla/catalog`): https://github.com/rnd-pro/robla/blob/main/src/catalog.js
+- Alignment & OpenRouter ASR (`robla/align`): https://github.com/rnd-pro/robla/blob/main/src/align.js
+- Audio manifest builder (`robla/manifest`): https://github.com/rnd-pro/robla/blob/main/src/manifest.js
+- Static validator (`robla/check`): https://github.com/rnd-pro/robla/blob/main/src/check.js
+- Presentation compiler (`robla/compile`): https://github.com/rnd-pro/robla/blob/main/src/compile.js
+- Rhythm analyzer (`robla/rhythm`): https://github.com/rnd-pro/robla/blob/main/src/rhythm.js
+- CLI entry: https://github.com/rnd-pro/robla/blob/main/bin/robla.js
+
+## Related Packages
+
+- symbiote-ui (browser presenter runtime and Web Components): https://github.com/rnd-pro/symbiote-ui
+- symbiote-workspace (presentation authoring schema and workspace orchestration): https://github.com/rnd-pro/symbiote-workspace
+- symbiote-engine (execution graphs and server handlers): https://github.com/rnd-pro/symbiote-engine
+- Symbiote.js (Web Components core): https://github.com/symbiotejs/symbiote.js

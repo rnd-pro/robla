@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+
+import {
+  alignNarrationWords,
+  analyzeTourRhythm,
+  buildAlignedSequence,
+  buildAudioManifest,
+  checkShowMdScene,
+  compileShowCatalog,
+  parseShowMdV1,
+  readShowCatalog,
+  validateAudioManifest,
+} from '../src/index.js';
+
+describe('robla ShowMD v1 toolchain', () => {
+  it('parses frontmatter, inline cues, and wrapped @select phrases', () => {
+    let source = [
+      '---',
+      'id: intro',
+      'lang: ru-RU',
+      'showmd: v1',
+      'speechWait: explicit',
+      'chat: Starting intro.',
+      '---',
+      '',
+      '## [intro | mode=read] Intro',
+      '@audio ../audio/clips/01-intro.mp3',
+      '@align ../audio/aligned/01-intro.json',
+      '',
+      '<!-- @go profile/photo -->Привет мир.',
+      '<!-- @select article.demo.block as:underline -->Посмотрите схему<!-- /select --> прямо здесь.',
+    ].join('\n');
+
+    let parsed = parseShowMdV1(source);
+    assert.equal(parsed.errors.length, 0);
+    assert.equal(parsed.scene.id, 'intro');
+    assert.equal(parsed.scene.words.length, 6);
+    assert.equal(parsed.scene.anchors.length, 2);
+    assert.equal(parsed.scene.anchors[0].intent, 'go');
+    assert.equal(parsed.scene.anchors[0].wordIndex, 0);
+    assert.equal(parsed.scene.anchors[1].intent, 'select');
+    assert.equal(parsed.scene.anchors[1].wordIndex, 2);
+    assert.equal(parsed.scene.anchors[1].endWordIndex, 4);
+  });
+
+  it('builds aligned sequences, manifests, checks, compiles, and analyzes rhythm end-to-end', () => {
+    let dir = mkdtempSync(join(tmpdir(), 'robla-test-'));
+    try {
+      let releaseDir = join(dir, 'audio', 'barzana-2', 'rev1');
+      let clipsDir = join(releaseDir, 'clips');
+      let alignedDir = join(releaseDir, 'aligned');
+      let sceneDir = join(dir, 'scenes', 'ru', '010-intro');
+      mkdirSync(clipsDir, { recursive: true });
+      mkdirSync(alignedDir, { recursive: true });
+      mkdirSync(sceneDir, { recursive: true });
+
+      let fakeAudio = Buffer.from('ID3-test-audio-bytes');
+      let rawAudioPath = join(clipsDir, '01-intro-deadbeef0000.mp3');
+      writeFileSync(rawAudioPath, fakeAudio);
+
+      let sequence = buildAlignedSequence({
+        audioBytes: fakeAudio,
+        durationMs: 6000,
+        locale: 'ru',
+        speaker: 'barzana-2',
+        transcript: 'Привет это обзор платформы и схемы работы.',
+        words: [
+          { text: 'Привет', startMs: 100, endMs: 500 },
+          { text: 'это', startMs: 600, endMs: 900 },
+          { text: 'обзор', startMs: 1000, endMs: 1600 },
+          { text: 'платформы', startMs: 1700, endMs: 2600 },
+          { text: 'и', startMs: 2700, endMs: 2900 },
+          { text: 'схемы', startMs: 3000, endMs: 3900 },
+          { text: 'работы.', startMs: 4000, endMs: 5200 },
+        ],
+      });
+      let alignedPath = join(alignedDir, '01-intro.json');
+      writeFileSync(alignedPath, JSON.stringify(sequence, null, 2));
+
+      let speech = 'Привет это обзор платформы и схемы работы.';
+      let { manifest, manifestJson } = buildAudioManifest({
+        voiceId: 'barzana-2',
+        locale: 'ru',
+        clips: [{
+          id: 'intro',
+          kind: 'short',
+          speech,
+          audioPath: rawAudioPath,
+          deliveryFile: 'clips/01-intro-deadbeef0000.mp3',
+          alignedPath,
+          alignedSequenceFile: 'aligned/01-intro.json',
+        }],
+      });
+      writeFileSync(join(releaseDir, 'manifest.json'), manifestJson);
+      assert.equal(validateAudioManifest(manifest).ok, true);
+
+      let sceneText = [
+        '---',
+        'id: intro',
+        'lang: ru-RU',
+        'showmd: v1',
+        'speechWait: explicit',
+        'title: Intro',
+        'chat: Starting intro.',
+        '---',
+        '',
+        '## [intro | mode=read] Intro',
+        '@audio ../../../audio/barzana-2/rev1/clips/01-intro-deadbeef0000.mp3',
+        '@align ../../../audio/barzana-2/rev1/aligned/01-intro.json',
+        '',
+        '<!-- @go projects/demo -->Привет это обзор платформы и <!-- @show media/demo/image/arch -->схемы работы.',
+      ].join('\n');
+      let scenePath = join(sceneDir, 'main.show.md');
+      writeFileSync(scenePath, sceneText);
+
+      let catalog = readShowCatalog(join(dir, 'scenes'));
+      assert.equal(catalog.errors.length, 0);
+      assert.equal(catalog.scenes.length, 1);
+
+      let checked = checkShowMdScene(sceneText, { file: scenePath });
+      assert.deepEqual(checked.errors, []);
+      assert.equal(checked.cues, 2);
+
+      let directionScene = sceneText.replace('@go projects/demo', '@go directions/applied-ai');
+      let crossPageError = checkShowMdScene(directionScene, { file: scenePath });
+      assert.equal(crossPageError.errors.length, 1);
+      let directionOwned = checkShowMdScene(directionScene, {
+        file: scenePath,
+        targetPage: (target) => (target === 'media/demo/image/arch' ? 'directions/applied-ai' : null),
+      });
+      assert.deepEqual(directionOwned.errors, []);
+
+      let compiled = compileShowCatalog({
+        root: join(dir, 'scenes'),
+        locale: 'ru',
+        show: { id: 'demo-show', prefix: 'demo-show', metadataKey: 'demoShow' },
+      });
+      assert.deepEqual(compiled.errors, []);
+      assert.ok(compiled.project);
+      let audioClips = compiled.project.cells.filter((cell) => cell.kind === 'audio-clip');
+      assert.equal(audioClips.length, 1);
+
+      let rhythm = analyzeTourRhythm({ root: join(dir, 'scenes'), locale: 'ru' });
+      assert.equal(rhythm.scenes.length, 1);
+
+      let paired = alignNarrationWords(
+        [{ text: 'Привет' }, { text: 'схемы' }],
+        sequence.turns[0].words,
+      );
+      assert.equal(paired.paired, 2);
+      assert.equal(paired.startMs[1], 3000);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

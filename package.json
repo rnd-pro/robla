@@ -1,0 +1,53 @@
+{
+  "name": "robla",
+  "version": "0.1.0",
+  "description": "ShowMD v1 parser, catalog compiler, rhythm analyzer, and audio-alignment CLI for interactive guided tours.",
+  "type": "module",
+  "license": "MIT",
+  "author": "RND-PRO",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rnd-pro/robla.git"
+  },
+  "homepage": "https://github.com/rnd-pro/robla",
+  "bugs": {
+    "url": "https://github.com/rnd-pro/robla/issues"
+  },
+  "keywords": [
+    "robla",
+    "showmd",
+    "interactive-tour",
+    "voiceover",
+    "narration",
+    "alignment",
+    "presentation",
+    "symbiote"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./parser": "./src/parser.js",
+    "./catalog": "./src/catalog.js",
+    "./align": "./src/align.js",
+    "./manifest": "./src/manifest.js",
+    "./check": "./src/check.js",
+    "./compile": "./src/compile.js",
+    "./rhythm": "./src/rhythm.js"
+  },
+  "bin": {
+    "robla": "./bin/robla.js"
+  },
+  "files": [
+    "bin/",
+    "docs/",
+    "src/",
+    "LICENSE",
+    "README.md",
+    "llms.txt"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

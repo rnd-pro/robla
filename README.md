@@ -168,7 +168,7 @@ if (compiled.errors.length) {
 
 ## Browser Player
 
-`robla/player` plays a compiled project in the browser with no dependencies. By default every turn is timed with the same estimate the compiler uses, so the cue order matches `check`. For recorded narration, pass `timings` (word times from each aligned sequence, via `timingFromAlignedSequence`) and a `createMediaClock` with one clip URL per turn: the tour then follows the real audio clock. Browser TTS is not built in yet.
+`robla/player` plays a compiled project in the browser with no dependencies. By default every turn is timed with the same estimate the compiler uses, so the cue order matches `check`. For recorded narration, pass `timings` (word times from each aligned sequence, via `timingFromAlignedSequence`) and a `createMediaClock` with one clip URL per turn: the tour then follows the real audio clock. For browser TTS, pass `createSpeechClock({ timeline: buildTimeline(project) })` as `clock`: it speaks each turn with `speechSynthesis` and uses word `boundary` events for timing. Limits: seeking restarts the turn it lands in, and the rate applies from the next turn.
 
 ```js
 import { createTourPlayer, createDomPresenter, mountTourPanel } from 'robla/player';

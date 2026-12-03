@@ -270,7 +270,7 @@ describe('createMediaClock', () => {
     const timeline = buildTimeline(project, { timings });
     const driver = fakeDriver();
     const audio = fakeAudio();
-    audio.play = () => Promise.reject(new Error('NotAllowedError'));
+    audio.play = () => Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
     const clock = createMediaClock({
       timeline,
       sources: { n1: 'clips/n1.opus', n2: 'clips/n2.opus' },
@@ -289,6 +289,46 @@ describe('createMediaClock', () => {
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(player.state().playing, false);
     assert.ok(events.includes('blocked'));
+  });
+
+  it('reports a source failure as an error, not as autoplay blocking', async () => {
+    const timeline = buildTimeline(project, { timings });
+    const driver = fakeDriver();
+    const audio = fakeAudio();
+    audio.play = () => Promise.reject(Object.assign(new Error('no source'), { name: 'NotSupportedError' }));
+    const clock = createMediaClock({
+      timeline,
+      sources: { n1: 'clips/n1.opus', n2: 'clips/n2.opus' },
+      createAudio: () => audio,
+      now: driver.now,
+    });
+    const events = [];
+    const player = createTourPlayer({
+      project,
+      timings,
+      clock,
+      driver,
+      onEvent: (type, detail) => events.push([type, detail.name]),
+    });
+    player.play();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(player.state().playing, false);
+    assert.deepEqual(events.find(([type]) => type === 'error'), ['error', 'NotSupportedError']);
+    assert.ok(!events.some(([type]) => type === 'blocked'));
+  });
+
+  it('applies the player default rate to the audio from the start', () => {
+    const timeline = buildTimeline(project, { timings });
+    const audio = fakeAudio();
+    const driver = fakeDriver();
+    const clock = createMediaClock({
+      timeline,
+      sources: { n1: 'clips/n1.opus', n2: 'clips/n2.opus' },
+      createAudio: () => audio,
+      now: driver.now,
+    });
+    createTourPlayer({ project, timings, clock, driver, rate: 2 });
+    assert.equal(audio.playbackRate, 2, 'the panel rate and the audio rate agree before Play');
   });
 
   it('applies the playback rate to the audio element', () => {

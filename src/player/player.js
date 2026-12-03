@@ -234,10 +234,15 @@ export function createTourPlayer(options) {
   };
 
   // Autoplay or voice errors from the clock stop the tour instead of leaving it "playing" in silence.
-  clock?.onBlocked?.(() => {
+  // The clock starts at its own default rate; push the player's rate so the audio matches the panel.
+  clock?.setRate(rate);
+
+  // NotAllowedError is the autoplay policy; anything else is a source or decoder failure.
+  clock?.onBlocked?.((error) => {
     if (!playing) return;
     api.pause();
-    emit('blocked', {});
+    if (error?.name === 'NotAllowedError') emit('blocked', {});
+    else emit('error', { name: error?.name ?? 'Error', message: error?.message ?? '' });
   });
 
   return api;

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>robla minimal tour: recorded audio clock</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 0 auto; padding: 24px 16px 200px; max-width: 760px; }
+    section[data-tour] { margin: 28px 0; padding: 14px 16px; border: 1px solid #ddd; border-radius: 8px; min-height: 90px; }
+    section[data-tour] h2 { margin: 0 0 6px; font-size: 16px; }
+    .spacer { height: 900px; }
+    #log { font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; background: #f6f6f6; padding: 10px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Minimal tour, recorded audio</h1>
+  <p>Narration plays from the real MP3 clips. Cues fire when the audio reaches the word they are anchored to.</p>
+
+  <section data-tour="article.demo.integrity"><h2>Integrity</h2><p>Every clip records its speech hash.</p></section>
+  <section data-tour="article.demo.manifest"><h2>Manifest</h2><p>The content-addressed manifest lists each clip.</p></section>
+  <section data-tour="media/demo/image/architecture"><h2>Architecture</h2><p>Scenes connect through the compiled project.</p></section>
+  <div class="spacer"></div>
+  <section data-tour="article.demo.summary"><h2>Summary</h2><p>Authoring, compile, align, and play.</p></section>
+  <section data-tour="article.pipeline.steps"><h2>Pipeline steps</h2><p>Validate, compile, align, preview.</p></section>
+  <section data-tour="media/pipeline/gallery/preview"><h2>Gallery preview</h2><p>The interactive gallery.</p></section>
+  <section data-tour="projects/demo"><h2>Demo project</h2></section>
+  <section data-tour="projects/pipeline"><h2>Pipeline project</h2></section>
+
+  <h2>Cue log</h2>
+  <pre id="log">Press Play. Each line: tour time when the cue fired, then the cue id.</pre>
+
+  <script type="module">
+    import {
+      buildTimeline,
+      createDomPresenter,
+      createMediaClock,
+      createTourPlayer,
+      mountTourPanel,
+      timingFromAlignedSequence,
+    } from '../../../src/player/index.js';
+
+    // ?audio=<folder> plays another release with the same manifest layout (for example, locally generated speech).
+    const base = new URLSearchParams(location.search).get('audio') || '../audio/voice-demo/rev1/';
+    const log = document.getElementById('log');
+    const lines = [];
+    const write = (line) => {
+      lines.push(line);
+      log.textContent = lines.join('\n');
+    };
+
+    const project = await (await fetch('../compiled.json')).json();
+    const manifest = await (await fetch(base + 'manifest.json')).json();
+
+    const timings = {};
+    const sources = {};
+    for (const clip of manifest.clips) {
+      const aligned = await (await fetch(base + clip.alignedSequenceFile)).json();
+      timings[clip.id] = timingFromAlignedSequence(aligned);
+      sources[clip.id] = base + clip.deliveryFile;
+    }
+
+    const timeline = buildTimeline(project, { timings });
+    const clock = createMediaClock({ timeline, sources });
+
+    const player = createTourPlayer({
+      project,
+      timings,
+      clock,
+      presenter: createDomPresenter(),
+      onEvent: (type, detail) => {
+        if (type === 'cue') {
+          write(`${(window.robla.player.state().position / 1000).toFixed(2)}s  ${detail.event.cellId}`);
+        }
+        if (type === 'blocked') write('playback blocked by the browser');
+        if (type === 'error') write(`audio error: ${detail.name}`);
+        if (type === 'state' && detail.state?.playing === false && detail.state.position >= timeline.durationMs) {
+          write('tour finished');
+        }
+      },
+    });
+
+    mountTourPanel(player);
+    window.robla = { player, clock, timeline, timings, sources };
+    write(`timeline ${(timeline.durationMs / 1000).toFixed(2)}s, ${timeline.turns.length} turns, ${timeline.events.length} cues`);
+  </script>
+</body>
+</html>

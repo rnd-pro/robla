@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `examples/minimal-tour/demo/`: recorded-audio tour page (media clock, compiled project, `?audio=<folder>` to play another release). Fixed: the panel rate was not applied to the audio, so a 1.3x tour played at 1x; source errors are reported as `error` instead of `blocked`.
 - `robla/player/visual` is exported from the package. Fixed: a media or TTS clock now keeps the tour running by wall time after the last clip until the timeline ends (trailing cues fire); blocked autoplay pauses the tour and emits `blocked`. CI runs `npm ci` before the tests.
 - `robla/player/visual`: presenter cursor, rig, hose and rig routing moved from symbiote-ui as plain DOM/SVG modules (no Symbiote runtime). Contract identifiers are `robla-*`. The cursor overlay keeps the legacy `symbiote-presenter-cursor` class so host CSS still matches until hosts switch.
 - `robla/player` (stage 2, recorded audio): `createMediaClock` plays recorded narration through one media element, so the tour position and cue timing follow `audio.currentTime`. `buildTimeline` accepts `timings` (per-turn word times), and `timingFromAlignedSequence` reads them from an aligned sequence. `createSpeechClock` (stage 2b) times browser TTS (`speechSynthesis`) from word `boundary` events, falling back to the estimate when a voice sends none. Limits: seeking restarts the turn it lands in, and the rate applies from the next turn.

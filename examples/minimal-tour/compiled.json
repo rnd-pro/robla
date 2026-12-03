@@ -1,0 +1,809 @@
+{
+  "assets": [
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-lbduUIxQRuFpWpKiinwX/bVa1ZPygAnCuMUGQgF46Us=",
+      "contentHash": "sha256:0c39abf887bad768ab67098cfee941170b482ffb5e30ba7aff86a4237f5a85d2",
+      "durationMs": 13940,
+      "id": "show:audio:welcome",
+      "kind": "audio",
+      "mediaType": "audio/mpeg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-XfdY+40GtlIVt3a8aFZ+yQdzxvdgPepFFHHJ/OKmEFw="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-UGpBmOXBb2UsyQd0ad8arqKD50ETBlbDu7znL9FyMPE=",
+      "contentHash": "sha256:ef2f26bc6b818b00899725155f6f21590c7c98c481625befb717de97b52704e8",
+      "durationMs": 13910,
+      "id": "show:audio:workflow",
+      "kind": "audio",
+      "mediaType": "audio/mpeg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-hWQAPxSFY/24sTi6SWTEM9QfFIXsjoodACA3j/murDQ="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-nNrOozCZPOn3vMGfVS7tIAslrZjy85bb059OZAmYqqA=",
+      "contentHash": "sha256:7ad1a311ad3d000c7d4efd5e748f00ad7bb4dadf7d2015d28dc59f262b60df83",
+      "durationMs": 12715,
+      "id": "show:audio:welcome-details",
+      "kind": "audio",
+      "mediaType": "audio/mpeg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-axmG1sYq4rnBi0YMzvdpcIHGpO52tI6vkXMNP45tCC8="
+    }
+  ],
+  "cells": [
+    {
+      "dependsOn": [],
+      "id": "show:narration:welcome",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "welcome",
+        "persona": "presenter",
+        "sourceRefs": [],
+        "text": "Welcome to this interactive product tour built with ShowMD. Look at the architecture diagram right here to see how scenes connect, and notice the highlighted workflow summary below."
+      },
+      "turnId": "welcome"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:workflow",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "workflow",
+        "persona": "presenter",
+        "sourceRefs": [],
+        "text": "Authoring starts in plain Markdown files checked before opening any browser. Follow the compilation route across validation and alignment, then inspect the interactive gallery preview."
+      },
+      "turnId": "workflow"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:welcome-details",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "welcome-details",
+        "persona": "presenter",
+        "replyTo": "welcome",
+        "sourceRefs": [],
+        "text": "This optional detail branch dives deeper into the content-addressed manifest. Every clip records its exact speech hash so narration edits never silently drift from audio."
+      },
+      "turnId": "welcome-details"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "navigate"
+        },
+        "kind": "interaction",
+        "targetId": "projects/demo"
+      },
+      "dependsOn": [],
+      "id": "show:cue:welcome.01",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 5800,
+        "leadMs": 6400,
+        "settleBy": "anchor",
+        "until": null
+      },
+      "turnId": "welcome"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "media/demo/image/architecture"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome.01"
+        }
+      ],
+      "id": "show:cue:welcome.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "architecture diagram right here"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2650,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "welcome"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "media/demo/image/architecture"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome.02:scroll"
+        }
+      ],
+      "id": "show:cue:welcome.02",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "architecture diagram right here"
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 1450,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "welcome"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "article.demo.summary"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome.01"
+        }
+      ],
+      "id": "show:cue:welcome.03:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "highlighted workflow summary"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2450,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "welcome"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "select"
+        },
+        "kind": "interaction",
+        "targetId": "article.demo.summary"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome.03:scroll"
+        }
+      ],
+      "id": "show:cue:welcome.03",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "highlighted workflow summary"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 1250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "welcome"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:welcome",
+        "sourceInMs": 0,
+        "sourceOutMs": 13940
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome.01"
+        }
+      ],
+      "id": "show:audio-clip:welcome:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "welcome"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "navigate"
+        },
+        "kind": "interaction",
+        "targetId": "projects/pipeline"
+      },
+      "dependsOn": [],
+      "id": "show:cue:workflow.01",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 5800,
+        "leadMs": 6400,
+        "settleBy": "anchor",
+        "until": null
+      },
+      "turnId": "workflow"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "article.pipeline.steps"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:workflow.01"
+        }
+      ],
+      "id": "show:cue:workflow.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "compilation route across validation"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 3500,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "workflow"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "emphasize",
+          "marker": "route"
+        },
+        "kind": "annotation",
+        "targetId": "article.pipeline.steps"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:workflow.02:scroll"
+        }
+      ],
+      "id": "show:cue:workflow.02",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "compilation route across validation"
+        },
+        "gestureDurationMs": 2000,
+        "leadMs": 2300,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "workflow"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "media/pipeline/gallery/preview"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:workflow.01"
+        }
+      ],
+      "id": "show:cue:workflow.03:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "interactive gallery preview"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "workflow"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "click"
+        },
+        "kind": "interaction",
+        "targetId": "media/pipeline/gallery/preview"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:workflow.03:scroll"
+        }
+      ],
+      "id": "show:cue:workflow.03",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "interactive gallery preview"
+        },
+        "gestureDurationMs": 5400,
+        "leadMs": 1050,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "workflow"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:workflow",
+        "sourceInMs": 0,
+        "sourceOutMs": 13910
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:workflow.01"
+        }
+      ],
+      "id": "show:audio-clip:workflow:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "workflow"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "navigate"
+        },
+        "kind": "interaction",
+        "targetId": "projects/demo"
+      },
+      "dependsOn": [],
+      "id": "show:cue:welcome-details.01",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 5800,
+        "leadMs": 6400,
+        "settleBy": "anchor",
+        "until": null
+      },
+      "turnId": "welcome-details"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "article.demo.manifest"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome-details.01"
+        }
+      ],
+      "id": "show:cue:welcome-details.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "content-addressed manifest"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 4700,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "welcome-details"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "emphasize",
+          "marker": "oval"
+        },
+        "kind": "annotation",
+        "targetId": "article.demo.manifest"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome-details.02:scroll"
+        }
+      ],
+      "id": "show:cue:welcome-details.02",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "content-addressed manifest"
+        },
+        "gestureDurationMs": 3200,
+        "leadMs": 3500,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "welcome-details"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "article.demo.integrity"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome-details.01"
+        }
+      ],
+      "id": "show:cue:welcome-details.03:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "speech hash"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2450,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "welcome-details"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "select"
+        },
+        "kind": "interaction",
+        "targetId": "article.demo.integrity"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome-details.03:scroll"
+        }
+      ],
+      "id": "show:cue:welcome-details.03",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "speech hash"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 1250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "welcome-details"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:welcome-details",
+        "sourceInMs": 0,
+        "sourceOutMs": 12715
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:welcome-details.01"
+        }
+      ],
+      "id": "show:audio-clip:welcome-details:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "welcome-details"
+    }
+  ],
+  "id": "show",
+  "layers": [
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:narration",
+      "kind": "narration",
+      "name": "Narration",
+      "visualOwnerId": null
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:focus",
+      "kind": "focus",
+      "name": "Focus",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:annotation",
+      "kind": "annotation",
+      "name": "Annotation",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:interaction",
+      "kind": "interaction",
+      "name": "Interaction",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:state",
+      "kind": "state",
+      "name": "State",
+      "visualOwnerId": null
+    },
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:audio",
+      "kind": "audio",
+      "name": "Narration audio",
+      "visualOwnerId": null
+    }
+  ],
+  "policy": {
+    "collisionDomains": [
+      {
+        "exclusive": true,
+        "id": "show:presenter-gesture",
+        "name": "Interactive Tour gesture"
+      }
+    ],
+    "visualOwnerId": "show:presenter"
+  },
+  "revision": 1,
+  "schemaVersion": "workspace-presentation-authoring-project-v2",
+  "script": {
+    "grounding": {
+      "sources": []
+    },
+    "locale": "en",
+    "metadata": {
+      "show": {
+        "contractRevision": "8f225a8c070fbb3bebd63971a90e4f6923866b9465c0a7af03185eedb3cc72f8",
+        "conversationRevision": "show-agent-context-v1",
+        "directives": {
+          "show:cue:welcome.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:welcome.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:welcome.03": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:workflow.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:workflow.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:workflow.03": {
+            "policy": "required",
+            "refinements": {
+              "frames": [
+                0,
+                1
+              ],
+              "finalFrame": 0,
+              "frameHoldMs": 1800
+            }
+          },
+          "show:cue:welcome-details.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:welcome-details.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:welcome-details.03": {
+            "policy": "required",
+            "refinements": {}
+          }
+        },
+        "entries": {
+          "welcome": {
+            "branchId": "welcome-details",
+            "chat": {
+              "actionLabel": "Explore architecture details",
+              "text": "Starting the guided product tour."
+            },
+            "media": {
+              "durationMilliseconds": 13940,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-lbduUIxQRuFpWpKiinwX/bVa1ZPygAnCuMUGQgF46Us=",
+              "sourceAlignmentFileHash": "sha256:aa3235cb95e2f0c44a938fd213b338b5c336a9eee9efc0716e5850ec18fcf685",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-XfdY+40GtlIVt3a8aFZ+yQdzxvdgPepFFHHJ/OKmEFw=",
+              "wavHash": "sha256:0c39abf887bad768ab67098cfee941170b482ffb5e30ba7aff86a4237f5a85d2"
+            },
+            "period": null,
+            "projectId": "projects/demo",
+            "return": null,
+            "subtitle": "Welcome to this interactive product tour built with ShowMD. Look at the architecture diagram right here to see how scenes connect, and notice the highlighted workflow summary below.",
+            "title": "Welcome"
+          },
+          "workflow": {
+            "branchId": null,
+            "chat": {
+              "text": "Walking through the authoring workflow."
+            },
+            "media": {
+              "durationMilliseconds": 13910,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-UGpBmOXBb2UsyQd0ad8arqKD50ETBlbDu7znL9FyMPE=",
+              "sourceAlignmentFileHash": "sha256:ef9a68fbf58d98160ae50aeaef0a08dff005324dc85c7bb6e60699c593fb97ed",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-hWQAPxSFY/24sTi6SWTEM9QfFIXsjoodACA3j/murDQ=",
+              "wavHash": "sha256:ef2f26bc6b818b00899725155f6f21590c7c98c481625befb717de97b52704e8"
+            },
+            "period": null,
+            "projectId": "projects/pipeline",
+            "return": null,
+            "subtitle": "Authoring starts in plain Markdown files checked before opening any browser. Follow the compilation route across validation and alignment, then inspect the interactive gallery preview.",
+            "title": "Workflow"
+          },
+          "welcome-details": {
+            "branchId": null,
+            "chat": {
+              "text": "Inspecting the detail branch."
+            },
+            "media": {
+              "durationMilliseconds": 12715,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-nNrOozCZPOn3vMGfVS7tIAslrZjy85bb059OZAmYqqA=",
+              "sourceAlignmentFileHash": "sha256:3f0031603bac9a0893bf48beb714536bc7e56d74192090590c6a78be9c242a3f",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-axmG1sYq4rnBi0YMzvdpcIHGpO52tI6vkXMNP45tCC8=",
+              "wavHash": "sha256:7ad1a311ad3d000c7d4efd5e748f00ad7bb4dadf7d2015d28dc59f262b60df83"
+            },
+            "period": null,
+            "projectId": null,
+            "return": {
+              "anchor": "short.after.welcome",
+              "replayCompletedSpeech": false,
+              "resume": "paused"
+            },
+            "subtitle": "This optional detail branch dives deeper into the content-addressed manifest. Every clip records its exact speech hash so narration edits never silently drift from audio.",
+            "title": null
+          }
+        },
+        "narrationLocale": "en-US",
+        "runtimePolicy": {},
+        "storyVersion": "robla-showmd-v1"
+      }
+    },
+    "personas": {
+      "presenter": {
+        "locale": "en",
+        "name": "Presenter",
+        "role": "presenter"
+      }
+    },
+    "profile": "full",
+    "source": "robla-showmd-catalog",
+    "title": "Interactive Tour"
+  }
+}

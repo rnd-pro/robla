@@ -103,7 +103,8 @@ describe('createTourPlayer', () => {
       'show:cue:quickstart.03:scroll',
       'show:cue:quickstart.03',
     ]);
-    assert.deepEqual(rec.performed, ['show:cue:quickstart.02:scroll', 'show:cue:quickstart.02', 'show:cue:quickstart.03:scroll']);
+    // The presenter receives every cue; it decides what to draw (the DOM presenter draws frames and scrolls).
+    assert.deepEqual(rec.performed, rec.events);
     assert.equal(player.state().playing, false, 'playback stops at the end');
   });
 

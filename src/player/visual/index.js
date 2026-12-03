@@ -5,6 +5,7 @@
  *   kinematics, gesture-policy, marker-geometry   motion and geometry helpers
  */
 export * from './cursor.js';
+export * from './tour-presenter.js';
 export * from './contracts.js';
 export * from './kinematics.js';
 export * from './gesture-policy.js';

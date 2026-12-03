@@ -94,10 +94,9 @@ export function createTourPlayer(options) {
 
   const activeEvents = (ms) => timeline.events.filter((event) => ms >= event.startMs && ms < event.endMs);
 
+  // Every cue goes to the presenter; each presenter decides which kinds it draws.
   const dispatch = (event) => {
-    if (event.kind.startsWith('focus:') || event.kind.startsWith('interaction:scroll')) {
-      options.presenter?.perform(event, { player: api });
-    }
+    options.presenter?.perform(event, { player: api });
     emit('cue', { event });
   };
 

@@ -54,5 +54,8 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "linkedom": "^0.18.15"
   }
 }

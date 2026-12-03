@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/player/visual`: presenter cursor, rig, hose and rig routing moved from symbiote-ui as plain DOM/SVG modules (no Symbiote runtime). Contract identifiers are `robla-*`. The cursor overlay keeps the legacy `symbiote-presenter-cursor` class so host CSS still matches until hosts switch.
 - `robla/player` (stage 2, recorded audio): `createMediaClock` plays recorded narration through one media element, so the tour position and cue timing follow `audio.currentTime`. `buildTimeline` accepts `timings` (per-turn word times), and `timingFromAlignedSequence` reads them from an aligned sequence. `createSpeechClock` (stage 2b) times browser TTS (`speechSynthesis`) from word `boundary` events, falling back to the estimate when a voice sends none. Limits: seeking restarts the turn it lands in, and the rate applies from the next turn.
 - `robla/player` (stage 1): dependency-free browser tour player. Headless `createTourPlayer` (transport, 1x/1.3x/1.5x/2x, seek, next/previous turn, cue events), `createDomPresenter` (focus frame and scroll via `data-tour` or CSS targets), `mountTourPanel` (Shadow DOM controls and subtitles themed by CSS variables). Demo: `examples/zero-audio-tour/demo/`.
 - `robla/timing` module (browser-safe `estimateNarrationTimings`), split out of `align.js`.

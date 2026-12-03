@@ -1,5 +1,6 @@
 export {
   SHOWMD_V1_INTENTS,
+  SHOWMD_V1_NARRATION_MODES,
   SHOWMD_V1_POLICIES,
   SHOWMD_V1_UNDERLINE,
   SHOWMD_V1_VERSION,
@@ -15,12 +16,19 @@ export {
 export {
   ALIGNED_SEQUENCE_VERSION,
   DEFAULT_OPENROUTER_ASR_MODEL,
+  DEFAULT_WORDS_PER_MINUTE,
   TIMELINE_CONTRACT_VERSION,
   alignClipWithOpenRouter,
   alignNarrationWords,
   buildAlignedSequence,
+  estimateNarrationTimings,
   readAlignedWords,
 } from './align.js';
+export {
+  buildCaptionCues,
+  formatSrt,
+  formatWebVtt,
+} from './captions.js';
 export {
   SUPPORTED_AUDIO_EXTENSIONS,
   SUPPORTED_AUDIO_PROFILES,
@@ -35,6 +43,7 @@ export {
   DEFAULT_MEDIA_MODES,
   DEFAULT_MIN_ALIGNED_SHARE,
   DEFAULT_MIN_GESTURE_WINDOW_MS,
+  checkShowCatalog,
   checkShowMdScene,
   localeFromLang,
 } from './check.js';

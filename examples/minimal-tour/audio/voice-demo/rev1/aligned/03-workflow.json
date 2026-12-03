@@ -1,0 +1,147 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 13910,
+    "hash": "sha256:ef2f26bc6b818b00899725155f6f21590c7c98c481625befb717de97b52704e8",
+    "locale": "en"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-hWQAPxSFY/24sTi6SWTEM9QfFIXsjoodACA3j/murDQ=",
+  "turns": [
+    {
+      "endMs": 13910,
+      "speaker": "voice-demo",
+      "startMs": 0,
+      "transcript": "Authoring starts in plain Markdown files checked before opening any browser. Follow the compilation route across validation and alignment, then inspect the interactive gallery preview.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 735,
+          "startMs": 150,
+          "text": "Authoring"
+        },
+        {
+          "endMs": 1230,
+          "startMs": 840,
+          "text": "starts"
+        },
+        {
+          "endMs": 1555,
+          "startMs": 1335,
+          "text": "in"
+        },
+        {
+          "endMs": 1985,
+          "startMs": 1660,
+          "text": "plain"
+        },
+        {
+          "endMs": 2610,
+          "startMs": 2090,
+          "text": "Markdown"
+        },
+        {
+          "endMs": 3040,
+          "startMs": 2715,
+          "text": "files"
+        },
+        {
+          "endMs": 3600,
+          "startMs": 3145,
+          "text": "checked"
+        },
+        {
+          "endMs": 4095,
+          "startMs": 3705,
+          "text": "before"
+        },
+        {
+          "endMs": 4655,
+          "startMs": 4200,
+          "text": "opening"
+        },
+        {
+          "endMs": 4980,
+          "startMs": 4760,
+          "text": "any"
+        },
+        {
+          "endMs": 5605,
+          "startMs": 5085,
+          "text": "browser."
+        },
+        {
+          "endMs": 6100,
+          "startMs": 5710,
+          "text": "Follow"
+        },
+        {
+          "endMs": 6425,
+          "startMs": 6205,
+          "text": "the"
+        },
+        {
+          "endMs": 7150,
+          "startMs": 6530,
+          "text": "compilation"
+        },
+        {
+          "endMs": 7580,
+          "startMs": 7255,
+          "text": "route"
+        },
+        {
+          "endMs": 8075,
+          "startMs": 7685,
+          "text": "across"
+        },
+        {
+          "endMs": 8800,
+          "startMs": 8180,
+          "text": "validation"
+        },
+        {
+          "endMs": 9125,
+          "startMs": 8905,
+          "text": "and"
+        },
+        {
+          "endMs": 9850,
+          "startMs": 9230,
+          "text": "alignment,"
+        },
+        {
+          "endMs": 10215,
+          "startMs": 9955,
+          "text": "then"
+        },
+        {
+          "endMs": 10775,
+          "startMs": 10320,
+          "text": "inspect"
+        },
+        {
+          "endMs": 11100,
+          "startMs": 10880,
+          "text": "the"
+        },
+        {
+          "endMs": 11825,
+          "startMs": 11205,
+          "text": "interactive"
+        },
+        {
+          "endMs": 12385,
+          "startMs": 11930,
+          "text": "gallery"
+        },
+        {
+          "endMs": 13010,
+          "startMs": 12490,
+          "text": "preview."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-UGpBmOXBb2UsyQd0ad8arqKD50ETBlbDu7znL9FyMPE="
+}

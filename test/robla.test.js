@@ -1,22 +1,33 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
+  DEFAULT_COMPILE_TIMING,
   alignNarrationWords,
   analyzeTourRhythm,
   buildAlignedSequence,
   buildAudioManifest,
   canonicalizeJson,
+  checkShowCatalog,
   checkShowMdScene,
   compileShowCatalog,
+  estimateNarrationTimings,
+  formatSrt,
+  formatWebVtt,
+  localeFromLang,
   parseShowMdV1,
   readShowCatalog,
   sha256Hex,
   validateAudioManifest,
 } from '../src/index.js';
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const CLI_BIN = join(REPO_ROOT, 'bin', 'robla.js');
 
 describe('robla ShowMD v1 toolchain', () => {
   it('parses frontmatter, inline cues, and wrapped @select phrases', () => {
@@ -217,11 +228,212 @@ describe('robla ShowMD v1 toolchain', () => {
     }
   });
 
-  it('ships the public robla agent skill in package metadata', () => {
+  it('ships the public robla agent skill and example in package metadata', () => {
     let pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes('skills/'));
+    assert.ok(pkg.files.includes('examples/'));
     let skill = readFileSync(new URL('../skills/robla/SKILL.md', import.meta.url), 'utf8');
     assert.match(skill, /^---\nname: robla\n/u);
     assert.match(skill, /\nlicense: MIT\n/u);
+  });
+
+  it('applies calibrated default compile budgets for select and route/number markers', () => {
+    assert.deepEqual(DEFAULT_COMPILE_TIMING.speech.select, { leadMs: 1250, gestureDurationMs: 1000 });
+    assert.equal(DEFAULT_COMPILE_TIMING.markerGestureMs.route, 2000);
+    assert.equal(DEFAULT_COMPILE_TIMING.markerGestureMs['parallel-route'], 3200);
+    assert.equal(DEFAULT_COMPILE_TIMING.markerGestureMs.number, 1200);
+
+    let exampleScenes = join(REPO_ROOT, 'examples', 'minimal-tour', 'scenes');
+    let compiled = compileShowCatalog({ root: exampleScenes, locale: 'en' });
+    assert.deepEqual(compiled.errors, []);
+    let cells = compiled.project.cells;
+    let routeCell = cells.find((cell) => cell.cue?.annotation?.marker === 'route');
+    assert.ok(routeCell);
+    assert.equal(routeCell.timing.gestureDurationMs, 2000);
+    assert.equal(routeCell.timing.leadMs, 2300);
+
+    let selectCell = cells.find((cell) => cell.cue?.interaction?.type === 'select');
+    assert.ok(selectCell);
+    assert.equal(selectCell.timing.gestureDurationMs, 1000);
+    assert.equal(selectCell.timing.leadMs, 1250);
+  });
+
+  it('accepts any valid BCP-47 primary subtag by default and enforces allowlists when passed', () => {
+    assert.equal(localeFromLang('de-DE'), 'de');
+    assert.equal(localeFromLang('ja-JP'), 'ja');
+    assert.equal(localeFromLang('ru-RU', ['ru', 'en']), 'ru');
+    assert.equal(localeFromLang('de-DE', ['ru', 'en']), null);
+    assert.equal(localeFromLang('invalid-tag'), null);
+
+    let germanScene = [
+      '---',
+      'id: start',
+      'lang: de-DE',
+      'showmd: v1',
+      'chat: Hallo.',
+      '---',
+      '',
+      '## [start | mode=read] Start',
+      '',
+      'Willkommen zur Tour.',
+    ].join('\n');
+    assert.deepEqual(checkShowMdScene(germanScene, { file: 'start.show.md' }).errors, []);
+    let restricted = checkShowMdScene(germanScene, {
+      file: 'start.show.md',
+      supportedLocales: ['ru', 'en'],
+    });
+    assert.equal(restricted.errors.length, 1);
+  });
+
+  it('validates the bundled minimal-tour example and CLI init/check/rhythm/compile workflow', () => {
+    let exampleScenes = join(REPO_ROOT, 'examples', 'minimal-tour', 'scenes');
+    let checked = checkShowCatalog(exampleScenes);
+    assert.deepEqual(checked.errors, []);
+    assert.equal(checked.files, 3);
+    assert.equal(checked.cues, 9);
+
+    let rhythm = analyzeTourRhythm({ root: exampleScenes });
+    assert.equal(rhythm.locale, 'en');
+    assert.equal(rhythm.scenes.length, 3);
+    assert.equal(rhythm.hints.filter((hint) => hint.level === 'important').length, 0);
+
+    let dir = mkdtempSync(join(tmpdir(), 'robla-cli-test-'));
+    try {
+      let version = execFileSync(process.execPath, [CLI_BIN, '--version'], { encoding: 'utf8' }).trim();
+      assert.match(version, /^\d+\.\d+\.\d+/u);
+
+      execFileSync(process.execPath, [CLI_BIN, 'init', dir, '--locale', 'fr', '--id', 'bonjour'], {
+        encoding: 'utf8',
+      });
+      let scenesDir = join(dir, 'scenes');
+      let checkOut = execFileSync(process.execPath, [CLI_BIN, 'check', scenesDir], { encoding: 'utf8' });
+      assert.match(checkOut, /robla check OK: 1 files, 3 cues/u);
+
+      let rhythmOut = execFileSync(process.execPath, [CLI_BIN, 'rhythm', scenesDir, '--strict'], {
+        encoding: 'utf8',
+      });
+      assert.match(rhythmOut, /Tour rhythm \(fr\): 1 scenes/u);
+
+      let compiledOut = join(dir, 'out', 'project.json');
+      execFileSync(process.execPath, [CLI_BIN, 'compile', scenesDir, '--out', compiledOut], {
+        encoding: 'utf8',
+      });
+      assert.ok(existsSync(compiledOut));
+      let project = JSON.parse(readFileSync(compiledOut, 'utf8'));
+      assert.equal(project.schemaVersion, 'workspace-presentation-authoring-project-v2');
+      assert.ok(project.cells.length > 0);
+
+      let badAlign = spawnSync(process.execPath, [CLI_BIN, 'align'], { encoding: 'utf8' });
+      assert.equal(badAlign.status, 1);
+      assert.match(badAlign.stderr, /robla align requires/u);
+
+      let missingCheck = spawnSync(process.execPath, [CLI_BIN, 'check', join(dir, 'does-not-exist')], {
+        encoding: 'utf8',
+      });
+      assert.equal(missingCheck.status, 1);
+
+      let audioDir = join(dir, 'audio-starter');
+      execFileSync(process.execPath, [CLI_BIN, 'init', audioDir, '--mode', 'audio', '--locale', 'en', '--id', 'demo'], {
+        encoding: 'utf8',
+      });
+      let audioScenes = join(audioDir, 'scenes');
+      let strictAudioCheck = execFileSync(process.execPath, [CLI_BIN, 'check', audioScenes, '--require-audio'], {
+        encoding: 'utf8',
+      });
+      assert.match(strictAudioCheck, /robla check OK: 1 files, 3 cues/u);
+
+      let rebuiltManifest = execFileSync(
+        process.execPath,
+        [
+          CLI_BIN,
+          'manifest',
+          join(audioDir, 'audio', 'voice-demo', 'starter'),
+          '--voice',
+          'voice-demo',
+          '--locale',
+          'en',
+          '--catalog',
+          audioScenes,
+        ],
+        { encoding: 'utf8' },
+      );
+      assert.match(rebuiltManifest, /robla manifest OK: 1 clips/u);
+
+      let vttOut = execFileSync(
+        process.execPath,
+        [CLI_BIN, 'export', join(audioDir, 'audio', 'voice-demo', 'starter', 'aligned', '01-demo.json'), '--format', 'vtt'],
+        { encoding: 'utf8' },
+      );
+      assert.match(vttOut, /^WEBVTT\n/u);
+      assert.match(vttOut, /00:00:00\.120 -->/u);
+
+      let srtOut = execFileSync(
+        process.execPath,
+        [CLI_BIN, 'export', join(scenesDir, 'fr', '010-bonjour', 'main.show.md'), '--format', 'srt'],
+        { encoding: 'utf8' },
+      );
+      assert.match(srtOut, /^1\n00:00:00,150 -->/u);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('supports zero-audio text and browser TTS modes alongside strict audio enforcement', () => {
+    let zeroAudioScenes = join(REPO_ROOT, 'examples', 'zero-audio-tour', 'scenes');
+    let checked = checkShowCatalog(zeroAudioScenes);
+    assert.deepEqual(checked.errors, []);
+    assert.equal(checked.files, 1);
+    assert.equal(checked.cues, 3);
+
+    let strictCheck = checkShowCatalog(zeroAudioScenes, { requireAudio: true });
+    assert.ok(strictCheck.errors.length > 0);
+
+    let rhythm = analyzeTourRhythm({ root: zeroAudioScenes });
+    assert.equal(rhythm.locale, 'en');
+    assert.equal(rhythm.scenes.length, 1);
+    assert.equal(rhythm.hints.filter((hint) => hint.level === 'important').length, 0);
+
+    let compiled = compileShowCatalog({ root: zeroAudioScenes, locale: 'en' });
+    assert.deepEqual(compiled.errors, []);
+    assert.equal(compiled.project.assets.length, 0);
+    let entry = compiled.project.script.metadata.show.entries.quickstart;
+    assert.equal(entry.narrationMode, 'text');
+    assert.equal(entry.media, null);
+    assert.ok(entry.durationMilliseconds > 1000);
+
+    let est = estimateNarrationTimings([{ text: 'Hello' }, { text: 'world.' }]);
+    assert.equal(est.words.length, 2);
+    assert.ok(est.words[1].startMs >= est.words[0].endMs);
+    assert.match(formatWebVtt(est.words), /^WEBVTT\n/u);
+    assert.match(formatSrt(est.words), /^1\n/u);
+
+    let conflictScene = [
+      '---',
+      'id: mix',
+      'lang: en-US',
+      'showmd: v1',
+      'narration: text',
+      'chat: Hi.',
+      '---',
+      '',
+      '## [mix | mode=read] Mix',
+      '@audio ./clip.mp3',
+      '<!-- @go pages/home -->Hello world today.',
+    ].join('\n');
+    let conflictCheck = checkShowMdScene(conflictScene, { file: 'mix.show.md' });
+    assert.equal(conflictCheck.errors.length, 1);
+    assert.match(conflictCheck.errors[0].message, /narration: text cannot be combined/u);
+
+    let brokenDir = mkdtempSync(join(tmpdir(), 'robla-broken-'));
+    try {
+      let sceneDir = join(brokenDir, 'en', '010-bad');
+      mkdirSync(sceneDir, { recursive: true });
+      writeFileSync(join(sceneDir, 'main.show.md'), 'not frontmatter\n');
+      let brokenCheck = checkShowCatalog(brokenDir);
+      assert.equal(brokenCheck.files, 1);
+      assert.ok(brokenCheck.errors.length >= 1);
+    } finally {
+      rmSync(brokenDir, { recursive: true, force: true });
+    }
   });
 });

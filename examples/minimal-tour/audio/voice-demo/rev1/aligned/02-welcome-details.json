@@ -1,0 +1,147 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 12715,
+    "hash": "sha256:7ad1a311ad3d000c7d4efd5e748f00ad7bb4dadf7d2015d28dc59f262b60df83",
+    "locale": "en"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-axmG1sYq4rnBi0YMzvdpcIHGpO52tI6vkXMNP45tCC8=",
+  "turns": [
+    {
+      "endMs": 12715,
+      "speaker": "voice-demo",
+      "startMs": 0,
+      "transcript": "This optional detail branch dives deeper into the content-addressed manifest. Every clip records its exact speech hash so narration edits never silently drift from audio.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 410,
+          "startMs": 150,
+          "text": "This"
+        },
+        {
+          "endMs": 1035,
+          "startMs": 515,
+          "text": "optional"
+        },
+        {
+          "endMs": 1530,
+          "startMs": 1140,
+          "text": "detail"
+        },
+        {
+          "endMs": 2025,
+          "startMs": 1635,
+          "text": "branch"
+        },
+        {
+          "endMs": 2455,
+          "startMs": 2130,
+          "text": "dives"
+        },
+        {
+          "endMs": 2950,
+          "startMs": 2560,
+          "text": "deeper"
+        },
+        {
+          "endMs": 3315,
+          "startMs": 3055,
+          "text": "into"
+        },
+        {
+          "endMs": 3640,
+          "startMs": 3420,
+          "text": "the"
+        },
+        {
+          "endMs": 4365,
+          "startMs": 3745,
+          "text": "content-addressed"
+        },
+        {
+          "endMs": 5055,
+          "startMs": 4470,
+          "text": "manifest."
+        },
+        {
+          "endMs": 5485,
+          "startMs": 5160,
+          "text": "Every"
+        },
+        {
+          "endMs": 5850,
+          "startMs": 5590,
+          "text": "clip"
+        },
+        {
+          "endMs": 6410,
+          "startMs": 5955,
+          "text": "records"
+        },
+        {
+          "endMs": 6735,
+          "startMs": 6515,
+          "text": "its"
+        },
+        {
+          "endMs": 7165,
+          "startMs": 6840,
+          "text": "exact"
+        },
+        {
+          "endMs": 7660,
+          "startMs": 7270,
+          "text": "speech"
+        },
+        {
+          "endMs": 8025,
+          "startMs": 7765,
+          "text": "hash"
+        },
+        {
+          "endMs": 8350,
+          "startMs": 8130,
+          "text": "so"
+        },
+        {
+          "endMs": 9040,
+          "startMs": 8455,
+          "text": "narration"
+        },
+        {
+          "endMs": 9470,
+          "startMs": 9145,
+          "text": "edits"
+        },
+        {
+          "endMs": 9900,
+          "startMs": 9575,
+          "text": "never"
+        },
+        {
+          "endMs": 10525,
+          "startMs": 10005,
+          "text": "silently"
+        },
+        {
+          "endMs": 10955,
+          "startMs": 10630,
+          "text": "drift"
+        },
+        {
+          "endMs": 11320,
+          "startMs": 11060,
+          "text": "from"
+        },
+        {
+          "endMs": 11815,
+          "startMs": 11425,
+          "text": "audio."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-nNrOozCZPOn3vMGfVS7tIAslrZjy85bb059OZAmYqqA="
+}

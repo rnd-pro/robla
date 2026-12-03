@@ -1,7 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { alignNarrationWords } from './align.js';
+import {
+  DEFAULT_WORDS_PER_MINUTE,
+  alignNarrationWords,
+  estimateNarrationTimings,
+} from './align.js';
 import { readShowCatalog } from './catalog.js';
 
 export const DEFAULT_RHYTHM_RULES = Object.freeze({
@@ -46,7 +50,12 @@ function normalize(text, locale = 'ru') {
   return String(text || '').toLocaleLowerCase(locale).replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-function readSceneWords(sceneFile, scene) {
+function readSceneWords(sceneFile, scene, wordsPerMinute) {
+  if (!scene.audio && !scene.align) {
+    if (!scene.words?.length) return null;
+    let estimated = estimateNarrationTimings(scene.words, { wordsPerMinute });
+    return { durationMs: estimated.durationMs, words: estimated.words, estimated: true };
+  }
   if (!scene.audio || !scene.align) return null;
   let audioFile = resolve(dirname(sceneFile), scene.audio.path);
   let manifestFile = join(dirname(dirname(audioFile)), 'manifest.json');
@@ -65,6 +74,7 @@ function readSceneWords(sceneFile, scene) {
   return {
     durationMs: Number(clip.masterDurationMs || aligned.media?.durationMs || 0),
     words,
+    estimated: false,
   };
 }
 
@@ -89,7 +99,7 @@ function nearestWord(words, from, accept, searchWords, min = 1) {
 
 function estimatePauseMs(event) {
   if (event.frames && event.holdMs) return 1000 + event.frames * (event.holdMs + 900);
-  let durations = { go: 800, show: 1200, mark: 1200, select: 650, do: 800, media: 800 };
+  let durations = { go: 800, show: 1200, mark: 1200, select: 1000, do: 800, media: 800 };
   return 1000 + (durations[event.intent] ?? 0);
 }
 
@@ -117,15 +127,18 @@ function sameZoneRelation(previous, current, resolveZone, locale) {
  */
 export function analyzeTourRhythm({
   root,
-  locale = 'ru',
+  locale = '',
   defaultSpeechWait = 'explicit',
+  wordsPerMinute = DEFAULT_WORDS_PER_MINUTE,
   rules: customRules = {},
   resolveBlockPosition = null,
   resolveZone = null,
 }) {
   let rules = { ...DEFAULT_RHYTHM_RULES, ...customRules };
   let catalog = readShowCatalog(root);
-  let mains = catalog.scenes.filter((item) => item.locale === locale);
+  let locales = [...new Set(catalog.scenes.map((item) => item.locale))].sort();
+  let activeLocale = locale || (locales.length === 1 ? locales[0] : (locales.includes('en') ? 'en' : locales[0] || 'en'));
+  let mains = catalog.scenes.filter((item) => item.locale === activeLocale);
   let items = [];
   for (let main of mains) {
     items.push({ file: main.mainFile, frontmatter: main.frontmatter, scene: main.scene, parent: null });
@@ -143,9 +156,11 @@ export function analyzeTourRhythm({
   let allSteps = [];
   let allDensities = [];
   for (let item of items) {
-    let media = readSceneWords(join(root, item.file), item.scene);
+    let media = readSceneWords(join(root, item.file), item.scene, wordsPerMinute);
     if (!media || !media.words.length || !media.durationMs) continue;
-    let startMs = alignNarrationWords(item.scene.words, media.words, locale).startMs;
+    let startMs = media.estimated
+      ? media.words.map((word) => word.startMs)
+      : alignNarrationWords(item.scene.words, media.words, activeLocale).startMs;
     let waitPolicy = item.frontmatter.speechWait || defaultSpeechWait;
     let events = item.scene.anchors
       .filter((anchor) => anchor.wordIndex > 0 && anchor.wordIndex < item.scene.words.length)
@@ -256,7 +271,7 @@ export function analyzeTourRhythm({
           }
         }
       }
-      let wordNorm = normalize(scene.words[ev.wordIndex]?.text, locale);
+      let wordNorm = normalize(scene.words[ev.wordIndex]?.text, activeLocale);
       if (wordNorm && (wordNorm.length < 3 || STOP_WORDS.has(wordNorm))) {
         hints.push({
           file,
@@ -267,7 +282,7 @@ export function analyzeTourRhythm({
           suggestion: 'anchor on the next content word',
         });
       }
-      let repeatRelation = sameZoneRelation(prevTarget, ev.target, resolveZone, locale);
+      let repeatRelation = sameZoneRelation(prevTarget, ev.target, resolveZone, activeLocale);
       if (repeatRelation) {
         hints.push({
           file,
@@ -297,7 +312,7 @@ export function analyzeTourRhythm({
         });
       }
       if (resolveBlockPosition) {
-        let pos = resolveBlockPosition(ev.target, locale);
+        let pos = resolveBlockPosition(ev.target, activeLocale);
         if (pos) {
           if (prevPos && prevPos.page === pos.page && prevPos.index - pos.index >= rules.backtrackBlocks) {
             hints.push({
@@ -310,12 +325,12 @@ export function analyzeTourRhythm({
             });
           }
           if (pos.text) {
-            let blockStems = stems(pos.text, locale, rules.stemLength);
+            let blockStems = stems(pos.text, activeLocale, rules.stemLength);
             let slice = scene.words.slice(
               Math.max(0, ev.wordIndex - rules.topicBeforeWords),
               Math.min(scene.words.length, ev.wordIndex + rules.topicAfterWords),
             ).map((w) => w.text).join(' ');
-            let speechStems = stems(slice, locale, rules.stemLength);
+            let speechStems = stems(slice, activeLocale, rules.stemLength);
             let overlap = [...blockStems].some((stem) => speechStems.has(stem));
             if (blockStems.size && !overlap) {
               hints.push({
@@ -356,6 +371,7 @@ export function analyzeTourRhythm({
   }
 
   return {
+    locale: activeLocale,
     scenes: measured.map(({ id, file, durationMs, events, density, medianStepMs }) => ({
       id,
       file,
@@ -377,8 +393,9 @@ export function analyzeTourRhythm({
  * @returns {string}
  */
 export function formatRhythmReport(report) {
+  let label = report.locale ? ` (${report.locale})` : '';
   let lines = [
-    `Tour rhythm: ${report.scenes.length} scenes, median step ${seconds(report.tour.medianStepMs)}, `
+    `Tour rhythm${label}: ${report.scenes.length} scenes, median step ${seconds(report.tour.medianStepMs)}, `
       + `median density ${report.tour.medianDensity} events/min`,
   ];
   for (let hint of report.hints) {

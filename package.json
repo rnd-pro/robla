@@ -31,6 +31,7 @@
     "./parser": "./src/parser.js",
     "./catalog": "./src/catalog.js",
     "./align": "./src/align.js",
+    "./captions": "./src/captions.js",
     "./manifest": "./src/manifest.js",
     "./check": "./src/check.js",
     "./compile": "./src/compile.js",
@@ -42,8 +43,10 @@
   "files": [
     "bin/",
     "docs/",
+    "examples/",
     "skills/",
     "src/",
+    "CHANGELOG.md",
     "LICENSE",
     "README.md",
     "llms.txt"

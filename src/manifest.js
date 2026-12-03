@@ -72,10 +72,16 @@ export function resolveAudioProfile(extension, overrides = {}) {
  * }} options
  * @returns {{ manifest: Record<string, any>, manifestJson: string, selector: Record<string, any> }}
  */
+const DEFAULT_NARRATION_LOCALES = Object.freeze({
+  en: 'en-US',
+  ru: 'ru-RU',
+  es: 'es-ES',
+});
+
 export function buildAudioManifest({
   voiceId,
   locale,
-  narrationLocale = locale === 'ru' ? 'ru-RU' : locale,
+  narrationLocale = DEFAULT_NARRATION_LOCALES[locale] || locale,
   storyVersion = 'robla-showmd-v1',
   contractRevision,
   profile,

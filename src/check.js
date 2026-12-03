@@ -1,9 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { alignNarrationWords, readAlignedWords } from './align.js';
+import {
+  DEFAULT_WORDS_PER_MINUTE,
+  alignNarrationWords,
+  estimateNarrationTimings,
+  readAlignedWords,
+} from './align.js';
+import { readShowCatalog } from './catalog.js';
 import { sha256Hex } from './hash.js';
-import { parseShowMdV1, readShowMdFrontmatter } from './parser.js';
+import { SHOWMD_V1_NARRATION_MODES, parseShowMdV1, readShowMdFrontmatter } from './parser.js';
 
 export const DEFAULT_DO_ACTIONS = Object.freeze(['click']);
 export const DEFAULT_MEDIA_MODES = Object.freeze([
@@ -17,18 +23,24 @@ export const DEFAULT_MEDIA_MODES = Object.freeze([
 export const DEFAULT_MIN_GESTURE_WINDOW_MS = 800;
 export const DEFAULT_MIN_ALIGNED_SHARE = 0.75;
 
+const PRIMARY_LANG_RE = /^[a-z]{2,3}$/u;
+
 /**
  * @typedef {{ file: string, line: number, message: string }} CheckError
  */
 
 /**
+ * Extracts and validates the BCP-47 primary language subtag.
+ * When `locales` is provided, restricts the result to that allowlist.
  * @param {string} lang
- * @param {readonly string[]} [locales]
+ * @param {readonly string[] | null} [locales]
  * @returns {string | null}
  */
-export function localeFromLang(lang, locales = ['ru', 'en', 'es']) {
+export function localeFromLang(lang, locales = null) {
   let code = String(lang || '').split('-')[0].toLowerCase();
-  return locales.includes(code) ? code : null;
+  if (!PRIMARY_LANG_RE.test(code)) return null;
+  if (Array.isArray(locales)) return locales.includes(code) ? code : null;
+  return code;
 }
 
 /**
@@ -40,7 +52,7 @@ export function localeFromLang(lang, locales = ['ru', 'en', 'es']) {
  *   isPageRoute?: (target: string) => boolean,
  *   allowedDoActions?: readonly string[],
  *   allowedMediaModes?: readonly string[],
- *   supportedLocales?: readonly string[],
+ *   supportedLocales?: readonly string[] | null,
  *   minGestureWindowMs?: number,
  *   minAlignedShare?: number,
  * }} options
@@ -53,9 +65,11 @@ export function checkShowMdScene(text, {
   isPageRoute = defaultIsPageRoute,
   allowedDoActions = DEFAULT_DO_ACTIONS,
   allowedMediaModes = DEFAULT_MEDIA_MODES,
-  supportedLocales = ['ru', 'en', 'es'],
+  supportedLocales = null,
   minGestureWindowMs = DEFAULT_MIN_GESTURE_WINDOW_MS,
   minAlignedShare = DEFAULT_MIN_ALIGNED_SHARE,
+  requireAudio = false,
+  wordsPerMinute = DEFAULT_WORDS_PER_MINUTE,
 }) {
   let errors = [];
   let fail = (line, message) => errors.push({ file, line, message });
@@ -63,8 +77,18 @@ export function checkShowMdScene(text, {
   let lang = frontmatter.lang || '';
   let locale = localeFromLang(lang, supportedLocales);
   if (!locale) {
-    fail(1, `scene lang "${lang}" is not in supported locales (${supportedLocales.join(', ')})`);
+    let expected = Array.isArray(supportedLocales)
+      ? `is not in supported locales (${supportedLocales.join(', ')})`
+      : 'must be a valid BCP-47 language tag (e.g. en-US, ru-RU)';
+    fail(1, `scene lang "${lang}" ${expected}`);
     return Object.freeze({ errors, scenes: 0, cues: 0 });
+  }
+  let declaredNarration = frontmatter.narration || '';
+  if (declaredNarration && !SHOWMD_V1_NARRATION_MODES.includes(declaredNarration)) {
+    fail(
+      1,
+      `unknown narration mode "${declaredNarration}" (expected ${SHOWMD_V1_NARRATION_MODES.join(', ')})`,
+    );
   }
   let { scene, errors: syntaxErrors } = parseShowMdV1(text);
   for (let error of syntaxErrors) fail(error.line, error.message);
@@ -81,9 +105,22 @@ export function checkShowMdScene(text, {
     }
   }
   checkScenePages(scene, targetPage, isPageRoute, fail);
-  checkSceneClip(scene, file, fail);
-  if (scene.anchors.length) {
-    checkSceneBudget(scene, file, locale, minGestureWindowMs, minAlignedShare, fail);
+  let hasAudioRef = Boolean(scene.audio || scene.align);
+  let modeConflict = (declaredNarration === 'text' || declaredNarration === 'tts') && hasAudioRef;
+  if (modeConflict) {
+    fail(
+      scene.audio?.line || scene.align?.line || scene.heading,
+      `narration: ${declaredNarration} cannot be combined with @audio or @align`,
+    );
+  }
+  let usesAudio = Boolean(hasAudioRef || requireAudio || declaredNarration === 'audio');
+  if (usesAudio && !modeConflict) {
+    checkSceneClip(scene, file, fail);
+    if (scene.anchors.length || hasAudioRef || requireAudio) {
+      checkSceneBudget(scene, file, locale, minGestureWindowMs, minAlignedShare, fail);
+    }
+  } else if (!modeConflict && scene.anchors.length) {
+    checkEstimatedSceneBudget(scene, minGestureWindowMs, wordsPerMinute, fail);
   }
   let sorted = errors.sort((a, b) => a.line - b.line);
   return Object.freeze({ errors: sorted, scenes: 1, cues: scene.anchors.length });
@@ -162,6 +199,30 @@ function readManifestClips(file) {
   }
 }
 
+function checkEstimatedSceneBudget(scene, minGestureWindowMs, wordsPerMinute, fail) {
+  let estimated = estimateNarrationTimings(scene.words, { wordsPerMinute });
+  let startMs = estimated.words.map((word) => word.startMs);
+  checkAnchorWindows(scene, startMs, estimated.durationMs, minGestureWindowMs, fail);
+}
+
+function checkAnchorWindows(scene, startMs, endMs, minGestureWindowMs, fail) {
+  let sorted = [...scene.anchors]
+    .filter((anchor) => anchor.wordIndex < scene.words.length)
+    .sort((a, b) => a.wordIndex - b.wordIndex);
+  sorted.forEach((anchor, index) => {
+    let anchorStartMs = startMs[anchor.wordIndex];
+    let next = sorted[index + 1];
+    let nextMs = next ? startMs[next.wordIndex] : endMs;
+    let windowMs = nextMs - anchorStartMs;
+    if (windowMs < minGestureWindowMs) {
+      fail(
+        anchor.line,
+        `gesture budget: ${windowMs} ms until the next anchor or scene end, minimum ${minGestureWindowMs} ms`,
+      );
+    }
+  });
+}
+
 function checkSceneBudget(scene, file, locale, minGestureWindowMs, minAlignedShare, fail) {
   if (!scene.audio) fail(scene.heading, 'scene with cues needs an @audio line');
   if (!scene.align) {
@@ -187,19 +248,93 @@ function checkSceneBudget(scene, file, locale, minGestureWindowMs, minAlignedSha
     );
     return;
   }
-  let sorted = [...scene.anchors]
-    .filter((anchor) => anchor.wordIndex < scene.words.length)
-    .sort((a, b) => a.wordIndex - b.wordIndex);
-  sorted.forEach((anchor, index) => {
-    let startMs = timing.startMs[anchor.wordIndex];
-    let next = sorted[index + 1];
-    let nextMs = next ? timing.startMs[next.wordIndex] : aligned.endMs;
-    let windowMs = nextMs - startMs;
-    if (windowMs < minGestureWindowMs) {
-      fail(
-        anchor.line,
-        `gesture budget: ${windowMs} ms until the next anchor or scene end, minimum ${minGestureWindowMs} ms`,
-      );
+  checkAnchorWindows(scene, timing.startMs, aligned.endMs, minGestureWindowMs, fail);
+}
+
+/**
+ * Validates an entire ShowMD v1 catalog directory (both catalog structure and every active scene file).
+ * @param {string} rootDir
+ * @param {{
+ *   locale?: string,
+ *   classifyTarget?: (target: string, locale: string) => { ok: boolean, message?: string },
+ *   targetPage?: (target: string) => string | null,
+ *   isPageRoute?: (target: string) => boolean,
+ *   allowedDoActions?: readonly string[],
+ *   allowedMediaModes?: readonly string[],
+ *   supportedLocales?: readonly string[] | null,
+ *   minGestureWindowMs?: number,
+ *   minAlignedShare?: number,
+ * }} [options]
+ * @returns {{ errors: CheckError[], files: number, scenes: number, cues: number, skipped: string[] }}
+ */
+export function checkShowCatalog(rootDir, options = {}) {
+  let root = resolve(rootDir);
+  if (!existsSync(root)) {
+    return Object.freeze({
+      errors: [{ file: rootDir, line: 1, message: `catalog directory not found: ${rootDir}` }],
+      files: 0,
+      scenes: 0,
+      cues: 0,
+      skipped: [],
+    });
+  }
+  let catalog = readShowCatalog(root);
+  let localeFilter = options.locale || '';
+  let seen = new Set();
+  let errors = [];
+  let pushUnique = (error) => {
+    let key = `${error.file}:${error.line}:${error.message}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    errors.push(error);
+  };
+
+  let checkedFiles = new Set();
+  for (let error of catalog.errors) {
+    if (
+      localeFilter
+      && !error.file.startsWith(`${localeFilter}/`)
+      && !error.file.startsWith(`${localeFilter}\\`)
+    ) continue;
+    if (error.file.endsWith('.show.md')) checkedFiles.add(error.file);
+    pushUnique(error);
+  }
+
+  let matchedScenes = localeFilter
+    ? catalog.scenes.filter((entry) => entry.locale === localeFilter)
+    : catalog.scenes;
+
+  let scenes = 0;
+  let cues = 0;
+  for (let entry of matchedScenes) {
+    let relFiles = [entry.mainFile];
+    if (entry.detailsFile) relFiles.push(entry.detailsFile);
+    for (let relFile of relFiles) {
+      checkedFiles.add(relFile);
+      let absFile = join(root, relFile);
+      let checked = checkShowMdScene(readFileSync(absFile, 'utf8'), {
+        ...options,
+        file: absFile,
+      });
+      scenes += checked.scenes;
+      cues += checked.cues;
+      for (let error of checked.errors) {
+        pushUnique({ file: relFile, line: error.line, message: error.message });
+      }
     }
+  }
+
+  let files = checkedFiles.size;
+  if (files === 0 && errors.length === 0) {
+    let detail = localeFilter ? ` for locale "${localeFilter}"` : '';
+    pushUnique({ file: rootDir, line: 1, message: `no active ShowMD scenes found${detail}` });
+  }
+
+  return Object.freeze({
+    errors,
+    files,
+    scenes,
+    cues,
+    skipped: catalog.skipped,
   });
 }

@@ -12,14 +12,14 @@ ShowMD v1 stores each guided scene in a standalone Markdown file under a locale 
       main.show.md
 ```
 
-Folders prefixed with `_` and scenes with `draft: true` in frontmatter are skipped during compilation.
+Folders prefixed with `_` and scenes with `draft: true` in frontmatter are skipped during discovery and compilation. Folder prefixes (`NNN-`) determine scene order and must be unique per locale; the slug after `NNN-` must match frontmatter `id` and heading `[id | ...]`.
 
 ## Scene Structure
 
 ```markdown
 ---
 id: architecture
-lang: ru-RU
+lang: en-US
 showmd: v1
 speechWait: explicit
 title: Architecture
@@ -40,14 +40,22 @@ chat: Reviewing the service topology.
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | Scene identifier; matches folder name without `NNN-` prefix |
-| `lang` | yes | BCP-47 language tag (`ru-RU`, `en-US`, `es-ES`) |
+| `lang` | yes | BCP-47 language tag (`en-US`, `ru-RU`, `es-ES`, `de-DE`, etc.) |
 | `showmd` | yes | Format version (`v1`) |
 | `chat` | yes | Short chat line shown when the scene begins |
+| `narration` | no | `text` (default when no `@audio` is present), `tts` (browser/runtime TTS), or `audio` (requires `@audio` and `@align`) |
 | `speechWait` | no | `explicit` (default: visual cues run alongside speech unless `wait:yes`) or `all` (pause speech before cues unless `wait:no`) |
 | `title`, `period`, `projectId` | no | Card metadata for host UI |
 | `actionLabel` | when `details.show.md` exists | Button label for opening the detail branch |
 | `act` | no | Dialogue act tag (`explain` by default) |
 | `draft` | no | `true` excludes the scene from compilation |
+
+## Detail Branches (`details.show.md`)
+
+An optional `details.show.md` file placed inside the same scene folder defines an on-demand branch:
+
+- Its `main.show.md` frontmatter must specify `actionLabel`.
+- `compileShowCatalog` links the main scene entry via `branchId` and generates a `return` anchor pointing back to the parent scene (`short.after.<parentId>`).
 
 ## Commands
 
@@ -56,19 +64,46 @@ chat: Reviewing the service topology.
 <!-- @select target [as:underline] [key:value ...] -->spoken phrase<!-- /select -->
 ```
 
-- One command before the first spoken word defines scene setup and finishes before narration starts.
+- Exactly one command before the first spoken word defines scene setup and settles before narration starts.
 - Subsequent commands attach to the next spoken word (or wrapped phrase for `@select`).
 - Supported intents: `@go`, `@show`, `@mark`, `@select`, `@do`, `@media`.
 - Supported wait modifiers: `wait:no` (parallel with speech) and `wait:yes` (pause speech until cue settles).
 - Supported marker shapes (`@mark`): `oval`, `arrow`, `underline`, `route`, `parallel-route`, `number`.
 - Supported media options (`@do`, `@media`): `frames`, `final`, `hold`, `mode`, `play:settle`, `safe`, `actions`, `persistent`, `until:turn-end`.
 
-## Audio and Alignment Contract
+## Default Compile Timing Budgets (`DEFAULT_COMPILE_TIMING`)
 
-Audio synthesis stays outside compilation. Each scene references a finished audio clip (`.mp3` or `.opus`) and its word-aligned JSON (`workspace-aligned-sequence-v3`). `robla check` verifies that:
+`compileShowCatalog` emits `workspace-presentation-authoring-project-v2` cells with default gesture and lead-in budgets calibrated from real browser presenter timings (all values can be overridden via the `timing` option):
 
-1. Scene syntax and host targets resolve for the scene locale.
-2. Cross-page targets are preceded by `@go <page>`.
-3. Spoken narration matches `speechSha256` recorded in the release `manifest.json`.
-4. Aligned words cover at least 75% of authored words via edit-distance pairing.
-5. Adjacent anchors leave at least 800 ms before the next cue or scene end.
+| Category | Key | `gestureDurationMs` | `leadMs` |
+|---|---|---:|---:|
+| Setup (before word 0) | `navigate` | 5800 | 6400 |
+| Setup (before word 0) | `focus`, `annotation` | 3050 | 3650 |
+| Setup (before word 0) | `select` | 3150 | 3750 |
+| Setup (before word 0) | `click` | 3300 | 3900 |
+| Speech-anchored | `focus` | 1200 | 1450 |
+| Speech-anchored | `annotation` (plain) | 1200 | 1500 |
+| Speech-anchored | `select` | 1000 | 1250 |
+| Speech-anchored | `click`, `navigate` | 800 | 1050 |
+| Paired scroll cell | `scroll` | 1000 | `cue.leadMs + 1200` |
+| Markers (`@mark`) | `oval`, `parallel-route` | 3200 | 3500 |
+| Markers (`@mark`) | `underline`, `arrow`, `route` | 2000 | 2300 |
+| Markers (`@mark`) | `number` | 1200 | 1500 |
+
+For `@media` gallery montages with `frames` and `hold`, `gestureDurationMs` is computed as `frames.length * (hold + 900)`.
+
+## Narration Modes, Audio, and Alignment Contract
+
+ShowMD v1 supports three narration modes via the optional `narration` frontmatter field:
+
+- **`text`** (default when neither `@audio` nor `@align` is present) — zero-audio walkthrough with deterministic reading-cadence timings (`estimateNarrationTimings`).
+- **`tts`** — browser or runtime text-to-speech without pre-recorded clips; uses estimated word timings during static validation and rhythm checks.
+- **`audio`** — finished `.mp3` or `.opus` recordings paired with word-aligned JSON (`workspace-aligned-sequence-v3`) and a release `manifest.json`. Audio synthesis stays outside compilation.
+
+`robla check` / `checkShowCatalog` verifies that:
+
+1. Catalog structure is valid (unique folder ordering, matching folder slug and `id`, present `main.show.md`).
+2. Scene syntax, narration mode declarations, and host targets resolve for the scene locale.
+3. Cross-page targets are preceded by `@go <page>`.
+4. In `audio` mode (or when `--require-audio` / `requireAudio: true` is passed): `@audio` and `@align` are both present, spoken narration matches `speechSha256` recorded in `manifest.json`, and aligned words cover at least 75% of authored words via edit-distance pairing.
+5. Adjacent anchors leave at least 800 ms before the next cue or scene end (using aligned word times in `audio` mode or estimated cadence in `text`/`tts` mode).

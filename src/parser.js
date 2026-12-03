@@ -1,6 +1,7 @@
 export const SHOWMD_V1_VERSION = 'v1';
 export const SHOWMD_V1_INTENTS = Object.freeze(['go', 'show', 'mark', 'do', 'media', 'select']);
 export const SHOWMD_V1_POLICIES = Object.freeze(['required', 'optional']);
+export const SHOWMD_V1_NARRATION_MODES = Object.freeze(['text', 'tts', 'audio']);
 export const SHOWMD_V1_UNDERLINE = 'as:underline';
 
 const SCENE_HEADING_RE = /^##\s+\[([^\]|]+?)\s*(?:\|([^\]]*))?\]\s*(.*)$/u;

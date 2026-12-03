@@ -17,14 +17,17 @@ metadata:
 
 # robla — Guided Tour Authoring Skill
 
-`robla` compiles **ShowMD v1** Markdown scenes into executable guided tours with
-word-aligned voiceover. It runs on Node.js 20+ with zero runtime dependencies.
+`robla` is a standalone, framework-independent toolchain that compiles **ShowMD v1**
+Markdown scenes into executable guided tours — from zero-audio (`text`) and browser
+TTS (`tts`) walkthroughs to word-aligned recorded audio (`audio`). It runs on Node.js
+20+ with zero runtime dependencies in pure ESM JavaScript + JSDoc.
 
 **Ownership boundary:** `robla` owns Markdown scene parsing, catalog discovery,
-OpenRouter ASR word alignment, content-addressed audio manifests, static
-validation, `workspace-presentation-authoring-project-v2` compilation, and
-static rhythm reporting. Browser playback, presenter cursor gestures, and DOM
-target resolution belong to `symbiote-ui` and the host application.
+zero-audio/TTS timing estimation, OpenRouter ASR word alignment, content-addressed
+audio manifests, WebVTT/SRT caption export, static validation,
+`workspace-presentation-authoring-project-v2` compilation, and static rhythm reporting.
+External audio recording/TTS synthesis and host DOM rendering stay outside build-time
+compilation.
 
 ## Catalog Layout
 
@@ -75,6 +78,7 @@ chat: Reviewing the service topology.
 | `lang` | yes | BCP-47 language tag (`en-US`, `ru-RU`, `es-ES`) |
 | `showmd` | yes | Grammar version (`v1`) |
 | `chat` | yes | Short status line shown in the host chat when the scene starts |
+| `narration` | no | `text` (default when no `@audio` is present), `tts` (browser/runtime TTS), or `audio` (requires `@audio` and `@align`) |
 | `speechWait` | no | `explicit` (default: cues run alongside speech unless `wait:yes`) or `all` (pause speech before cues unless `wait:no`) |
 | `title`, `period`, `projectId` | no | Card metadata consumed by host UI |
 | `actionLabel` | if `details.show.md` exists | Button label to open the optional detail branch |
@@ -154,9 +158,11 @@ into `robla/align` and `robla/manifest`:
    - Real ASR providers can emit zero-length (`startMs === endMs`) or
      overlapping word spans; `buildAlignedSequence` enforces strict monotonic
      ordering (`0 <= priorEndMs <= startMs < endMs <= durationMs`).
-   - Never fabricate word timestamps from character counts, and never copy raw
-     ASR transcript strings into visible subtitles (`compileShowCatalog` keeps
-     clean authored words as subtitles).
+   - For recorded `audio` scenes, never fabricate word timestamps from character
+     counts (always use ASR alignment), and never copy raw ASR transcript strings
+     into visible subtitles (`compileShowCatalog` keeps clean authored words as
+     subtitles). For `text` and `tts` scenes without audio files, `robla` uses
+     `estimateNarrationTimings` for static checks, rhythm analysis, and caption export.
 2. **Audio manifests (`robla/manifest`)**:
    - Supports `.mp3` (`mpeg-mp3-v1`, `audio/mpeg`) and `.opus`
      (`ogg-opus-mono-48khz-48kbps-voip-v1`, `audio/ogg`).
@@ -175,10 +181,13 @@ into `robla/align` and `robla/manifest`:
 ### CLI Commands
 
 ```sh
+npx robla init ./my-tour [--mode text|tts|audio]
 npx robla inspect ./scenes
-npx robla check ./scenes
-npx robla rhythm ./scenes --locale en
-npx robla rhythm ./scenes --locale en --json
+npx robla check ./scenes [--locale en] [--require-audio] [--json]
+npx robla rhythm ./scenes [--locale en] [--json] [--strict]
+npx robla compile ./scenes [--locale en] [--out ./project.json] [--require-audio]
+npx robla manifest ./audio/voice/rev1 --voice voice --locale en [--catalog ./scenes]
+npx robla export ./aligned/01-intro.json --format vtt --out ./01-intro.vtt
 OPENROUTER_API_KEY=... npx robla align ./clip.mp3 --out ./aligned/01-intro.json --lang en --speaker main
 ```
 
@@ -187,35 +196,34 @@ OPENROUTER_API_KEY=... npx robla align ./clip.mp3 --out ./aligned/01-intro.json 
 | Import | Key exports |
 |---|---|
 | `robla` | All exports below |
-| `robla/parser` | `parseShowMdV1`, `readShowMdFrontmatter` |
+| `robla/parser` | `parseShowMdV1`, `readShowMdFrontmatter`, `SHOWMD_V1_NARRATION_MODES` |
 | `robla/catalog` | `readShowCatalog`, `listCatalogShowFiles` |
-| `robla/align` | `alignClipWithOpenRouter`, `buildAlignedSequence`, `alignNarrationWords`, `readAlignedWords` |
+| `robla/align` | `alignClipWithOpenRouter`, `buildAlignedSequence`, `alignNarrationWords`, `estimateNarrationTimings`, `readAlignedWords` |
+| `robla/captions` | `buildCaptionCues`, `formatWebVtt`, `formatSrt` |
 | `robla/manifest` | `buildAudioManifest`, `validateAudioManifest`, `resolveAudioProfile`, `SUPPORTED_AUDIO_PROFILES` |
-| `robla/check` | `checkShowMdScene`, `localeFromLang` |
+| `robla/check` | `checkShowCatalog`, `checkShowMdScene`, `localeFromLang` |
 | `robla/compile` | `compileShowCatalog`, `readSceneMedia`, `DEFAULT_COMPILE_TIMING` |
 | `robla/rhythm` | `analyzeTourRhythm`, `formatRhythmReport`, `DEFAULT_RHYTHM_RULES` |
 
+Default compile budgets (`DEFAULT_COMPILE_TIMING`): `select` (`gestureDurationMs: 1000`, `leadMs: 1250`), `markerGestureMs` (`oval: 3200`, `parallel-route: 3200`, `underline: 2000`, `arrow: 2000`, `route: 2000`, `number: 1200`), and `scroll` (`gestureDurationMs: 1000`, `leadBeforeGestureMs: 1200`). Override via the `timing` option when a host presenter needs custom durations.
+
 ### Programmatic Workflow
 
+See [`examples/minimal-tour/run.mjs`](../../examples/minimal-tour/run.mjs) for a runnable offline example.
+
 ```javascript
-import { readFileSync } from 'node:fs';
 import {
   analyzeTourRhythm,
-  checkShowMdScene,
+  checkShowCatalog,
   compileShowCatalog,
   formatRhythmReport,
-  listCatalogShowFiles,
 } from 'robla';
 
-let files = listCatalogShowFiles('./scenes');
-for (let file of files) {
-  let result = checkShowMdScene(readFileSync(file, 'utf8'), {
-    file,
-    classifyTarget: (target, locale) => verifyHostTarget(target, locale),
-  });
-  if (result.errors.length) {
-    throw new Error(result.errors.map((e) => `${e.file}:${e.line}: ${e.message}`).join('\n'));
-  }
+let checked = checkShowCatalog('./scenes', {
+  classifyTarget: (target, locale) => verifyHostTarget(target, locale),
+});
+if (checked.errors.length) {
+  throw new Error(checked.errors.map((e) => `${e.file}:${e.line}: ${e.message}`).join('\n'));
 }
 
 let compiled = compileShowCatalog({

@@ -1,0 +1,162 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 13940,
+    "hash": "sha256:0c39abf887bad768ab67098cfee941170b482ffb5e30ba7aff86a4237f5a85d2",
+    "locale": "en"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-XfdY+40GtlIVt3a8aFZ+yQdzxvdgPepFFHHJ/OKmEFw=",
+  "turns": [
+    {
+      "endMs": 13940,
+      "speaker": "voice-demo",
+      "startMs": 0,
+      "transcript": "Welcome to this interactive product tour built with ShowMD. Look at the architecture diagram right here to see how scenes connect, and notice the highlighted workflow summary below.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 605,
+          "startMs": 150,
+          "text": "Welcome"
+        },
+        {
+          "endMs": 930,
+          "startMs": 710,
+          "text": "to"
+        },
+        {
+          "endMs": 1295,
+          "startMs": 1035,
+          "text": "this"
+        },
+        {
+          "endMs": 2020,
+          "startMs": 1400,
+          "text": "interactive"
+        },
+        {
+          "endMs": 2580,
+          "startMs": 2125,
+          "text": "product"
+        },
+        {
+          "endMs": 2945,
+          "startMs": 2685,
+          "text": "tour"
+        },
+        {
+          "endMs": 3375,
+          "startMs": 3050,
+          "text": "built"
+        },
+        {
+          "endMs": 3740,
+          "startMs": 3480,
+          "text": "with"
+        },
+        {
+          "endMs": 4300,
+          "startMs": 3845,
+          "text": "ShowMD."
+        },
+        {
+          "endMs": 4665,
+          "startMs": 4405,
+          "text": "Look"
+        },
+        {
+          "endMs": 4990,
+          "startMs": 4770,
+          "text": "at"
+        },
+        {
+          "endMs": 5315,
+          "startMs": 5095,
+          "text": "the"
+        },
+        {
+          "endMs": 6040,
+          "startMs": 5420,
+          "text": "architecture"
+        },
+        {
+          "endMs": 6600,
+          "startMs": 6145,
+          "text": "diagram"
+        },
+        {
+          "endMs": 7030,
+          "startMs": 6705,
+          "text": "right"
+        },
+        {
+          "endMs": 7395,
+          "startMs": 7135,
+          "text": "here"
+        },
+        {
+          "endMs": 7720,
+          "startMs": 7500,
+          "text": "to"
+        },
+        {
+          "endMs": 8045,
+          "startMs": 7825,
+          "text": "see"
+        },
+        {
+          "endMs": 8370,
+          "startMs": 8150,
+          "text": "how"
+        },
+        {
+          "endMs": 8865,
+          "startMs": 8475,
+          "text": "scenes"
+        },
+        {
+          "endMs": 9490,
+          "startMs": 8970,
+          "text": "connect,"
+        },
+        {
+          "endMs": 9815,
+          "startMs": 9595,
+          "text": "and"
+        },
+        {
+          "endMs": 10310,
+          "startMs": 9920,
+          "text": "notice"
+        },
+        {
+          "endMs": 10635,
+          "startMs": 10415,
+          "text": "the"
+        },
+        {
+          "endMs": 11360,
+          "startMs": 10740,
+          "text": "highlighted"
+        },
+        {
+          "endMs": 11985,
+          "startMs": 11465,
+          "text": "workflow"
+        },
+        {
+          "endMs": 12545,
+          "startMs": 12090,
+          "text": "summary"
+        },
+        {
+          "endMs": 13040,
+          "startMs": 12650,
+          "text": "below."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-lbduUIxQRuFpWpKiinwX/bVa1ZPygAnCuMUGQgF46Us="
+}

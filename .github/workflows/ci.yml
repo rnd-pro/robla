@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Smoke-test CLI on examples
+        run: |
+          node ./bin/robla.js --version
+          node ./bin/robla.js check ./examples/zero-audio-tour/scenes
+          node ./bin/robla.js rhythm ./examples/zero-audio-tour/scenes --strict
+          node ./bin/robla.js compile ./examples/zero-audio-tour/scenes > /dev/null
+          node ./bin/robla.js inspect ./examples/minimal-tour/scenes
+          node ./bin/robla.js check ./examples/minimal-tour/scenes --require-audio
+          node ./bin/robla.js rhythm ./examples/minimal-tour/scenes --strict
+          node ./bin/robla.js compile ./examples/minimal-tour/scenes --locale en > /dev/null
+          node ./bin/robla.js export ./examples/minimal-tour/audio/voice-demo/rev1/aligned/01-welcome.json --format vtt > /dev/null
+          node ./examples/minimal-tour/run.mjs

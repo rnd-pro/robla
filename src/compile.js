@@ -1,9 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 
-import { alignNarrationWords } from './align.js';
+import {
+  DEFAULT_WORDS_PER_MINUTE,
+  alignNarrationWords,
+  estimateNarrationTimings,
+} from './align.js';
 import { readShowCatalog } from './catalog.js';
+import { canonicalizeJson, sha256Hex } from './hash.js';
 import { SUPPORTED_AUDIO_PROFILES } from './manifest.js';
+import { SHOWMD_V1_NARRATION_MODES } from './parser.js';
 
 export const COMPILED_PROJECT_SCHEMA = 'workspace-presentation-authoring-project-v2';
 
@@ -11,14 +17,21 @@ export const DEFAULT_COMPILE_TIMING = Object.freeze({
   setupMarginMs: 600,
   setupGestureMs: Object.freeze({ navigate: 5800, focus: 3050, select: 3150, click: 3300, annotation: 3050 }),
   speech: Object.freeze({
-    focus: { leadMs: 1450, gestureDurationMs: 1200 },
-    annotation: { leadMs: 1500, gestureDurationMs: 1200 },
-    select: { leadMs: 950, gestureDurationMs: 650 },
-    click: { leadMs: 1050, gestureDurationMs: 800 },
-    navigate: { leadMs: 1050, gestureDurationMs: 800 },
+    focus: Object.freeze({ leadMs: 1450, gestureDurationMs: 1200 }),
+    annotation: Object.freeze({ leadMs: 1500, gestureDurationMs: 1200 }),
+    select: Object.freeze({ leadMs: 1250, gestureDurationMs: 1000 }),
+    click: Object.freeze({ leadMs: 1050, gestureDurationMs: 800 }),
+    navigate: Object.freeze({ leadMs: 1050, gestureDurationMs: 800 }),
   }),
   scroll: Object.freeze({ gestureDurationMs: 1000, leadBeforeGestureMs: 1200 }),
-  markerGestureMs: Object.freeze({ oval: 3200, underline: 2000, arrow: 2000 }),
+  markerGestureMs: Object.freeze({
+    oval: 3200,
+    underline: 2000,
+    arrow: 2000,
+    route: 2000,
+    'parallel-route': 3200,
+    number: 1200,
+  }),
   markerSettleMs: 300,
   montageFrameTravelMs: 900,
   quoteWords: 4,
@@ -139,6 +152,9 @@ export function compileShowCatalog({
   locale,
   show = {},
   defaultSpeechWait = 'explicit',
+  defaultNarrationMode = 'text',
+  requireAudio = false,
+  wordsPerMinute = DEFAULT_WORDS_PER_MINUTE,
   timing = DEFAULT_COMPILE_TIMING,
   computeCellHashes = null,
   validateProject = null,
@@ -187,9 +203,14 @@ export function compileShowCatalog({
   for (let item of scenes) {
     let fail = (line, message) => errors.push({ file: item.file, line, message });
     try {
-      let media = readSceneMedia(join(root, item.file), item.scene);
-      story ??= media.story;
-      let compiled = compileScene(item, fail, media, {
+      let mode = resolveSceneNarrationMode(item.frontmatter, item.scene, {
+        defaultNarrationMode,
+        requireAudio,
+      });
+      let media = mode === 'audio' ? readSceneMedia(join(root, item.file), item.scene) : null;
+      let estimated = media ? null : estimateNarrationTimings(item.scene.words, { wordsPerMinute });
+      if (media) story ??= media.story;
+      let compiled = compileScene(item, fail, media, estimated, {
         idPrefix,
         layers,
         persona: showConfig.persona,
@@ -200,22 +221,39 @@ export function compileShowCatalog({
       narrations.push(compiled.narration);
       cueCells.push(...compiled.cues, ...compiled.clips);
       Object.assign(directives, compiled.directives);
-      assets.push({
-        alignmentHash: media.alignedSequenceHash,
-        contentHash: media.wavHash,
-        durationMs: media.durationMs,
-        id: `${idPrefix}:audio:${item.scene.id}`,
-        kind: 'audio',
-        mediaType: media.mediaType,
-        sourceTimelineHash: media.timelineHash,
-      });
-      entries[item.scene.id] = sceneEntry(item, media);
+      if (media) {
+        assets.push({
+          alignmentHash: media.alignedSequenceHash,
+          contentHash: media.wavHash,
+          durationMs: media.durationMs,
+          id: `${idPrefix}:audio:${item.scene.id}`,
+          kind: 'audio',
+          mediaType: media.mediaType,
+          sourceTimelineHash: media.timelineHash,
+        });
+      }
+      entries[item.scene.id] = sceneEntry(item, media, estimated, mode);
     } catch (error) {
       if (!(error instanceof CompileError)) throw error;
       fail(item.scene.heading, error.message);
     }
   }
   if (errors.length) return { project: null, errors };
+
+  if (!story) {
+    let firstLang = scenes[0]?.frontmatter?.lang || locale;
+    story = {
+      contractRevision: sha256Hex(canonicalizeJson({
+        locale,
+        scenes: scenes.map((item) => ({
+          id: item.scene.id,
+          speech: item.scene.words.map((word) => word.text).join(' '),
+        })),
+      })),
+      narrationLocale: firstLang,
+      version: 'robla-showmd-v1',
+    };
+  }
 
   let input = {
     assets,
@@ -261,14 +299,32 @@ export function compileShowCatalog({
   if (computeCellHashes) {
     let hashes = computeCellHashes(input);
     for (let [id, entry] of Object.entries(entries)) {
-      entry.media.sourceNarrationCellHash = hashes.get(`${idPrefix}:narration:${id}`) || '';
+      if (entry.media) {
+        entry.media.sourceNarrationCellHash = hashes.get(`${idPrefix}:narration:${id}`) || '';
+      }
     }
   }
   if (validateProject) validateProject(input);
   return { project: input, errors };
 }
 
-function sceneEntry(item, media) {
+function resolveSceneNarrationMode(frontmatter, scene, { defaultNarrationMode, requireAudio }) {
+  let declared = frontmatter.narration || '';
+  if (declared && !SHOWMD_V1_NARRATION_MODES.includes(declared)) {
+    throw new CompileError(`unknown narration mode "${declared}" (expected ${SHOWMD_V1_NARRATION_MODES.join(', ')})`);
+  }
+  let hasAudioRef = Boolean(scene.audio || scene.align);
+  if ((declared === 'text' || declared === 'tts') && hasAudioRef) {
+    throw new CompileError(`narration: ${declared} cannot be combined with @audio or @align`);
+  }
+  if (hasAudioRef || requireAudio || declared === 'audio') {
+    if (!scene.audio || !scene.align) throw new CompileError('scene needs @audio and @align');
+    return 'audio';
+  }
+  return declared || (SHOWMD_V1_NARRATION_MODES.includes(defaultNarrationMode) ? defaultNarrationMode : 'text');
+}
+
+function sceneEntry(item, media, estimated, mode) {
   let { frontmatter, parent, main, scene } = item;
   let isBranch = Boolean(parent);
   let chat = { text: frontmatter.chat ?? '' };
@@ -278,17 +334,19 @@ function sceneEntry(item, media) {
     chat.actionLabel = frontmatter.actionLabel;
   }
   let authoredText = scene.words.map((word) => word.text).join(' ');
-  return {
+  let baseEntry = {
     branchId: !isBranch && main.details ? main.details.id : null,
     chat: Object.fromEntries(Object.entries(chat).sort(([a], [b]) => a.localeCompare(b))),
-    media: {
-      durationMilliseconds: media.durationMs,
-      sourceAlignedSequenceHash: media.alignedSequenceHash,
-      sourceAlignmentFileHash: media.alignmentFileHash,
-      sourceNarrationCellHash: '',
-      sourceTimelineHash: media.timelineHash,
-      wavHash: media.wavHash,
-    },
+    media: media
+      ? {
+          durationMilliseconds: media.durationMs,
+          sourceAlignedSequenceHash: media.alignedSequenceHash,
+          sourceAlignmentFileHash: media.alignmentFileHash,
+          sourceNarrationCellHash: '',
+          sourceTimelineHash: media.timelineHash,
+          wavHash: media.wavHash,
+        }
+      : null,
     period: isBranch ? null : frontmatter.period ?? null,
     projectId: isBranch ? null : frontmatter.projectId ?? null,
     return: isBranch
@@ -298,12 +356,17 @@ function sceneEntry(item, media) {
           resume: 'paused',
         }
       : null,
-    subtitle: authoredText || media.subtitle,
+    subtitle: authoredText || media?.subtitle || '',
     title: isBranch ? null : frontmatter.title ?? null,
   };
+  if (!media) {
+    baseEntry.durationMilliseconds = estimated.durationMs;
+    baseEntry.narrationMode = mode;
+  }
+  return baseEntry;
 }
 
-function compileScene(item, fail, media, ctx) {
+function compileScene(item, fail, media, estimated, ctx) {
   let { scene, frontmatter } = item;
   let id = scene.id;
   let text = scene.words.map((word) => word.text).join(' ');
@@ -340,7 +403,9 @@ function compileScene(item, fail, media, ctx) {
   if (setupCount !== 1) {
     fail(scene.heading, `scene needs exactly one command before its first word (found ${setupCount})`);
   }
-  let wordStartMs = alignNarrationWords(scene.words, media.words, ctx.locale).startMs;
+  let wordStartMs = media
+    ? alignNarrationWords(scene.words, media.words, ctx.locale).startMs
+    : estimated.words.map((word) => word.startMs);
   let waitPolicy = frontmatter.speechWait || ctx.defaultSpeechWait;
   let waits = [];
   for (let anchor of anchors) {
@@ -373,7 +438,7 @@ function compileScene(item, fail, media, ctx) {
     narration,
     cues,
     directives,
-    clips: speechRanges(id, media, setupIds, waits, ctx),
+    clips: media ? speechRanges(id, media, setupIds, waits, ctx) : [],
   };
 }
 

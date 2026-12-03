@@ -4,7 +4,8 @@
  *   ShowAttentionController     one presentation attention session over the cursor
  *   createTourPresenter         cue events -> attention modes (the tour player's presenter)
  *   contracts, kinematics, gesture-policy, marker-geometry, text-selection, soundscape*, media, audio,
- *   alignment, state, readiness, interaction, action-lifecycle, scroll   the show helpers
+ * *alignment, state, readiness, interaction, action-lifecycle, scroll   the show helpers
+ *   createPresenterHose, createPresenterRig, rig masks and routing   the presenter body parts
  */
 export * from './cursor.js';
 export * from './tour-presenter.js';
@@ -25,3 +26,10 @@ export * from './readiness.js';
 export * from './interaction.js';
 export * from './action-lifecycle.js';
 export * from './scroll.js';
+
+// Rig, hose and mask helpers used by the cursor and by the ShowMD runtime.
+export * from './rig-masks.js';
+export * from './rig-route.js';
+export * from './hose.js';
+export { default as createPresenterHose } from './hose.js';
+export { default as createPresenterRig } from './rig.js';

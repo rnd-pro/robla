@@ -104,12 +104,13 @@ const timings = {
 function setup() {
   const timeline = buildTimeline(project, { timings });
   const audio = fakeAudio();
+  const driver = fakeDriver();
   const clock = createMediaClock({
     timeline,
     sources: { n1: 'clips/n1.opus', n2: 'clips/n2.opus' },
     createAudio: () => audio,
+    now: driver.now,
   });
-  const driver = fakeDriver();
   const performed = [];
   const cues = [];
   const player = createTourPlayer({
@@ -216,6 +217,78 @@ describe('createMediaClock', () => {
     player.play();
     assert.equal(audio.paused, false);
     assert.equal(player.state().position, 2100);
+  });
+
+  it('keeps the tour running by wall time after the last clip, until a trailing cue', async () => {
+    const trailing = {
+      cells: [
+        ...project.cells,
+        {
+          id: 'c3',
+          kind: 'cue',
+          turnId: 'n2',
+          timing: { at: { anchor: 'turn-end' }, leadMs: 0, gestureDurationMs: 800 },
+          cue: { kind: 'focus', focus: { mode: 'frame' }, targetId: 'end' },
+        },
+      ],
+    };
+    const timeline = buildTimeline(trailing, { timings });
+    const audio = fakeAudio();
+    const driver = fakeDriver();
+    const clock = createMediaClock({
+      timeline,
+      sources: { n1: 'clips/n1.opus', n2: 'clips/n2.opus' },
+      createAudio: () => audio,
+      now: driver.now,
+    });
+    const cues = [];
+    const player = createTourPlayer({
+      project: trailing,
+      timings,
+      clock,
+      driver,
+      onEvent: (type, detail) => {
+        if (type === 'cue') cues.push(detail.event.cellId);
+      },
+    });
+    player.play();
+    audio.currentTime = 2.0;
+    audio.dispatch('ended');
+    audio.currentTime = 1.0;
+    audio.dispatch('ended');
+    // The audio ended at 3000 ms; the cue lasts until the timeline end at 3500 ms.
+    driver.advance(400);
+    assert.equal(player.state().playing, true);
+    assert.ok(player.state().position >= 3000 && player.state().position < timeline.durationMs);
+    driver.advance(400);
+    assert.equal(player.state().playing, false);
+    assert.equal(player.state().position, timeline.durationMs);
+    assert.ok(cues.includes('c3'), 'the trailing cue still fires after the clips end');
+  });
+
+  it('reports blocked playback and stops the tour instead of playing in silence', async () => {
+    const timeline = buildTimeline(project, { timings });
+    const driver = fakeDriver();
+    const audio = fakeAudio();
+    audio.play = () => Promise.reject(new Error('NotAllowedError'));
+    const clock = createMediaClock({
+      timeline,
+      sources: { n1: 'clips/n1.opus', n2: 'clips/n2.opus' },
+      createAudio: () => audio,
+      now: driver.now,
+    });
+    const events = [];
+    const player = createTourPlayer({
+      project,
+      timings,
+      clock,
+      driver,
+      onEvent: (type) => events.push(type),
+    });
+    player.play();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(player.state().playing, false);
+    assert.ok(events.includes('blocked'));
   });
 
   it('applies the playback rate to the audio element', () => {

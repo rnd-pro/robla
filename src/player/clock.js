@@ -3,7 +3,12 @@
  *
  * One media element plays the narration turns in order. The tour position is
  * the current turn's start plus the element's `currentTime`, so the presentation
- * follows the real audio, not an estimate. Browser APIs only; no Node imports.
+ * follows the real audio, not an estimate.
+ *
+ * When the last clip ends but the timeline still has cues (a cue after the last
+ * turn), the clock keeps the position moving by wall time until the timeline ends.
+ * When the browser blocks playback, `onBlocked` fires so the player can pause.
+ * Browser APIs only; no Node imports.
  */
 
 /** @returns {{ src: string, currentTime: number, playbackRate: number, play: () => unknown, pause: () => void, addEventListener: Function }} */
@@ -11,15 +16,24 @@ function defaultAudio() {
   return new globalThis.Audio();
 }
 
+const defaultNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
 /**
  * @param {{
  *   timeline: { turns: { id: string, startMs: number, durationMs: number }[], durationMs: number },
  *   sources: Record<string, string>,
  *   createAudio?: () => any,
+ *   now?: () => number,
  *   onBlocked?: (error: unknown) => void,
  * }} options `sources` maps every turn id to the clip URL that narrates it
  */
-export function createMediaClock({ timeline, sources, createAudio = defaultAudio, onBlocked } = {}) {
+export function createMediaClock({
+  timeline,
+  sources,
+  createAudio = defaultAudio,
+  now = defaultNow,
+  onBlocked = null,
+} = {}) {
   const turns = timeline.turns;
   const missing = turns.filter((turn) => !sources?.[turn.id]).map((turn) => turn.id);
   if (missing.length) throw new Error(`media clock has no audio source for turns: ${missing.join(', ')}`);
@@ -29,6 +43,8 @@ export function createMediaClock({ timeline, sources, createAudio = defaultAudio
   let playing = false;
   let rate = 1;
   let onEnded = null;
+  // After the last clip ends: where the tail starts (timeline ms) and the wall time it started at.
+  let tail = null;
 
   const turnIndexAt = (ms) => {
     let found = 0;
@@ -39,6 +55,7 @@ export function createMediaClock({ timeline, sources, createAudio = defaultAudio
   };
 
   const load = (next, offsetMs) => {
+    tail = null;
     if (next !== index) {
       index = next;
       audio.src = sources[turns[next].id];
@@ -52,6 +69,7 @@ export function createMediaClock({ timeline, sources, createAudio = defaultAudio
     if (result && typeof result.catch === 'function') {
       result.catch((error) => {
         playing = false;
+        tail = null;
         onBlocked?.(error);
       });
     }
@@ -64,7 +82,8 @@ export function createMediaClock({ timeline, sources, createAudio = defaultAudio
       startAudio();
       return;
     }
-    playing = false;
+    const last = turns[index];
+    tail = { fromMs: last.startMs + last.durationMs, at: now() };
     onEnded?.();
   });
 
@@ -72,19 +91,24 @@ export function createMediaClock({ timeline, sources, createAudio = defaultAudio
     /** Position on the tour timeline, in ms. */
     position() {
       if (index < 0) return 0;
+      if (tail) {
+        return Math.min(timeline.durationMs, tail.fromMs + Math.max(0, (now() - tail.at) * rate));
+      }
       const turn = turns[index];
       return turn.startMs + Math.min(turn.durationMs, audio.currentTime * 1000);
     },
 
     /** Starts playback from a tour position. */
     start(ms) {
-      load(turnIndexAt(ms), ms - turns[turnIndexAt(ms)].startMs);
+      const next = turnIndexAt(ms);
+      load(next, ms - turns[next].startMs);
       playing = true;
       startAudio();
     },
 
     stop() {
       playing = false;
+      tail = null;
       audio.pause();
     },
 
@@ -98,19 +122,33 @@ export function createMediaClock({ timeline, sources, createAudio = defaultAudio
     },
 
     setRate(nextRate) {
-      rate = nextRate;
+      if (tail) {
+        // Keep the tail position continuous when the rate changes.
+        const at = this.position();
+        rate = nextRate;
+        tail = { fromMs: at, at: now() };
+      } else {
+        rate = nextRate;
+      }
       audio.playbackRate = nextRate;
     },
 
-    /** Called once when the last turn finishes. */
+    /** Called once when the last clip ends. */
     onEnded(callback) {
       onEnded = callback;
     },
 
+    /** Called when the browser refuses to play (for example, autoplay policy). */
+    onBlocked(callback) {
+      onBlocked = callback;
+    },
+
     destroy() {
       playing = false;
+      tail = null;
       audio.pause();
       onEnded = null;
+      onBlocked = null;
     },
   };
 }

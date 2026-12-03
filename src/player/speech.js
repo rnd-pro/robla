@@ -140,6 +140,11 @@ export function createSpeechClock({
       onEnded = callback;
     },
 
+    /** Called when the browser refuses to speak. */
+    onBlocked(callback) {
+      onBlocked = callback;
+    },
+
     destroy() {
       playing = false;
       current = null;

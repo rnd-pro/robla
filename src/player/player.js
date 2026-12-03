@@ -233,5 +233,12 @@ export function createTourPlayer(options) {
     },
   };
 
+  // Autoplay or voice errors from the clock stop the tour instead of leaving it "playing" in silence.
+  clock?.onBlocked?.(() => {
+    if (!playing) return;
+    api.pause();
+    emit('blocked', {});
+  });
+
   return api;
 }

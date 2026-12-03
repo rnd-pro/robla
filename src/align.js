@@ -2,17 +2,17 @@ import { readFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 
 import { computePrefixedIntegrity, sha256Hex } from './hash.js';
+import { DEFAULT_WORDS_PER_MINUTE, estimateNarrationTimings } from './timing.js';
+
+export { DEFAULT_WORDS_PER_MINUTE, estimateNarrationTimings };
 
 export const ALIGNED_SEQUENCE_VERSION = 'workspace-aligned-sequence-v3';
 export const TIMELINE_CONTRACT_VERSION = 'presentation-timeline-v3';
 export const DEFAULT_OPENROUTER_ASR_MODEL = 'elevenlabs/scribe-v2';
-export const DEFAULT_WORDS_PER_MINUTE = 150;
 
 const PAIR_COST_PER_EDIT = 2;
 const SKIP_NARRATION_COST = 3;
 const SKIP_ALIGNED_COST = 1;
-const SENTENCE_PAUSE_RE = /[.!?…]$/u;
-const CLAUSE_PAUSE_RE = /[,;:—–]$/u;
 
 const MIME_BY_EXT = Object.freeze({
   '.mp3': 'audio/mpeg',
@@ -40,47 +40,6 @@ function editDistance(a, b) {
   return previous[b.length];
 }
 
-/**
- * Estimates monotonic word timestamps for zero-audio (`text`) and browser TTS (`tts`) scenes.
- * @param {Array<{ text: string }>} words
- * @param {{
- *   wordsPerMinute?: number,
- *   leadInMs?: number,
- *   tailMs?: number,
- *   sentencePauseMs?: number,
- *   clausePauseMs?: number,
- * }} [options]
- * @returns {{ words: Array<{ text: string, startMs: number, endMs: number }>, durationMs: number }}
- */
-export function estimateNarrationTimings(words, {
-  wordsPerMinute = DEFAULT_WORDS_PER_MINUTE,
-  leadInMs = 150,
-  tailMs = 600,
-  sentencePauseMs = 420,
-  clausePauseMs = 180,
-} = {}) {
-  let wpm = Math.max(60, Number(wordsPerMinute) || DEFAULT_WORDS_PER_MINUTE);
-  let baseMsPerWord = Math.round(60_000 / wpm);
-  let cursorMs = Math.max(0, Math.round(leadInMs));
-  let timed = [];
-  for (let item of words || []) {
-    let text = String(item?.text ?? '').trim();
-    if (!text) continue;
-    let letters = text.replace(/[^\p{L}\p{N}]/gu, '').length;
-    let weight = Math.max(0.55, Math.min(1.9, (letters || 3) / 5));
-    let wordMs = Math.max(180, Math.min(900, Math.round(baseMsPerWord * weight)));
-    let startMs = cursorMs;
-    let endMs = startMs + wordMs;
-    timed.push({ text, startMs, endMs });
-    let pauseMs = 55;
-    if (SENTENCE_PAUSE_RE.test(text)) pauseMs = sentencePauseMs;
-    else if (CLAUSE_PAUSE_RE.test(text)) pauseMs = clausePauseMs;
-    cursorMs = endMs + pauseMs;
-  }
-  let lastEnd = timed.length ? timed[timed.length - 1].endMs : 0;
-  let durationMs = Math.max(1, lastEnd + Math.max(0, Math.round(tailMs)));
-  return { words: timed, durationMs };
-}
 
 /**
  * @param {Array<{ text: string }>} narration

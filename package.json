@@ -35,7 +35,8 @@
     "./manifest": "./src/manifest.js",
     "./check": "./src/check.js",
     "./compile": "./src/compile.js",
-    "./rhythm": "./src/rhythm.js"
+    "./rhythm": "./src/rhythm.js",
+    "./player": "./src/player/index.js"
   },
   "bin": {
     "robla": "./bin/robla.js"

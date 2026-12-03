@@ -1,0 +1,288 @@
+{
+  "assets": [],
+  "cells": [
+    {
+      "dependsOn": [],
+      "id": "show:narration:quickstart",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "quickstart",
+        "persona": "presenter",
+        "sourceRefs": [],
+        "text": "Welcome to a guided tour authored in a single plain Markdown file. Look at the architecture overview right here to understand how scenes connect, and inspect the step-by-step workflow at the bottom."
+      },
+      "turnId": "quickstart"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "navigate"
+        },
+        "kind": "interaction",
+        "targetId": "pages/home"
+      },
+      "dependsOn": [],
+      "id": "show:cue:quickstart.01",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 5800,
+        "leadMs": 6400,
+        "settleBy": "anchor",
+        "until": null
+      },
+      "turnId": "quickstart"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "media/home/diagram"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:quickstart.01"
+        }
+      ],
+      "id": "show:cue:quickstart.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "architecture overview right here"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2650,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "quickstart"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "media/home/diagram"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:quickstart.02:scroll"
+        }
+      ],
+      "id": "show:cue:quickstart.02",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "architecture overview right here"
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 1450,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "quickstart"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "article.home.steps"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:quickstart.01"
+        }
+      ],
+      "id": "show:cue:quickstart.03:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "step-by-step workflow"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2450,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "quickstart"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "select"
+        },
+        "kind": "interaction",
+        "targetId": "article.home.steps"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:quickstart.03:scroll"
+        }
+      ],
+      "id": "show:cue:quickstart.03",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "step-by-step workflow"
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 1250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "quickstart"
+    }
+  ],
+  "id": "show",
+  "layers": [
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:narration",
+      "kind": "narration",
+      "name": "Narration",
+      "visualOwnerId": null
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:focus",
+      "kind": "focus",
+      "name": "Focus",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:annotation",
+      "kind": "annotation",
+      "name": "Annotation",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:interaction",
+      "kind": "interaction",
+      "name": "Interaction",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:state",
+      "kind": "state",
+      "name": "State",
+      "visualOwnerId": null
+    },
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:audio",
+      "kind": "audio",
+      "name": "Narration audio",
+      "visualOwnerId": null
+    }
+  ],
+  "policy": {
+    "collisionDomains": [
+      {
+        "exclusive": true,
+        "id": "show:presenter-gesture",
+        "name": "Interactive Tour gesture"
+      }
+    ],
+    "visualOwnerId": "show:presenter"
+  },
+  "revision": 1,
+  "schemaVersion": "workspace-presentation-authoring-project-v2",
+  "script": {
+    "grounding": {
+      "sources": []
+    },
+    "locale": "en",
+    "metadata": {
+      "show": {
+        "contractRevision": "a06aee7338302af8d6ca017ac9152d1c0ec6bc234474eeb968b87f429fd69298",
+        "conversationRevision": "show-agent-context-v1",
+        "directives": {
+          "show:cue:quickstart.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:quickstart.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:quickstart.03": {
+            "policy": "required",
+            "refinements": {}
+          }
+        },
+        "entries": {
+          "quickstart": {
+            "branchId": null,
+            "chat": {
+              "text": "Walking through a zero-audio ShowMD scene."
+            },
+            "media": null,
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Welcome to a guided tour authored in a single plain Markdown file. Look at the architecture overview right here to understand how scenes connect, and inspect the step-by-step workflow at the bottom.",
+            "title": "Quickstart",
+            "durationMilliseconds": 16205,
+            "narrationMode": "text"
+          }
+        },
+        "narrationLocale": "en-US",
+        "runtimePolicy": {},
+        "storyVersion": "robla-showmd-v1"
+      }
+    },
+    "personas": {
+      "presenter": {
+        "locale": "en",
+        "name": "Presenter",
+        "role": "presenter"
+      }
+    },
+    "profile": "full",
+    "source": "robla-showmd-catalog",
+    "title": "Interactive Tour"
+  }
+}

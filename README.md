@@ -166,6 +166,20 @@ if (compiled.errors.length) {
 | `robla/compile` | `compileShowCatalog`, `readSceneMedia`, `DEFAULT_COMPILE_TIMING`, `COMPILED_PROJECT_SCHEMA` |
 | `robla/rhythm` | `analyzeTourRhythm`, `formatRhythmReport`, `DEFAULT_RHYTHM_RULES` |
 
+## Browser Player (stage 1)
+
+`robla/player` plays a compiled project in the browser with no dependencies. Stage 1 times every turn with the same estimate the compiler uses, so the cue order matches `check`. Recorded audio clocks come in a later stage.
+
+```js
+import { createTourPlayer, createDomPresenter, mountTourPanel } from 'robla/player';
+
+const project = await (await fetch('/tour/compiled.json')).json();
+const player = createTourPlayer({ project, presenter: createDomPresenter(), onEvent: (type, detail) => {} });
+mountTourPanel(player);
+```
+
+Stage 1 draws focus frames and scrolls. Other cues (navigate, click, select) are delivered to `onEvent` for the host to handle. Regenerate the demo project with `robla compile examples/zero-audio-tour/scenes > examples/zero-audio-tour/compiled.json`.
+
 ## Agent Skill
 
 `robla` ships a standalone agent skill at [`skills/robla/SKILL.md`](./skills/robla/SKILL.md) covering ShowMD v1 authoring, deictic media cues, authored-vs-TTS separation, OpenRouter ASR alignment, audio manifests, rhythm checks, and host player integration contracts.

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>robla player demo</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+    header, main { max-width: 760px; margin: 0 auto; padding: 24px; }
+    [data-tour="media/home/diagram"] { height: 360px; background: #eef3fb; border-radius: 8px;
+      display: grid; place-items: center; margin: 24px 0; }
+    [data-tour="article.home.steps"] { border-left: 4px solid #cfd8e6; padding: 8px 16px; }
+    .spacer { height: 60vh; }
+    .log { position: fixed; top: 12px; right: 12px; width: 280px; max-height: 40vh; overflow: auto;
+      font: 12px/1.4 ui-monospace, monospace; background: #fff; border: 1px solid #ddd; padding: 8px; }
+  </style>
+</head>
+<body>
+  <header data-tour="pages/home">
+    <h1>Demo site</h1>
+    <p>This page is a stand-in for any website. The tour targets it with data-tour attributes.</p>
+  </header>
+  <main>
+    <div data-tour="media/home/diagram">Architecture diagram</div>
+    <article data-tour="article.home.steps">
+      <h2>Steps</h2>
+      <ol><li>Write a ShowMD scene</li><li>Check and compile it</li><li>Play it on any page</li></ol>
+    </article>
+    <div class="spacer"></div>
+  </main>
+  <pre class="log" id="log"></pre>
+  <script type="module">
+    import { createTourPlayer, createDomPresenter, mountTourPanel } from '../../../src/player/index.js';
+
+    const log = document.getElementById('log');
+    const project = await (await fetch('../compiled.json')).json();
+    const player = createTourPlayer({
+      project,
+      presenter: createDomPresenter(),
+      onEvent(type, detail) {
+        if (type === 'cue') log.textContent += `${detail.event.kind} ${detail.event.targetId ?? ''}\n`;
+      },
+    });
+    mountTourPanel(player);
+    window.robla = player;
+  </script>
+</body>
+</html>

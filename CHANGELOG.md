@@ -5,6 +5,8 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/player` (stage 1): dependency-free browser tour player. Headless `createTourPlayer` (transport, 1x/1.3x/1.5x/2x, seek, next/previous turn, cue events), `createDomPresenter` (focus frame and scroll via `data-tour` or CSS targets), `mountTourPanel` (Shadow DOM controls and subtitles themed by CSS variables). Demo: `examples/zero-audio-tour/demo/`.
+- `robla/timing` module (browser-safe `estimateNarrationTimings`), split out of `align.js`.
 - Multi-mode narration support (`narration: text`, `tts`, and `audio`) with deterministic word-timing estimation (`estimateNarrationTimings`) so zero-audio and browser-TTS tours work with `check`, `rhythm`, and `compile`.
 - `robla init [--mode text|tts|audio]` CLI command to scaffold a starter ShowMD v1 tour catalog offline.
 - `robla compile`, `robla manifest`, and `robla export --format vtt|srt` CLI commands, plus `robla/captions` (`buildCaptionCues`, `formatWebVtt`, `formatSrt`).

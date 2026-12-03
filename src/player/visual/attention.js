@@ -256,7 +256,8 @@ export function createShowAttentionAdmission(request = {}) {
     version: SHOW_ATTENTION_ADMISSION_VERSION,
     status,
     provider: Object.freeze({
-      id: 'robla/player/visual/attention',
+      // Contract id the symbiote-workspace admission check still validates; rename together with the workspace.
+      id: 'symbiote-ui/show-attention',
       version: SHOW_ATTENTION_PROVIDER_VERSION,
     }),
     effect: Object.freeze({

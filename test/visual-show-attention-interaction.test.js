@@ -595,7 +595,7 @@ test('pure attention admission preserves exact nested provider evidence and reje
   assert.equal(admitted.status, 'admitted');
   assert.equal(admitted.reason.code, 'within-budget');
   assert.deepEqual(admitted.provider, {
-    id: 'robla/player/visual/attention',
+    id: 'symbiote-ui/show-attention',
     version: 'show-attention-provider-v1',
   });
   assert.deepEqual(admitted.effect, {

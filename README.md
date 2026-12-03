@@ -180,6 +180,10 @@ mountTourPanel(player);
 
 Stage 1 draws focus frames and scrolls. Other cues (navigate, click, select) are delivered to `onEvent` for the host to handle. Regenerate the demo project with `robla compile examples/zero-audio-tour/scenes > examples/zero-audio-tour/compiled.json`.
 
+## Lessons and Voice
+
+`robla/lesson` runs interactive lessons: `parseShowMd` / `parseCourseGraph` read the lesson format (course graph, pages, narration modes), `resolveSemanticTarget` finds page targets, `createStrokeEngine` draws strokes, and `createShowMdRuntime` plays a lesson with the presenter cursor from `robla/player/visual`. `robla/voice` holds speech and voice input: `createSpeechEngine` (browser TTS with word timing and aligned audio), `prepareSpeech`, `createVoiceListener`, `matchVoiceIntent` and `matchAnswer`. `robla/lesson` re-exports `robla/voice`.
+
 ## Agent Skill
 
 `robla` ships a standalone agent skill at [`skills/robla/SKILL.md`](./skills/robla/SKILL.md) covering ShowMD v1 authoring, deictic media cues, authored-vs-TTS separation, OpenRouter ASR alignment, audio manifests, rhythm checks, and host player integration contracts.

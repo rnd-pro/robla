@@ -149,6 +149,41 @@ describe('robla ShowMD v1 toolchain', () => {
       let rhythm = analyzeTourRhythm({ root: join(dir, 'scenes'), locale: 'ru' });
       assert.equal(rhythm.scenes.length, 1);
 
+      let repeatSceneText = [
+        '---',
+        'id: intro',
+        'lang: ru-RU',
+        'showmd: v1',
+        'speechWait: explicit',
+        'title: Intro',
+        'chat: Starting intro.',
+        '---',
+        '',
+        '## [intro | mode=read] Intro',
+        '@audio ../../../audio/voice-main/rev1/clips/01-intro-deadbeef0000.mp3',
+        '@align ../../../audio/voice-main/rev1/aligned/01-intro.json',
+        '',
+        '<!-- @go projects/demo -->Привет <!-- @mark profile.experience.15-plus marker:oval -->это обзор платформы и <!-- @show profile.experience -->схемы работы.',
+      ].join('\n');
+      writeFileSync(scenePath, repeatSceneText);
+      let nestedRepeat = analyzeTourRhythm({ root: join(dir, 'scenes'), locale: 'ru' });
+      let repeatHint = nestedRepeat.hints.find((hint) => hint.kind === 'repeat-target');
+      assert.ok(repeatHint);
+      assert.equal(repeatHint.level, 'important');
+      assert.match(repeatHint.measure, /same zone twice in a row/u);
+
+      let customZoneText = repeatSceneText
+        .replace('profile.experience.15-plus', 'hero.badge')
+        .replace('profile.experience', 'card.summary');
+      writeFileSync(scenePath, customZoneText);
+      let resolvedZone = analyzeTourRhythm({
+        root: join(dir, 'scenes'),
+        locale: 'ru',
+        resolveZone: (target) => (target === 'hero.badge' || target === 'card.summary' ? 'hero-zone' : null),
+      });
+      assert.ok(resolvedZone.hints.some((hint) => hint.kind === 'repeat-target' && hint.level === 'important'));
+      writeFileSync(scenePath, sceneText);
+
       let paired = alignNarrationWords(
         [{ text: 'Привет' }, { text: 'схемы' }],
         sequence.turns[0].words,

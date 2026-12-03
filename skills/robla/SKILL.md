@@ -247,7 +247,9 @@ Run both gates before browser testing:
      workspace compiler before compilation.
 2. **Rhythm audit (`analyzeTourRhythm`)**:
    - Reports `short`, `void`, `sparse`, `pauses`, `mid-phrase`, `weak-anchor`,
-     `backtrack`, `off-topic`, `monotony`, and `repeat-target`.
+     `backtrack`, `off-topic`, `monotony`, and `repeat-target` (including nested
+     same-zone targets such as `section.row.value` followed by `section.row`,
+     plus optional host `resolveZone` grouping).
    - Resolve all `[important]` findings before accepting a tour.
 
 ## Host Player Integration Contract

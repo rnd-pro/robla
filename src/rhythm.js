@@ -93,6 +93,18 @@ function estimatePauseMs(event) {
   return 1000 + (durations[event.intent] ?? 0);
 }
 
+function sameZoneRelation(previous, current, resolveZone, locale) {
+  if (!previous || !current) return '';
+  if (previous === current) return 'exact';
+  if (previous.startsWith(`${current}.`) || current.startsWith(`${previous}.`)) return 'nested';
+  if (resolveZone) {
+    let prevZone = resolveZone(previous, locale);
+    let currZone = resolveZone(current, locale);
+    if (prevZone && currZone && prevZone === currZone) return 'zone';
+  }
+  return '';
+}
+
 /**
  * @param {{
  *   root: string,
@@ -100,6 +112,7 @@ function estimatePauseMs(event) {
  *   defaultSpeechWait?: 'explicit' | 'all',
  *   rules?: Partial<typeof DEFAULT_RHYTHM_RULES>,
  *   resolveBlockPosition?: (target: string, locale: string) => { page: string, block: string, index: number, text?: string } | null,
+ *   resolveZone?: (target: string, locale: string) => string | null,
  * }} options
  */
 export function analyzeTourRhythm({
@@ -108,6 +121,7 @@ export function analyzeTourRhythm({
   defaultSpeechWait = 'explicit',
   rules: customRules = {},
   resolveBlockPosition = null,
+  resolveZone = null,
 }) {
   let rules = { ...DEFAULT_RHYTHM_RULES, ...customRules };
   let catalog = readShowCatalog(root);
@@ -253,13 +267,16 @@ export function analyzeTourRhythm({
           suggestion: 'anchor on the next content word',
         });
       }
-      if (ev.target === prevTarget) {
+      let repeatRelation = sameZoneRelation(prevTarget, ev.target, resolveZone, locale);
+      if (repeatRelation) {
         hints.push({
           file,
           line: ev.line,
           kind: 'repeat-target',
-          level: 'hint',
-          measure: `same target "${ev.target}" twice in a row`,
+          level: 'important',
+          measure: repeatRelation === 'exact'
+            ? `same target "${ev.target}" twice in a row`
+            : `same zone twice in a row ("${prevTarget}" -> "${ev.target}")`,
           suggestion: 'combine cues or pick a distinct target',
         });
       }

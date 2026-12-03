@@ -184,6 +184,10 @@ Stage 1 draws focus frames and scrolls. Other cues (navigate, click, select) are
 
 `robla/lesson` runs interactive lessons: `parseShowMd` / `parseCourseGraph` read the lesson format (course graph, pages, narration modes), `resolveSemanticTarget` finds page targets, `createStrokeEngine` draws strokes, and `createShowMdRuntime` plays a lesson with the presenter cursor from `robla/player/visual`. `robla/voice` holds speech and voice input: `createSpeechEngine` (browser TTS with word timing and aligned audio), `prepareSpeech`, `createVoiceListener`, `matchVoiceIntent` and `matchAnswer`. `robla/lesson` re-exports `robla/voice`.
 
+## Avatars
+
+`robla/avatar` holds the show's avatar: the round robot presenter (the runtime's default, with the pointer from `robla/player/visual`). `robotPortraitMarkup()` draws its head for a chooser; `mouthOpenForClock`, `mouthFormForState` and `mouthTongueForClock` turn the speech clock's word times into mouth movement for any avatar.
+
 ## Agent Skill
 
 `robla` ships a standalone agent skill at [`skills/robla/SKILL.md`](./skills/robla/SKILL.md) covering ShowMD v1 authoring, deictic media cues, authored-vs-TTS separation, OpenRouter ASR alignment, audio manifests, rhythm checks, and host player integration contracts.

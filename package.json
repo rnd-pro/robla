@@ -39,7 +39,8 @@
     "./player": "./src/player/index.js",
     "./player/visual": "./src/player/visual/index.js",
     "./lesson": "./src/lesson/index.js",
-    "./voice": "./src/voice/index.js"
+    "./voice": "./src/voice/index.js",
+    "./avatar": "./src/avatar/index.js"
   },
   "bin": {
     "robla": "./bin/robla.js"

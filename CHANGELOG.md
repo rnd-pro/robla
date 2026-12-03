@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/avatar`: the robot presenter's portrait and lip movement from the speech clock (`mouthOpenForClock`, `mouthFormForState`, `mouthTongueForClock`, `wordOpenings`).
 - `robla/lesson` and `robla/voice`: the lesson runtime (lesson ShowMD parser, semantic resolver, stroke engine, runtime) and speech/voice modules (speech engine and text, voice listener, intent and answer matching) moved from symbiote-ui. The runtime hides the cursor overlay by its `robla-presenter-cursor` class.
 - `examples/minimal-tour/demo/`: recorded-audio tour page (media clock, compiled project, `?audio=<folder>` to play another release). Fixed: the panel rate was not applied to the audio, so a 1.3x tour played at 1x; source errors are reported as `error` instead of `blocked`.
 - `robla/player/visual` is exported from the package. Fixed: a media or TTS clock now keeps the tour running by wall time after the last clip until the timeline ends (trailing cues fire); blocked autoplay pauses the tour and emits `blocked`. CI runs `npm ci` before the tests.

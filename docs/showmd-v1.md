@@ -28,8 +28,8 @@ chat: Reviewing the service topology.
 ---
 
 ## [architecture | mode=read] Architecture
-@audio ../../../audio/barzana-2/<revision>/clips/02-architecture-<sha>.mp3
-@align ../../../audio/barzana-2/<revision>/aligned/02-architecture.json
+@audio ../../../audio/voice/<revision>/clips/02-architecture-<sha>.mp3
+@align ../../../audio/voice/<revision>/aligned/02-architecture.json
 
 <!-- @go directions/applied-ai -->The request enters through the API gateway.
 <!-- @show media/applied-ai/image/topology -->This diagram shows how queues and workers connect.

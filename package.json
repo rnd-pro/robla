@@ -42,6 +42,7 @@
   "files": [
     "bin/",
     "docs/",
+    "skills/",
     "src/",
     "LICENSE",
     "README.md",

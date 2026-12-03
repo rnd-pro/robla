@@ -11,6 +11,10 @@ Use `robla` when authoring, checking, aligning, or compiling `.show.md` guided t
 - ShowMD v1 specification: https://github.com/rnd-pro/robla/blob/main/docs/showmd-v1.md
 - License: https://github.com/rnd-pro/robla/blob/main/LICENSE
 
+## Agent Skills
+
+- [robla](https://github.com/rnd-pro/robla/blob/main/skills/robla/SKILL.md): ShowMD v1 authoring, deictic media cues, OpenRouter ASR alignment, content-addressed audio manifests, rhythm checks, and host player integration contracts
+
 ## Module Entry Points
 
 - Root exports: https://github.com/rnd-pro/robla/blob/main/src/index.js

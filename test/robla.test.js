@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -52,7 +52,7 @@ describe('robla ShowMD v1 toolchain', () => {
   it('builds aligned sequences, manifests, checks, compiles, and analyzes rhythm end-to-end', () => {
     let dir = mkdtempSync(join(tmpdir(), 'robla-test-'));
     try {
-      let releaseDir = join(dir, 'audio', 'barzana-2', 'rev1');
+      let releaseDir = join(dir, 'audio', 'voice-main', 'rev1');
       let clipsDir = join(releaseDir, 'clips');
       let alignedDir = join(releaseDir, 'aligned');
       let sceneDir = join(dir, 'scenes', 'ru', '010-intro');
@@ -68,7 +68,7 @@ describe('robla ShowMD v1 toolchain', () => {
         audioBytes: fakeAudio,
         durationMs: 6000,
         locale: 'ru',
-        speaker: 'barzana-2',
+        speaker: 'voice-main',
         transcript: 'Привет это обзор платформы и схемы работы.',
         words: [
           { text: 'Привет', startMs: 100, endMs: 500 },
@@ -85,7 +85,7 @@ describe('robla ShowMD v1 toolchain', () => {
 
       let speech = 'Привет это обзор платформы и схемы работы.';
       let { manifest, manifestJson } = buildAudioManifest({
-        voiceId: 'barzana-2',
+        voiceId: 'voice-main',
         locale: 'ru',
         clips: [{
           id: 'intro',
@@ -111,8 +111,8 @@ describe('robla ShowMD v1 toolchain', () => {
         '---',
         '',
         '## [intro | mode=read] Intro',
-        '@audio ../../../audio/barzana-2/rev1/clips/01-intro-deadbeef0000.mp3',
-        '@align ../../../audio/barzana-2/rev1/aligned/01-intro.json',
+        '@audio ../../../audio/voice-main/rev1/clips/01-intro-deadbeef0000.mp3',
+        '@align ../../../audio/voice-main/rev1/aligned/01-intro.json',
         '',
         '<!-- @go projects/demo -->Привет это обзор платформы и <!-- @show media/demo/image/arch -->схемы работы.',
       ].join('\n');
@@ -180,5 +180,13 @@ describe('robla ShowMD v1 toolchain', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('ships the public robla agent skill in package metadata', () => {
+    let pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    assert.ok(Array.isArray(pkg.files) && pkg.files.includes('skills/'));
+    let skill = readFileSync(new URL('../skills/robla/SKILL.md', import.meta.url), 'utf8');
+    assert.match(skill, /^---\nname: robla\n/u);
+    assert.match(skill, /\nlicense: MIT\n/u);
   });
 });

@@ -91,9 +91,18 @@ npx robla rhythm ./scenes --locale ru
 OPENROUTER_API_KEY=... npx robla align ./clip.mp3 --out ./aligned/01-intro.json --lang ru --speaker main
 ```
 
+## Agent Skill
+
+`robla` ships a standalone agent skill at [`skills/robla/SKILL.md`](./skills/robla/SKILL.md) covering ShowMD v1 authoring, deictic media cues, authored-vs-TTS separation, OpenRouter ASR alignment, audio manifests, rhythm checks, and host player integration contracts.
+
+```sh
+npx skills add rnd-pro/robla
+```
+
 ## Documentation
 
 - [ShowMD v1 Format](./docs/showmd-v1.md) — directory layout, frontmatter fields, intents, and audio checks.
+- [Agent Skill (`skills/robla/SKILL.md`)](./skills/robla/SKILL.md) — authoring, alignment, validation, and player integration rules for coding agents.
 - [llms.txt](./llms.txt) — resource map and package boundaries for coding agents.
 
 ## License

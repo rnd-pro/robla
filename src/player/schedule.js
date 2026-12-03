@@ -45,11 +45,44 @@ export function timeNarrationText(text, wordsPerMinute = DEFAULT_WORDS_PER_MINUT
 }
 
 /**
+ * Reads word timing from an aligned sequence (`workspace-aligned-sequence-v3`).
+ * The clip's duration is its media duration; words keep their clip-relative times.
+ * @param {object} sequence aligned sequence JSON
+ * @returns {{ durationMs: number, words: TimelineWord[] }}
+ */
+export function timingFromAlignedSequence(sequence) {
+  const turns = Array.isArray(sequence?.turns) ? sequence.turns : [];
+  const words = turns.flatMap((turn) => (turn.words ?? []).map((word) => ({
+    text: String(word.text ?? ''),
+    startMs: Math.max(0, Math.round(Number(word.startMs) || 0)),
+    endMs: Math.max(0, Math.round(Number(word.endMs) || 0)),
+  })));
+  const durationMs = Math.max(0, Math.round(Number(sequence?.media?.durationMs) || 0), ...words.map((word) => word.endMs));
+  return { durationMs, words: withCharStarts(words) };
+}
+
+/**
+ * @param {{ text: string, startMs: number, endMs: number }[]} words
+ * @returns {TimelineWord[]}
+ */
+function withCharStarts(words) {
+  let charStart = 0;
+  return words.map((word) => {
+    const timed = { text: word.text, startMs: word.startMs, endMs: word.endMs, charStart };
+    charStart += word.text.length + 1;
+    return timed;
+  });
+}
+
+/**
  * @param {object} project compiled project JSON
- * @param {{ wordsPerMinute?: number }} [options]
+ * @param {{
+ *   wordsPerMinute?: number,
+ *   timings?: Record<string, { durationMs: number, words: TimelineWord[] }>,
+ * }} [options] `timings` is keyed by turn id and replaces the estimate for that turn
  * @returns {Timeline}
  */
-export function buildTimeline(project, { wordsPerMinute = DEFAULT_WORDS_PER_MINUTE } = {}) {
+export function buildTimeline(project, { wordsPerMinute = DEFAULT_WORDS_PER_MINUTE, timings = {} } = {}) {
   const cells = Array.isArray(project?.cells) ? project.cells : [];
   const turns = [];
   const turnById = new Map();
@@ -60,9 +93,13 @@ export function buildTimeline(project, { wordsPerMinute = DEFAULT_WORDS_PER_MINU
   for (const cell of cells) {
     if (cell.kind !== 'narration') continue;
     const text = String(cell.turn?.text ?? '');
-    const timed = timeNarrationText(text, wordsPerMinute);
+    const turnId = String(cell.turn?.id ?? cell.id);
+    const measured = Object.prototype.hasOwnProperty.call(timings, turnId) ? timings[turnId] : null;
+    const timed = measured
+      ? { durationMs: measured.durationMs, words: withCharStarts(measured.words) }
+      : timeNarrationText(text, wordsPerMinute);
     const turn = {
-      id: String(cell.turn?.id ?? cell.id),
+      id: turnId,
       startMs: cursor,
       durationMs: timed.durationMs,
       text,

@@ -25,7 +25,19 @@ export const PLAYBACK_RATES = Object.freeze([1, 1.3, 1.5, 2]);
  *   driver?: PlayerDriver,
  *   wordsPerMinute?: number,
  *   rate?: number,
+ *   clock?: MediaClock | null,
+ *   timings?: Record<string, object>,
  * }} TourPlayerOptions
+ *
+ * @typedef {{
+ *   position: () => number,
+ *   start: (ms: number) => void,
+ *   stop: () => void,
+ *   seek: (ms: number) => void,
+ *   setRate: (rate: number) => void,
+ *   onEnded: (callback: () => void) => void,
+ *   destroy: () => void,
+ * }} MediaClock
  */
 
 /** @returns {PlayerDriver} */
@@ -46,7 +58,12 @@ export function browserDriver() {
  */
 export function createTourPlayer(options) {
   const driver = options.driver ?? browserDriver();
-  const timeline = buildTimeline(options.project, { wordsPerMinute: options.wordsPerMinute });
+  const timeline = buildTimeline(options.project, {
+    wordsPerMinute: options.wordsPerMinute,
+    timings: options.timings,
+  });
+  // With a media clock, the position comes from the recorded audio; the frame loop only reads it.
+  const clock = options.clock ?? null;
   const listeners = new Set();
   const emit = (type, detail = {}) => {
     options.onEvent?.(type, detail);
@@ -62,6 +79,7 @@ export function createTourPlayer(options) {
 
   const elapsedNow = () => {
     if (!playing) return baseMs;
+    if (clock) return clock.position();
     return baseMs + (driver.now() - anchorNow) * rate;
   };
 
@@ -103,6 +121,7 @@ export function createTourPlayer(options) {
     if (ms >= timeline.durationMs) {
       baseMs = timeline.durationMs;
       playing = false;
+      clock?.stop();
       emit('time', { position: baseMs });
       emit('end', { position: baseMs });
       emit('state', { state: api.state() });
@@ -123,6 +142,7 @@ export function createTourPlayer(options) {
       }
       playing = true;
       anchorNow = driver.now();
+      if (clock) clock.start(baseMs);
       emit('state', { state: api.state() });
       frame = driver.requestFrame(tick);
     },
@@ -131,6 +151,7 @@ export function createTourPlayer(options) {
       if (!playing) return;
       baseMs = elapsedNow();
       playing = false;
+      clock?.stop();
       if (frame !== null) driver.cancelFrame(frame);
       frame = null;
       emit('state', { state: api.state() });
@@ -146,6 +167,7 @@ export function createTourPlayer(options) {
       const target = Math.max(0, Math.min(timeline.durationMs, Number(ms) || 0));
       baseMs = target;
       if (playing) anchorNow = driver.now();
+      clock?.seek(target);
       syncTo(target);
       emit('time', { position: target });
     },
@@ -170,6 +192,7 @@ export function createTourPlayer(options) {
         anchorNow = driver.now();
       }
       rate = nextRate;
+      clock?.setRate(nextRate);
       emit('state', { state: api.state() });
     },
 
@@ -189,9 +212,10 @@ export function createTourPlayer(options) {
     subtitle() {
       const position = elapsedNow();
       const turn = currentTurn(position);
-      if (!turn) return { turn: null, text: '', wordIndex: -1 };
+      if (!turn) return { turn: null, text: '', words: [], wordIndex: -1 };
       const wordIndex = turn.words.findIndex((word) => position >= word.startMs && position < word.endMs);
-      return { turn: turn.id, text: turn.text, wordIndex };
+      // Words come from the timing source (estimate or aligned audio), so the highlight index always matches.
+      return { turn: turn.id, text: turn.text, words: turn.words.map((word) => word.text), wordIndex };
     },
 
     subscribe(listener) {
@@ -203,6 +227,7 @@ export function createTourPlayer(options) {
       if (frame !== null) driver.cancelFrame(frame);
       frame = null;
       playing = false;
+      clock?.stop();
       options.presenter?.clear();
       listeners.clear();
     },

@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/player` (stage 2, recorded audio): `createMediaClock` plays recorded narration through one media element, so the tour position and cue timing follow `audio.currentTime`. `buildTimeline` accepts `timings` (per-turn word times), and `timingFromAlignedSequence` reads them from an aligned sequence. Browser TTS (`speechSynthesis`) is not in this stage.
 - `robla/player` (stage 1): dependency-free browser tour player. Headless `createTourPlayer` (transport, 1x/1.3x/1.5x/2x, seek, next/previous turn, cue events), `createDomPresenter` (focus frame and scroll via `data-tour` or CSS targets), `mountTourPanel` (Shadow DOM controls and subtitles themed by CSS variables). Demo: `examples/zero-audio-tour/demo/`.
 - `robla/timing` module (browser-safe `estimateNarrationTimings`), split out of `align.js`.
 - Multi-mode narration support (`narration: text`, `tts`, and `audio`) with deterministic word-timing estimation (`estimateNarrationTimings`) so zero-audio and browser-TTS tours work with `check`, `rhythm`, and `compile`.

@@ -166,9 +166,9 @@ if (compiled.errors.length) {
 | `robla/compile` | `compileShowCatalog`, `readSceneMedia`, `DEFAULT_COMPILE_TIMING`, `COMPILED_PROJECT_SCHEMA` |
 | `robla/rhythm` | `analyzeTourRhythm`, `formatRhythmReport`, `DEFAULT_RHYTHM_RULES` |
 
-## Browser Player (stage 1)
+## Browser Player
 
-`robla/player` plays a compiled project in the browser with no dependencies. Stage 1 times every turn with the same estimate the compiler uses, so the cue order matches `check`. Recorded audio clocks come in a later stage.
+`robla/player` plays a compiled project in the browser with no dependencies. By default every turn is timed with the same estimate the compiler uses, so the cue order matches `check`. For recorded narration, pass `timings` (word times from each aligned sequence, via `timingFromAlignedSequence`) and a `createMediaClock` with one clip URL per turn: the tour then follows the real audio clock. Browser TTS is not built in yet.
 
 ```js
 import { createTourPlayer, createDomPresenter, mountTourPanel } from 'robla/player';

@@ -103,7 +103,7 @@ export function mountTourPanel(player, options = {}) {
     if (view.turn !== lastTurn || view.wordIndex !== lastWord) {
       lastTurn = view.turn;
       lastWord = view.wordIndex;
-      subtitle.replaceChildren(...wordNodes(doc, view.text, view.wordIndex));
+      subtitle.replaceChildren(...wordNodes(doc, view.words, view.wordIndex));
     }
   };
 
@@ -130,8 +130,7 @@ function button(doc, label, onClick) {
   return element;
 }
 
-function wordNodes(doc, text, activeIndex) {
-  const words = String(text).split(/\s+/u).filter(Boolean);
+function wordNodes(doc, words, activeIndex) {
   return words.flatMap((word, index) => {
     const span = doc.createElement('span');
     span.className = index === activeIndex ? 'word on' : 'word';

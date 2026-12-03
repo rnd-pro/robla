@@ -196,7 +196,9 @@ describe('browser portability', () => {
     const { readdirSync } = await import('node:fs');
     const files = [
       join(here, '../src/timing.js'),
-      ...readdirSync(join(here, '../src/player')).map((name) => join(here, '../src/player', name)),
+      ...readdirSync(join(here, '../src/player'), { recursive: true })
+        .filter((name) => name.endsWith('.js'))
+        .map((name) => join(here, '../src/player', name)),
     ];
     for (const file of files) {
       const source = readFileSync(file, 'utf8');

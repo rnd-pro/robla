@@ -49,17 +49,56 @@ const greets = (clock) => Boolean(clock?.playing && clock.words?.some((word) => 
   && GREETING.test(String(word.text).toLowerCase().replace(/[^\p{L}]/gu, ''))));
 
 /**
- * Loads `avatar.json` and its atlas image.
+ * The atlas image to load for a given size on screen: of the images the texture limit allows (`atlas` and its
+ * `variants`), the least dense one that still has a texel for every device pixel, or the densest when none has or
+ * the size is unknown. When even the smallest is over the limit, the smallest.
+ *
+ * @param {any} atlas the `atlas` entry of `avatar.json`
+ * @param {{ pixelsPerUnit?: number, maxTextureSize?: number }} [target] device pixels per canvas unit, and the
+ *   largest texture side
+ * @returns {{ file: string, width: number, height: number, density?: number }}
+ */
+export function pickAtlas(atlas, { pixelsPerUnit, maxTextureSize = Infinity } = {}) {
+  if (!atlas.variants?.length) return atlas;
+  const images = [atlas, ...atlas.variants].sort((a, b) => a.density - b.density);
+  const fitting = images.filter((image) => Math.max(image.width, image.height) <= maxTextureSize);
+  if (!fitting.length) return images[0];
+  return (pixelsPerUnit > 0 && fitting.find((image) => image.density >= pixelsPerUnit)) || fitting.at(-1);
+}
+
+/** The largest texture side WebGL2 takes here; unlimited where it cannot be asked. */
+function textureLimit() {
+  const gl = globalThis.document?.createElement('canvas').getContext('webgl2');
+  if (!gl) return Infinity;
+  const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return limit;
+}
+
+/**
+ * Loads `avatar.json` and its atlas image. An avatar with atlas `variants` loads the one `pickAtlas` chooses for the
+ * size it will be drawn at; the choice is made once, here. The returned `avatar` keeps the full atlas size, which its
+ * frames are measured in. An atlas on another origin needs CORS headers.
  *
  * @param {string} url of `avatar.json`
+ * @param {{ pixelsPerUnit?: number | ((avatar: any) => number), maxTextureSize?: number }} [options]
+ *   `pixelsPerUnit`: device pixels per canvas unit on screen, or a function of the parsed avatar that returns it
+ *   (without it the densest atlas that fits is loaded); `maxTextureSize` defaults to the WebGL2 limit
  * @returns {Promise<{ avatar: any, atlas: HTMLImageElement }>}
  */
-export async function loadAvatar(url) {
+export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`avatar ${url}: HTTP ${response.status}`);
   const avatar = await response.json();
+  const { file } = avatar.atlas.variants?.length
+    ? pickAtlas(avatar.atlas, {
+      pixelsPerUnit: typeof pixelsPerUnit === 'function' ? pixelsPerUnit(avatar) : pixelsPerUnit,
+      maxTextureSize: maxTextureSize ?? textureLimit(),
+    })
+    : avatar.atlas;
   const atlas = new Image();
-  atlas.src = new URL(avatar.atlas.file, response.url).href;
+  atlas.crossOrigin = 'anonymous';
+  atlas.src = new URL(file, response.url).href;
   await atlas.decode();
   return { avatar, atlas };
 }

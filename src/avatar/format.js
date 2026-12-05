@@ -27,6 +27,8 @@ const LAYER_KEYS = ['id', 'parent', 'order', 'orderSwitch', 'blend', 'mesh', 're
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const isPositiveInt = (value) => Number.isInteger(value) && value > 0;
+const isSizedAtlas = (image) => typeof image?.file === 'string' && isPositiveInt(image.width)
+  && isPositiveInt(image.height) && isNumber(image.density) && image.density > 0;
 const isPair = (value) => Array.isArray(value) && value.length === 2 && value.every(isNumber);
 const isRect = (value) => Array.isArray(value) && value.length === 4 && value.every(isNumber) && value[2] > 0 && value[3] > 0;
 
@@ -156,6 +158,9 @@ export function validateAvatar(avatar) {
   if (!(isPositiveInt(avatar.canvas?.width) && isPositiveInt(avatar.canvas?.height))) errors.push('canvas needs a positive integer width and height');
   const { atlas } = avatar;
   if (!(typeof atlas?.file === 'string' && isPositiveInt(atlas.width) && isPositiveInt(atlas.height))) errors.push('atlas needs a file and a positive integer width and height');
+  if (atlas?.variants !== undefined && !(Array.isArray(atlas.variants) && [atlas, ...atlas.variants].every(isSizedAtlas))) {
+    errors.push('atlas variants need a file, a positive integer width and height and a positive density, and so does the atlas');
+  }
   for (const key of ['parameters', 'nodes', 'layers']) {
     if (!Array.isArray(avatar[key])) errors.push(`${key} must be an array`);
   }

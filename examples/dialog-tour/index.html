@@ -183,18 +183,24 @@
   // The default host is the bundled generated bust. ?host=classic loads the example avatar.
   const classicHost = new URLSearchParams(location.search).get('host') === 'classic';
   const hostCanvas = document.querySelector('#avatar');
-  const hostAvatar = await loadAvatar(classicHost ? '../avatar/raster/avatar.json' : './assets/host/avatar.json');
   // The shown region leaves room at the sides and top for the hands and hair as she moves, and ends above the hem,
   // so the skirt sinks into the frame's bottom edge; the canvas takes that region's proportions.
-  const size = hostAvatar.avatar.canvas;
-  const hostShown = classicHost
-    ? size
-    : { x: -56, y: -40, width: size.width + 112, height: size.height + 40 - 34 };
-  const view = classicHost ? null : { ...hostShown, width: hostShown.width + 180 };
-  document.documentElement.style.setProperty('--host-ratio', String(hostShown.width / hostShown.height));
-  document.documentElement.style.setProperty('--host-canvas-ratio', String(
-    (view?.width ?? hostShown.width) / hostShown.height,
-  ));
+  let hostShown = null;
+  let view = null;
+  // Sizes the canvas for the loaded avatar, and returns its device pixels per canvas unit: the atlas is picked by it.
+  // A recording takes the full atlas, whatever the window size.
+  const fitHost = ({ canvas: size }) => {
+    hostShown = classicHost ? size : { x: -56, y: -40, width: size.width + 112, height: size.height + 40 - 34 };
+    view = classicHost ? null : { ...hostShown, width: hostShown.width + 180 };
+    document.documentElement.style.setProperty('--host-ratio', String(hostShown.width / hostShown.height));
+    document.documentElement.style.setProperty('--host-canvas-ratio', String(
+      (view?.width ?? hostShown.width) / hostShown.height,
+    ));
+    return recordable ? Infinity : (hostCanvas.getBoundingClientRect().height * devicePixelRatio) / hostShown.height;
+  };
+  const hostAvatar = await loadAvatar(classicHost ? '../avatar/raster/avatar.json' : './assets/host/avatar.json',
+    { pixelsPerUnit: fitHost });
+  if (!hostShown) fitHost(hostAvatar.avatar);
   const avatarAdapter = createSkeletalAvatar({ canvas: hostCanvas, ...hostAvatar, view });
   // The host asks and marks with her wand, the robot answers and demonstrates: both stay on stage.
   // Each scene names its performer (`persona` in its front matter); the compiled turns carry it.

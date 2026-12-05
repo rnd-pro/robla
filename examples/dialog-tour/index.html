@@ -37,15 +37,14 @@
     padding: 11px 16px; border-radius: 10px; }
   button[data-active] { background: #fff; color: #111; }
   #details { border-top: 2px solid; background: #f1f1ef; }
-  #character { border-top: 2px solid; padding-inline: clamp(14px, 2.4vw, 32px); }
+  #character { border-top: 2px solid; }
   .character-art {
     display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 12px; margin-top: 16px;
   }
   .character-art figure {
-    display: grid; grid-template-rows: auto 1fr; gap: 10px;
-    margin: 0; min-width: 0; padding: 10px; border: 1px solid #ddd;
-    border-radius: 16px; background: #f7f7f7;
+    grid-template-rows: auto 1fr; gap: 10px;
+    margin: 0; min-width: 0;
   }
   .character-art img {
     display: block; align-self: center; width: 100%; max-height: min(29vh, 220px);
@@ -116,11 +115,11 @@
       <section id="character">
         <h2 data-tour="character">Make your own guide</h2>
         <div class="character-art">
-          <figure data-tour="portrait">
+          <figure class="card" data-tour="portrait">
             <figcaption>AI-generated portrait</figcaption>
             <img src="./assets/host-portrait.jpg" alt="Original illustration of the tour host">
           </figure>
-          <figure data-tour="layers">
+          <figure class="card" data-tour="layers">
             <figcaption>Layers prepared for animation</figcaption>
             <img src="./assets/host-layers.jpg" alt="Separate facial layers prepared for animation">
           </figure>

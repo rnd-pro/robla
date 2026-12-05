@@ -26,6 +26,7 @@ All notable changes to `robla` are documented in this file.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`) across Node.js 20 and 22.
 
 ### Changed
+- Dialog tour example: the host's brows follow her mood and show faintly through the fringe.
 - `robla/player/visual`: the scroll that reveals a clipped focus target is animated with the presenter's pointer, and the area above the player keeps its top edge.
 - Dialog tour example: the host's captions on a light plate with the current word in her accent colour; the player turns light again before the avatar scene.
 - `robla/player/visual`: before it frames a target that is clipped by a scroll container or the player, the tour presenter scrolls it into view.

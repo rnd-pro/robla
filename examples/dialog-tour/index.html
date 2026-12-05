@@ -11,7 +11,8 @@
   :root { --host-h: min(calc(100vh - 112px), calc(43vw / var(--host-ratio, .75))); --side: max(294px, calc(var(--host-h) * var(--host-ratio, .75) + 8px)); }
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
   body { background: #eaeaea; color: #111; font: 16px Arial, sans-serif; }
-  main { position: absolute; inset: 22px; border: 2px solid; background: #fafafa; }
+  main { position: absolute; inset: 22px; border: 2px solid; background: #fafafa;
+    --host-accent: #be235b; }
   header { height: 57px; display: flex; align-items: center; justify-content: space-between;
     padding: 0 25px; border-bottom: 2px solid; font: 11px ui-monospace, monospace;
     letter-spacing: .13em; }
@@ -65,15 +66,20 @@
   #sheet li { transition: border-color .25s, color .25s; }
   body[data-recording] #record { visibility: hidden; }
   /* The avatar stands on the bottom edge of the frame: its cut-off bust meets the border. */
-  #avatar { position: absolute; left: 0; bottom: 0; height: var(--host-h); width: auto; aspect-ratio: var(--host-ratio, .75); }
+  #avatar { position: absolute; left: 0; bottom: 0; height: var(--host-h); width: auto;
+    aspect-ratio: var(--host-canvas-ratio, var(--host-ratio, .75)); pointer-events: none; }
   /* Captions lie over both presenters' layers. */
   #player-dock { position: absolute; left: var(--side); right: 23px; bottom: 12px;
     display: flex; justify-content: center; z-index: 2147483001; }
   #player-dock > * { width: min(100%, 580px); }
   #caption { position: absolute; left: 12px; right: calc(100% - var(--side) + 12px); bottom: 22px; z-index: 2147483647;
     text-align: center; pointer-events: none; }
-  #caption span { background: #111; color: #fff; padding: 6px 12px; font-size: 18px; line-height: 1.6; }
-  #caption b { color: #ffd84d; font-weight: 400; }
+  #caption .caption-line { display: inline-block; max-width: 100%; background: rgb(255 255 255 / 92%);
+    color: #111; border: 2px solid #000; border-radius: 16px; padding: 7px 12px;
+    font-size: 16px; font-weight: 600; line-height: 1.4; }
+  #caption .caption-word { display: inline-block; white-space: nowrap; padding: 0 .16em;
+    border-radius: .45em; }
+  #caption .caption-word[data-current] { background: var(--host-accent); color: #fff; }
 </style>
 </head>
 <body>
@@ -181,9 +187,14 @@
   // The shown region leaves room at the sides and top for the hands and hair as she moves, and ends above the hem,
   // so the skirt sinks into the frame's bottom edge; the canvas takes that region's proportions.
   const size = hostAvatar.avatar.canvas;
-  const view = classicHost ? null : { x: -56, y: -40, width: size.width + 112, height: size.height + 40 - 34 };
-  const hostShown = view ?? size;
+  const hostShown = classicHost
+    ? size
+    : { x: -56, y: -40, width: size.width + 112, height: size.height + 40 - 34 };
+  const view = classicHost ? null : { ...hostShown, width: hostShown.width + 180 };
   document.documentElement.style.setProperty('--host-ratio', String(hostShown.width / hostShown.height));
+  document.documentElement.style.setProperty('--host-canvas-ratio', String(
+    (view?.width ?? hostShown.width) / hostShown.height,
+  ));
   const avatarAdapter = createSkeletalAvatar({ canvas: hostCanvas, ...hostAvatar, view });
   // The host asks and marks with her wand, the robot answers and demonstrates: both stay on stage.
   // Each scene names its performer (`persona` in its front matter); the compiled turns carry it.
@@ -236,8 +247,13 @@
     caption.replaceChildren();
     if (index < 0) return;
     let line = document.createElement('span');
+    line.className = 'caption-line';
     for (let word of phraseOf(words, index)) {
-      line.append(word.current ? Object.assign(document.createElement('b'), { textContent: word.text }) : word.text, ' ');
+      let span = document.createElement('span');
+      span.className = 'caption-word';
+      span.textContent = word.text;
+      span.toggleAttribute('data-current', word.current);
+      line.append(span, ' ');
     }
     caption.append(line);
   };
@@ -249,7 +265,7 @@
     robotPerforms,
     together: true,
     // Her wand draws in her own colour, so her questions read apart from the robot's answers.
-    wandInk: '#d63a74',
+    wandInk: getComputedStyle(hostCanvas).getPropertyValue('--host-accent').trim(),
     project,
     recordings,
     anchor: document.querySelector('#dock'),
@@ -257,7 +273,10 @@
     resolveVisibleArea: () => document.querySelector('#sheet').getBoundingClientRect(),
     rig: { mask: 'astro' },
     onClick: (target) => {
-      if (target === node('playerSkin') && target.getAttribute('aria-pressed') === 'true') return;
+      if (target === node('playerSkin')) {
+        setPlayerSkin(true);
+        return;
+      }
       target.click();
     },
     onPresenterError: (error, event) => { note.textContent = `${event.cellId}: ${error.message}`; },
@@ -267,6 +286,7 @@
       let turnId = tour?.getSpeechClock()?.turnId;
       if (!turnId || turnId === lastPageTurn) return;
       lastPageTurn = turnId;
+      if (turnId === 'guide') setPlayerSkin(false);
       if (turnId === 'hello') node('title').closest('section').scrollIntoView({ block: 'start' });
       if (['portrait', 'layers', 'reveal'].includes(turnId)) {
         document.querySelector('#character').scrollIntoView({ block: 'start' });
@@ -317,6 +337,7 @@
     const dt = lastFrame === null ? 0 : Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     const box = hostCanvas.getBoundingClientRect();
+    let hostWidth = box.height * hostShown.width / hostShown.height;
     const clock = tour.player.state().playing ? tour.getSpeechClock() : null;
     const turn = clock?.turnId ?? null;
     const hers = Boolean(turn) && !robotPerforms(turn);
@@ -325,7 +346,7 @@
     const { reach, springS } = hers ? LOOK_ACTIVE : LOOK_WAITING;
     const clamp = (value) => Math.max(-1, Math.min(1, value));
     const seen = point
-      ? { x: clamp((point.x - (box.left + box.width / 2)) / (box.width * 0.8)), y: clamp((point.y - (box.top + box.height * 0.25)) / (box.height * 0.6)) }
+      ? { x: clamp((point.x - (box.left + hostWidth / 2)) / (hostWidth * 0.8)), y: clamp((point.y - (box.top + box.height * 0.25)) / (box.height * 0.6)) }
       : { x: 0, y: 0 };
     const goal = phrase?.toViewer
       ? { x: phrase.side, y: phrase.nod }
@@ -378,10 +399,12 @@
     '--robla-radius': '24px',
   };
   const skinToggle = node('playerSkin');
-  skinToggle.addEventListener('click', () => {
-    let useAlternateSkin = skinToggle.getAttribute('aria-pressed') !== 'true';
+  const setPlayerSkin = (useAlternateSkin) => {
     skinToggle.setAttribute('aria-pressed', String(useAlternateSkin));
     playerPanel.setSkin(useAlternateSkin ? alternatePlayerSkin : playerSkin);
+  };
+  skinToggle.addEventListener('click', () => {
+    setPlayerSkin(skinToggle.getAttribute('aria-pressed') !== 'true');
   });
   const recordButton = document.querySelector('#record');
   recordButton.hidden = !recordable;

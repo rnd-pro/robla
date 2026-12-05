@@ -93,8 +93,8 @@ export function aimFor(rect, area, view) {
 }
 
 /**
- * Plans the scroll: every container ends where the target is centred in the readable area. The window is moved by the
- * difference between the target and the area's centre (the browser centres it in the whole window).
+ * Plans the scroll by starting with native centering, then applying the readable-area
+ * correction from the innermost scroll container outward.
  */
 function planRows(anchor, { document, area }) {
   const view = document?.defaultView || globalThis;
@@ -103,19 +103,20 @@ function planRows(anchor, { document, area }) {
   const before = offsets(containers);
   anchor.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   const after = offsets(containers);
-  const root = document?.scrollingElement || document?.documentElement;
   const rect = anchor.getBoundingClientRect();
   const { current, aim } = aimFor(rect, area, view);
-  const extra = current - aim;
+  let remaining = current - aim;
   const rows = before.map((row, index) => {
-    let endTop = after[index]?.top ?? row.top;
-    if (row.element === root) endTop += extra;
+    let nativeTop = after[index]?.top ?? row.top;
+    let maxTop = Math.max(0, row.element.scrollHeight - row.element.clientHeight);
+    let endTop = Math.min(maxTop, Math.max(0, nativeTop + remaining));
+    remaining -= endTop - nativeTop;
     return {
       element: row.element,
       startLeft: row.left,
       startTop: row.top,
       endLeft: after[index]?.left ?? row.left,
-      endTop: Math.max(0, endTop),
+      endTop,
     };
   });
   applyOffsets(rows, 0);

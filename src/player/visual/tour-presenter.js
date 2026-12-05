@@ -18,7 +18,7 @@
  */
 import { ShowAttentionController } from './attention.js';
 import { createPresenterCursor } from './cursor.js';
-import { animateScrollIntoView, scrollContainers, scrollSpaceIntoView } from './scroll.js';
+import { scrollContainers, scrollSpaceIntoView } from './scroll.js';
 
 /**
  * @param {{
@@ -63,7 +63,8 @@ export function createTourPresenter(options = {}) {
         bottom = rect.top;
       }
     }
-    return bottom === viewport.bottom ? area : { ...viewport, bottom };
+    // A DOMRect does not survive spreading: its edges are copied by name.
+    return bottom === viewport.bottom ? area : { top: viewport.top, left: viewport.left, right: viewport.right, bottom };
   };
 
   const frame = (target) => {
@@ -72,7 +73,7 @@ export function createTourPresenter(options = {}) {
     return { viewport: { ...area, width: globalThis.innerWidth, height: globalThis.innerHeight } };
   };
 
-  const revealFocusTarget = (target, event) => {
+  const focusScrollArea = (target) => {
     let view = doc.defaultView;
     if (!view || !target.getClientRects?.().length) return;
     let area = visibleArea(target) ?? { top: 0, right: view.innerWidth, bottom: view.innerHeight, left: 0 };
@@ -90,8 +91,7 @@ export function createTourPresenter(options = {}) {
     let clippedHeight = Math.min(rect.bottom, visible.bottom) - Math.max(rect.top, visible.top);
     if (clippedWidth + 1 >= Math.min(rect.width, visible.right - visible.left)
       && clippedHeight + 1 >= Math.min(rect.height, visible.bottom - visible.top)) return;
-    void animateScrollIntoView(target, { document: doc, durationMs: 0, area })
-      .catch((error) => options.onError?.(error, event));
+    return visible;
   };
 
   const request = (event, base) => {
@@ -145,10 +145,33 @@ export function createTourPresenter(options = {}) {
           }
           target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
           return;
-        case 'focus:frame':
-          revealFocusTarget(target, event);
-          request(event, { mode: 'frame', target, frame: frame(target) });
+        case 'focus:frame': {
+          scroll?.abort();
+          scroll = null;
+          let focus = () => request(event, { mode: 'frame', target, frame: frame(target) });
+          let area = focusScrollArea(target);
+          if (!area) {
+            focus();
+            return;
+          }
+          let controller = new AbortController();
+          scroll = controller;
+          cursor.clearAccumulatedAnnotations();
+          void scrollSpaceIntoView(target, {
+            document: doc,
+            cursor,
+            signal: controller.signal,
+            area,
+            budgetMs: event.gestureDurationMs || 1_000,
+          }).then(() => {
+            if (!controller.signal.aborted) focus();
+          }).catch((error) => {
+            if (!controller.signal.aborted) options.onError?.(error, event);
+          }).finally(() => {
+            if (scroll === controller) scroll = null;
+          });
           return;
+        }
         case 'interaction:click': {
           const press = { target, event };
           pressed = press;

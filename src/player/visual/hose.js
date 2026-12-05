@@ -144,36 +144,38 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
   // below the cursor, marquee, ink, and click feedback. A robot arm (`before`:
   // the robot body) goes just under its body instead, so it lies above the ink.
   // The light outline of a robot arm is translucent, like the ring of its body: the page shows through.
-  svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:0;pointer-events:none';
+  // The presenter's hand: its level among the presenter's layers comes from the cursor's `.pc-hand` rule.
+  svg.setAttribute('class', 'pc-hand');
+  svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
   if (isWand) {
     // Free-flying pointer wand: tapered straight shaft with a bright tip at (0,0)
     // and no claw fingers. The butt end lags behind motion on a spring, tilting the rod.
     svg.innerHTML = `<defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"
       color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate"
       radius="1.6" result="grown"/><feGaussianBlur in="grown" stdDeviation="0.5" result="expanded"/>
-      <feFlood flood-color="var(--presenter-hose-outline, #fff)" flood-opacity="0.88" result="color"/>
+      <feFlood flood-color="var(--robla-paper)" flood-opacity="0.88" result="color"/>
       <feComposite in="color" in2="expanded" operator="in"/>
       <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       <g filter="url(#${id})" stroke-linecap="round" stroke-linejoin="round">
-      <path data-ripple fill="none" stroke-width="2" stroke="var(--presenter-hose-accent, #ff6237)"/>
+      <path data-ripple fill="none" stroke-width="2" stroke="var(--robla-marker)"/>
       <ellipse data-wand-shadow fill="rgba(0,0,0,0.18)" stroke="none"/>
-      <path data-wand-shaft fill="var(--presenter-hose-ink, #22251f)" stroke="none"/>
-      <path data-wand-ferrule fill="var(--presenter-hose-accent, #ff6237)" stroke="none"/>
-      <circle data-wand-tip r="3.4" fill="var(--presenter-hose-accent, #ff6237)" stroke="var(--presenter-hose-ink, #22251f)" stroke-width="1.2"/>
+      <path data-wand-shaft fill="var(--robla-ink)" stroke="none"/>
+      <path data-wand-ferrule fill="var(--robla-marker)" stroke="none"/>
+      <circle data-wand-tip r="3.4" fill="var(--robla-marker)" stroke="var(--robla-ink)" stroke-width="1.2"/>
       </g>
       <path data-wand-grab fill="none" stroke="rgba(0,0,0,0.001)" stroke-width="26" stroke-linecap="round" style="pointer-events:stroke;cursor:grab;touch-action:none"/>`;
   } else {
     svg.innerHTML = `<defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"
       color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate"
-      radius="2" result="grown"/>${rigid ? '<feGaussianBlur in="grown" stdDeviation="0.55" result="expanded"/>' : '<feOffset in="grown" result="expanded"/>'}<feFlood flood-color="var(--presenter-hose-outline, var(--presenter-hose-accent, #ff6237))"
+      radius="2" result="grown"/>${rigid ? '<feGaussianBlur in="grown" stdDeviation="0.55" result="expanded"/>' : '<feOffset in="grown" result="expanded"/>'}<feFlood flood-color="var(--robla-paper)"
       flood-opacity="${rigid ? 0.68 : 1}" result="color"/><feComposite in="color" in2="expanded" operator="in"/>
       <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-      <g filter="url(#${id})" fill="var(--presenter-hose-ink, #22251f)"
-      stroke="var(--presenter-hose-ink, #22251f)" stroke-linecap="round"
+      <g filter="url(#${id})" fill="var(--robla-ink)"
+      stroke="var(--robla-ink)" stroke-linecap="round"
       stroke-linejoin="round"><path data-ripple fill="none" stroke-width="2"
-      stroke="var(--presenter-hose-accent, #ff6237)"/><path data-hose fill="none" stroke-width="7" stroke-dasharray="3 8" stroke-linecap="butt"/>
+      stroke="var(--robla-accent)"/><path data-hose fill="none" stroke-width="7" stroke-dasharray="3 8" stroke-linecap="butt"/>
       <path data-port stroke-width="6"/><g data-arrow fill="none" stroke-width="${CLAW_FINGER_WIDTH}"><path data-claw-finger/><path data-claw-finger/>
-      <circle data-claw-hinge cx="${CLAW_WRIST.x}" cy="${CLAW_WRIST.y}" r="${CLAW_HINGE_RADIUS}" fill="var(--presenter-hose-ink, #22251f)" stroke="none"/></g></g>`;
+      <circle data-claw-hinge cx="${CLAW_WRIST.x}" cy="${CLAW_WRIST.y}" r="${CLAW_HINGE_RADIUS}" fill="var(--robla-ink)" stroke="none"/></g></g>`;
   }
   overlay.insertBefore(svg, before && before.parentNode === overlay ? before : overlay.firstChild);
   let hose = svg.querySelector('[data-hose]');

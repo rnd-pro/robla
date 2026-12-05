@@ -154,22 +154,30 @@ function parseHeading(line, lineNo) {
 
 function parseNarrationLine(line, lineNo, state, errors) {
   let last = 0;
+  // Punctuation glued to a cue on both sides (`word<!-- /select -->.`) belongs to the word before it.
+  let glued = false;
   COMMENT_RE.lastIndex = 0;
   let match;
   while ((match = COMMENT_RE.exec(line))) {
-    addSpeech(line.slice(last, match.index), lineNo, state.scene, errors);
+    let before = line.slice(last, match.index);
+    addSpeech(before, lineNo, state.scene, errors, glued);
+    glued = /\S$/u.test(before) || (glued && before === '');
     handleCommand(match[1].trim(), lineNo, state, errors);
     last = COMMENT_RE.lastIndex;
   }
-  addSpeech(line.slice(last), lineNo, state.scene, errors);
+  addSpeech(line.slice(last), lineNo, state.scene, errors, glued);
 }
 
-function addSpeech(text, lineNo, scene, errors) {
+function addSpeech(text, lineNo, scene, errors, glued = false) {
   if (text.includes('<!--') || text.includes('-->')) {
     errors.push({ line: lineNo, message: 'malformed comment: "<!--" and "-->" must be on the same line' });
     return;
   }
-  for (let word of text.split(/\s+/u).filter(Boolean)) {
+  let words = text.split(/\s+/u);
+  if (glued && /^[^\p{L}\p{N}]/u.test(words[0]) && scene.words.length) {
+    scene.words.at(-1).text += words.shift();
+  }
+  for (let word of words.filter(Boolean)) {
     scene.words.push({ text: word, line: lineNo });
   }
 }

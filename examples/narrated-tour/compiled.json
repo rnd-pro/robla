@@ -1,0 +1,832 @@
+{
+  "assets": [
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-55hpNH6390K1Ybz6FJ6Ym2+wPiMPUe+FyGCTeH6DjtU=",
+      "contentHash": "sha256:6dba7591c4af9441f6729f36236fa2a8904f0077d96ed01c2c960838fca6c7b5",
+      "durationMs": 37222,
+      "id": "show:audio:robla",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-BXwnFZw2/MYBzA8IaESiIj4k9b3an/ARFAjum/fgSO0="
+    }
+  ],
+  "cells": [
+    {
+      "dependsOn": [],
+      "id": "show:narration:robla",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "robla",
+        "persona": "presenter",
+        "sourceRefs": [],
+        "text": "Hi, I'm Robla. I guide people through interfaces. I start from one clear instruction, right where it matters. Your script is plain Markdown. And the tour runs inside your own app. When a phrase is important, I select it word by word. To show an action, I press the button myself. When the next part is further down, I scroll the page to it. Each step opens as I press next. My voice, mouth and sounds all follow one recording. Your first tour is one command away."
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "title"
+      },
+      "dependsOn": [],
+      "id": "show:cue:robla.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 3050,
+        "leadMs": 3650,
+        "settleBy": "anchor",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "line"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:cue:robla.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "one clear instruction, right",
+          "wordIndex": 11
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 3500,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "emphasize",
+          "marker": "underline"
+        },
+        "kind": "annotation",
+        "targetId": "line"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.02:scroll"
+        }
+      ],
+      "id": "show:cue:robla.02",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "one clear instruction, right",
+          "wordIndex": 11
+        },
+        "gestureDurationMs": 2000,
+        "leadMs": 2300,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "source"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:cue:robla.03:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "script is plain Markdown",
+          "wordIndex": 19
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 3500,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "emphasize",
+          "marker": "underline"
+        },
+        "kind": "annotation",
+        "targetId": "source"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.03:scroll"
+        }
+      ],
+      "id": "show:cue:robla.03",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "script is plain Markdown",
+          "wordIndex": 19
+        },
+        "gestureDurationMs": 2000,
+        "leadMs": 2300,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "target"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:cue:robla.04:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "inside your own app",
+          "wordIndex": 27
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 3500,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "pointer",
+          "marker": "arrow"
+        },
+        "kind": "annotation",
+        "targetId": "target"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.04:scroll"
+        }
+      ],
+      "id": "show:cue:robla.04",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "inside your own app",
+          "wordIndex": 27
+        },
+        "gestureDurationMs": 2000,
+        "leadMs": 2300,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "phrase"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:cue:robla.05:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "select it word by word",
+          "wordIndex": 37
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2450,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "select"
+        },
+        "kind": "interaction",
+        "targetId": "phrase"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.05:scroll"
+        }
+      ],
+      "id": "show:cue:robla.05",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "select it word by word",
+          "wordIndex": 37
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 1250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "play"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:cue:robla.06:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "press the button myself",
+          "wordIndex": 47
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "click"
+        },
+        "kind": "interaction",
+        "targetId": "play"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.06:scroll"
+        }
+      ],
+      "id": "show:cue:robla.06",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "press the button myself",
+          "wordIndex": 47
+        },
+        "gestureDurationMs": 800,
+        "leadMs": 1050,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "steps"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:cue:robla.07:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "scroll the page to",
+          "wordIndex": 59
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2650,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "steps"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.07:scroll"
+        }
+      ],
+      "id": "show:cue:robla.07",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "scroll the page to",
+          "wordIndex": 59
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 1450,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "nextStep"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:cue:robla.08:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "press next",
+          "wordIndex": 69
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "click"
+        },
+        "kind": "interaction",
+        "targetId": "nextStep"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.08:scroll"
+        }
+      ],
+      "id": "show:cue:robla.08",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "press next",
+          "wordIndex": 69
+        },
+        "gestureDurationMs": 800,
+        "leadMs": 1050,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "sync"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:cue:robla.09:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "recording",
+          "wordIndex": 79
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 3500,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "emphasize",
+          "marker": "underline"
+        },
+        "kind": "annotation",
+        "targetId": "sync"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.09:scroll"
+        }
+      ],
+      "id": "show:cue:robla.09",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "recording",
+          "wordIndex": 79
+        },
+        "gestureDurationMs": 2000,
+        "leadMs": 2300,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "cta"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:cue:robla.10:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "command away",
+          "wordIndex": 85
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2650,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "cta"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.10:scroll"
+        }
+      ],
+      "id": "show:cue:robla.10",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "command away",
+          "wordIndex": 85
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 1450,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "robla"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:robla",
+        "sourceInMs": 0,
+        "sourceOutMs": 37222
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:robla.01"
+        }
+      ],
+      "id": "show:audio-clip:robla:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "robla"
+    }
+  ],
+  "id": "show",
+  "layers": [
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:narration",
+      "kind": "narration",
+      "name": "Narration",
+      "visualOwnerId": null
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:focus",
+      "kind": "focus",
+      "name": "Focus",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:annotation",
+      "kind": "annotation",
+      "name": "Annotation",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:interaction",
+      "kind": "interaction",
+      "name": "Interaction",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:state",
+      "kind": "state",
+      "name": "State",
+      "visualOwnerId": null
+    },
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:audio",
+      "kind": "audio",
+      "name": "Narration audio",
+      "visualOwnerId": null
+    }
+  ],
+  "policy": {
+    "collisionDomains": [
+      {
+        "exclusive": true,
+        "id": "show:presenter-gesture",
+        "name": "Interactive Tour gesture"
+      }
+    ],
+    "visualOwnerId": "show:presenter"
+  },
+  "revision": 1,
+  "schemaVersion": "workspace-presentation-authoring-project-v2",
+  "script": {
+    "grounding": {
+      "sources": []
+    },
+    "locale": "en",
+    "metadata": {
+      "show": {
+        "contractRevision": "3718f3f17f4bc18642810d26e52c8e8f803e7fca21042b612757aff9d69f1f3b",
+        "conversationRevision": "show-agent-context-v1",
+        "directives": {
+          "show:cue:robla.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:robla.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:robla.03": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:robla.04": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:robla.05": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:robla.06": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:robla.07": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:robla.08": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:robla.09": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:robla.10": {
+            "policy": "required",
+            "refinements": {}
+          }
+        },
+        "entries": {
+          "robla": {
+            "branchId": null,
+            "chat": {
+              "text": "Touring the guided workspace."
+            },
+            "media": {
+              "durationMilliseconds": 37222,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-55hpNH6390K1Ybz6FJ6Ym2+wPiMPUe+FyGCTeH6DjtU=",
+              "sourceAlignmentFileHash": "sha256:549a67d088c1c7d05633d3e50c8a45cd768b06d5a97a02f69abd8f1bdf2f02f6",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-BXwnFZw2/MYBzA8IaESiIj4k9b3an/ARFAjum/fgSO0=",
+              "wavHash": "sha256:6dba7591c4af9441f6729f36236fa2a8904f0077d96ed01c2c960838fca6c7b5"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Hi, I'm Robla. I guide people through interfaces. I start from one clear instruction, right where it matters. Your script is plain Markdown. And the tour runs inside your own app. When a phrase is important, I select it word by word. To show an action, I press the button myself. When the next part is further down, I scroll the page to it. Each step opens as I press next. My voice, mouth and sounds all follow one recording. Your first tour is one command away.",
+            "title": "Your first guided tour"
+          }
+        },
+        "narrationLocale": "en-US",
+        "runtimePolicy": {},
+        "storyVersion": "robla-showmd-v1"
+      }
+    },
+    "personas": {
+      "presenter": {
+        "locale": "en",
+        "name": "Presenter",
+        "role": "presenter"
+      }
+    },
+    "profile": "full",
+    "source": "robla-showmd-catalog",
+    "title": "Interactive Tour"
+  }
+}

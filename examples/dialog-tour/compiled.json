@@ -1,0 +1,1926 @@
+{
+  "assets": [
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-Enow9AtIdMe4IzNEMaavZj6tLxwtIStGLnGXCHlSUy0=",
+      "contentHash": "sha256:f6962f26ad78d6ae6f4f4d3afd1af957799a34cf60402dd0368874b3e580ad1b",
+      "durationMs": 6921,
+      "id": "show:audio:hello",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-pMZa1WcAiYqXAQ5iaNmW9suUAVVugOiZ4XL404UACBM="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-K96qvbRMr9tI6e3rWloPtIj8peHLHk0RAjap5TA6cPg=",
+      "contentHash": "sha256:588108b4c1fc5590cfb0c9525e2367fa3f739480a1a3dc95e08567a35080d36b",
+      "durationMs": 6920,
+      "id": "show:audio:markdown",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-tiEEabwmVLGn3aLIfBXrJYh5Ghr/XgyX6vPA1GV5mL8="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-6Lw84FZRJxvx5iXcfrzcbYdX+JY+hSVLM45Ni9rgFZE=",
+      "contentHash": "sha256:009b6c3a38aae6fcb984f6aee32b25f1d7f79ca5aa24934062c6bf4453beeca1",
+      "durationMs": 4321,
+      "id": "show:audio:important",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-qLhMGJhcpZSTTgnz+bhg3aYrWIXZCeCCpbgljk5HgX0="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-MZA4bqqai++6coCp6yTMq9EovfqBUUDIPekm4+xH3os=",
+      "contentHash": "sha256:5494559c224a717664609037025162c3fdc4fddd9310fc392ab5c82c4745c117",
+      "durationMs": 4377,
+      "id": "show:audio:select",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-Djq02InSDi1H4xozjjrZjA9uu//yItxy2wWNj6f8RYQ="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-ZoUwCxcFohTQbUwVXp+v9LW87b/nFm1+Nrx8a9S3GC8=",
+      "contentHash": "sha256:6ea72aecd5044f37062523b4536e54c96cbfe73980134b92fb4b270f465546d5",
+      "durationMs": 3241,
+      "id": "show:audio:press",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-lmNtadyvMv6XpycxIVWO9uA6/TO9c+eMl/MjsyLodS4="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-twT74SUNnrzxf9833CnRyXgjfS/+GjvTGlMifnXnmfw=",
+      "contentHash": "sha256:dd81634d13c99d289dff50244465dd31dd23dde6071db256f5bf57f05d9b55e6",
+      "durationMs": 5387,
+      "id": "show:audio:click",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-YpGZMUGJqFVF+qvNrKf7DrVv/RRo4Hcw2/VFMVVXbj0="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-hzlX5l8+z9TlnW2UgeFDuJU1JV/4SgEfDHgFRaI8rhI=",
+      "contentHash": "sha256:1ecafd450a49199ee0e0d4f03b2514e9880516451fa16658be71f7f1d8d532b2",
+      "durationMs": 2641,
+      "id": "show:audio:make",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-S24D0Fx3LXC9Ks0qEphQPTqmVrgt/0EXCEpMbFRBWvI="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-fjV/D7WWZxkd76oSPVFQL+XYUYfl8zpAkPyVp25xAWs=",
+      "contentHash": "sha256:e98bebd9e8010dde950abe117149f9350686d3ae4f2770f2a46daa0754b1ef72",
+      "durationMs": 8243,
+      "id": "show:audio:steps",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-WC1BFbIR03+vcmrbSVO/lxOqCDWjqjkaPMNnTbkgXxM="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-hSbIKhjjd6ftBJBkQpaQsyynB5ZNfmwW/rI9DaIVHIk=",
+      "contentHash": "sha256:0c7adb83e49ed16e72988084dd4d598f494594997bbc2eb00a282cf42dd033c5",
+      "durationMs": 7891,
+      "id": "show:audio:infrastructure",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-TIh/kPD5CbL5ol3GJtfZtLW7+PNTmsh9BZe99ucuKYU="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-3Pz/rgiEsO1buvIyittIMzf5wJ+IxxRwq9bLveAmr7A=",
+      "contentHash": "sha256:c04b1845399489b1e7c2a387563a72f1c332248ab206552b6a7a426639d5e108",
+      "durationMs": 4811,
+      "id": "show:audio:player",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-SyML4+ONWBwkN2dQCh8JT5KiAe3bRi5ZZOJRmQVeeu4="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-xgW3RGjb7PfnRZQgV6+CzdEO5g26HBL/ijJHN1Y4ebk=",
+      "contentHash": "sha256:8d2964ac2b7982bc4b0fec0ba1af05f292353f3639e0558ca44099cb57b6eeb8",
+      "durationMs": 2691,
+      "id": "show:audio:guide",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-0lglqVV71YDpFI+mHXFdh6EvNhrJ4saRaqw8qYDFbeg="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-2EMLvzQRuTfe6b9xKnoN0jpEx0mWmlxruCtvUoikerE=",
+      "contentHash": "sha256:609c6cd5527cfde85ba8f7dc03f1ce1ccaa30bcdf1a4b1437886325c41d6a0f8",
+      "durationMs": 5411,
+      "id": "show:audio:portrait",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-59EsJw9bfqaGIoGHFqiy4XLmpFxak5GLWtV2ux1xnlQ="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-5rZTWEJ+HNO9cSoFgt5arG0NFRvCUfzk9w68S/31FJo=",
+      "contentHash": "sha256:cef729d384bdf74ec903020d592b18fa64b6afad3738a49fbe4f303739888981",
+      "durationMs": 11291,
+      "id": "show:audio:layers",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-uZRhWhtp2Q1m7i5wG282SCFAMiPiczS6YbczcIzIDnw="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-CcO+G57tZ+rpGDgCUGylqvyUfb0u9UtCwN2a9oriAw0=",
+      "contentHash": "sha256:894b93c9dbf67215a062b9a1b1d58c460d513a9e121bf5db9b85cb9c37c8917d",
+      "durationMs": 3171,
+      "id": "show:audio:reveal",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-TNlrZlKqNePGfK0aNpHlzKHNXLVfGX67eVesfFMCWf0="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-uRkOLJXp3xBk+7azHdYpCB7YpPlm/j9FdmVSpL6dsY4=",
+      "contentHash": "sha256:7455470f160d2c30c078e45c17bd54a3128e363cca3d5a1bec3dcf42444b7ce8",
+      "durationMs": 4451,
+      "id": "show:audio:start-own",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-MfgUAQsZpHBX/vV2LSzgT6z4WRDZVxK7RkYTN55vFBY="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-6bVVoKKt5UAObzFswwh6SEmCSvA8iHv9E0gw0gZ6+h8=",
+      "contentHash": "sha256:8626329f8eb9ef736dbe007bb6109b258931d007e5d43bc252dfd18711f96a65",
+      "durationMs": 3481,
+      "id": "show:audio:bye",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-K8bVbvbeMQ/Sa8QjY6QUT4xtNCVZlaLrlL/zNoZ+zBw="
+    }
+  ],
+  "cells": [
+    {
+      "dependsOn": [],
+      "id": "show:narration:hello",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "hello",
+        "persona": "host",
+        "mood": "happy",
+        "sourceRefs": [],
+        "text": "Hi! I'm your host, and this is Robla. So tell me, what is a tour actually made of?"
+      },
+      "turnId": "hello"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:markdown",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "markdown",
+        "persona": "robot",
+        "sourceRefs": [],
+        "text": "This little file. Plain Markdown. It holds every line I say, and every place I point at."
+      },
+      "turnId": "markdown"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:important",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "important",
+        "persona": "host",
+        "mood": "hint",
+        "sourceRefs": [],
+        "text": "Okay. But what if one phrase really matters?"
+      },
+      "turnId": "important"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:select",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "select",
+        "persona": "robot",
+        "sourceRefs": [],
+        "text": "Then I select it, word by word, right inside your own app."
+      },
+      "turnId": "select"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:press",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "press",
+        "persona": "host",
+        "mood": "happy",
+        "sourceRefs": [],
+        "text": "Nice. And can you press that button?"
+      },
+      "turnId": "press"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:click",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "click",
+        "persona": "robot",
+        "sourceRefs": [],
+        "text": "Like this. Click! And when there is more below, I scroll right down to it."
+      },
+      "turnId": "click"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:make",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "make",
+        "persona": "host",
+        "mood": "hint",
+        "sourceRefs": [],
+        "text": "So, how do I make my own tour?"
+      },
+      "turnId": "make"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:steps",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "steps",
+        "persona": "robot",
+        "sourceRefs": [],
+        "text": "Three steps. First you write the whole script, and after that you record the voice, and then, at last, you press play."
+      },
+      "turnId": "steps"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:infrastructure",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "infrastructure",
+        "persona": "robot",
+        "sourceRefs": [],
+        "text": "Your team writes and builds the tour on its own infrastructure. Connect the cues to your page, and the tour plays inside your app."
+      },
+      "turnId": "infrastructure"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:player",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "player",
+        "persona": "host",
+        "sourceRefs": [],
+        "text": "See the player you started with? You can give it a different look to fit your site."
+      },
+      "turnId": "player"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:guide",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "guide",
+        "persona": "host",
+        "sourceRefs": [],
+        "text": "Could we create a guide of our own, too?"
+      },
+      "turnId": "guide"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:portrait",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "portrait",
+        "persona": "robot",
+        "sourceRefs": [],
+        "text": "Yes. Describe your character and use AI to create a portrait like this one."
+      },
+      "turnId": "portrait"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:layers",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "layers",
+        "persona": "robot",
+        "sourceRefs": [],
+        "text": "Here are the layers we prepared for animation. Robla's avatar engine moves the eyes and head and animates the mouth as the guide speaks."
+      },
+      "turnId": "layers"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:reveal",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "reveal",
+        "persona": "host",
+        "sourceRefs": [],
+        "text": "Wait. That's me. My turn, then."
+      },
+      "turnId": "reveal"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:start-own",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "start-own",
+        "persona": "host",
+        "sourceRefs": [],
+        "text": "To make a tour for your own site, start with this command in your project."
+      },
+      "turnId": "start-own"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:bye",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "bye",
+        "persona": "host",
+        "mood": "happy",
+        "sourceRefs": [],
+        "text": "Perfect. Thanks, Robla! Bye, everyone!"
+      },
+      "turnId": "bye"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "title"
+      },
+      "dependsOn": [],
+      "id": "show:cue:hello.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "hello"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "source"
+      },
+      "dependsOn": [],
+      "id": "show:cue:hello.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "actually made of",
+          "wordIndex": 15
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2700,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "hello"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "question"
+        },
+        "kind": "annotation",
+        "targetId": "source"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:hello.02:scroll"
+        }
+      ],
+      "id": "show:cue:hello.02",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "actually made of",
+          "wordIndex": 15
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 1500,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "hello"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:hello",
+        "sourceInMs": 0,
+        "sourceOutMs": 6921
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:hello:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "hello"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "emphasize",
+          "marker": "underline"
+        },
+        "kind": "annotation",
+        "targetId": "source"
+      },
+      "dependsOn": [],
+      "id": "show:cue:markdown.01",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 2000,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "markdown"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "target"
+      },
+      "dependsOn": [],
+      "id": "show:cue:markdown.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "point at",
+          "wordIndex": 15
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 3500,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "markdown"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "pointer",
+          "marker": "arrow"
+        },
+        "kind": "annotation",
+        "targetId": "target"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:markdown.02:scroll"
+        }
+      ],
+      "id": "show:cue:markdown.02",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "point at",
+          "wordIndex": 15
+        },
+        "gestureDurationMs": 2000,
+        "leadMs": 2300,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "markdown"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:markdown",
+        "sourceInMs": 0,
+        "sourceOutMs": 6920
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:markdown:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "markdown"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "emphasize",
+          "marker": "underline"
+        },
+        "kind": "annotation",
+        "targetId": "phrase"
+      },
+      "dependsOn": [],
+      "id": "show:cue:important.01",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 2000,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "important"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:important",
+        "sourceInMs": 0,
+        "sourceOutMs": 4321
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:important:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "important"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "select"
+        },
+        "kind": "interaction",
+        "targetId": "phrase"
+      },
+      "dependsOn": [],
+      "id": "show:cue:select.01",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "select"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:select",
+        "sourceInMs": 0,
+        "sourceOutMs": 4377
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:select:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "select"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "question"
+        },
+        "kind": "annotation",
+        "targetId": "play"
+      },
+      "dependsOn": [],
+      "id": "show:cue:press.01",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "press"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:press",
+        "sourceInMs": 0,
+        "sourceOutMs": 3241
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:press:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "press"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "click"
+        },
+        "kind": "interaction",
+        "targetId": "play"
+      },
+      "dependsOn": [],
+      "id": "show:cue:click.01",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 800,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "click"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "steps"
+      },
+      "dependsOn": [],
+      "id": "show:cue:click.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "right down to it",
+          "wordIndex": 11
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2650,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "click"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "steps"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:click.02:scroll"
+        }
+      ],
+      "id": "show:cue:click.02",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "right down to it",
+          "wordIndex": 11
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 1450,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "click"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:click",
+        "sourceInMs": 0,
+        "sourceOutMs": 5387
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:click:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "click"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "emphasize",
+          "marker": "underline"
+        },
+        "kind": "annotation",
+        "targetId": "steps"
+      },
+      "dependsOn": [],
+      "id": "show:cue:make.01",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 2000,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "make"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:make",
+        "sourceInMs": 0,
+        "sourceOutMs": 2641
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:make:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "make"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "steps"
+      },
+      "dependsOn": [],
+      "id": "show:cue:steps.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "steps"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "nextStep"
+      },
+      "dependsOn": [],
+      "id": "show:cue:steps.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "you record the voice",
+          "wordIndex": 11
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "steps"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "click"
+        },
+        "kind": "interaction",
+        "targetId": "nextStep"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:steps.02:scroll"
+        }
+      ],
+      "id": "show:cue:steps.02",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "you record the voice",
+          "wordIndex": 11
+        },
+        "gestureDurationMs": 800,
+        "leadMs": 1050,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "steps"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "nextStep"
+      },
+      "dependsOn": [],
+      "id": "show:cue:steps.03:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "you press play",
+          "wordIndex": 19
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "steps"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "click"
+        },
+        "kind": "interaction",
+        "targetId": "nextStep"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:steps.03:scroll"
+        }
+      ],
+      "id": "show:cue:steps.03",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "you press play",
+          "wordIndex": 19
+        },
+        "gestureDurationMs": 800,
+        "leadMs": 1050,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "steps"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:steps",
+        "sourceInMs": 0,
+        "sourceOutMs": 8243
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:steps:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "steps"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "steps"
+      },
+      "dependsOn": [],
+      "id": "show:cue:infrastructure.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "infrastructure"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:infrastructure",
+        "sourceInMs": 0,
+        "sourceOutMs": 7891
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:infrastructure:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "infrastructure"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "tourPlayer"
+      },
+      "dependsOn": [],
+      "id": "show:cue:player.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "player"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "scroll"
+        },
+        "kind": "interaction",
+        "targetId": "playerSkin"
+      },
+      "dependsOn": [],
+      "id": "show:cue:player.02:scroll",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "to fit your site",
+          "wordIndex": 13
+        },
+        "gestureDurationMs": 1000,
+        "leadMs": 2250,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "player"
+    },
+    {
+      "cue": {
+        "interaction": {
+          "reversible": false,
+          "type": "click"
+        },
+        "kind": "interaction",
+        "targetId": "playerSkin"
+      },
+      "dependsOn": [
+        {
+          "barrier": "settled",
+          "cellId": "show:cue:player.02:scroll"
+        }
+      ],
+      "id": "show:cue:player.02",
+      "kind": "cue",
+      "layerId": "show:layer:interaction",
+      "timing": {
+        "at": {
+          "anchor": "speech",
+          "edge": "start",
+          "occurrence": 1,
+          "offsetMs": 0,
+          "quote": "to fit your site",
+          "wordIndex": 13
+        },
+        "gestureDurationMs": 800,
+        "leadMs": 1050,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "player"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:player",
+        "sourceInMs": 0,
+        "sourceOutMs": 4811
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:player:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "player"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "steps"
+      },
+      "dependsOn": [],
+      "id": "show:cue:guide.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "guide"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:guide",
+        "sourceInMs": 0,
+        "sourceOutMs": 2691
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:guide:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "guide"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "portrait"
+      },
+      "dependsOn": [],
+      "id": "show:cue:portrait.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "portrait"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:portrait",
+        "sourceInMs": 0,
+        "sourceOutMs": 5411
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:portrait:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "portrait"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "layers"
+      },
+      "dependsOn": [],
+      "id": "show:cue:layers.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "layers"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:layers",
+        "sourceInMs": 0,
+        "sourceOutMs": 11291
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:layers:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "layers"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "portrait"
+      },
+      "dependsOn": [],
+      "id": "show:cue:reveal.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "reveal"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:reveal",
+        "sourceInMs": 0,
+        "sourceOutMs": 3171
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:reveal:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "reveal"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "cta"
+      },
+      "dependsOn": [],
+      "id": "show:cue:start-own.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "start-own"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:start-own",
+        "sourceInMs": 0,
+        "sourceOutMs": 4451
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:start-own:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "start-own"
+    },
+    {
+      "cue": {
+        "annotation": {
+          "intent": "success"
+        },
+        "kind": "annotation",
+        "targetId": "cta"
+      },
+      "dependsOn": [],
+      "id": "show:cue:bye.01",
+      "kind": "cue",
+      "layerId": "show:layer:annotation",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "bye"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:bye",
+        "sourceInMs": 0,
+        "sourceOutMs": 3481
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:bye:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "bye"
+    }
+  ],
+  "id": "show",
+  "layers": [
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:narration",
+      "kind": "narration",
+      "name": "Narration",
+      "visualOwnerId": null
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:focus",
+      "kind": "focus",
+      "name": "Focus",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:annotation",
+      "kind": "annotation",
+      "name": "Annotation",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": "show:presenter-gesture",
+      "id": "show:layer:interaction",
+      "kind": "interaction",
+      "name": "Interaction",
+      "visualOwnerId": "show:presenter"
+    },
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:state",
+      "kind": "state",
+      "name": "State",
+      "visualOwnerId": null
+    },
+    {
+      "collisionDomainId": null,
+      "id": "show:layer:audio",
+      "kind": "audio",
+      "name": "Narration audio",
+      "visualOwnerId": null
+    }
+  ],
+  "policy": {
+    "collisionDomains": [
+      {
+        "exclusive": true,
+        "id": "show:presenter-gesture",
+        "name": "Interactive Tour gesture"
+      }
+    ],
+    "visualOwnerId": "show:presenter"
+  },
+  "revision": 1,
+  "schemaVersion": "workspace-presentation-authoring-project-v2",
+  "script": {
+    "grounding": {
+      "sources": []
+    },
+    "locale": "en",
+    "metadata": {
+      "show": {
+        "contractRevision": "e61e303b7ddbf5e95afe6c92b6f1a60b8818e662757ab7e08909cef8adb46d63",
+        "conversationRevision": "show-agent-context-v1",
+        "directives": {
+          "show:cue:hello.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:hello.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:markdown.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:markdown.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:important.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:select.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:press.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:click.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:click.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:make.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:steps.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:steps.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:steps.03": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:infrastructure.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:player.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:player.02": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:guide.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:portrait.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:layers.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:reveal.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:start-own.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:bye.01": {
+            "policy": "required",
+            "refinements": {}
+          }
+        },
+        "entries": {
+          "hello": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 6921,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-Enow9AtIdMe4IzNEMaavZj6tLxwtIStGLnGXCHlSUy0=",
+              "sourceAlignmentFileHash": "sha256:9b9df3a2543899d84529014820beda1d2d38a226942d54b0fa714da0a750e02f",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-pMZa1WcAiYqXAQ5iaNmW9suUAVVugOiZ4XL404UACBM=",
+              "wavHash": "sha256:f6962f26ad78d6ae6f4f4d3afd1af957799a34cf60402dd0368874b3e580ad1b"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Hi! I'm your host, and this is Robla. So tell me, what is a tour actually made of?",
+            "title": "Hello"
+          },
+          "markdown": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 6920,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-K96qvbRMr9tI6e3rWloPtIj8peHLHk0RAjap5TA6cPg=",
+              "sourceAlignmentFileHash": "sha256:26f227294dc4a772c68435896da97bc0febc291b9f13d4383b2e1773674f7687",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-tiEEabwmVLGn3aLIfBXrJYh5Ghr/XgyX6vPA1GV5mL8=",
+              "wavHash": "sha256:588108b4c1fc5590cfb0c9525e2367fa3f739480a1a3dc95e08567a35080d36b"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "This little file. Plain Markdown. It holds every line I say, and every place I point at.",
+            "title": "Markdown"
+          },
+          "important": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 4321,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-6Lw84FZRJxvx5iXcfrzcbYdX+JY+hSVLM45Ni9rgFZE=",
+              "sourceAlignmentFileHash": "sha256:36dc7248fe2d3d14d5ac5dd7a678da438e1d6314ce3525b7a0aa5f6e29b8710f",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-qLhMGJhcpZSTTgnz+bhg3aYrWIXZCeCCpbgljk5HgX0=",
+              "wavHash": "sha256:009b6c3a38aae6fcb984f6aee32b25f1d7f79ca5aa24934062c6bf4453beeca1"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Okay. But what if one phrase really matters?",
+            "title": "Important"
+          },
+          "select": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 4377,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-MZA4bqqai++6coCp6yTMq9EovfqBUUDIPekm4+xH3os=",
+              "sourceAlignmentFileHash": "sha256:e2697e57dd1c26767211d2f2dda11cea25e8ef3cfcf2024271f20937d3a02dc3",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-Djq02InSDi1H4xozjjrZjA9uu//yItxy2wWNj6f8RYQ=",
+              "wavHash": "sha256:5494559c224a717664609037025162c3fdc4fddd9310fc392ab5c82c4745c117"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Then I select it, word by word, right inside your own app.",
+            "title": "Selecting"
+          },
+          "press": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 3241,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-ZoUwCxcFohTQbUwVXp+v9LW87b/nFm1+Nrx8a9S3GC8=",
+              "sourceAlignmentFileHash": "sha256:289fb5b3e593998052fe445bfb9aae3e288252371d48c9f4ccc6bde7bdb73a4c",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-lmNtadyvMv6XpycxIVWO9uA6/TO9c+eMl/MjsyLodS4=",
+              "wavHash": "sha256:6ea72aecd5044f37062523b4536e54c96cbfe73980134b92fb4b270f465546d5"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Nice. And can you press that button?",
+            "title": "The challenge"
+          },
+          "click": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 5387,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-twT74SUNnrzxf9833CnRyXgjfS/+GjvTGlMifnXnmfw=",
+              "sourceAlignmentFileHash": "sha256:8ed6533330853995e77c2de1d8028cb7587759a4f5010cab376b9fc49cee265c",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-YpGZMUGJqFVF+qvNrKf7DrVv/RRo4Hcw2/VFMVVXbj0=",
+              "wavHash": "sha256:dd81634d13c99d289dff50244465dd31dd23dde6071db256f5bf57f05d9b55e6"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Like this. Click! And when there is more below, I scroll right down to it.",
+            "title": "Pressing"
+          },
+          "make": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 2641,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-hzlX5l8+z9TlnW2UgeFDuJU1JV/4SgEfDHgFRaI8rhI=",
+              "sourceAlignmentFileHash": "sha256:41393e9272cdf603f17d3dbb1cc2655a4d83b82508b6d5407db388946edd571e",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-S24D0Fx3LXC9Ks0qEphQPTqmVrgt/0EXCEpMbFRBWvI=",
+              "wavHash": "sha256:1ecafd450a49199ee0e0d4f03b2514e9880516451fa16658be71f7f1d8d532b2"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "So, how do I make my own tour?",
+            "title": "Your own"
+          },
+          "steps": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 8243,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-fjV/D7WWZxkd76oSPVFQL+XYUYfl8zpAkPyVp25xAWs=",
+              "sourceAlignmentFileHash": "sha256:d59da9e0222a41bbf79854c474fe41105496a7fcdef5c94f46f0fbf3d4360f99",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-WC1BFbIR03+vcmrbSVO/lxOqCDWjqjkaPMNnTbkgXxM=",
+              "wavHash": "sha256:e98bebd9e8010dde950abe117149f9350686d3ae4f2770f2a46daa0754b1ef72"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Three steps. First you write the whole script, and after that you record the voice, and then, at last, you press play.",
+            "title": "Three steps"
+          },
+          "infrastructure": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 7891,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-hSbIKhjjd6ftBJBkQpaQsyynB5ZNfmwW/rI9DaIVHIk=",
+              "sourceAlignmentFileHash": "sha256:45cebabd1f95bc52fad287ed300f8c29bbc86b54fb59b323815c27ab80f66fd3",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-TIh/kPD5CbL5ol3GJtfZtLW7+PNTmsh9BZe99ucuKYU=",
+              "wavHash": "sha256:0c7adb83e49ed16e72988084dd4d598f494594997bbc2eb00a282cf42dd033c5"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Your team writes and builds the tour on its own infrastructure. Connect the cues to your page, and the tour plays inside your app.",
+            "title": "On your own site"
+          },
+          "player": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 4811,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-3Pz/rgiEsO1buvIyittIMzf5wJ+IxxRwq9bLveAmr7A=",
+              "sourceAlignmentFileHash": "sha256:e2a24ec7724281775653602556bd8c9f69cde89d7aea068852537c2a0653e61f",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-SyML4+ONWBwkN2dQCh8JT5KiAe3bRi5ZZOJRmQVeeu4=",
+              "wavHash": "sha256:c04b1845399489b1e7c2a387563a72f1c332248ab206552b6a7a426639d5e108"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "See the player you started with? You can give it a different look to fit your site.",
+            "title": "Your player"
+          },
+          "guide": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 2691,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-xgW3RGjb7PfnRZQgV6+CzdEO5g26HBL/ijJHN1Y4ebk=",
+              "sourceAlignmentFileHash": "sha256:fc756bae12d77e90257bc1def09af1347e757769914754e76a1c1ac738bfe849",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-0lglqVV71YDpFI+mHXFdh6EvNhrJ4saRaqw8qYDFbeg=",
+              "wavHash": "sha256:8d2964ac2b7982bc4b0fec0ba1af05f292353f3639e0558ca44099cb57b6eeb8"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Could we create a guide of our own, too?",
+            "title": "Your own guide"
+          },
+          "portrait": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 5411,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-2EMLvzQRuTfe6b9xKnoN0jpEx0mWmlxruCtvUoikerE=",
+              "sourceAlignmentFileHash": "sha256:065465d5be050fb708ac1aed8c64b848d85708473be6d9c5ec1ae146716ac6a4",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-59EsJw9bfqaGIoGHFqiy4XLmpFxak5GLWtV2ux1xnlQ=",
+              "wavHash": "sha256:609c6cd5527cfde85ba8f7dc03f1ce1ccaa30bcdf1a4b1437886325c41d6a0f8"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Yes. Describe your character and use AI to create a portrait like this one.",
+            "title": "From a portrait"
+          },
+          "layers": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 11291,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-5rZTWEJ+HNO9cSoFgt5arG0NFRvCUfzk9w68S/31FJo=",
+              "sourceAlignmentFileHash": "sha256:6ad54dd45c084a5597b29a8326a23c4a9fe3353957b8c42b65de6ad08a5b75f8",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-uZRhWhtp2Q1m7i5wG282SCFAMiPiczS6YbczcIzIDnw=",
+              "wavHash": "sha256:cef729d384bdf74ec903020d592b18fa64b6afad3738a49fbe4f303739888981"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Here are the layers we prepared for animation. Robla's avatar engine moves the eyes and head and animates the mouth as the guide speaks.",
+            "title": "From layers to motion"
+          },
+          "reveal": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 3171,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-CcO+G57tZ+rpGDgCUGylqvyUfb0u9UtCwN2a9oriAw0=",
+              "sourceAlignmentFileHash": "sha256:fdb13607d16e71eca949c8bff61f23b996b1c58086e5278b40554a5198d3551e",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-TNlrZlKqNePGfK0aNpHlzKHNXLVfGX67eVesfFMCWf0=",
+              "wavHash": "sha256:894b93c9dbf67215a062b9a1b1d58c460d513a9e121bf5db9b85cb9c37c8917d"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Wait. That's me. My turn, then.",
+            "title": "That is me"
+          },
+          "start-own": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 4451,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-uRkOLJXp3xBk+7azHdYpCB7YpPlm/j9FdmVSpL6dsY4=",
+              "sourceAlignmentFileHash": "sha256:44a7f726876bad732e59c4d26daebe59cb8154a1286e34036eb8259ea387ddbb",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-MfgUAQsZpHBX/vV2LSzgT6z4WRDZVxK7RkYTN55vFBY=",
+              "wavHash": "sha256:7455470f160d2c30c078e45c17bd54a3128e363cca3d5a1bec3dcf42444b7ce8"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "To make a tour for your own site, start with this command in your project.",
+            "title": "Start your own tour"
+          },
+          "bye": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 3481,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-6bVVoKKt5UAObzFswwh6SEmCSvA8iHv9E0gw0gZ6+h8=",
+              "sourceAlignmentFileHash": "sha256:59ecaef1cae77c6c94789036a0807a957c68b7d771c1dcdb4aed5a293282eef8",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-K8bVbvbeMQ/Sa8QjY6QUT4xtNCVZlaLrlL/zNoZ+zBw=",
+              "wavHash": "sha256:8626329f8eb9ef736dbe007bb6109b258931d007e5d43bc252dfd18711f96a65"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Perfect. Thanks, Robla! Bye, everyone!",
+            "title": "Goodbye"
+          }
+        },
+        "narrationLocale": "en-US",
+        "runtimePolicy": {},
+        "storyVersion": "robla-showmd-v1"
+      }
+    },
+    "personas": {
+      "presenter": {
+        "locale": "en",
+        "name": "Presenter",
+        "role": "presenter"
+      }
+    },
+    "profile": "full",
+    "source": "robla-showmd-catalog",
+    "title": "Interactive Tour"
+  }
+}

@@ -124,7 +124,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "architecture diagram right here"
+          "quote": "architecture diagram right here",
+          "wordIndex": 12
         },
         "gestureDurationMs": 1000,
         "leadMs": 2650,
@@ -156,7 +157,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "architecture diagram right here"
+          "quote": "architecture diagram right here",
+          "wordIndex": 12
         },
         "gestureDurationMs": 1200,
         "leadMs": 1450,
@@ -189,7 +191,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "highlighted workflow summary"
+          "quote": "highlighted workflow summary",
+          "wordIndex": 24
         },
         "gestureDurationMs": 1000,
         "leadMs": 2450,
@@ -222,7 +225,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "highlighted workflow summary"
+          "quote": "highlighted workflow summary",
+          "wordIndex": 24
         },
         "gestureDurationMs": 1000,
         "leadMs": 1250,
@@ -303,7 +307,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "compilation route across validation"
+          "quote": "compilation route across validation",
+          "wordIndex": 13
         },
         "gestureDurationMs": 1000,
         "leadMs": 3500,
@@ -336,7 +341,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "compilation route across validation"
+          "quote": "compilation route across validation",
+          "wordIndex": 13
         },
         "gestureDurationMs": 2000,
         "leadMs": 2300,
@@ -369,7 +375,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "interactive gallery preview"
+          "quote": "interactive gallery preview",
+          "wordIndex": 22
         },
         "gestureDurationMs": 1000,
         "leadMs": 2250,
@@ -402,9 +409,10 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "interactive gallery preview"
+          "quote": "interactive gallery preview",
+          "wordIndex": 22
         },
-        "gestureDurationMs": 5400,
+        "gestureDurationMs": 3600,
         "leadMs": 1050,
         "settleBy": "none",
         "until": null
@@ -483,7 +491,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "content-addressed manifest"
+          "quote": "manifest",
+          "wordIndex": 9
         },
         "gestureDurationMs": 1000,
         "leadMs": 4700,
@@ -516,7 +525,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "content-addressed manifest"
+          "quote": "manifest",
+          "wordIndex": 9
         },
         "gestureDurationMs": 3200,
         "leadMs": 3500,
@@ -549,7 +559,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "speech hash"
+          "quote": "speech hash",
+          "wordIndex": 15
         },
         "gestureDurationMs": 1000,
         "leadMs": 2450,
@@ -582,7 +593,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "speech hash"
+          "quote": "speech hash",
+          "wordIndex": 15
         },
         "gestureDurationMs": 1000,
         "leadMs": 1250,
@@ -710,7 +722,7 @@
                 1
               ],
               "finalFrame": 0,
-              "frameHoldMs": 1800
+              "frameHoldMs": 900
             }
           },
           "show:cue:welcome-details.01": {

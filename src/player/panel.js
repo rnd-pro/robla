@@ -17,19 +17,64 @@ const STYLE = `
 }
 .subtitle { min-height: 2.8em; color: var(--robla-fg, #1a1a1a); }
 .subtitle .word.on { color: var(--robla-accent, #2b6cb0); font-weight: 600; }
-.row { display: flex; align-items: center; gap: 8px; }
+.panel[data-layout="inline"] {
+  position: relative; left: auto; bottom: auto; transform: none; width: 100%;
+}
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+[hidden] { display: none !important; }
 button, select {
   font: inherit; color: inherit; background: transparent;
   border: 1px solid var(--robla-muted, #bbb); border-radius: 8px; padding: 4px 10px; cursor: pointer;
 }
+button { border: var(--robla-button-border, 1px solid var(--robla-muted, #bbb)); }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--robla-accent, #2b6cb0); }
 .progress { flex: 1; accent-color: var(--robla-accent, #2b6cb0); }
 .time { color: var(--robla-muted, #777); font-variant-numeric: tabular-nums; min-width: 6em; text-align: right; }
+.panel[data-style="lesson"] {
+  background: linear-gradient(var(--robla-glow, #f2c6bc), transparent 56%), var(--robla-bg, #f9f1ea);
+  border: var(--robla-panel-border, 1px solid color-mix(in srgb, currentColor 12%, transparent));
+  backdrop-filter: var(--robla-panel-backdrop, none);
+  border-radius: var(--robla-radius, 22px); padding: 12px 14px; gap: 9px;
+}
+.lesson-actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
+.lesson-actions .speed { justify-self: start; min-width: 50px; min-height: 34px; }
+.transport { display: flex; gap: 9px; align-items: center; }
+.transport button { width: 38px; height: 38px; border-radius: 50%; font-size: 18px; padding: 0; }
+.transport .primary {
+  width: 54px; height: 54px;
+  border: var(--robla-button-border, 2px solid var(--robla-accent, #a93830));
+  color: var(--robla-accent, #a93830);
+}
+.steps { display: flex; gap: 4px; }
+.steps button { flex: 1; min-width: 0; padding: 6px 0; border: 0; }
+.steps button::after {
+  content: ''; display: block; height: 8px; box-sizing: border-box; border-radius: 5px;
+  border: var(--robla-button-border, 0);
+  background: var(--robla-muted, #dfc6ba);
+}
+.steps button[data-past]::after,
+.steps button[aria-current="step"]::after { background: var(--robla-accent, #a93830); }
+.steps button[aria-current="step"]::after {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--robla-accent, #a93830) 25%, transparent);
+}
+.step-caption { text-align: center; font-weight: 600; }
 `;
 
 /**
  * @param {import('./player.js').TourPlayerOptions & object} player
- * @param {{ host?: Element, labels?: Partial<Record<string,string>>, document?: Document }} [options]
+ * @param {{
+ *   host?: Element,
+ *   labels?: Partial<Record<string, string>>,
+ *   document?: Document,
+ *   layout?: 'fixed' | 'inline',
+ *   appearance?: 'standard' | 'lesson',
+ *   targetId?: string,
+ *   skin?: Record<string, string>,
+ *   controls?: Partial<Record<
+ *     'previous' | 'play' | 'next' | 'details' | 'progress' | 'time' | 'speed' | 'subtitles',
+ *     boolean
+ *   >>,
+ * }} [options]
  */
 export function mountTourPanel(player, options = {}) {
   const doc = options.document ?? globalThis.document;
@@ -43,6 +88,7 @@ export function mountTourPanel(player, options = {}) {
   };
   const host = doc.createElement('div');
   host.setAttribute('data-robla-panel', '');
+  if (options.targetId) host.setAttribute('data-robla-panel-target', options.targetId);
   const root = host.attachShadow({ mode: 'open' });
   const style = doc.createElement('style');
   style.textContent = STYLE;
@@ -50,6 +96,8 @@ export function mountTourPanel(player, options = {}) {
 
   const panel = doc.createElement('div');
   panel.className = 'panel';
+  panel.dataset.layout = options.layout ?? 'fixed';
+  panel.dataset.style = options.appearance ?? 'standard';
   panel.setAttribute('role', 'region');
   panel.setAttribute('aria-label', 'Tour controls');
 
@@ -62,6 +110,10 @@ export function mountTourPanel(player, options = {}) {
   const previous = button(doc, labels.previous, () => player.seekTurn(-1));
   const toggle = button(doc, labels.play, () => player.toggle());
   const next = button(doc, labels.next, () => player.seekTurn(1));
+  const details = button(doc, labels.details ?? 'Open details', () => {
+    if (availableBranch) player.enterBranch(availableBranch.id);
+  });
+  details.hidden = true;
   const progress = doc.createElement('input');
   progress.type = 'range';
   progress.min = '0';
@@ -80,26 +132,95 @@ export function mountTourPanel(player, options = {}) {
     rate.appendChild(option);
   }
   rate.addEventListener('change', () => player.setRate(Number(rate.value)));
+  let cycleRate = button(doc, '', () => {
+    let index = PLAYBACK_RATES.indexOf(player.state().rate);
+    player.setRate(PLAYBACK_RATES[(index + 1) % PLAYBACK_RATES.length]);
+  });
+  cycleRate.className = 'speed';
   progress.addEventListener('input', () => {
     const { duration } = player.state();
     player.seek((Number(progress.value) / 1000) * duration);
   });
 
-  row.append(previous, toggle, next, progress, time, rate);
+  let lessonStyle = options.appearance === 'lesson';
+  let steps = doc.createElement('div');
+  let stepCaption = doc.createElement('div');
+  let stepButtons = [];
+  if (lessonStyle) {
+    row.className = 'lesson-actions';
+    let transport = doc.createElement('div');
+    transport.className = 'transport';
+    toggle.className = 'primary';
+    previous.setAttribute('aria-label', labels.previous);
+    previous.textContent = '⏮';
+    next.setAttribute('aria-label', labels.next);
+    next.textContent = '⏭';
+    transport.append(previous, toggle, next);
+    row.append(cycleRate, transport, details);
+    steps.className = 'steps';
+    steps.hidden = options.controls?.progress === false;
+    stepCaption.className = 'step-caption';
+    stepCaption.hidden = options.controls?.time === false;
+    stepButtons = player.timeline.turns.map((turn, index) => {
+      let heading = labels.step ?? 'Step';
+      let step = button(doc, '', () => player.seek(Math.max(0, turn.startMs - turn.leadInMs)));
+      step.setAttribute('aria-label', `${heading} ${index + 1}`);
+      steps.append(step);
+      return step;
+    });
+  } else {
+    row.append(previous, toggle, next, details, progress, time, rate);
+  }
   panel.append(subtitle, row);
+  if (lessonStyle) panel.append(steps, stepCaption);
   root.appendChild(panel);
+
+  let controls = options.controls ?? {};
+  for (let [name, element] of Object.entries({
+    previous, play: toggle, next, progress, time,
+    speed: lessonStyle ? cycleRate : rate, subtitles: subtitle,
+  })) {
+    element.hidden = controls[name] === false;
+  }
+
+  let skinProperties = [];
+  let setSkin = (skin = {}) => {
+    for (let property of skinProperties) panel.style.removeProperty(property);
+    skinProperties = Object.keys(skin).filter((property) => /^--robla-[\w-]+$/u.test(property));
+    for (let property of skinProperties) panel.style.setProperty(property, skin[property]);
+  };
+  setSkin(options.skin);
 
   let lastTurn = null;
   let lastWord = -2;
+  let availableBranch = null;
   const render = () => {
     const state = player.state();
     toggle.textContent = state.playing ? labels.pause : labels.play;
+    if (lessonStyle) {
+      toggle.setAttribute('aria-label', toggle.textContent);
+      toggle.textContent = state.playing ? 'Ⅱ' : '▶';
+      let turns = player.timeline.turns;
+      let index = Math.max(0, turns.findLastIndex((turn) => turn.startMs - turn.leadInMs <= state.position));
+      for (let [stepIndex, step] of stepButtons.entries()) {
+        step.toggleAttribute('data-past', stepIndex < index);
+        step.setAttribute('aria-current', stepIndex === index ? 'step' : 'false');
+      }
+      stepCaption.textContent = turns.length ? `${labels.step ?? 'Step'} ${index + 1} / ${turns.length}` : '';
+    }
     toggle.setAttribute('aria-pressed', String(state.playing));
     if (state.duration > 0) progress.value = String(Math.round((state.position / state.duration) * 1000));
     time.textContent = `${format(state.position)} / ${format(state.duration)}`;
     if (Number(rate.value) !== state.rate) rate.value = String(state.rate);
+    if (lessonStyle) {
+      cycleRate.textContent = `${state.rate}×`;
+      cycleRate.setAttribute('aria-label', `${labels.speed}: ${state.rate}×`);
+    }
 
     const view = player.subtitle();
+    availableBranch = view.turn ? player.timeline.branches[view.turn] ?? null : null;
+    details.hidden = controls.details === false || !availableBranch;
+    if (availableBranch) details.textContent = availableBranch.label || labels.details || 'Open details';
     if (view.turn !== lastTurn || view.wordIndex !== lastWord) {
       lastTurn = view.turn;
       lastWord = view.wordIndex;
@@ -115,6 +236,7 @@ export function mountTourPanel(player, options = {}) {
 
   return {
     element: host,
+    setSkin,
     unmount() {
       unsubscribe();
       host.remove();

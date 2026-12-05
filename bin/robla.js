@@ -12,6 +12,8 @@ import {
   readAlignedWords,
 } from '../src/align.js';
 import { formatSrt, formatWebVtt } from '../src/captions.js';
+import { packAvatar, readSkin } from '../src/avatar/pack.js';
+import { encodePng } from '../src/avatar/png.js';
 import { readShowCatalog } from '../src/catalog.js';
 import { checkShowCatalog } from '../src/check.js';
 import { compileShowCatalog } from '../src/compile.js';
@@ -35,6 +37,7 @@ const VALUE_FLAGS = new Set([
   '--format',
   '--voice',
   '--catalog',
+  '--scale',
 ]);
 const BOOL_FLAGS = new Set([
   '--json',
@@ -128,6 +131,9 @@ function printHelp() {
     '                                        Build a content-addressed manifest.json from clips/ and aligned/',
     '  export <alignedJsonOrShowMd> [--format vtt|srt] [--out <file>]',
     '                                        Export WebVTT or SRT subtitles from aligned JSON or a .show.md scene',
+    '  avatar-pack <rig.json> <skinDir> --out <dir> [--scale 1]',
+    '                                        Pack full-canvas layer PNGs (<layer>.png, <layer>@<frame>.png) onto a rig:',
+    '                                        writes avatar.json and atlas.png with silhouette meshes',
     '',
     'Global options:',
     '  -h, --help                            Show this help message',
@@ -575,6 +581,25 @@ async function main() {
     process.stdout.write(
       `robla manifest OK: ${result.clips} clips (${result.selector.revision.slice(0, 12)}) -> ${result.targetFile}\n`,
     );
+    return;
+  }
+
+  if (command === 'avatar-pack') {
+    let [rigPath, skinDir] = positionals;
+    let outDir = flags['--out'] || '';
+    if (!rigPath || !skinDir || !outDir) {
+      process.stderr.write('robla avatar-pack requires <rig.json>, <skinDir> and --out <dir>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let scale = Number(flags['--scale'] || 1);
+    let rig = JSON.parse(readFileSync(resolve(rigPath), 'utf8'));
+    let { avatar, atlas } = packAvatar({ rig, skin: readSkin(rig, resolve(skinDir)), scale });
+    mkdirSync(resolve(outDir), { recursive: true });
+    writeFileSync(join(resolve(outDir), 'avatar.json'), `${JSON.stringify(avatar)}\n`);
+    writeFileSync(join(resolve(outDir), avatar.atlas.file), encodePng(atlas));
+    let vertices = avatar.layers.reduce((sum, layer) => sum + layer.mesh.vertices.length, 0);
+    process.stdout.write(`robla avatar-pack OK: ${avatar.layers.length} layers, ${vertices} vertices, atlas ${atlas.width}x${atlas.height} -> ${outDir}\n`);
     return;
   }
 

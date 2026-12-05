@@ -18,6 +18,23 @@ const CLOSED = 0.03;
 const SLIT_OPEN = 0.12;
 const isVowel = (ch) => 'аяэеоёуюиыaeiouy'.includes(ch);
 
+/** English words whose "i" or "y" sounds as in "my": read by their letters they would barely open the mouth. */
+const LONG_I_WORDS = new Set(['i', "i'm", "i'll", "i've", "i'd", 'hi', 'bye', 'by', 'my', 'why', 'try', 'fly', 'buy', 'guy', 'eye',
+  'like', 'time', 'write', 'line', 'five', 'side', 'find', 'kind', 'mine']);
+
+/**
+ * The letters of a word as the mouth sounds them: its letters, except that the English "ai" sound (a listed word, or
+ * "igh" as in "light") is one wide open vowel.
+ *
+ * @param {string} text
+ * @returns {string[]}
+ */
+function soundLetters(text) {
+  let word = String(text).toLowerCase().replace(/’/gu, "'").replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+  if (LONG_I_WORDS.has(word)) word = word.replace(/uy|eye|ye|[iy]/u, 'a').replace(/(?<=a.+)e$/u, '');
+  return [...word.replace(/igh/gu, 'a')].filter((ch) => /\p{L}/u.test(ch));
+}
+
 /**
  * Mouth opening (0..1) for the moment the speech clock is on. The word is split into its letters, each with a slot of
  * the word's time (a vowel gets a longer one than a consonant), and the mouth moves between the openness of the
@@ -33,7 +50,7 @@ export function mouthOpenForClock(clock, now = 0) {
   let pos = clock.positionMs || 0;
   let word = clock.words.find((w) => pos >= w.startMs && pos < w.endMs) || null;
   if (!word) return CLOSED;
-  let letters = [...String(word.text || '').toLowerCase()].filter((ch) => /\p{L}/u.test(ch));
+  let letters = soundLetters(word.text || '');
   if (!letters.length) return 0.2;
   // A word opens the mouth 1 to 3 times: once per run of vowels (a syllable's nucleus), the runs merged into three when
   // there are more. Consonants only shape the openness of the vowels they stand by; they do not open the mouth.
@@ -107,33 +124,46 @@ export function mouthTongueForClock(clock) {
   let pos = clock.positionMs || 0;
   let word = clock.words.find((w) => pos >= w.startMs && pos < w.endMs) || null;
   if (!word) return 0;
-  let letters = [...String(word.text || '').toLowerCase()].filter((ch) => /\p{L}/u.test(ch));
+  let letters = soundLetters(word.text || '');
   if (!letters.length) return 0;
   let span = Math.max(60, word.endMs - word.startMs);
   let index = Math.min(letters.length - 1, Math.floor(((pos - word.startMs) / span) * letters.length));
   return TONGUE_LETTERS.includes(letters[index]) ? 0.7 : 0;
 }
 
+/** The mouth form of a spoken vowel: far past the rigs' wide (0.5) and round (-0.3) thresholds, so the eased value reaches them within a short syllable. */
+const WIDE_FORM = 0.9;
+const ROUND_FORM = -0.8;
+const NEUTRAL_FORM = 0.25;
+/** The form held while silent in an expressive state, and how far it leans the mouth's corners on other sounds. */
+const STATE_FORM = Object.freeze({ happy: 0.85, hint: -0.45, wrong: -0.2 });
+const STATE_LEAN = Object.freeze({ happy: 0.15, hint: -0.2, wrong: -0.3 });
+
 /**
- * Mouth form (-1..1, sad/narrow to wide smile) for Live2D expression.
+ * Mouth form (-1 narrow and round .. 1 wide smile). While a word is spoken its syllable shapes the mouth: wide for
+ * и, е, i, e; round for о, у, o, u; neutral otherwise and between words, leaning towards the state's expression. The
+ * state does not lock the shape: its own form holds only while the clock does not play.
  *
  * @param {string} stateName
  * @param {{ playing?: boolean, positionMs?: number, words?: Array<{ text: string, startMs: number, endMs: number }> } | null} clock
  * @returns {number}
  */
 export function mouthFormForState(stateName, clock) {
-  if (stateName === 'happy') return 0.85;
-  if (stateName === 'hint') return -0.45;
-  if (stateName === 'wrong') return -0.2;
-  if (!clock?.playing || !Array.isArray(clock.words)) return 0.2;
+  let neutral = NEUTRAL_FORM + (STATE_LEAN[stateName] ?? 0);
+  if (!clock?.playing || !Array.isArray(clock.words)) return STATE_FORM[stateName] ?? NEUTRAL_FORM;
   let pos = clock.positionMs || 0;
   let word = clock.words.find((w) => pos >= w.startMs && pos <= w.endMs + 120);
-  if (!word) return 0.2;
-  let letters = [...String(word.text || '').toLowerCase()].filter((ch) => /\p{L}/u.test(ch));
+  // Between words the form stays neutral, so the next syllable takes its own shape without first leaving the state's.
+  if (!word) return neutral;
+  let letters = soundLetters(word.text || '');
+  if (!letters.length) return neutral;
   let span = Math.max(60, word.endMs - word.startMs);
-  let frac = Math.max(0, Math.min(0.99, (pos - word.startMs) / span));
-  let ch = letters[Math.floor(frac * letters.length)] || '';
-  if (/[иеiey]/u.test(ch)) return 0.65;
-  if (/[оуou]/u.test(ch)) return -0.35;
-  return 0.25;
+  let at = Math.max(0, Math.min(0.99999, (pos - word.startMs) / span)) * letters.length;
+  // The nearest opening of the word holds its shape through the consonants around it.
+  let distance = (opening) => Math.abs(at - (opening.from + opening.to) / 2);
+  let opening = wordOpenings(letters).reduce((best, next) => (distance(next) < distance(best) ? next : best));
+  let vowel = letters.slice(opening.from, opening.to).find(isVowel) ?? '';
+  if (/[иыеэiey]/u.test(vowel)) return WIDE_FORM;
+  if (/[оёуюou]/u.test(vowel)) return ROUND_FORM;
+  return neutral;
 }

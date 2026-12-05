@@ -9,11 +9,16 @@
  *   interaction:scroll   -> smooth scroll so the target is centred
  *   interaction:navigate -> left to the host (routing is not a presenter action)
  *
+ * The click is only drawn; `onClick` tells the host when the press lands, so it can
+ * activate the control. The press lands when the drawn halo shows, or at the latest when the click
+ * gesture completes: a throttled tab that draws no frame inside the short halo window still presses. With `animatedScroll`, drawn marks are erased once the page moves.
+ *
  * Plug it into `createTourPlayer({ presenter })`. The player calls `perform(event)`
  * for every cue and `clear()` on seek and stop.
  */
 import { ShowAttentionController } from './attention.js';
 import { createPresenterCursor } from './cursor.js';
+import { scrollSpaceIntoView } from './scroll.js';
 
 /**
  * @param {{
@@ -21,17 +26,48 @@ import { createPresenterCursor } from './cursor.js';
  *   resolveTarget?: (targetId: string) => Element | null,
  *   visibleArea?: () => ({ left: number, top: number, right: number, bottom: number } | null),
  *   cursorOptions?: object,
+ *   animatedScroll?: boolean,
+ *   onClick?: (target: Element, event: object) => void,
  *   onError?: (error: unknown, event: object) => void,
  * }} [options]
  */
 export function createTourPresenter(options = {}) {
   const doc = options.document ?? globalThis.document;
   const resolve = options.resolveTarget ?? ((id) => defaultTarget(id, doc));
+  const panelTargets = () => [...doc.querySelectorAll('[data-robla-panel-target]')];
   const cursor = createPresenterCursor(doc, options.cursorOptions ?? {});
   const attention = new ShowAttentionController({ cursor, resolveTarget: (target) => target });
+  let scroll = null;
+  // The control the next drawn press belongs to.
+  let pressed = null;
+  const land = (press) => {
+    if (!pressed || (press && pressed !== press)) return;
+    const { target, event } = pressed;
+    pressed = null;
+    options.onClick?.(target, event);
+  };
+  const stopPressWatch = options.onClick ? watchPress(cursor.getOverlay(), () => land()) : () => {};
 
-  const frame = () => {
-    const area = options.visibleArea?.() ?? null;
+  const visibleArea = (target) => {
+    if (target.getRootNode().host?.hasAttribute('data-robla-panel-target')) return null;
+    let view = doc.defaultView;
+    let area = options.visibleArea?.() ?? null;
+    if (!view) return area;
+    let viewport = area ?? { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
+    let bounds = target.getBoundingClientRect();
+    let bottom = viewport.bottom;
+    for (let panel of panelTargets()) {
+      let rect = panel.shadowRoot.querySelector('.panel').getBoundingClientRect();
+      if (rect.height && rect.top > viewport.top && rect.top < bottom
+        && rect.left < bounds.right && rect.right > bounds.left) {
+        bottom = rect.top;
+      }
+    }
+    return bottom === viewport.bottom ? area : { ...viewport, bottom };
+  };
+
+  const frame = (target) => {
+    const area = visibleArea(target);
     if (!area) return {};
     return { viewport: { ...area, width: globalThis.innerWidth, height: globalThis.innerHeight } };
   };
@@ -49,23 +85,61 @@ export function createTourPresenter(options = {}) {
   globalThis.requestAnimationFrame?.(() => cursor.present?.());
 
   return {
+    cursor,
     perform(event) {
-      const target = event.targetId ? resolve(event.targetId) : null;
+      const target = event.targetId
+        ? panelTargets().find((panel) => panel.getAttribute('data-robla-panel-target') === event.targetId)
+          ?.shadowRoot.querySelector('.panel') ?? resolve(event.targetId)
+        : null;
       if (!target) return;
       const cue = event.cue ?? {};
       switch (event.kind) {
         case 'interaction:scroll':
+          if (options.animatedScroll) {
+            scroll?.abort();
+            const controller = new AbortController();
+            scroll = controller;
+            // Marks are drawn in viewport space: once the content moves they point at nothing.
+            const eraseMarks = () => cursor.clearAccumulatedAnnotations();
+            doc.addEventListener('scroll', eraseMarks, { capture: true, once: true });
+            void scrollSpaceIntoView(target, {
+              document: doc,
+              cursor,
+              signal: controller.signal,
+              area: visibleArea(target),
+              budgetMs: event.gestureDurationMs || 1_000,
+            }).catch((error) => {
+              if (!controller.signal.aborted) options.onError?.(error, event);
+            }).finally(() => {
+              // The browser dispatches `scroll` in the next frame: a short scroll that is already done has not
+              // reported yet, so the listener stays one more frame.
+              const stop = () => doc.removeEventListener('scroll', eraseMarks, { capture: true });
+              const view = doc.defaultView ?? globalThis;
+              if (view.requestAnimationFrame) view.requestAnimationFrame(stop);
+              else stop();
+              if (scroll === controller) scroll = null;
+            });
+            return;
+          }
           target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
           return;
         case 'focus:frame':
-          request(event, { mode: 'frame', target, frame: frame() });
+          request(event, { mode: 'frame', target, frame: frame(target) });
           return;
-        case 'interaction:click':
-          request(event, { mode: 'click', target, frame: frame() });
+        case 'interaction:click': {
+          const press = { target, event };
+          pressed = press;
+          request(event, { mode: 'click', target, frame: frame(target) });
+          void attention.whenSettled().then((terminal) => {
+            if (terminal?.status === 'completed') land(press);
+          });
           return;
-        case 'interaction:select':
-          request(event, { mode: 'native-selection', target, ...(cue.quote ? { quote: cue.quote } : {}) });
+        }
+        case 'interaction:select': {
+          const quote = cue.quote ?? event.refinements?.quote;
+          request(event, { mode: 'native-selection', target, ...(quote ? { quote } : {}) });
           return;
+        }
         case 'annotation': {
           const annotation = cue.annotation ?? {};
           request(event, {
@@ -73,7 +147,7 @@ export function createTourPresenter(options = {}) {
             marker: annotation.marker || 'underline',
             intent: annotation.intent || 'emphasize',
             target,
-            frame: frame(),
+            frame: frame(target),
           });
           return;
         }
@@ -83,14 +157,35 @@ export function createTourPresenter(options = {}) {
     },
 
     clear() {
+      pressed = null;
+      scroll?.abort();
       attention.clearTransient('cleared', { preserveInk: false, preserveCursor: true });
     },
 
     destroy() {
+      pressed = null;
+      stopPressWatch();
+      scroll?.abort();
       attention.dispose();
       cursor.dispose?.();
     },
   };
+}
+
+/** Calls `onPress` each time the click ripple of the overlay appears. */
+function watchPress(overlay, onPress) {
+  const halo = overlay?.querySelector('.pc-click');
+  const Observer = overlay?.ownerDocument?.defaultView?.MutationObserver
+    ?? globalThis.MutationObserver;
+  if (!halo || !Observer) return () => {};
+  let shown = false;
+  const observer = new Observer(() => {
+    const visible = halo.style.display === 'block';
+    if (visible && !shown) onPress();
+    shown = visible;
+  });
+  observer.observe(halo, { attributes: true, attributeFilter: ['style'] });
+  return () => observer.disconnect();
 }
 
 function defaultTarget(id, doc) {

@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robla dialog tour</title>
+<style>
+  * { box-sizing: border-box; }
+  /* The host fills the height under the title and buttons, so on a larger screen she takes a larger share; the
+     side column follows her width (her proportions come from the page script as --host-ratio). */
+  :root { --host-h: min(calc(100vh - 112px), calc(43vw / var(--host-ratio, .75))); --side: max(294px, calc(var(--host-h) * var(--host-ratio, .75) + 8px)); }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  body { background: #eaeaea; color: #111; font: 16px Arial, sans-serif; }
+  main { position: absolute; inset: 22px; border: 2px solid; background: #fafafa; }
+  header { height: 57px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 25px; border-bottom: 2px solid; font: 11px ui-monospace, monospace;
+    letter-spacing: .13em; }
+  header b { font: 800 30px Arial, sans-serif; letter-spacing: -.08em; }
+  #dock { position: absolute; top: 110px; left: calc(var(--side) - 22px); width: 6px; height: 6px; }
+  #note { position: absolute; top: 58px; left: 12px; z-index: 1; }
+  article { position: absolute; top: 88px; left: var(--side); right: 23px; bottom: 130px;
+    border: 2px solid; overflow: hidden; background: #fff; }
+  .appbar { height: 38px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 13px; border-bottom: 2px solid; font: 11px ui-monospace, monospace;
+    letter-spacing: .09em; }
+  #sheet { height: calc(100% - 38px); overflow: auto; scrollbar-width: none; }
+  section { min-height: 100%; padding: 30px 32px 24px; }
+  h2 { display: inline-block; margin: 0; font-size: 34px; letter-spacing: -.055em; }
+  .copy { margin: 14px 0 30px; font-size: 18px; max-width: 560px; line-height: 1.45; }
+  .cards { display: grid; grid-template-columns: 1fr 60px 1fr; gap: 20px; align-items: center;
+    margin: 0 0 30px; }
+  .card { min-height: 92px; border: 2px solid; padding: 14px; display: grid; gap: 6px; }
+  .card code { font: 12px/1.5 ui-monospace, monospace; color: #555; }
+  .flow { text-align: center; font-size: 30px; }
+  small { font: 10px ui-monospace, monospace; letter-spacing: .09em; }
+  button { border: 2px solid #000; background: #111; color: #fff; font: 700 14px Arial, sans-serif;
+    padding: 11px 16px; }
+  button[data-active] { background: #fff; color: #111; }
+  #details { border-top: 2px solid; background: #f1f1ef; }
+  #character { border-top: 2px solid; }
+  .character-art { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .character-art figure { margin: 0; min-width: 0; }
+  .character-art img { display: block; width: 100%; height: min(38vh, 260px); object-fit: contain; }
+  .character-art figcaption { margin-top: 8px; }
+  ol { list-style: none; padding: 0; margin: 22px 0; display: grid;
+    grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  li { border: 2px solid #bbb; background: #fff; padding: 14px; display: grid; gap: 6px;
+    color: #999; }
+  li[data-open] { border-color: #111; color: #111; }
+  .row { display: flex; gap: 24px; align-items: center; }
+  .badge { border: 2px solid; padding: 6px 10px; font: 11px ui-monospace, monospace;
+    letter-spacing: .08em; }
+  pre { margin: 26px 0 0; display: inline-block; background: #111; color: #fff;
+    padding: 14px 18px; font: 15px ui-monospace, monospace; }
+  ::selection { background: #171717; color: #fff; }
+  #sheet li { transition: border-color .25s, color .25s; }
+  body[data-recording] #record { visibility: hidden; }
+  /* The avatar stands on the bottom edge of the frame: its cut-off bust meets the border. */
+  #avatar { position: absolute; left: 0; bottom: 0; height: var(--host-h); width: auto; aspect-ratio: var(--host-ratio, .75); }
+  /* Captions lie over both presenters' layers. */
+  #player-dock { position: absolute; left: var(--side); right: 23px; bottom: 12px;
+    display: flex; justify-content: center; z-index: 2147483001; }
+  #player-dock > * { width: min(100%, 580px); }
+  #caption { position: absolute; left: var(--side); right: 23px; bottom: 124px; z-index: 2147483647;
+    text-align: center; pointer-events: none; }
+  #caption span { background: #111; color: #fff; padding: 6px 12px; font-size: 18px; line-height: 1.6; }
+  #caption b { color: #ffd84d; font-weight: 400; }
+</style>
+</head>
+<body>
+<main>
+  <header><b>robla</b><button id="record" hidden>Record</button><span>THE DIALOG</span></header>
+  <p id="note" role="status"></p>
+  <canvas id="avatar" width="600" height="800" aria-label="Skeletal avatar"></canvas>
+  <div id="dock"></div>
+  <article>
+    <div class="appbar"><span>Guided workspace</span><span id="status">01 / Overview</span></div>
+    <div id="sheet">
+      <section>
+        <h2 data-tour="title">Your first guided tour</h2>
+        <p class="copy" data-tour="line">Write the script once.
+          <span data-tour="phrase">Robla plays it inside your interface.</span></p>
+        <div class="cards">
+          <div class="card" data-tour="source"><small>01 / SCRIPT</small><b>main.show.md</b>
+            <code>&lt;!-- @show title --&gt;Hi! I'm your host.</code></div>
+          <div class="flow">&rarr;</div>
+          <div class="card" data-tour="target"><small>02 / TOUR</small><b>Your app</b>
+            <code>cues, captions, voice</code></div>
+        </div>
+        <button data-tour="play">Play tour</button>
+      </section>
+      <section id="details">
+        <small>02 / HOW IT WORKS</small><br>
+        <h2 data-tour="steps">Three steps</h2>
+        <ol>
+          <li data-open><small>01</small><b>Write</b><span>Script and cues in Markdown.</span></li>
+          <li data-tour="voice"><small>02</small><b>Voice</b><span>Record, then align every word.</span></li>
+          <li><small>03</small><b>Play</b><span>Two hosts perform it live.</span></li>
+        </ol>
+        <div class="row">
+          <button data-tour="nextStep">Next step</button>
+          <button data-tour="playerSkin" aria-pressed="false">Alternate player skin</button>
+          <span class="badge" data-tour="sync">VOICE · MOUTH · SOUND IN SYNC</span>
+        </div>
+      </section>
+      <section id="character">
+        <h2 data-tour="character">Make your own guide</h2>
+        <div class="character-art">
+          <figure data-tour="portrait">
+            <img src="./assets/host-portrait.jpg" alt="Original illustration of the tour host">
+            <figcaption>AI-generated portrait</figcaption>
+          </figure>
+          <figure data-tour="layers">
+            <img src="./assets/host-layers.jpg" alt="Separate facial layers prepared for animation">
+            <figcaption>Layers prepared for animation</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <h2>Your own tour</h2><br>
+        <pre data-tour="cta">npx robla init ./my-tour</pre>
+      </section>
+    </div>
+  </article>
+  <div id="player-dock"></div>
+  <p id="caption" aria-live="off"></p>
+</main>
+<script type="module">
+  import { mountTourPanel } from '../../src/player/index.js';
+  import { createNarratedTour, recordNarratedTour } from '../../src/player/recording.js';
+
+  let node = (id) => document.querySelector(`[data-tour="${id}"]`);
+  let loadJson = async (url) => (await fetch(url)).json();
+  let base = 'audio/rev2/';
+  let project = await loadJson('compiled.json');
+  let manifest = await loadJson(`${base}manifest.json`);
+  let recordings = {};
+  for (let clip of manifest.clips) {
+    recordings[clip.id] = {
+      url: base + clip.deliveryFile,
+      alignment: await loadJson(base + clip.alignedSequenceFile),
+    };
+  }
+
+  // The host's lines are generated ahead of time; the robot is spoken live by the browser as the tour plays. Its
+  // placeholder recordings (a system voice, not published) are used only for the recorded video (`?record`), which
+  // cannot capture the browser voice.
+  const recordable = new URLSearchParams(location.search).has('record');
+  for (const cell of project.cells) {
+    if (cell.turn?.persona !== 'robot') continue;
+    recordings[cell.turn.id].live = { voice: 'Daniel' };
+    if (!recordable) delete recordings[cell.turn.id].url;
+  }
+
+  node('play').addEventListener('click', () => {
+    node('play').dataset.active = '';
+    node('play').textContent = 'Playing ✓';
+    document.querySelector('#status').textContent = '01 / Playing';
+  });
+  node('nextStep').addEventListener('click', () => {
+    document.querySelector('li:not([data-open])')?.setAttribute('data-open', '');
+    let open = document.querySelectorAll('li[data-open]').length;
+    document.querySelector('#status').textContent = `02 / Step ${open}`;
+  });
+
+  let note = document.querySelector('#note');
+  const { createSkeletalAvatar, loadAvatar } = await import('../../src/avatar/index.js');
+  // The default host is the bundled generated bust. ?host=classic loads the example avatar.
+  const classicHost = new URLSearchParams(location.search).get('host') === 'classic';
+  const hostCanvas = document.querySelector('#avatar');
+  const hostAvatar = await loadAvatar(classicHost ? '../avatar/raster/avatar.json' : './assets/host/avatar.json');
+  // The shown region leaves room at the sides and top for the hands and hair as she moves, and ends above the hem,
+  // so the skirt sinks into the frame's bottom edge; the canvas takes that region's proportions.
+  const size = hostAvatar.avatar.canvas;
+  const view = classicHost ? null : { x: -56, y: -40, width: size.width + 112, height: size.height + 40 - 34 };
+  const hostShown = view ?? size;
+  document.documentElement.style.setProperty('--host-ratio', String(hostShown.width / hostShown.height));
+  const avatarAdapter = createSkeletalAvatar({ canvas: hostCanvas, ...hostAvatar, view });
+  // The host asks and marks with her wand, the robot answers and demonstrates: both stay on stage.
+  // Each scene names its performer (`persona` in its front matter); the compiled turns carry it.
+  const ROBOT_TURNS = new Set(project.cells.filter((cell) => cell.turn?.persona === 'robot').map((cell) => cell.turn.id));
+  const robotPerforms = (turnId) => ROBOT_TURNS.has(turnId);
+  // The avatar has no speech cloud: the page shows the phrase it is saying, with the current word marked.
+  // A phrase is a sentence, split into even parts of at most PHRASE_WORDS words; it stays up through the pauses
+  // between its words.
+  const PHRASE_WORDS = 10;
+  let tour = null;
+  let caption = document.querySelector('#caption');
+  let shown = '';
+  let phrases = new WeakMap();
+  let phrasesOf = (words) => {
+    if (phrases.has(words)) return phrases.get(words);
+    let list = [];
+    let start = 0;
+    words.forEach((word, index) => {
+      if (!/[.!?]$/u.test(word.text) && index < words.length - 1) return;
+      let count = index - start + 1;
+      let size = Math.ceil(count / Math.ceil(count / PHRASE_WORDS));
+      let from = start;
+      while (index - from + 1 > PHRASE_WORDS) {
+        // An even cut, moved to a nearby comma when there is one.
+        let cut = from + size - 1;
+        for (let shift of [0, 1, -1, 2, -2, 3]) {
+          let at = cut + shift;
+          if (at > from && at < index && /,$/u.test(words[at].text) && at - from + 1 <= PHRASE_WORDS) { cut = at; break; }
+        }
+        list.push([from, cut]);
+        from = cut + 1;
+      }
+      list.push([from, index]);
+      start = index + 1;
+    });
+    phrases.set(words, list);
+    return list;
+  };
+  let phraseOf = (words, index) => {
+    let [start, end] = phrasesOf(words).find(([, last]) => index <= last);
+    return words.slice(start, end + 1).map((word, offset) => ({ text: word.text, current: start + offset === index }));
+  };
+  let showCaption = () => {
+    let clock = tour?.getSpeechClock();
+    let words = clock && !robotPerforms(clock.turnId) ? clock.words : [];
+    let index = clock?.playing ? words.findLastIndex((word) => word.startMs <= clock.positionMs) : -1;
+    let key = index < 0 ? '' : `${clock.turnId}:${index}`;
+    if (key === shown) return;
+    shown = key;
+    caption.replaceChildren();
+    if (index < 0) return;
+    let line = document.createElement('span');
+    for (let word of phraseOf(words, index)) {
+      line.append(word.current ? Object.assign(document.createElement('b'), { textContent: word.text }) : word.text, ' ');
+    }
+    caption.append(line);
+  };
+  let lastPageTurn = null;
+  tour = createNarratedTour({
+    // The page steers her gaze (below), so the tour's cues do not turn her head: two sources of gaze fight each
+    // other for a frame on every gesture, and the head twitches.
+    avatarAdapter: { ...avatarAdapter, onCue() {}, onCueEnd() {} },
+    robotPerforms,
+    together: true,
+    // Her wand draws in her own colour, so her questions read apart from the robot's answers.
+    wandInk: '#d63a74',
+    project,
+    recordings,
+    anchor: document.querySelector('#dock'),
+    resolveTarget: node,
+    resolveVisibleArea: () => document.querySelector('#sheet').getBoundingClientRect(),
+    rig: { mask: 'astro' },
+    onClick: (target) => {
+      if (target === node('playerSkin') && target.getAttribute('aria-pressed') === 'true') return;
+      target.click();
+    },
+    onPresenterError: (error, event) => { note.textContent = `${event.cellId}: ${error.message}`; },
+    onEvent: (type) => {
+      if (['time', 'state', 'end'].includes(type)) showCaption();
+      if (type !== 'time') return;
+      let turnId = tour?.getSpeechClock()?.turnId;
+      if (!turnId || turnId === lastPageTurn) return;
+      lastPageTurn = turnId;
+      if (turnId === 'hello') node('title').closest('section').scrollIntoView({ block: 'start' });
+      if (['portrait', 'layers', 'reveal'].includes(turnId)) {
+        document.querySelector('#character').scrollIntoView({ block: 'start' });
+      }
+      if (turnId === 'start-own' || turnId === 'bye') {
+        node('cta').closest('section').scrollIntoView({ block: 'start' });
+      }
+    },
+  });
+
+  // Where she looks: while the tour plays, at her wand's tip when it is out, otherwise at the robot while it
+  // performs; at rest, at the mouse pointer. The point is measured from her face, a quarter of the way down the canvas.
+  let pointer = null;
+  addEventListener('pointermove', (event) => { pointer = { x: event.clientX, y: event.clientY }; });
+  document.documentElement.addEventListener('pointerleave', () => { pointer = null; });
+  const centreOf = (element) => {
+    if (!element?.checkVisibility({ visibilityProperty: true })) return null;
+    const box = element.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  };
+  const watched = () => (tour.player.state().playing
+    ? centreOf(document.querySelector('[data-wand-tip]')) ?? centreOf(document.querySelector('.pc-rig-body'))
+    : pointer);
+  // The look eases to its target on a critically damped spring, so a target that jumps (the wand flying home, the
+  // turn passing to the robot) starts and stops the head smoothly instead of snapping it into motion.
+  // While she waits (the tour is not playing, or the robot has the turn) she follows calmly: less far and slower,
+  // so her head does not swing and her hair does not whip. On her own lines she follows fully.
+  // Only the head is smoothed: her eyes go straight to what she watches.
+  const LOOK_ACTIVE = { reach: 1, springS: 0.14 };
+  const LOOK_WAITING = { reach: 1, springS: 0.2 };
+  // On her own line she turns between the viewer and what the wand shows: to the viewer as the line begins and
+  // after each phrase, a little past the viewer to alternating sides, so her head crosses over; and she nods on
+  // every third word.
+  const TO_VIEWER_MS = 1100;
+  const SIDES = [-0.6, 0.3];
+  const NOD = { everyWords: 3, ms: 220, down: 0.45 };
+  const gazePlan = (clock) => {
+    const words = clock.words ?? [];
+    const ends = words.filter((word) => /[.,!?;:]$/.test(word.text) && clock.positionMs >= word.endMs);
+    const since = ends.length ? clock.positionMs - ends.at(-1).endMs : clock.positionMs;
+    const said = words.findLastIndex((word) => clock.positionMs >= word.startMs);
+    const nodding = said >= 0 && said % NOD.everyWords === 0 && clock.positionMs - words[said].startMs < NOD.ms;
+    return { toViewer: since < TO_VIEWER_MS, side: SIDES[ends.length % SIDES.length], nod: nodding ? NOD.down : 0 };
+  };
+  const look = { x: 0, y: 0, vx: 0, vy: 0 };
+  let lastFrame = null;
+  const follow = (now) => {
+    const dt = lastFrame === null ? 0 : Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    const box = hostCanvas.getBoundingClientRect();
+    const clock = tour.player.state().playing ? tour.getSpeechClock() : null;
+    const turn = clock?.turnId ?? null;
+    const hers = Boolean(turn) && !robotPerforms(turn);
+    const phrase = hers ? gazePlan(clock) : null;
+    const point = phrase?.toViewer ? null : watched();
+    const { reach, springS } = hers ? LOOK_ACTIVE : LOOK_WAITING;
+    const clamp = (value) => Math.max(-1, Math.min(1, value));
+    const seen = point
+      ? { x: clamp((point.x - (box.left + box.width / 2)) / (box.width * 0.8)), y: clamp((point.y - (box.top + box.height * 0.25)) / (box.height * 0.6)) }
+      : { x: 0, y: 0 };
+    const goal = phrase?.toViewer
+      ? { x: phrase.side, y: phrase.nod }
+      : { x: reach * seen.x, y: reach * seen.y + (phrase?.nod ?? 0) };
+    const w = 1 / springS;
+    for (const axis of ['x', 'y']) {
+      const v = `v${axis}`;
+      look[v] += (w * w * (goal[axis] - look[axis]) - 2 * w * look[v]) * dt;
+      look[axis] += look[v] * dt;
+    }
+    // At rest with nothing to watch, the avatar's own drift takes over once the eyes are back ahead.
+    const settled = !point && !phrase && Math.hypot(look.x, look.y) < 0.02;
+    if (settled) avatarAdapter.lookAt(null);
+    else avatarAdapter.lookAt(look.x, look.y, [seen.x, seen.y]);
+    requestAnimationFrame(follow);
+  };
+  requestAnimationFrame(follow);
+
+  const playerSkin = {
+    '--robla-bg': 'rgb(255 255 255 / 62%)',
+    '--robla-glow': 'rgb(226 228 232 / 55%)',
+    '--robla-panel-border': '2px solid #000',
+    '--robla-button-border': '2px solid #000',
+    '--robla-panel-backdrop': 'blur(14px)',
+    '--robla-fg': '#111',
+    '--robla-accent': '#111',
+    '--robla-muted': '#bdbdbd',
+  };
+  const playerPanel = mountTourPanel(tour.player, {
+    host: document.querySelector('#player-dock'),
+    layout: 'inline',
+    appearance: 'lesson',
+    targetId: 'tourPlayer',
+    skin: playerSkin,
+    controls: { subtitles: false },
+  });
+  const alternatePlayerSkin = {
+    ...playerSkin,
+    '--robla-bg': 'rgb(23 23 23 / 86%)',
+    '--robla-glow': 'rgb(58 58 58 / 65%)',
+    '--robla-fg': '#fff',
+    '--robla-accent': '#fff',
+    '--robla-panel-border': '2px solid #fff',
+    '--robla-button-border': '2px solid #fff',
+    '--robla-muted': '#777',
+    '--robla-radius': '24px',
+  };
+  const skinToggle = node('playerSkin');
+  skinToggle.addEventListener('click', () => {
+    let useAlternateSkin = skinToggle.getAttribute('aria-pressed') !== 'true';
+    skinToggle.setAttribute('aria-pressed', String(useAlternateSkin));
+    playerPanel.setSkin(useAlternateSkin ? alternatePlayerSkin : playerSkin);
+  });
+  const recordButton = document.querySelector('#record');
+  recordButton.hidden = !recordable;
+  recordButton.addEventListener('click', async () => {
+    document.body.dataset.recording = '';
+    try {
+      let video = await recordNarratedTour(tour);
+      let link = document.createElement('a');
+      link.href = URL.createObjectURL(video);
+      link.download = `robla-dialog.${video.type.includes('mp4') ? 'mp4' : 'webm'}`;
+      link.click();
+      window.recording = video;
+      note.textContent = 'Recording saved.';
+    } catch (error) {
+      window.recordingError = error.message;
+      note.textContent = error.message;
+    } finally {
+      delete document.body.dataset.recording;
+    }
+  });
+  window.tour = tour;
+</script>
+</body>
+</html>

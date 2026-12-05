@@ -4,25 +4,29 @@
  * Stage 1 timing model: every narration turn is timed by the same word-timing
  * estimate that `check` and `compile` use (`estimateNarrationTimings`), and turns
  * play back-to-back. Speech anchors are resolved against that estimate, so the
- * player shows the same cue order the compiler validated. Recorded audio clocks
- * replace the estimate in a later stage.
+ * player shows the same cue order the compiler validated. Recorded word times
+ * (`timings`) replace the estimate.
  *
  * Cue rule (from the compiled `timing` block):
- *   start = anchorTime + leadMs, then pushed to the end of any `settled`
- *   dependency (`dependsOn: [{ barrier: 'settled', cellId }]`).
+ *   start = anchorTime - leadMs, so the gesture is under way before its word,
+ *   then pushed to the end of any `settled` dependency
+ *   (`dependsOn: [{ barrier: 'settled', cellId }]`).
+ * A cue that has to start before its turn's narration (the scene setup) delays
+ * that narration by the turn's `leadInMs`.
  */
 import { estimateNarrationTimings, DEFAULT_WORDS_PER_MINUTE } from '../timing.js';
+import { COMPILED_PROJECT_SCHEMA } from '../project-schema.js';
 
 /**
  * @typedef {{ text: string, startMs: number, endMs: number, charStart: number }} TimelineWord
  * @typedef {{
- *   id: string, startMs: number, durationMs: number, text: string,
+ *   id: string, startMs: number, leadInMs: number, durationMs: number, text: string,
  *   words: TimelineWord[],
  * }} TimelineTurn
  * @typedef {{
  *   id: string, cellId: string, turnId: string | null, kind: string,
  *   startMs: number, endMs: number, gestureDurationMs: number,
- *   targetId: string | null, cue: object,
+ *   targetId: string | null, cue: object, refinements: object,
  * }} TimelineEvent
  * @typedef {{ turns: TimelineTurn[], events: TimelineEvent[], durationMs: number }} Timeline
  */
@@ -82,12 +86,33 @@ function withCharStarts(words) {
  * }} [options] `timings` is keyed by turn id and replaces the estimate for that turn
  * @returns {Timeline}
  */
-export function buildTimeline(project, { wordsPerMinute = DEFAULT_WORDS_PER_MINUTE, timings = {} } = {}) {
-  const cells = Array.isArray(project?.cells) ? project.cells : [];
+export function buildTimeline(project, {
+  wordsPerMinute = DEFAULT_WORDS_PER_MINUTE,
+  timings = {},
+  branchId = '',
+} = {}) {
+  if (!project || (Object.hasOwn(project, 'schemaVersion') && project.schemaVersion !== COMPILED_PROJECT_SCHEMA)) {
+    throw new TypeError(`Unsupported tour project schema "${project?.schemaVersion ?? ''}"`);
+  }
+  if (!Array.isArray(project.cells)) throw new TypeError('Tour project must contain a cells array');
+  const entries = Object.values(project.script?.metadata ?? {})
+    .flatMap((metadata) => Object.entries(metadata?.entries ?? {}));
+  const branches = new Map(entries.filter(([, entry]) => entry?.branchId)
+    .map(([parentId, entry]) => [String(entry.branchId), parentId]));
+  if (branchId && !branches.has(String(branchId))) {
+    throw new RangeError(`Unknown tour branch "${branchId}"`);
+  }
+  const branchIds = new Set(branches.keys());
+  const cells = project.cells.filter((cell) => {
+    const turnId = cell.kind === 'narration' ? cell.turn?.id : cell.turnId;
+    if (branchId) return String(turnId) === String(branchId);
+    return !branchIds.has(String(turnId));
+  });
   const turns = [];
   const turnById = new Map();
   const events = [];
-  const eventById = new Map();
+  const refinementsOf = readRefinements(project);
+  const domainOfLayer = new Map((project?.layers ?? []).map((layer) => [layer.id, layer.collisionDomainId ?? null]));
   let cursor = 0;
 
   for (const cell of cells) {
@@ -98,28 +123,42 @@ export function buildTimeline(project, { wordsPerMinute = DEFAULT_WORDS_PER_MINU
     const timed = measured
       ? { durationMs: measured.durationMs, words: withCharStarts(measured.words) }
       : timeNarrationText(text, wordsPerMinute);
+    const leadInMs = leadInFor(cells, { id: turnId, startMs: 0, ...timed });
+    const startMs = cursor + leadInMs;
     const turn = {
       id: turnId,
-      startMs: cursor,
+      persona: cell.turn?.persona ?? null,
+      mood: cell.turn?.mood ?? null,
+      startMs,
+      leadInMs,
       durationMs: timed.durationMs,
       text,
-      words: timed.words.map((word) => ({ ...word, startMs: cursor + word.startMs, endMs: cursor + word.endMs })),
+      words: timed.words.map((word) => ({ ...word, startMs: startMs + word.startMs, endMs: startMs + word.endMs })),
     };
     turns.push(turn);
     turnById.set(turn.id, turn);
-    cursor += timed.durationMs;
+    cursor = startMs + timed.durationMs;
   }
 
-  for (const cell of cells) {
-    if (cell.kind !== 'cue') continue;
+  const cueCells = cells.filter((cell) => cell.kind === 'cue');
+  const cueById = new Map(cueCells.map((cell) => [String(cell.id), cell]));
+  const eventById = new Map();
+  const resolving = new Set();
+  const resolveEvent = (cell) => {
+    const id = String(cell.id);
+    if (eventById.has(id)) return eventById.get(id);
+    if (resolving.has(id)) throw new Error(`Cyclic cue dependency involving "${id}"`);
+    resolving.add(id);
     const turn = cell.turnId ? turnById.get(cell.turnId) ?? null : null;
     const anchorMs = anchorTime(cell.timing?.at, turn, turns);
     const gestureDurationMs = Math.max(0, Number(cell.timing?.gestureDurationMs) || 0);
-    let startMs = anchorMs + Math.max(0, Number(cell.timing?.leadMs) || 0);
+    let startMs = Math.max(0, anchorMs - leadOf(cell));
     for (const dependency of cell.dependsOn ?? []) {
       if (dependency.barrier !== 'settled') continue;
-      const before = eventById.get(dependency.cellId);
-      if (before) startMs = Math.max(startMs, before.endMs);
+      const beforeCell = cueById.get(String(dependency.cellId));
+      if (!beforeCell) throw new Error(`Cue "${id}" depends on missing cue "${dependency.cellId}"`);
+      const before = resolveEvent(beforeCell);
+      startMs = Math.max(startMs, before.endMs);
     }
     const event = {
       id: String(cell.id),
@@ -131,14 +170,93 @@ export function buildTimeline(project, { wordsPerMinute = DEFAULT_WORDS_PER_MINU
       gestureDurationMs,
       targetId: cell.cue?.targetId ?? null,
       cue: cell.cue ?? {},
+      refinements: refinementsOf.get(String(cell.id)) ?? {},
+      collisionDomainId: domainOfLayer.get(cell.layerId) ?? null,
+      persona: turn?.persona ?? null,
     };
-    events.push(event);
     eventById.set(event.cellId, event);
-  }
+    resolving.delete(id);
+    return event;
+  };
+  for (const cell of cueCells) events.push(resolveEvent(cell));
 
   events.sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
   const lastEnd = Math.max(cursor, ...events.map((event) => event.endMs), 0);
-  return { turns, events, durationMs: lastEnd };
+  const collisions = findExclusiveCollisions(events, project?.policy?.collisionDomains ?? []);
+  return {
+    turns,
+    events,
+    durationMs: lastEnd,
+    collisions,
+    branches: Object.fromEntries(entries
+      .filter(([, entry]) => entry?.branchId)
+      .map(([parentId, entry]) => [parentId, { id: String(entry.branchId), label: entry.chat?.actionLabel ?? '' }])),
+  };
+}
+
+/**
+ * Gestures of one exclusive collision domain (the presenter's hand) that overlap in time; the turns of each persona
+ * (performer) are checked apart.
+ * Each result names the earlier and later event and the overlap in ms.
+ * @param {Array<{ cellId: string, startMs: number, endMs: number, collisionDomainId: string | null }>} events
+ * @param {Array<{ id: string, exclusive?: boolean }>} collisionDomains
+ */
+export function findExclusiveCollisions(events, collisionDomains) {
+  const exclusive = new Set(collisionDomains.filter((domain) => domain.exclusive).map((domain) => domain.id));
+  const byDomain = new Map();
+  for (const event of events) {
+    if (!exclusive.has(event.collisionDomainId)) continue;
+    // Each performer of a turn has hands of its own: two hosts may gesture at the same time.
+    const key = `${event.collisionDomainId}\u0000${event.persona ?? ''}`;
+    const list = byDomain.get(key) ?? [];
+    list.push(event);
+    byDomain.set(key, list);
+  }
+  const found = [];
+  for (const list of byDomain.values()) {
+    const domainId = list[0].collisionDomainId;
+    list.sort((a, b) => a.startMs - b.startMs);
+    // Compare with the gesture that keeps the hand busy longest, not only the previous one:
+    // a long gesture can overlap several shorter ones that start after it.
+    let busy = list[0];
+    for (const after of list.slice(1)) {
+      if (after.startMs < busy.endMs) {
+        found.push({ domainId, before: busy, after, overlapMs: busy.endMs - after.startMs });
+      }
+      if (after.endMs > busy.endMs) busy = after;
+    }
+  }
+  return found;
+}
+
+/**
+ * Refuses a timeline whose gestures overlap in an exclusive domain: the presenter cannot perform both.
+ * @param {{ collisions: ReturnType<typeof findExclusiveCollisions> }} timeline
+ */
+export function assertNoCollisions(timeline) {
+  const [first] = timeline.collisions;
+  if (!first) return;
+  throw new Error(`Gesture "${first.after.cellId}" starts ${first.overlapMs} ms before "${first.before.cellId}" `
+    + `settles (exclusive domain ${first.domainId})`);
+}
+
+/** Cue refinements (a selected quote, media frames) that the compiler keeps beside the cells. */
+function readRefinements(project) {
+  const byCell = new Map();
+  for (const metadata of Object.values(project?.script?.metadata ?? {})) {
+    for (const [cellId, directive] of Object.entries(metadata?.directives ?? {})) {
+      if (directive?.refinements) byCell.set(cellId, directive.refinements);
+    }
+  }
+  return byCell;
+}
+
+const leadOf = (cell) => Math.max(0, Number(cell.timing?.leadMs) || 0);
+
+/** How long before its narration the earliest cue of a turn has to start. */
+function leadInFor(cells, turn) {
+  const own = cells.filter((cell) => cell.kind === 'cue' && String(cell.turnId) === turn.id);
+  return Math.max(0, ...own.map((cell) => leadOf(cell) - anchorTime(cell.timing?.at, turn, [turn])));
 }
 
 /**
@@ -153,12 +271,19 @@ function anchorTime(at, turn, turns) {
   const offset = Math.max(0, Number(at?.offsetMs) || 0);
   if (!at || at.anchor === 'turn-start' || at.anchor === undefined) return base + offset;
   if (at.anchor === 'turn-end') return turn ? turn.startMs + turn.durationMs : base;
-  if (at.anchor === 'speech' && turn) {
-    const hit = findSpeechQuote(turn, at.quote, at.occurrence);
-    if (hit) return hit.startMs + offset;
-    return base + offset;
+  if (at.anchor === 'speech') {
+    const word = speechAnchorWord(at, turn);
+    if (!word) throw new Error(`Speech anchor "${at.quote ?? at.wordIndex}" has no word in turn ${turn?.id ?? '?'}`);
+    return word.startMs + offset;
   }
   return base + offset;
+}
+
+/** The narration word a speech anchor points at: its compiled word index first, the quote only without one. */
+function speechAnchorWord(at, turn) {
+  if (!turn) return null;
+  if (Number.isInteger(at.wordIndex)) return turn.words[at.wordIndex] ?? null;
+  return findSpeechQuote(turn, at.quote, at.occurrence);
 }
 
 /**

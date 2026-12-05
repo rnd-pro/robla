@@ -251,23 +251,26 @@ const MARKER_FACTORIES = {
     let edge = below ? rect.bottom : rect.top;
     let y = edge + direction * (margin + variation(seed, 9));
     let droop = 1 + variation(seed, 19);
-    let returnFraction = 0.22 + (variation(seed, 23) * 0.5 + 0.5) * 0.12;
+    // One confident pass that rises a little towards its end and finishes with a short flick back and up, as a
+    // quick hand underline does; it never retraces the line, which would read as a second, smudged stroke.
+    let rise = Math.min(4, length * 0.02) * (1 + variation(seed, 23) * 0.3);
+    let flickFraction = 0.08;
+    let flick = Math.min(7, length * 0.03);
+    let end = { x: endX, y: y - direction * rise };
     return {
       loops: 0,
-      rest: { x: endX, y },
+      rest: { x: endX - flick, y: end.y - direction * flick * 0.6 },
       point(progress) {
-        if (progress <= 1 - returnFraction) {
-          let local = progress / (1 - returnFraction);
+        if (progress <= 1 - flickFraction) {
+          let local = progress / (1 - flickFraction);
           return {
             x: startX + length * local,
-            y: y + direction * Math.sin(local * Math.PI) * droop,
+            y: y + direction * (Math.sin(local * Math.PI) * droop - rise * local * local),
           };
         }
-        let local = (progress - (1 - returnFraction)) / returnFraction;
-        return {
-          x: endX - length * 0.3 * local,
-          y: y - direction * Math.sin(local * Math.PI) * droop * 0.5,
-        };
+        let local = (progress - (1 - flickFraction)) / flickFraction;
+        let eased = Math.sin(local * Math.PI / 2);
+        return { x: end.x - flick * eased, y: end.y - direction * flick * 0.6 * eased };
       },
     };
   },

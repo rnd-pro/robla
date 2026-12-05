@@ -7,6 +7,8 @@ import {
   estimateNarrationTimings,
   readAlignedWords,
 } from './align.js';
+import { compileShowCatalog } from './compile.js';
+import { buildTimeline } from './player/schedule.js';
 import { readShowCatalog } from './catalog.js';
 import { sha256Hex } from './hash.js';
 import { SHOWMD_V1_NARRATION_MODES, parseShowMdV1, readShowMdFrontmatter } from './parser.js';
@@ -252,6 +254,36 @@ function checkSceneBudget(scene, file, locale, minGestureWindowMs, minAlignedSha
 }
 
 /**
+ * Overlapping presenter gestures are a script defect: the author moves the cue or its anchor word.
+ * The check needs measured narration, so it runs only when every turn of the locale has audio.
+ * @param {string} root
+ * @param {string} locale
+ * @returns {Array<{ file: string, line: number, message: string }>}
+ */
+function gestureCollisionErrors(root, locale) {
+  let result = compileShowCatalog({ root, locale });
+  if (result.errors.length || !result.project) return [];
+  let turns = result.project.cells.filter((cell) => cell.kind === 'narration').map((cell) => cell.turn.id);
+  if (!turns.length || !turns.every((id) => result.timings[id])) return [];
+  let timeline;
+  try {
+    timeline = buildTimeline(result.project, { timings: result.timings });
+  } catch (error) {
+    return [{ file: locale, line: 1, message: `cue timing cannot be resolved against the recording: ${error.message}` }];
+  }
+  return timeline.collisions.map(({ after, overlapMs }) => {
+    // A scroll is a separate cell of the cue that owns it; both report the cue's line.
+    let source = result.cellSources[after.cellId.replace(/:scroll$/u, '')] ?? { file: locale, line: 1 };
+    return {
+      file: source.file,
+      line: source.line,
+      message: `presenter gesture overlaps the previous one by ${overlapMs} ms; move the cue to a later word`
+        + ' or shorten the marker before it',
+    };
+  });
+}
+
+/**
  * Validates an entire ShowMD v1 catalog directory (both catalog structure and every active scene file).
  * @param {string} rootDir
  * @param {{
@@ -328,6 +360,12 @@ export function checkShowCatalog(rootDir, options = {}) {
   if (files === 0 && errors.length === 0) {
     let detail = localeFilter ? ` for locale "${localeFilter}"` : '';
     pushUnique({ file: rootDir, line: 1, message: `no active ShowMD scenes found${detail}` });
+  }
+
+  if (errors.length === 0) {
+    for (let locale of new Set(matchedScenes.map((entry) => entry.locale))) {
+      for (let error of gestureCollisionErrors(root, locale)) pushUnique(error);
+    }
   }
 
   return Object.freeze({

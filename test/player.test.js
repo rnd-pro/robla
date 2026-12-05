@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { estimateNarrationTimings } from '../src/align.js';
 import { buildTimeline, createTourPlayer, timeNarrationText } from '../src/player/index.js';
+import { assertNoCollisions } from '../src/player/schedule.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const example = JSON.parse(readFileSync(join(here, '../examples/zero-audio-tour/compiled.json'), 'utf8'));
@@ -68,10 +69,12 @@ describe('buildTimeline', () => {
     const timeline = buildTimeline(example);
     assert.equal(timeline.turns.length, 1);
     const turn = timeline.turns[0];
-    assert.equal(turn.startMs, 0);
+    assert.ok(turn.leadInMs > 0, 'the setup cue delays the narration');
+    assert.equal(turn.startMs, turn.leadInMs);
+    assert.equal(timeline.events[0].startMs, 0);
     const scroll = timeline.events.find((event) => event.cellId === 'show:cue:quickstart.02:scroll');
     const anchorWord = turn.words.find((word) => word.text === 'architecture');
-    assert.ok(scroll.startMs >= anchorWord.startMs, 'scroll does not start before its speech anchor');
+    assert.ok(scroll.startMs < anchorWord.startMs, 'scroll leads its speech anchor');
   });
 
   it('pushes a frame after its settled scroll dependency', () => {
@@ -86,6 +89,51 @@ describe('buildTimeline', () => {
     const starts = timeline.events.map((event) => event.startMs);
     assert.deepEqual(starts, [...starts].sort((a, b) => a - b));
     assert.ok(timeline.durationMs >= Math.max(...timeline.events.map((event) => event.endMs)));
+  });
+
+  it('anchors a speech cue on its compiled word index, not on the quote text', () => {
+    const base = buildTimeline(example);
+    const cell = example.cells.find((item) => item.timing?.at?.anchor === 'speech');
+    const index = base.turns[0].words.findIndex((word) => word.text === 'architecture');
+    const edited = structuredClone(example);
+    const target = edited.cells.find((item) => item.id === cell.id);
+    target.timing.at = { ...target.timing.at, quote: 'text that is not spoken', wordIndex: index };
+    const expected = base.events.find((event) => event.cellId === cell.id);
+    const actual = buildTimeline(edited).events.find((event) => event.cellId === cell.id);
+    assert.ok(index >= 0);
+    assert.equal(actual.startMs, expected.startMs);
+  });
+
+  it('fails loudly when a speech anchor points at no word', () => {
+    const edited = structuredClone(example);
+    const cell = edited.cells.find((item) => item.timing?.at?.anchor === 'speech');
+    cell.timing.at = { ...cell.timing.at, quote: 'text that is not spoken', wordIndex: 100000 };
+    assert.throws(() => buildTimeline(edited), /has no word in turn/);
+  });
+
+  it('rejects two gestures that overlap in one exclusive collision domain', () => {
+    const edited = structuredClone(example);
+    const domains = new Set(edited.policy.collisionDomains.filter((domain) => domain.exclusive).map((domain) => domain.id));
+    const gesture = edited.cells.find((item) => item.kind === 'cue'
+      && domains.has(edited.layers.find((layer) => layer.id === item.layerId)?.collisionDomainId));
+    assert.ok(gesture, 'the fixture has a gesture cue in an exclusive domain');
+    edited.cells.push({ ...structuredClone(gesture), id: `${gesture.id}:overlap`, dependsOn: [] });
+    const { collisions } = buildTimeline(edited);
+    assert.ok(collisions.length > 0, 'the overlap is reported');
+    assert.throws(() => assertNoCollisions({ collisions }), /starts \d+ ms before/);
+  });
+
+  it('reports every gesture that a long gesture overlaps, not only the next one', () => {
+    const cue = (id, fromMs, toMs) => ({
+      kind: 'cue', id, layerId: 'hand', turnId: null,
+      timing: { at: { anchor: 'turn-start', offsetMs: fromMs }, gestureDurationMs: toMs - fromMs },
+    });
+    const { collisions } = buildTimeline({
+      layers: [{ id: 'hand', collisionDomainId: 'presenter' }],
+      policy: { collisionDomains: [{ id: 'presenter', exclusive: true }] },
+      cells: [cue('long', 0, 5000), cue('short', 1000, 1500), cue('later', 2000, 2500)],
+    });
+    assert.deepEqual(collisions.map(({ before, after }) => `${before.cellId}>${after.cellId}`), ['long>short', 'long>later']);
   });
 });
 
@@ -150,10 +198,11 @@ describe('createTourPlayer', () => {
     const rec = recorder();
     const player = createTourPlayer({ project: example, driver, presenter: rec.presenter, onEvent: rec.onEvent, rate: 1 });
     // Only the cue still active at the seek point is shown; cues that already ended are not replayed.
-    player.seek(player.state().duration - 50);
+    const last = player.timeline.events.find((event) => event.cellId === 'show:cue:quickstart.03');
+    player.seek(last.endMs - 50);
     assert.deepEqual(rec.events, ['show:cue:quickstart.03']);
     player.play();
-    driver.advance(200);
+    driver.advance(player.state().duration);
     assert.deepEqual(rec.events, ['show:cue:quickstart.03']);
   });
 

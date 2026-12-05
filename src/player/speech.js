@@ -5,6 +5,9 @@
  * Without boundary events (some voices do not send them) the position follows the
  * timeline estimate. Browser APIs only; no Node imports.
  *
+ * A turn's lead-in (`leadInMs`, the scene setup before its narration) runs by
+ * wall time before the turn is spoken.
+ *
  * Limits of the browser API:
  *   - an utterance cannot start mid-sentence, so seeking restarts the turn it lands in;
  *   - the rate applies from the next narration turn;
@@ -13,7 +16,7 @@
 
 /**
  * @param {{
- *   timeline: { turns: { id: string, startMs: number, durationMs: number, text: string, words: { text: string, startMs: number, endMs: number, charStart: number }[] }[], durationMs: number },
+ *   timeline: { turns: { id: string, startMs: number, leadInMs?: number, durationMs: number, text: string, words: { text: string, startMs: number, endMs: number, charStart: number }[] }[], durationMs: number },
  *   synth?: { speak: (utterance: any) => void, cancel: () => void },
  *   createUtterance?: (text: string) => any,
  *   voice?: unknown,
@@ -39,11 +42,13 @@ export function createSpeechClock({
   // Last known position in the timeline, and the wall time it was taken at.
   let anchorMs = 0;
   let anchorAt = 0;
+  // The turn still waits for its lead-in to run out before it is spoken.
+  let waiting = false;
 
   const turnIndexAt = (ms) => {
     let found = 0;
     for (let i = 0; i < turns.length; i += 1) {
-      if (turns[i].startMs <= ms) found = i;
+      if (turns[i].startMs - (turns[i].leadInMs ?? 0) <= ms) found = i;
     }
     return found;
   };
@@ -57,11 +62,20 @@ export function createSpeechClock({
     return found;
   };
 
-  const speakTurn = (next) => {
+  const enterTurn = (next, fromMs) => {
     index = next;
+    current = null;
+    anchorMs = Math.min(fromMs, turns[next].startMs);
+    anchorAt = now();
+    waiting = anchorMs < turns[next].startMs;
+    if (!waiting) speakTurn(next);
+  };
+
+  const speakTurn = (next) => {
     const turn = turns[next];
     anchorMs = turn.startMs;
     anchorAt = now();
+    waiting = false;
     // Speak the timed words, so the char offsets from the browser match the timeline.
     const text = turn.words.map((word) => word.text).join(' ') || turn.text;
     const utterance = createUtterance(text);
@@ -80,7 +94,7 @@ export function createSpeechClock({
       current = null;
       if (!playing) return;
       if (next + 1 < turns.length) {
-        speakTurn(next + 1);
+        enterTurn(next + 1, turns[next + 1].startMs - (turns[next + 1].leadInMs ?? 0));
       } else {
         playing = false;
         onEnded?.();
@@ -102,16 +116,26 @@ export function createSpeechClock({
       if (index < 0) return 0;
       const turn = turns[index];
       const elapsed = playing ? (now() - anchorAt) * rate : 0;
+      if (waiting) {
+        const at = anchorMs + Math.max(0, elapsed);
+        if (at < turn.startMs) return at;
+        speakTurn(index);
+        return turn.startMs;
+      }
       return Math.min(turn.startMs + turn.durationMs, anchorMs + Math.max(0, elapsed));
     },
 
     start(ms) {
       synth.cancel();
       playing = true;
-      speakTurn(turnIndexAt(ms));
+      enterTurn(turnIndexAt(ms), ms);
     },
 
     stop() {
+      if (waiting) {
+        anchorMs = this.position();
+        anchorAt = now();
+      }
       playing = false;
       current = null;
       synth.cancel();
@@ -123,11 +147,12 @@ export function createSpeechClock({
       const next = turnIndexAt(target);
       if (playing) {
         synth.cancel();
-        speakTurn(next);
+        enterTurn(next, target);
       } else {
         index = next;
-        anchorMs = turns[next].startMs;
+        anchorMs = Math.min(target, turns[next].startMs);
         anchorAt = now();
+        waiting = anchorMs < turns[next].startMs;
       }
     },
 

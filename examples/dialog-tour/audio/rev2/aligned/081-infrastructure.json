@@ -1,0 +1,142 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 7891,
+    "hash": "sha256:0c7adb83e49ed16e72988084dd4d598f494594997bbc2eb00a282cf42dd033c5",
+    "locale": "en"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-TIh/kPD5CbL5ol3GJtfZtLW7+PNTmsh9BZe99ucuKYU=",
+  "turns": [
+    {
+      "endMs": 7891,
+      "speaker": "default",
+      "startMs": 0,
+      "transcript": "Your team writes and builds the tour on its own infrastructure. Connect the cues to your page and the tour plays inside your app",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 540,
+          "startMs": 380,
+          "text": "Your"
+        },
+        {
+          "endMs": 860,
+          "startMs": 600,
+          "text": "team"
+        },
+        {
+          "endMs": 1360,
+          "startMs": 920,
+          "text": "writes"
+        },
+        {
+          "endMs": 1560,
+          "startMs": 1420,
+          "text": "and"
+        },
+        {
+          "endMs": 1940,
+          "startMs": 1640,
+          "text": "builds"
+        },
+        {
+          "endMs": 2080,
+          "startMs": 1980,
+          "text": "the"
+        },
+        {
+          "endMs": 2460,
+          "startMs": 2140,
+          "text": "tour"
+        },
+        {
+          "endMs": 2620,
+          "startMs": 2540,
+          "text": "on"
+        },
+        {
+          "endMs": 2800,
+          "startMs": 2660,
+          "text": "its"
+        },
+        {
+          "endMs": 2980,
+          "startMs": 2860,
+          "text": "own"
+        },
+        {
+          "endMs": 3740,
+          "startMs": 3040,
+          "text": "infrastructure."
+        },
+        {
+          "endMs": 4460,
+          "startMs": 4180,
+          "text": "Connect"
+        },
+        {
+          "endMs": 4580,
+          "startMs": 4500,
+          "text": "the"
+        },
+        {
+          "endMs": 4940,
+          "startMs": 4660,
+          "text": "cues"
+        },
+        {
+          "endMs": 5060,
+          "startMs": 5000,
+          "text": "to"
+        },
+        {
+          "endMs": 5220,
+          "startMs": 5120,
+          "text": "your"
+        },
+        {
+          "endMs": 5660,
+          "startMs": 5300,
+          "text": "page"
+        },
+        {
+          "endMs": 6000,
+          "startMs": 5920,
+          "text": "and"
+        },
+        {
+          "endMs": 6120,
+          "startMs": 6040,
+          "text": "the"
+        },
+        {
+          "endMs": 6360,
+          "startMs": 6180,
+          "text": "tour"
+        },
+        {
+          "endMs": 6820,
+          "startMs": 6440,
+          "text": "plays"
+        },
+        {
+          "endMs": 7340,
+          "startMs": 6920,
+          "text": "inside"
+        },
+        {
+          "endMs": 7500,
+          "startMs": 7380,
+          "text": "your"
+        },
+        {
+          "endMs": 7780,
+          "startMs": 7580,
+          "text": "app"
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-hSbIKhjjd6ftBJBkQpaQsyynB5ZNfmwW/rI9DaIVHIk="
+}

@@ -26,6 +26,7 @@ export const PLAYBACK_RATES = Object.freeze([1, 1.3, 1.5, 2]);
  *   wordsPerMinute?: number,
  *   rate?: number,
  *   clock?: MediaClock | null,
+ *   branchClocks?: Record<string, MediaClock>,
  *   timings?: Record<string, object>,
  * }} TourPlayerOptions
  *
@@ -58,12 +59,12 @@ export function browserDriver() {
  */
 export function createTourPlayer(options) {
   const driver = options.driver ?? browserDriver();
-  const timeline = buildTimeline(options.project, {
+  let timeline = buildTimeline(options.project, {
     wordsPerMinute: options.wordsPerMinute,
     timings: options.timings,
   });
   // With a media clock, the position comes from the recorded audio; the frame loop only reads it.
-  const clock = options.clock ?? null;
+  let clock = options.clock ?? null;
   const listeners = new Set();
   const emit = (type, detail = {}) => {
     options.onEvent?.(type, detail);
@@ -76,6 +77,7 @@ export function createTourPlayer(options) {
   let anchorNow = 0;
   let frame = null;
   let nextEvent = 0;
+  let branchReturn = null;
 
   const elapsedNow = () => {
     if (!playing) return baseMs;
@@ -108,6 +110,24 @@ export function createTourPlayer(options) {
     for (const event of activeEvents(ms)) dispatch(event);
   };
 
+  const returnFromBranch = () => {
+    if (!branchReturn) return;
+    clock?.stop();
+    const saved = branchReturn;
+    branchReturn = null;
+    timeline = saved.timeline;
+    clock = saved.clock;
+    baseMs = saved.position;
+    playing = false;
+    clock?.seek(baseMs);
+    options.presenter?.clear();
+    nextEvent = timeline.events.findIndex((event) => event.startMs >= baseMs);
+    if (nextEvent < 0) nextEvent = timeline.events.length;
+    emit('branch-return', { branchId: saved.branchId, position: baseMs });
+    emit('time', { position: baseMs });
+    emit('state', { state: api.state() });
+  };
+
   const tick = () => {
     frame = null;
     if (!playing) return;
@@ -121,6 +141,10 @@ export function createTourPlayer(options) {
       baseMs = timeline.durationMs;
       playing = false;
       clock?.stop();
+      if (branchReturn) {
+        returnFromBranch();
+        return;
+      }
       emit('time', { position: baseMs });
       emit('end', { position: baseMs });
       emit('state', { state: api.state() });
@@ -131,7 +155,9 @@ export function createTourPlayer(options) {
   };
 
   const api = {
-    timeline,
+    get timeline() {
+      return timeline;
+    },
 
     play() {
       if (playing) return;
@@ -161,6 +187,35 @@ export function createTourPlayer(options) {
       else api.play();
     },
 
+    enterBranch(branchId) {
+      if (branchReturn) throw new Error('A tour branch is already active');
+      const parentTurn = currentTurn(elapsedNow());
+      const branch = parentTurn && timeline.branches[parentTurn.id];
+      if (!branch || branch.id !== String(branchId)) {
+        throw new RangeError(`Branch "${branchId}" is not available from the current turn`);
+      }
+      const nextTurn = timeline.turns[timeline.turns.indexOf(parentTurn) + 1];
+      const position = nextTurn ? nextTurn.startMs - nextTurn.leadInMs : timeline.durationMs;
+      const branchTimeline = buildTimeline(options.project, {
+        wordsPerMinute: options.wordsPerMinute,
+        timings: options.timings,
+        branchId,
+      });
+      if (playing) api.pause();
+      const savedTimeline = timeline;
+      const savedClock = clock;
+      branchReturn = { branchId: String(branchId), position, timeline: savedTimeline, clock: savedClock };
+      timeline = branchTimeline;
+      clock = options.branchClocks?.[branchId] ?? null;
+      clock?.setRate(rate);
+      baseMs = 0;
+      syncTo(0);
+      emit('branch-enter', { branchId: String(branchId), label: branch.label });
+      api.play();
+    },
+
+    returnFromBranch,
+
     /** Seeks to a position in ms (clamped to the tour). */
     seek(ms) {
       const target = Math.max(0, Math.min(timeline.durationMs, Number(ms) || 0));
@@ -176,11 +231,11 @@ export function createTourPlayer(options) {
       const position = elapsedNow();
       const turns = timeline.turns;
       if (direction > 0) {
-        const next = turns.find((turn) => turn.startMs > position + 1);
-        api.seek(next ? next.startMs : timeline.durationMs);
+        const next = turns.find((turn) => turn.startMs - turn.leadInMs > position + 1);
+        api.seek(next ? next.startMs - next.leadInMs : timeline.durationMs);
       } else {
-        const current = turns.filter((turn) => turn.startMs < position - 1).pop();
-        api.seek(current ? current.startMs : 0);
+        const current = turns.filter((turn) => turn.startMs - turn.leadInMs < position - 1).pop();
+        api.seek(current ? current.startMs - current.leadInMs : 0);
       }
     },
 

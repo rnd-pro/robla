@@ -37,10 +37,13 @@
     "./compile": "./src/compile.js",
     "./rhythm": "./src/rhythm.js",
     "./player": "./src/player/index.js",
+    "./player/recording": "./src/player/recording.js",
     "./player/visual": "./src/player/visual/index.js",
     "./lesson": "./src/lesson/index.js",
     "./voice": "./src/voice/index.js",
-    "./avatar": "./src/avatar/index.js"
+    "./avatar": "./src/avatar/index.js",
+    "./avatar/pack": "./src/avatar/pack.js",
+    "./avatar/png": "./src/avatar/png.js"
   },
   "bin": {
     "robla": "./bin/robla.js"

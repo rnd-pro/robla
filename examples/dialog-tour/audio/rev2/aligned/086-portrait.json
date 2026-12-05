@@ -1,0 +1,92 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 5411,
+    "hash": "sha256:609c6cd5527cfde85ba8f7dc03f1ce1ccaa30bcdf1a4b1437886325c41d6a0f8",
+    "locale": "en"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-59EsJw9bfqaGIoGHFqiy4XLmpFxak5GLWtV2ux1xnlQ=",
+  "turns": [
+    {
+      "endMs": 5411,
+      "speaker": "default",
+      "startMs": 0,
+      "transcript": "Yes. Describe your character and use AI to create a portrait like this one",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 760,
+          "startMs": 360,
+          "text": "Yes."
+        },
+        {
+          "endMs": 1880,
+          "startMs": 1300,
+          "text": "Describe"
+        },
+        {
+          "endMs": 2020,
+          "startMs": 1920,
+          "text": "your"
+        },
+        {
+          "endMs": 2600,
+          "startMs": 2080,
+          "text": "character"
+        },
+        {
+          "endMs": 2780,
+          "startMs": 2660,
+          "text": "and"
+        },
+        {
+          "endMs": 3120,
+          "startMs": 2900,
+          "text": "use"
+        },
+        {
+          "endMs": 3600,
+          "startMs": 3220,
+          "text": "AI"
+        },
+        {
+          "endMs": 3760,
+          "startMs": 3660,
+          "text": "to"
+        },
+        {
+          "endMs": 4040,
+          "startMs": 3800,
+          "text": "create"
+        },
+        {
+          "endMs": 4160,
+          "startMs": 4080,
+          "text": "a"
+        },
+        {
+          "endMs": 4640,
+          "startMs": 4220,
+          "text": "portrait"
+        },
+        {
+          "endMs": 4840,
+          "startMs": 4700,
+          "text": "like"
+        },
+        {
+          "endMs": 5060,
+          "startMs": 4900,
+          "text": "this"
+        },
+        {
+          "endMs": 5320,
+          "startMs": 5140,
+          "text": "one"
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-2EMLvzQRuTfe6b9xKnoN0jpEx0mWmlxruCtvUoikerE="
+}

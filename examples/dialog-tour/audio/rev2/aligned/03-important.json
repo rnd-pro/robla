@@ -1,0 +1,62 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 4321,
+    "hash": "sha256:009b6c3a38aae6fcb984f6aee32b25f1d7f79ca5aa24934062c6bf4453beeca1",
+    "locale": "en"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-qLhMGJhcpZSTTgnz+bhg3aYrWIXZCeCCpbgljk5HgX0=",
+  "turns": [
+    {
+      "endMs": 4321,
+      "speaker": "default",
+      "startMs": 0,
+      "transcript": "Okay, but what if one phrase really matters?",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 800,
+          "startMs": 420,
+          "text": "Okay,"
+        },
+        {
+          "endMs": 1280,
+          "startMs": 1120,
+          "text": "but"
+        },
+        {
+          "endMs": 1660,
+          "startMs": 1540,
+          "text": "what"
+        },
+        {
+          "endMs": 1860,
+          "startMs": 1740,
+          "text": "if"
+        },
+        {
+          "endMs": 2260,
+          "startMs": 2040,
+          "text": "one"
+        },
+        {
+          "endMs": 2780,
+          "startMs": 2360,
+          "text": "phrase"
+        },
+        {
+          "endMs": 3320,
+          "startMs": 3000,
+          "text": "really"
+        },
+        {
+          "endMs": 3880,
+          "startMs": 3380,
+          "text": "matters?"
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-6Lw84FZRJxvx5iXcfrzcbYdX+JY+hSVLM45Ni9rgFZE="
+}

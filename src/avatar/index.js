@@ -1,3 +1,10 @@
-// Avatars of a show: the round robot presenter's portrait and lip movement from the speech clock.
+// Avatars of a show: the round robot presenter's portrait, lip movement from the speech clock, and the
+// skeletal layered avatar engine (`robla-avatar-v2`: bones, warps, head turn, physics) drawn with WebGL2.
 export * from './mouth.js';
 export * from './robot.js';
+export * from './format.js';
+export * from './rig.js';
+export * from './idle.js';
+export * from './physics.js';
+export * from './renderer.js';
+export * from './avatar.js';

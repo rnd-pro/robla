@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>robla avatar example</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 14px; padding: 24px 16px;
+    font: 14px system-ui, sans-serif; color: #22251f; background: #eef0f5; }
+  /* The stage: the avatar stands on its bottom edge, so the cut-off bust meets the frame instead of floating. */
+  .stage { position: relative; width: min(420px, 92vw); aspect-ratio: 600 / 800; overflow: hidden;
+    border: 1px solid #c9cedb; border-bottom: 3px solid #22251f; border-radius: 20px 20px 0 0; background: radial-gradient(120% 80% at 50% 30%, #ffffff, #dfe5f2 70%, #cfd6e8); }
+  .stage::after { content: ''; position: absolute; inset: auto 0 0; height: 18%; pointer-events: none;
+    background: linear-gradient(transparent, rgba(30, 40, 80, .06)); }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .controls { display: flex; gap: 14px 18px; flex-wrap: wrap; align-items: center; justify-content: center; max-width: 420px; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid #22251f; border-radius: 999px; background: #fff; cursor: pointer; }
+  button[aria-pressed="true"] { background: #22251f; color: #fff; }
+</style>
+<div class="stage"><canvas aria-label="Example avatar"></canvas></div>
+<div class="controls">
+  <button type="button" id="talk" aria-pressed="false">Talk</button>
+  <button type="button" data-gesture="marker,-1">Look left</button>
+  <button type="button" data-gesture="marker,1">Look right</button>
+  <label><input type="checkbox" id="follow" checked> Follow the pointer</label>
+  <label>Blush <input type="range" id="blush" min="0" max="1" step="0.01" value="0.4"></label>
+  <label>Skin <select id="skin"><option value="vector">vector</option><option value="raster">raster (packed PNG layers)</option></select></label>
+  <label>Mood <select id="mood">
+    <option>idle</option><option>listening</option><option>happy</option><option>hint</option><option>wrong</option>
+  </select></label>
+</div>
+<script type="module">
+  import { createSkeletalAvatar, loadAvatar, validateAvatar } from '../../../src/avatar/index.js';
+
+  const canvas = document.querySelector('canvas');
+  // ?skin=raster loads the same rig with the skin rendered to layer PNGs and packed (build-raster.mjs).
+  const skin = new URLSearchParams(location.search).get('skin') === 'raster' ? 'raster' : 'vector';
+  const skinSelect = document.querySelector('#skin');
+  skinSelect.value = skin;
+  skinSelect.addEventListener('change', () => { location.search = skinSelect.value === 'raster' ? '?skin=raster' : ''; });
+  const loaded = await loadAvatar(skin === 'raster' ? '../raster/avatar.json' : '../avatar.json');
+  for (const warning of validateAvatar(loaded.avatar).warnings) console.warn('avatar:', warning);
+  const avatar = createSkeletalAvatar({ canvas, ...loaded });
+
+  const words = 'hello this avatar speaks with moving lips'.split(' ').map((text, i) => ({ text, startMs: i * 420, endMs: i * 420 + 340 }));
+  let since = null;
+  avatar.setSpeechClock(() => (since === null
+    ? null
+    : { playing: true, positionMs: (performance.now() - since) % (words.length * 420), words }));
+  document.querySelector('#talk').addEventListener('click', (event) => {
+    since = since === null ? performance.now() : null;
+    event.target.setAttribute('aria-pressed', String(since !== null));
+  });
+  document.querySelector('#mood').addEventListener('change', (event) => avatar.setState(event.target.value));
+  document.querySelector('#blush').addEventListener('input', (event) => avatar.setParameter('blush', Number(event.target.value)));
+
+  // The head and eyes follow the pointer, measured from the face (a third of the way down the canvas).
+  const follow = document.querySelector('#follow');
+  addEventListener('pointermove', (event) => {
+    if (!follow.checked) return;
+    const box = canvas.getBoundingClientRect();
+    const x = (event.clientX - (box.left + box.width / 2)) / (box.width * 0.8);
+    const y = (event.clientY - (box.top + box.height * 0.38)) / (box.height * 0.6);
+    avatar.lookAt(x, y);
+  });
+  document.documentElement.addEventListener('pointerleave', () => avatar.lookAt(null));
+  follow.addEventListener('change', () => { if (!follow.checked) avatar.lookAt(null); });
+  // A look button is a cue at a spot beside the canvas, as a tour sends it. Talk begins with "hello", which waves.
+  let gestureEnd = 0;
+  for (const button of document.querySelectorAll('[data-gesture]')) {
+    button.addEventListener('click', () => {
+      const [type, side] = button.dataset.gesture.split(',');
+      const box = canvas.getBoundingClientRect();
+      const left = box.left + box.width / 2 + Number(side) * box.width * 0.6;
+      avatar.onCue({ type, rect: { left, top: box.top + box.height * 0.5, width: 0, height: 0 } });
+      clearTimeout(gestureEnd);
+      gestureEnd = setTimeout(() => avatar.onCueEnd(), 2200);
+    });
+  }
+  window.avatar = avatar;
+</script>

@@ -1,0 +1,235 @@
+// A living skeletal avatar on a canvas: rig + idle life + look-at + physics + lip movement from the speech clock,
+// drawn with WebGL2. The returned object fits `createShowMdRuntime({ avatarAdapter })`. Node-safe at import.
+import { createIdleDriver } from './idle.js';
+import { mouthFormForState, mouthOpenForClock } from './mouth.js';
+import { createPhysics } from './physics.js';
+import { createAvatarRenderer } from './renderer.js';
+import { createRig } from './rig.js';
+
+/** Parameters the avatar steers on its own, and how fast each follows its target (seconds to close ~63%). */
+const STEERED = Object.freeze({
+  'head.yaw': 0.16,
+  'head.pitch': 0.16,
+  'head.roll': 0.22,
+  'body.yaw': 0.12,
+  'gaze.x': 0.04,
+  'gaze.y': 0.04,
+  'eyes.smile': 0.12,
+  'brows.y': 0.15,
+  'brows.angle': 0.15,
+  'mouth.form': 0.07,
+  'arm.r': 0.2,
+  'arm.l.wave': 0.18,
+  'arm.r.wave': 0.18,
+});
+
+/**
+ * The face of each state of the lesson runtime. `brows.angle` -1 lifts the inner ends (worried), `eyes.smile` pushes
+ * the lower lids up, `mouth.form` -1 is narrow and round, 1 a wide smile; `roll` tilts the head. `arms` is the pose
+ * of the left and right hand on the wrist waves: positive opens a hand out to the side, negative brings it in front.
+ */
+const MOODS = Object.freeze({
+  idle: { 'eyes.smile': 0, 'brows.y': 0, 'brows.angle': 0, 'mouth.form': 0.2, roll: 0, arms: [0, 0] },
+  listening: { 'eyes.smile': 0.15, 'brows.y': 0.15, 'brows.angle': 0, 'mouth.form': 0.3, roll: 0.15, arms: [-0.4, -0.4] },
+  speaking: { 'eyes.smile': 0.1, 'brows.y': 0.1, 'brows.angle': 0, 'mouth.form': 0.2, roll: 0, arms: [0.05, 0.1] },
+  happy: { 'eyes.smile': 1, 'brows.y': 0.6, 'brows.angle': 0.2, 'mouth.form': 0.9, roll: 0.1, arms: [0.28, 0.28] },
+  hint: { 'eyes.smile': 0, 'brows.y': 0.5, 'brows.angle': 0.4, 'mouth.form': -0.2, roll: -0.15, arms: [-0.1, 0.3] },
+  wrong: { 'eyes.smile': 0, 'brows.y': 0.2, 'brows.angle': -1, 'mouth.form': -0.4, roll: -0.35, arms: [-0.2, -0.2] },
+});
+/** While it speaks the hands keep moving a little around the mood's pose. */
+const SPEECH_ARM_BEAT = 0.07;
+
+/** Words that greet or say goodbye: the one gesture of the arm, a raised open hand, goes with them. */
+const GREETING = /^(hi|hello|hey|bye|goodbye|привет|здравствуй|здравствуйте)$/u;
+/** The hand stays up this long from the start of the greeting word. */
+const GREETING_HOLD_MS = 1800;
+
+const greets = (clock) => Boolean(clock?.playing && clock.words?.some((word) => clock.positionMs >= word.startMs
+  && clock.positionMs < word.startMs + GREETING_HOLD_MS
+  && GREETING.test(String(word.text).toLowerCase().replace(/[^\p{L}]/gu, ''))));
+
+/**
+ * Loads `avatar.json` and its atlas image.
+ *
+ * @param {string} url of `avatar.json`
+ * @returns {Promise<{ avatar: any, atlas: HTMLImageElement }>}
+ */
+export async function loadAvatar(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`avatar ${url}: HTTP ${response.status}`);
+  const avatar = await response.json();
+  const atlas = new Image();
+  atlas.src = new URL(avatar.atlas.file, response.url).href;
+  await atlas.decode();
+  return { avatar, atlas };
+}
+
+/**
+ * The avatar drives `breath`, `eyes.open`, `mouth.open`, the head and gaze parameters (`head.yaw`, `head.pitch`,
+ * `head.roll`, `body.yaw`, `gaze.x`, `gaze.y`), the face of its state (`eyes.smile`, `brows.y`, `brows.angle`,
+ * `mouth.form`; see `setState`), its hands (`arm.l.wave`, `arm.r.wave`), the arm of a spoken greeting (`arm.r`) and the outputs of its physics, when the rig declares them. The head
+ * and eyes follow `lookAt` smoothly and drift a little at rest. With reduced motion it does not breathe, blink,
+ * drift or simulate physics; the mouth still follows speech and the head still follows `lookAt`. The frame loop runs
+ * only while the canvas is on screen; a parameter override redraws at once even while paused.
+ *
+ * @param {{
+ *   canvas: HTMLCanvasElement,
+ *   avatar: any,
+ *   atlas: TexImageSource,
+ *   reducedMotion?: boolean,
+ *   random?: () => number,
+ *   view?: { x: number, y: number, width: number, height: number },
+ * }} options `view` is the region of the avatar shown, in its canvas units (default: its whole canvas); see
+ *   createAvatarRenderer.
+ */
+export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotion = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches), random }) {
+  const rig = createRig(avatar);
+  const renderer = createAvatarRenderer({ canvas, rig, size: avatar.canvas, atlas, view });
+  const idle = createIdleDriver({ random });
+  const physics = createPhysics(avatar);
+  const declared = new Set(rig.parameters.map((p) => p.id));
+  const overrides = {};
+  const held = { has: (id) => Object.hasOwn(overrides, id) };
+  const steered = Object.fromEntries(Object.keys(STEERED).filter((id) => declared.has(id)).map((id) => [id, 0]));
+  let look = null;
+  let eyes = null;
+  let speechClock = null;
+  let state = 'idle';
+  let values = {};
+  let frame = 0;
+  let last = null;
+  let visible = true;
+  let disposed = false;
+
+  const arm = (mood, clock, timeMs) => {
+    const raised = greets(clock);
+    const beat = (periodMs, phase) => (clock?.playing && !reducedMotion ? SPEECH_ARM_BEAT * Math.sin(timeMs / periodMs + phase) : 0);
+    const [left, right] = mood.arms;
+    return {
+      'arm.r': raised ? 1 : 0,
+      'arm.l.wave': left + beat(430, 0),
+      // A raised hand keeps waving on the wrist.
+      'arm.r.wave': right + (raised && !reducedMotion ? Math.sin(timeMs / 320) * 0.15 : beat(510, 1.7)),
+    };
+  };
+
+  const targets = (drift, clock, timeMs) => {
+    const [x, y] = look ?? [0, 0];
+    const [gazeX, gazeY] = eyes ?? [x, y];
+    const mood = MOODS[state] ?? MOODS.idle;
+    return {
+      'head.yaw': 0.85 * x + drift.yaw,
+      'head.pitch': -0.75 * y + drift.pitch,
+      'head.roll': -0.12 * x + drift.roll + mood.roll,
+      'body.yaw': 0.35 * x + 0.5 * drift.yaw,
+      'gaze.x': gazeX,
+      'gaze.y': gazeY,
+      'eyes.smile': mood['eyes.smile'],
+      'brows.y': mood['brows.y'],
+      'brows.angle': mood['brows.angle'],
+      // While it speaks, the vowels shape the mouth (wide for i/e, round for o/u) in every state; otherwise the state does.
+      'mouth.form': clock?.playing ? mouthFormForState(state, clock) : mood['mouth.form'],
+      ...arm(mood, clock, timeMs),
+    };
+  };
+
+  const render = (timeMs) => {
+    const dt = last === null ? 0 : Math.min(100, timeMs - last);
+    last = timeMs;
+    const life = idle.at(timeMs);
+    const next = reducedMotion ? {} : { breath: life.breath, 'eyes.open': life['eyes.open'] };
+    const clock = speechClock?.();
+    const goal = targets(reducedMotion ? { yaw: 0, pitch: 0, roll: 0 } : life.drift, clock, timeMs);
+    for (const id of Object.keys(steered)) {
+      const k = dt > 0 ? 1 - Math.exp(-dt / 1000 / STEERED[id]) : 1;
+      steered[id] += (goal[id] - steered[id]) * k;
+      next[id] = steered[id];
+    }
+    if (clock?.playing) next['mouth.open'] = mouthOpenForClock(clock);
+    values = Object.assign(next, overrides);
+    if (!reducedMotion) physics.step(values, dt, held);
+    renderer.draw(rig.evaluate(values));
+  };
+  const loop = (timeMs) => {
+    frame = 0;
+    if (disposed || !visible) return;
+    render(timeMs);
+    frame = globalThis.requestAnimationFrame(loop);
+  };
+  const start = () => {
+    if (!frame && !disposed && visible) frame = globalThis.requestAnimationFrame(loop);
+  };
+  const stop = () => {
+    if (frame) globalThis.cancelAnimationFrame(frame);
+    frame = 0;
+    last = null;
+  };
+
+  // Size: the drawing buffer follows the displayed size times the device pixel ratio.
+  const sizeTo = () => {
+    const dpr = globalThis.devicePixelRatio || 1;
+    const shown = view ?? avatar.canvas;
+    const width = Math.max(1, Math.round((canvas.clientWidth || shown.width) * dpr));
+    const height = Math.max(1, Math.round((canvas.clientHeight || shown.height) * dpr));
+    renderer.resize(width, height);
+  };
+  sizeTo();
+  const resizeObserver = globalThis.ResizeObserver ? new globalThis.ResizeObserver(sizeTo) : null;
+  resizeObserver?.observe(canvas);
+  const visibility = globalThis.IntersectionObserver ? new globalThis.IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) start();
+    else stop();
+  }) : null;
+  visibility?.observe(canvas);
+  start();
+
+  const within = (value) => Math.max(-1, Math.min(1, value));
+
+  return {
+    /** Holds a parameter at a value; `null` gives it back to the avatar's own life. */
+    setParameter(id, value) {
+      if (value == null) delete overrides[id];
+      else overrides[id] = value;
+      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+    },
+    /**
+     * Turns the head and eyes towards a point: `x` and `y` in -1..1 from the avatar's centre (y down);
+     * `null` returns to looking ahead. `gaze` gives the eyes their own point `[x, y]`, for a caller that moves
+     * the head slowly while the eyes go straight to what they watch.
+     */
+    lookAt(x, y, gaze) {
+      look = x == null ? null : [within(x), within(y ?? 0)];
+      eyes = look && gaze ? [within(gaze[0]), within(gaze[1])] : null;
+    },
+    /** `idle`, `listening`, `speaking`, `happy`, `hint` or `wrong`: the face eases into the state's expression. */
+    setState(next) {
+      state = MOODS[next] ? next : 'idle';
+    },
+    setSpeechClock(clockFn) {
+      speechClock = clockFn;
+    },
+    /** A cue points at a control: the avatar looks at the control's centre, in the avatar's own frame. */
+    onCue(cue) {
+      const rect = cue?.rect;
+      const box = canvas.getBoundingClientRect?.();
+      if (!rect || !box?.width || !box?.height) return;
+      const x = ((rect.left + rect.width / 2) - (box.left + box.width / 2)) / (box.width / 2);
+      const y = ((rect.top + rect.height / 2) - (box.top + box.height / 2)) / (box.height / 2);
+      look = [within(x), within(y)];
+      eyes = null;
+    },
+    onCueEnd() {
+      look = null;
+      eyes = null;
+    },
+    getRendererInfo: () => ({ renderer: 'webgl2', state, values: { ...values } }),
+    dispose() {
+      disposed = true;
+      stop();
+      resizeObserver?.disconnect();
+      visibility?.disconnect();
+      renderer.dispose();
+    },
+  };
+}

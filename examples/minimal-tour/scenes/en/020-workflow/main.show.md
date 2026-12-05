@@ -14,4 +14,4 @@ chat: Walking through the authoring workflow.
 
 <!-- @go projects/pipeline -->Authoring starts in plain Markdown files checked before opening any browser.
 Follow the <!-- @mark article.pipeline.steps marker:route -->compilation route across validation and alignment,
-then inspect the <!-- @media media/pipeline/gallery/preview gallery frames:0,1 final:0 hold:1800 -->interactive gallery preview.
+then inspect the <!-- @media media/pipeline/gallery/preview gallery frames:0,1 final:0 hold:900 -->interactive gallery preview.

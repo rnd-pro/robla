@@ -3,16 +3,13 @@ import { basename, extname } from 'node:path';
 
 import { computePrefixedIntegrity, sha256Hex } from './hash.js';
 import { DEFAULT_WORDS_PER_MINUTE, estimateNarrationTimings } from './timing.js';
+import { alignNarrationWords } from './word-align.js';
 
-export { DEFAULT_WORDS_PER_MINUTE, estimateNarrationTimings };
+export { DEFAULT_WORDS_PER_MINUTE, alignNarrationWords, estimateNarrationTimings };
 
 export const ALIGNED_SEQUENCE_VERSION = 'workspace-aligned-sequence-v3';
 export const TIMELINE_CONTRACT_VERSION = 'presentation-timeline-v3';
 export const DEFAULT_OPENROUTER_ASR_MODEL = 'elevenlabs/scribe-v2';
-
-const PAIR_COST_PER_EDIT = 2;
-const SKIP_NARRATION_COST = 3;
-const SKIP_ALIGNED_COST = 1;
 
 const MIME_BY_EXT = Object.freeze({
   '.mp3': 'audio/mpeg',
@@ -22,88 +19,6 @@ const MIME_BY_EXT = Object.freeze({
   '.m4a': 'audio/mp4',
   '.webm': 'audio/webm',
 });
-
-function normalizeWord(text, locale = 'ru') {
-  return String(text || '').toLocaleLowerCase(locale).replace(/[^\p{L}\p{N}]/gu, '');
-}
-
-function editDistance(a, b) {
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i += 1) {
-    let row = [i];
-    for (let j = 1; j <= b.length; j += 1) {
-      let substitution = previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1);
-      row.push(Math.min(previous[j] + 1, row[j - 1] + 1, substitution));
-    }
-    previous = row;
-  }
-  return previous[b.length];
-}
-
-
-/**
- * @param {Array<{ text: string }>} narration
- * @param {Array<{ text: string, startMs: number, endMs: number }>} aligned
- * @param {string} [locale]
- * @returns {{ startMs: number[], paired: number }}
- */
-export function alignNarrationWords(narration, aligned, locale = 'ru') {
-  let a = narration.map((word) => normalizeWord(word.text, locale));
-  let b = aligned.map((word) => normalizeWord(word.text, locale));
-  let n = a.length;
-  let m = b.length;
-  let width = m + 1;
-  let cost = new Float64Array((n + 1) * width);
-  let step = new Uint8Array((n + 1) * width);
-  for (let i = 1; i <= n; i += 1) {
-    cost[i * width] = i * SKIP_NARRATION_COST;
-    step[i * width] = 1;
-  }
-  for (let j = 1; j <= m; j += 1) {
-    cost[j] = j * SKIP_ALIGNED_COST;
-    step[j] = 2;
-  }
-  for (let i = 1; i <= n; i += 1) {
-    for (let j = 1; j <= m; j += 1) {
-      let options = [
-        [cost[(i - 1) * width + j] + SKIP_NARRATION_COST, 1],
-        [cost[i * width + j - 1] + SKIP_ALIGNED_COST, 2],
-      ];
-      let pairable = a[i - 1] && b[j - 1];
-      let distance = pairable ? editDistance(a[i - 1], b[j - 1]) : Infinity;
-      let tolerance = Math.max(1, Math.floor(Math.max(a[i - 1].length, (b[j - 1] || '').length) / 3));
-      if (distance <= tolerance) {
-        options.push([cost[(i - 1) * width + j - 1] + distance * PAIR_COST_PER_EDIT, 0]);
-      }
-      let [best, kind] = options.reduce((min, option) => (option[0] < min[0] ? option : min));
-      cost[i * width + j] = best;
-      step[i * width + j] = kind;
-    }
-  }
-  let pairOf = new Array(n).fill(-1);
-  let i = n;
-  let j = m;
-  while (i > 0 || j > 0) {
-    let kind = step[i * width + j];
-    if (i > 0 && j > 0 && kind === 0) {
-      pairOf[i - 1] = j - 1;
-      i -= 1;
-      j -= 1;
-    } else if (i > 0 && (j === 0 || kind === 1)) {
-      i -= 1;
-    } else {
-      j -= 1;
-    }
-  }
-  let paired = pairOf.filter((value) => value >= 0).length;
-  let startMs = new Array(n).fill(0);
-  let nextStart = aligned.length ? aligned[aligned.length - 1].endMs : 0;
-  for (let k = n - 1; k >= 0; k -= 1) {
-    if (pairOf[k] >= 0) nextStart = aligned[pairOf[k]].startMs;
-    startMs[k] = nextStart;
-  }
-  return { startMs, paired };
-}
 
 /**
  * @param {string} filePath

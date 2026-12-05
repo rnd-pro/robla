@@ -80,6 +80,9 @@ chat: Reviewing the service topology.
 | `chat` | yes | Short status line shown in the host chat when the scene starts |
 | `narration` | no | `text` (default when no `@audio` is present), `tts` (browser/runtime TTS), or `audio` (requires `@audio` and `@align`) |
 | `speechWait` | no | `explicit` (default: cues run alongside speech unless `wait:yes`) or `all` (pause speech before cues unless `wait:no`) |
+| `setupWait` | no | `none`: the scene's first command plays with its first word instead of holding the narration until it is done (dialog scenes on one screen) |
+| `persona` | no | The scene's performer (for example `host` or `robot`); gesture overlaps are checked per performer, and the player can give each performer its own turns |
+| `mood` | no | The performer's emotion during the scene (`happy`, `hint`, `wrong`, `listening`); an avatar shows it on its face and hands |
 | `title`, `period`, `projectId` | no | Card metadata consumed by host UI |
 | `actionLabel` | if `details.show.md` exists | Button label to open the optional detail branch |
 | `act` | no | Dialogue act tag (`explain` by default); must be valid in the target workspace compiler |
@@ -203,6 +206,7 @@ OPENROUTER_API_KEY=... npx robla align ./clip.mp3 --out ./aligned/01-intro.json 
 | `robla/manifest` | `buildAudioManifest`, `validateAudioManifest`, `resolveAudioProfile`, `SUPPORTED_AUDIO_PROFILES` |
 | `robla/check` | `checkShowCatalog`, `checkShowMdScene`, `localeFromLang` |
 | `robla/compile` | `compileShowCatalog`, `readSceneMedia`, `DEFAULT_COMPILE_TIMING` |
+| `robla/player/recording` (browser) | `createNarratedTour` (`avatarAdapter` for an external avatar; `robotPerforms` and `together` for a duet, where the speaker draws on top, the waiting robot flies back to its rest point and `marks: 'turn'` fades earlier turns' marks; a recording with `live` is spoken by the browser voice), `recordNarratedTour`, `createAvatarBridge` |
 | `robla/rhythm` | `analyzeTourRhythm`, `formatRhythmReport`, `DEFAULT_RHYTHM_RULES` |
 
 Default compile budgets (`DEFAULT_COMPILE_TIMING`): `select` (`gestureDurationMs: 1000`, `leadMs: 1250`), `markerGestureMs` (`oval: 3200`, `parallel-route: 3200`, `underline: 2000`, `arrow: 2000`, `route: 2000`, `number: 1200`), and `scroll` (`gestureDurationMs: 1000`, `leadBeforeGestureMs: 1200`). Override via the `timing` option when a host presenter needs custom durations.
@@ -264,6 +268,12 @@ Run both gates before browser testing:
 
 When wiring compiled `robla` output into a browser player:
 
+- **Narrated video:** record with `robla/player/recording` from a finished,
+  word-aligned narration (see `examples/narrated-tour`). Never dub a silent
+  screen recording: mouth, captions and gesture sounds follow only audio the
+  player is playing. Pass `onClick` when a `@do click` cue must activate the
+  control.
+- **Cue lead:** a cue starts `timing.leadMs` before its anchor word.
 - **BCP-47 locale matching:** Compare locales by primary subtag
   (`localeFromLang('ru-RU') === 'ru'`), never raw string equality against short
   codes.

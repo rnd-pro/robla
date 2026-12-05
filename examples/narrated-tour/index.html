@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robla in motion</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  body { background: #eaeaea; color: #111; font: 16px Arial, sans-serif; }
+  main { position: absolute; inset: 22px; border: 1px solid; background: #fafafa; }
+  header { height: 57px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 25px; border-bottom: 1px solid; font: 11px ui-monospace, monospace;
+    letter-spacing: .13em; }
+  header b { font: 800 30px Arial, sans-serif; letter-spacing: -.08em; }
+  aside { position: absolute; top: 92px; left: 26px; width: 232px; }
+  h1 { font-size: 53px; line-height: .93; letter-spacing: -.075em; margin: 0 0 17px; }
+  nav { display: flex; gap: 8px; }
+  #dock { position: absolute; top: 420px; left: 140px; width: 6px; height: 6px; }
+  article { position: absolute; top: 88px; left: 294px; right: 23px; bottom: 23px;
+    border: 1px solid; overflow: hidden; background: #fff; }
+  .appbar { height: 38px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 13px; border-bottom: 1px solid; font: 11px ui-monospace, monospace;
+    letter-spacing: .09em; }
+  #sheet { height: calc(100% - 38px); overflow: auto; scrollbar-width: none; }
+  section { min-height: 100%; padding: 30px 32px 24px; }
+  h2 { display: inline-block; margin: 0; font-size: 34px; letter-spacing: -.055em; }
+  .copy { margin: 14px 0 30px; font-size: 18px; max-width: 560px; line-height: 1.45; }
+  .cards { display: grid; grid-template-columns: 1fr 60px 1fr; gap: 20px; align-items: center;
+    margin: 0 0 30px; }
+  .card { min-height: 92px; border: 1px solid; padding: 14px; display: grid; gap: 6px; }
+  .card code { font: 12px/1.5 ui-monospace, monospace; color: #555; }
+  .flow { text-align: center; font-size: 30px; }
+  small { font: 10px ui-monospace, monospace; letter-spacing: .09em; }
+  button { border: 1px solid; background: #111; color: #fff; font: 700 14px Arial, sans-serif;
+    padding: 11px 16px; }
+  button[data-active] { background: #fff; color: #111; }
+  #details { border-top: 1px solid; background: #f1f1ef; }
+  ol { list-style: none; padding: 0; margin: 22px 0; display: grid;
+    grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  li { border: 1px solid #bbb; background: #fff; padding: 14px; display: grid; gap: 6px;
+    color: #999; }
+  li[data-open] { border-color: #111; color: #111; }
+  .row { display: flex; gap: 24px; align-items: center; }
+  .badge { border: 1px solid; padding: 6px 10px; font: 11px ui-monospace, monospace;
+    letter-spacing: .08em; }
+  pre { margin: 26px 0 0; display: inline-block; background: #111; color: #fff;
+    padding: 14px 18px; font: 15px ui-monospace, monospace; }
+  ::selection { background: #171717; color: #fff; }
+  body[data-recording] nav { visibility: hidden; }
+  /* The avatar stands on the bottom edge of the frame: its cut-off bust meets the border. */
+  #avatar { display: none; position: absolute; left: 20px; bottom: 0; width: 252px; height: 336px; }
+  body[data-avatar] #avatar { display: block; }
+  #caption { display: none; position: absolute; left: 294px; right: 23px; bottom: 34px; z-index: 5;
+    text-align: center; pointer-events: none; }
+  #caption span { background: #111; color: #fff; padding: 6px 12px; font-size: 18px; line-height: 1.6; }
+  #caption b { color: #ffd84d; font-weight: 400; }
+  body[data-avatar] #caption:not(:empty) { display: block; }
+</style>
+</head>
+<body>
+<main>
+  <header><b>robla</b><span>THE ROBOT PRESENTER</span></header>
+  <aside>
+    <h1>Robla<br>in motion.</h1>
+    <nav><button id="start">Play</button><button id="record">Record</button></nav>
+    <p id="note" role="status"></p>
+  </aside>
+  <canvas id="avatar" width="600" height="800" aria-label="Skeletal avatar"></canvas>
+  <div id="dock"></div>
+  <article>
+    <div class="appbar"><span>Guided workspace</span><span id="status">01 / Overview</span></div>
+    <div id="sheet">
+      <section>
+        <h2 data-tour="title">Your first guided tour</h2>
+        <p class="copy" data-tour="line">Write the script once.
+          <span data-tour="phrase">Robla plays it inside your interface.</span></p>
+        <div class="cards">
+          <div class="card" data-tour="source"><small>01 / SCRIPT</small><b>main.show.md</b>
+            <code>&lt;!-- @show title --&gt;Hi, I'm Robla.</code></div>
+          <div class="flow">&rarr;</div>
+          <div class="card" data-tour="target"><small>02 / TOUR</small><b>Your app</b>
+            <code>cues, captions, voice</code></div>
+        </div>
+        <button data-tour="play">Play tour</button>
+      </section>
+      <section id="details">
+        <small>02 / HOW IT WORKS</small><br>
+        <h2 data-tour="steps">Three steps</h2>
+        <ol>
+          <li data-open><small>01</small><b>Write</b><span>Script and cues in Markdown.</span></li>
+          <li><small>02</small><b>Voice</b><span>Record, then align every word.</span></li>
+          <li><small>03</small><b>Play</b><span>The robot performs it live.</span></li>
+        </ol>
+        <div class="row">
+          <button data-tour="nextStep">Next step</button>
+          <span class="badge" data-tour="sync">VOICE · MOUTH · SOUND IN SYNC</span>
+        </div>
+        <pre data-tour="cta">npx robla init ./my-tour</pre>
+      </section>
+    </div>
+  </article>
+  <p id="caption" aria-live="off"></p>
+</main>
+<script type="module">
+  import { createNarratedTour, recordNarratedTour } from '../../src/player/recording.js';
+
+  let node = (id) => document.querySelector(`[data-tour="${id}"]`);
+  let loadJson = async (url) => (await fetch(url)).json();
+  let base = 'audio/rev1/';
+  let project = await loadJson('compiled.json');
+  let manifest = await loadJson(`${base}manifest.json`);
+  let recordings = {};
+  for (let clip of manifest.clips) {
+    recordings[clip.id] = {
+      url: base + clip.deliveryFile,
+      alignment: await loadJson(base + clip.alignedSequenceFile),
+    };
+  }
+
+  node('play').addEventListener('click', () => {
+    node('play').dataset.active = '';
+    node('play').textContent = 'Playing ✓';
+    document.querySelector('#status').textContent = '01 / Playing';
+  });
+  node('nextStep').addEventListener('click', () => {
+    document.querySelector('li:not([data-open])')?.setAttribute('data-open', '');
+    let open = document.querySelectorAll('li[data-open]').length;
+    document.querySelector('#status').textContent = `02 / Step ${open}`;
+  });
+
+  let note = document.querySelector('#note');
+  // `?avatar=skeletal` tells the tour an external avatar performs it instead of the robot.
+  let avatarAdapter = null;
+  if (new URLSearchParams(location.search).get('avatar') === 'skeletal') {
+    const { createSkeletalAvatar, loadAvatar } = await import('../../src/avatar/index.js');
+    const loaded = await loadAvatar('../avatar/raster/avatar.json');
+    // Shown first, so the avatar sizes its drawing buffer from the displayed canvas.
+    document.body.dataset.avatar = '';
+    avatarAdapter = createSkeletalAvatar({ canvas: document.querySelector('#avatar'), ...loaded });
+  }
+  // Without the robot there is no speech cloud: the page shows the phrase being spoken, with the current word marked.
+  // A phrase is a sentence, split into even parts of at most PHRASE_WORDS words; it stays up through the pauses
+  // between its words.
+  const PHRASE_WORDS = 10;
+  let tour = null;
+  let caption = document.querySelector('#caption');
+  let shown = '';
+  let phrases = new WeakMap();
+  let phrasesOf = (words) => {
+    if (phrases.has(words)) return phrases.get(words);
+    let list = [];
+    let start = 0;
+    words.forEach((word, index) => {
+      if (!/[.!?]$/u.test(word.text) && index < words.length - 1) return;
+      let count = index - start + 1;
+      let size = Math.ceil(count / Math.ceil(count / PHRASE_WORDS));
+      let from = start;
+      while (index - from + 1 > PHRASE_WORDS) {
+        // An even cut, moved to a nearby comma when there is one.
+        let cut = from + size - 1;
+        for (let shift of [0, 1, -1, 2, -2, 3]) {
+          let at = cut + shift;
+          if (at > from && at < index && /,$/u.test(words[at].text) && at - from + 1 <= PHRASE_WORDS) { cut = at; break; }
+        }
+        list.push([from, cut]);
+        from = cut + 1;
+      }
+      list.push([from, index]);
+      start = index + 1;
+    });
+    phrases.set(words, list);
+    return list;
+  };
+  let phraseOf = (words, index) => {
+    let [start, end] = phrasesOf(words).find(([, last]) => index <= last);
+    return words.slice(start, end + 1).map((word, offset) => ({ text: word.text, current: start + offset === index }));
+  };
+  let showCaption = () => {
+    let clock = tour?.getSpeechClock();
+    let words = clock?.words ?? [];
+    let index = clock?.playing ? words.findLastIndex((word) => word.startMs <= clock.positionMs) : -1;
+    let key = index < 0 ? '' : `${index}`;
+    if (key === shown) return;
+    shown = key;
+    caption.replaceChildren();
+    if (index < 0) return;
+    let line = document.createElement('span');
+    for (let word of phraseOf(words, index)) {
+      line.append(word.current ? Object.assign(document.createElement('b'), { textContent: word.text }) : word.text, ' ');
+    }
+    caption.append(line);
+  };
+  tour = createNarratedTour({
+    avatarAdapter,
+    project,
+    recordings,
+    anchor: document.querySelector('#dock'),
+    resolveTarget: node,
+    resolveVisibleArea: () => document.querySelector('#sheet').getBoundingClientRect(),
+    rig: { mask: 'astro' },
+    onClick: (target) => target.click(),
+    onPresenterError: (error, event) => { note.textContent = `${event.cellId}: ${error.message}`; },
+    onEvent: (type) => { if (avatarAdapter && ['time', 'state', 'end'].includes(type)) showCaption(); },
+  });
+
+  document.querySelector('#start').addEventListener('click', () => tour.player.toggle());
+  document.querySelector('#record').addEventListener('click', async () => {
+    document.body.dataset.recording = '';
+    try {
+      let video = await recordNarratedTour(tour);
+      let link = document.createElement('a');
+      link.href = URL.createObjectURL(video);
+      link.download = `robla-in-motion.${video.type.includes('mp4') ? 'mp4' : 'webm'}`;
+      link.click();
+      window.recording = video;
+      note.textContent = 'Recording saved.';
+    } catch (error) {
+      window.recordingError = error.message;
+      note.textContent = error.message;
+    } finally {
+      delete document.body.dataset.recording;
+    }
+  });
+  window.tour = tour;
+</script>
+</body>
+</html>

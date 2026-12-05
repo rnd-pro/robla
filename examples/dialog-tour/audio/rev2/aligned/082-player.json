@@ -1,0 +1,107 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 4811,
+    "hash": "sha256:c04b1845399489b1e7c2a387563a72f1c332248ab206552b6a7a426639d5e108",
+    "locale": "en"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-SyML4+ONWBwkN2dQCh8JT5KiAe3bRi5ZZOJRmQVeeu4=",
+  "turns": [
+    {
+      "endMs": 4811,
+      "speaker": "default",
+      "startMs": 0,
+      "transcript": "See the player you started with? You can give it a different look to fit your site",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 480,
+          "startMs": 360,
+          "text": "See"
+        },
+        {
+          "endMs": 620,
+          "startMs": 540,
+          "text": "the"
+        },
+        {
+          "endMs": 960,
+          "startMs": 680,
+          "text": "player"
+        },
+        {
+          "endMs": 1120,
+          "startMs": 1020,
+          "text": "you"
+        },
+        {
+          "endMs": 1540,
+          "startMs": 1220,
+          "text": "started"
+        },
+        {
+          "endMs": 1820,
+          "startMs": 1600,
+          "text": "with?"
+        },
+        {
+          "endMs": 2440,
+          "startMs": 2360,
+          "text": "You"
+        },
+        {
+          "endMs": 2620,
+          "startMs": 2480,
+          "text": "can"
+        },
+        {
+          "endMs": 2780,
+          "startMs": 2660,
+          "text": "give"
+        },
+        {
+          "endMs": 2920,
+          "startMs": 2820,
+          "text": "it"
+        },
+        {
+          "endMs": 3080,
+          "startMs": 3000,
+          "text": "a"
+        },
+        {
+          "endMs": 3440,
+          "startMs": 3140,
+          "text": "different"
+        },
+        {
+          "endMs": 3840,
+          "startMs": 3500,
+          "text": "look"
+        },
+        {
+          "endMs": 4019,
+          "startMs": 3900,
+          "text": "to"
+        },
+        {
+          "endMs": 4200,
+          "startMs": 4059,
+          "text": "fit"
+        },
+        {
+          "endMs": 4360,
+          "startMs": 4260,
+          "text": "your"
+        },
+        {
+          "endMs": 4700,
+          "startMs": 4400,
+          "text": "site"
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-3Pz/rgiEsO1buvIyittIMzf5wJ+IxxRwq9bLveAmr7A="
+}

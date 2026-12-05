@@ -2,19 +2,36 @@
 
 # robla
 
-**`robla` compiles ShowMD v1 Markdown scenes into executable guided tours — from zero-audio walkthroughs and browser TTS to word-aligned studio voiceover.**
+**Write guided tours in Markdown. Place a cue next to the word it belongs to, then play the scene on your website.**
 
-Author guided product walkthroughs and narrated documentation tours in plain Markdown files. `robla` is a standalone, framework-independent toolchain that parses inline visual cues, validates targets and timing budgets, runs static rhythm checks, optionally aligns spoken words to finished recordings via OpenRouter ASR, builds content-addressed audio manifests, exports WebVTT/SRT captions, and compiles presentation graphs. Zero runtime dependencies, pure ESM JavaScript with JSDoc, Node.js 20+.
+[![Watch Robla auto-focus, draw arrows and outlines, select text, scroll, and press buttons.](./assets/readme/robla-presenter.gif)](./assets/readme/robla-presenter.mp4)
+
+Write the narration as prose and put cues beside the words that should trigger actions on the page. Robla checks the scenes and compiles them for a browser player. Start with text, then add browser speech or a recording with word timings. Node.js 20+, zero runtime dependencies.
 
 > **Try it right now:** run `npx robla init ./my-tour` (creates a single-file zero-audio tour) or inspect [`examples/zero-audio-tour`](./examples/zero-audio-tour/scenes/en/010-quickstart/main.show.md) and [`examples/minimal-tour`](./examples/minimal-tour).
 
-## Three Narration Modes
+## Write the tour in Markdown
 
-Start with one plain Markdown file and upgrade to voiceover whenever you need it:
+This scene is a complete text tour. The `@show` cue scrolls to and frames the diagram when the narration reaches that word.
 
-- **`narration: text` (default when no `@audio` is present)** — zero-audio / reading-cadence walkthroughs with estimated word timings. No recordings, manifests, or API keys required.
-- **`narration: tts`** — browser `speechSynthesis` or runtime TTS narration without pre-recorded clips.
-- **`narration: audio`** — finished `.mp3` or `.opus` recordings with OpenRouter ASR word alignment (`workspace-aligned-sequence-v3`) and SHA-256 `manifest.json` verification.
+```markdown
+---
+id: welcome
+lang: en-US
+showmd: v1
+narration: text
+chat: Follow a request through the system.
+---
+
+## [welcome | mode=read] Request path
+
+<!-- @go pages/home -->Each request passes through the gateway before it reaches a worker.
+The <!-- @show media/home/diagram -->diagram shows where the gateway puts the request on the queue.
+```
+
+On the page, `data-tour="media/home/diagram"` identifies the diagram. The text stays readable as Markdown, and its cues stay beside the words they refer to.
+
+Start with a text tour, then add browser text-to-speech or recorded narration with aligned word timings.
 
 ## Scope & Architecture Boundary
 
@@ -31,10 +48,10 @@ Start with one plain Markdown file and upgrade to voiceover whenever you need it
   Compiled presentation project JSON -> any compatible browser tour player
 ```
 
-- **`robla` owns:** ShowMD v1 grammar, directory catalog discovery, zero-audio/TTS timing estimation, OpenRouter ASR word alignment, SHA-256 audio manifests (`.mp3` and `.opus`), WebVTT/SRT caption export, static validation, static rhythm audits, and presentation project compilation.
-- **External to `robla`:** Audio recording / external TTS synthesis and host DOM rendering.
+- **Robla provides:** the ShowMD v1 format, catalog reader, checker, rhythm analysis, compiler, browser player, speech timing, audio alignment and caption export.
+- **Your app provides:** the page and its tour targets. The built-in presenter scrolls and draws a focus frame. Your app handles navigation and actions such as clicks.
 
-## 30-Second Quick Start
+## Quick start
 
 Install from GitHub (or run from a local clone):
 
@@ -42,7 +59,7 @@ Install from GitHub (or run from a local clone):
 npm install github:rnd-pro/robla
 ```
 
-Scaffold a self-contained starter catalog and run the full offline pipeline:
+Create a starter Markdown scene, check it and compile it:
 
 ```sh
 npx robla init ./my-tour
@@ -51,13 +68,15 @@ npx robla rhythm ./my-tour/scenes --strict
 npx robla compile ./my-tour/scenes --out ./my-tour/project.json
 ```
 
+Open a page that contains the targets referenced in the scene and load `project.json` with the browser player. The bundled [`zero-audio-tour` example](./examples/zero-audio-tour/demo/index.html) includes a page, target elements and player setup. Edit its `.show.md` scene, compile again and reload the page to see your changes.
+
 Or try the bundled 2-scene example (with a `details.show.md` branch) directly in this repository:
 
 ```sh
 node ./examples/minimal-tour/run.mjs
 ```
 
-## ShowMD v1 at a Glance
+## ShowMD v1 format
 
 Each scene lives in `<catalog>/<locale>/<NNN-id>/main.show.md` (with an optional `details.show.md` branch). Inline HTML comments attach visual intents to the next spoken word (or wrapped phrase for `@select`):
 
@@ -84,7 +103,7 @@ and notice the <!-- @select article.demo.summary as:underline -->key workflow su
 - **One setup cue before word 0** (typically `@go <page>`) settles before narration starts.
 - **Non-blocking default (`speechWait: explicit`)** runs subsequent highlights alongside speech unless marked `wait:yes`.
 - **Comments are stripped** before speech hashing (`speechSha256`) and word alignment, keeping authored prose and subtitles clean.
-- **Any BCP-47 language** (`en-US`, `ru-RU`, `de-DE`, `es-ES`, `ja-JP`, ...) is accepted by default unless the host passes a `supportedLocales` allowlist.
+- **Language tags** use BCP-47, for example `en-US`, `ru-RU`, `de-DE`, `es-ES` or `ja-JP`. Hosts may restrict accepted locales with `supportedLocales`.
 
 See the full grammar, frontmatter fields, intents, and default timing budgets in [`docs/showmd-v1.md`](./docs/showmd-v1.md).
 
@@ -178,7 +197,39 @@ const player = createTourPlayer({ project, presenter: createDomPresenter(), onEv
 mountTourPanel(player);
 ```
 
-Stage 1 draws focus frames and scrolls. Other cues (navigate, click, select) are delivered to `onEvent` for the host to handle. Regenerate the demo project with `robla compile examples/zero-audio-tour/scenes > examples/zero-audio-tour/compiled.json`.
+When a scene has a `details.show.md` branch, the panel shows its `actionLabel` while that scene is playing. Selecting it calls `player.enterBranch(branchId)`. The branch plays once and returns to the start of the next main scene and pauses. If the parent was the final scene, the main tour stays at its end. For recorded branch narration, pass a clock for each branch in `branchClocks`, keyed by branch ID.
+
+A cue starts `leadMs` before its anchor word, so the gesture is under way when the word is spoken; the scene setup cue therefore delays its turn's narration (`turn.leadInMs`). `createDomPresenter` draws focus frames and scrolls; other cues (navigate, click, select) are delivered to `onEvent` for the host to handle. Regenerate the demo project with `robla compile examples/zero-audio-tour/scenes > examples/zero-audio-tour/compiled.json`.
+
+### Narrated tours and video
+
+`robla/player/recording` plays a recorded tour with the robot presenter: cues, captions and mouth all follow the position of the narration audio, and the sounds of the gestures are synthesized as the presenter makes them. Do not record the picture first and add a voice afterwards: the mouth and the sounds cannot follow a track the player never heard.
+
+1. Synthesize or record the narration (outside `robla`), measure its word times (`robla align`), and reference both files in the scene with `@audio` and `@align`.
+2. `robla compile <scenes> --require-audio` writes the project.
+3. Create the tour, then call `recordNarratedTour` from a click. The browser asks for the current tab with tab audio and returns the video as a `Blob`.
+
+```js
+import { createNarratedTour, recordNarratedTour } from 'robla/player/recording';
+
+const tour = createNarratedTour({
+  project,
+  recordings: { [turnId]: { url, alignment } },
+  anchor: document.querySelector('#dock'), // where the robot's arm starts
+  onClick: (target) => target.click(),     // a click cue only draws the press
+});
+const video = await recordNarratedTour(tour);
+```
+
+Word times are matched back to the authored text, so captions never show recognizer spellings, and a recording that does not match the script (under 80% of its words heard) is refused. A complete page is in [`examples/narrated-tour`](./examples/narrated-tour). Limits: `wait:yes` does not pause recorded narration, and `@go` navigation is left to the host.
+
+To have an avatar perform the tour instead of the robot, pass the same `avatarAdapter` as lessons (`createSkeletalAvatar` or any object with `setState`, `setSpeechClock`, `onCue`, `onCueEnd`):
+
+```js
+const tour = createNarratedTour({ project, recordings, anchor, avatarAdapter: avatar });
+```
+
+The robot's arm becomes a free wand, and the avatar gets the speech clock, its state (`speaking` or `idle`), and each gesture (`scroll`, `focus`, `click`, `select`, `marker`) with its control, then `onCueEnd` when the gesture's time is over. The page owns the avatar: it draws its own captions from `tour.player.subtitle()`, and disposes the avatar itself. With `robotPerforms: (turnId) => boolean` the robot and the avatar take turns, one on stage at a time, and `onPerformer` tells the page whom to show; with `together: true` both stay on stage, each making the gestures of its own turns (the avatar with the wand), and the avatar listens during the robot's; `wandInk` colours the wand's marks so they read as the avatar's. While the robot speaks the wand rests: it is hidden and its marks stay. While the avatar speaks, the robot's face counts the time it waits, and while the tour is paused (or not started) its face shows a play sign: a click on the robot plays. The performer on stage draws on the top layer, so a new mark is never under an older one. `marks: 'turn'` (the default with `together`) fades the marks of earlier turns out at the next turn's first gesture other than a scroll, so a question stays up until the answer starts; `marks: 'keep'` leaves them until the page scrolls. A recording with `live: true` (or `live: { voice }`, a `speechSynthesis` voice name) is spoken by the browser as the tour plays, so live and pre-recorded voices can mix in one tour; its `alignment` times the line, and its `url`, if given, plays when the browser cannot speak and in `recordNarratedTour`, since a tab capture does not carry the browser voice. A presenter cursor fades its own marks with `fadeAccumulatedAnnotations({ durationMs })` (400 ms by default, `PRESENTER_MARK_FADE_MS`). A scene with `setupWait: none` in its front matter plays its first command with its first word instead of holding the narration, for dialog scenes on one screen. A scene's `persona` names its performer: gesture overlaps are checked per performer, and the compiled turn carries it, so `robotPerforms` can read it (`examples/dialog-tour/`). The complete demo is `examples/narrated-tour/index.html`.
 
 ## Lessons and Voice
 
@@ -186,7 +237,30 @@ Stage 1 draws focus frames and scrolls. Other cues (navigate, click, select) are
 
 ## Avatars
 
-`robla/avatar` holds the show's avatar: the round robot presenter (the runtime's default, with the pointer from `robla/player/visual`). `robotPortraitMarkup()` draws its head for a chooser; `mouthOpenForClock`, `mouthFormForState` and `mouthTongueForClock` turn the speech clock's word times into mouth movement for any avatar.
+`robla/avatar` holds the show's avatars. The default is the round robot presenter (with the pointer from `robla/player/visual`); `robotPortraitMarkup()` draws its head for a chooser. `mouthOpenForClock`, `mouthFormForState` and `mouthTongueForClock` turn the speech clock's word times into mouth movement.
+
+`createSkeletalAvatar` draws a layered 2D avatar in the `robla-avatar-v2` format on a WebGL2 canvas, without dependencies. It breathes, blinks and drifts at rest, turns its head and eyes towards `lookAt(x, y)`, swings its hair on physics chains, its mouth follows the speech clock, it pauses off screen and resizes with its canvas, and the returned object fits `createShowMdRuntime({ avatarAdapter })`. A cue (`onCue`) turns the head and eyes to the control. In a rig that declares `arm.r` (and `arm.r.wave` for the wrist), a greeting or goodbye in the speech ("hi", "hello", "hey", "bye", "goodbye", "привет", "здравствуйте") raises an open hand. Each state also poses the hands through `arm.l.wave` and `arm.r.wave`, where the rig declares them: out to the sides when `happy`, one hand out on a `hint`, drawn in towards the body while `listening`, with a small beat while it speaks. In a narrated tour a scene's `mood` front matter (for example `happy` or `hint`) is the avatar's state during that line. `view: { x, y, width, height }` (in the avatar's canvas units, default its whole canvas) is the region shown: a larger one leaves room for hands and hair that move past the canvas edges, and one that ends above the bottom sinks the figure into the page's edge.
+
+```js
+import { createSkeletalAvatar, loadAvatar } from 'robla/avatar';
+
+const avatar = createSkeletalAvatar({ canvas, ...(await loadAvatar('/avatar/avatar.json')) });
+avatar.setSpeechClock(() => speech.getClock());
+avatar.lookAt(0.4, -0.2); // x and y in -1..1 from the avatar's centre; null looks ahead
+avatar.setParameter('blush', 0.8);
+```
+
+An avatar is `avatar.json` plus an atlas image. The file is a tree and a set of layers:
+
+- `canvas` and `atlas` (`file`, `width`, `height`); `parameters` (`{ id, min, max, default, keys? }`). `keys` are the values where the rig holds a keyform; they default to `[min, max]`. The avatar itself drives `breath`, `eyes.open`, `mouth.open`, `mouth.form` (from the vowels while it speaks), `head.yaw`, `head.pitch`, `head.roll`, `body.yaw`, `gaze.x`, `gaze.y`, the outputs of its physics, and the face of its state when they exist: `setState('happy' | 'hint' | 'wrong' | 'listening' | 'idle')` eases `eyes.smile`, `brows.y`, `brows.angle`, `mouth.form` and the head tilt into that state's expression.
+- `nodes` form a tree (`parent`). A **bone** (`pivot`, `keyforms`) rotates, moves and scales its children; a keyform is `[angle, x, y, scaleX, scaleY]`. A **warp** (`rect`, `grid`) moves the points inside its rectangle by a smooth (Catmull-Rom) blend of its grid offsets, so a bent lock follows a curve. A **turn** node (`center`, `radius`, `depth`, `yaw`, `pitch`, `angle`) turns the points under it on an ellipsoid: the middle moves furthest, the edges stay, layers with a larger `depth` (nose, fringe) move further and layers with `depth < -1` (back hair) move the other way, so the head turns by parallax without redrawn views. Keyforms are multilinear over `axes`, so two parameters can drive one node. A child node deforms in its parent's rest space, before the parent moves it.
+- `physics` (`{ id, inputs, chain, outputs }`): a chain of point masses (`segments`, `length`, `direction`, `gravity`, `stiffness`, `damping`, `wind`) hangs from an anchor that the `inputs` move (`x`, `y`) or turn (`angle`). It is integrated at a fixed step, and each output writes the angle (or sideways offset) of one segment into a parameter, usually the axes of a warp that bends a lock of hair.
+- `parallax` (`{ id, axes, keyforms }`): inner parallax. Each keyform is an offset `[dx, dy]` in canvas units over the entry's axes (usually the head turn and tilt, a lock's physics sway, the breath). A layer with `parallax: { id, weights }` moves each rest vertex by its own weight (0..1) times that offset, before the node tree moves it, so the strands and folds of one layer shift further than its flat areas when the avatar moves.
+- `layers` (`{ id, parent, order, mesh, rect, frames, bind?, frameSwitch?, orderSwitch?, opacity?, blend?, clip?, parallax? }`): `orderSwitch` moves a layer to another draw order by a parameter (for example, a side lock that goes behind the face on a wide turn); the mesh is a `grid` over `rect` or explicit `vertices` and `triangles`; `frames` are atlas rectangles and must include `default`; `frameSwitch` picks a frame by a parameter; `opacity` has keyforms; `blend` is `normal`, `multiply`, `screen` or `add`; `clip` names another layer whose alpha masks this one (soft edge); `bind` is a list of `[node, weight]` pairs that skin the layer over several nodes; a weight is one number for the whole layer or one weight in 0..1 per vertex (each vertex's shares are normalised to 1), so a limb can follow the torso at the shoulder and its own bone further down. In a rig for `robla avatar-pack` a per-vertex share may be written as a gradient down the layer, `{ fade: [from, to] }` (1 above `from`, 0 below `to`, fractions of the layer's height), `{ grow: [from, to] }` or both at once (a band: one segment of a limb between two joints), as `{ near: [x, y, r0, r1] }` (1 within r0 canvas units of a point, 0 beyond r1), or as `'rest'` (what the layer's other gradients leave), and the packer writes the weights.
+
+`validateAvatar(avatar)` returns `{ valid, errors, warnings }`: errors make the rig unusable (`createRig` throws), warnings name ignored keys and atlas frames closer than 2 px. `createRig` evaluates a rig and `createPhysics` runs the chains, both without a DOM.
+
+Skins are expected to be raster, for example generated layer by layer. `robla avatar-pack <rig.json> <skinDir> --out <dir> [--scale 2]` (or `packAvatar` and `readSkin` from `robla/avatar/pack`, Node only) takes one full-canvas PNG per layer frame (`<layer>.png`, `<layer>@<frame>.png`, at the rig's canvas size times `scale`), each drawn whole, hidden parts included. It crops every layer to its alpha (the frames of a layer share one rectangle), gives it a mesh that follows the silhouette and is dense enough to bend smoothly, packs the frames into `atlas.png` with an 8 px gap and writes the rig's layers to point at it; nodes, parameters, physics, parallax and switches are kept. A layer of the rig with `parallax: { id, root? }` gets a denser mesh and its `weights` from its own contrast: lines inside it (strands, folds) weigh most, flat areas and the silhouette little, and `root` `[from, to, floor]` grows the weight down the layer from `floor` above `from` to full below `to` (fractions of its height), so the roots of hair and the seams of clothing stay. The renderer premultiplies the atlas when it uploads it and mipmaps it, so transparent edges get no fringes and a large atlas drawn small stays smooth.
 
 ## Agent Skill
 

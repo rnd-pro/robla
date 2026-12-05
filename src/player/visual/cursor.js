@@ -162,6 +162,8 @@ export const PRESENTER_FOCUS_REVEAL_DURATION_MS = 600;
 
 export const PRESENTER_FOCUS_PRESS_MS = 240;
 export const PRESENTER_FOCUS_HOLD_MS = 240;
+/** How long `fadeAccumulatedAnnotations` takes to fade the committed marks out, by default. */
+export const PRESENTER_MARK_FADE_MS = 400;
 export const PRESENTER_FOCUS_RELEASE_MS = 300;
 export const PRESENTER_FOCUS_SPEED_PX_MS = PRESENTER_KINEMATIC_LIMITS.targetSpeedPxPerMs;
 export const PRESENTER_FOCUS_MIN_DRAG_MS = PRESENTER_KINEMATIC_LIMITS.minDurationMs;
@@ -494,9 +496,20 @@ export function normalizePresenterAnnotation(value = {}, fallback = {}) {
   throw new PresenterAnnotationUnsupportedError('kind', input.kind || input.intent);
 }
 
+// The presenter's colours, resolved once on the overlay. A host themes it with
+// --presenter-hose-outline (paper: the page background), --presenter-hose-ink,
+// --presenter-hose-accent, --sn-presenter-marker and --sn-presenter-click, or with
+// its --sn-sys-* tokens; without them the presenter is ink on white paper.
+const THEME = `
+  --robla-paper:var(--presenter-hose-outline, var(--sn-sys-surface-panel, var(--sn-sys-surface, #fff)));
+  --robla-ink:var(--presenter-hose-ink, var(--sn-sys-on-surface, #22251f));
+  --robla-accent:var(--presenter-hose-accent, var(--sn-sys-accent, #ff6237));
+  --robla-marker:var(--sn-presenter-marker, var(--sn-sys-accent, var(--robla-ink)));
+  --robla-click:var(--sn-presenter-click, var(--robla-accent));`;
+
 function styleText(overlaySelector) {
   return `
-${overlaySelector}{
+${overlaySelector}{${THEME}
   position:fixed;
   inset:0;
   width:100vw;
@@ -509,6 +522,16 @@ ${overlaySelector}{
   overflow:visible;
 }
 ${overlaySelector}.is-visible{opacity:1;}
+/* The presenter's layers, bottom to top: frames, marks, the click halo, the hand (hose, wand or robot arms) that
+   holds the pen over them, the cursor, the robot's body, its speech. Each part keeps its level whatever order it
+   was added to the overlay in. */
+${overlaySelector} .pc-marquee,${overlaySelector} .pc-focus-handle{z-index:1;}
+${overlaySelector} .pc-ink{z-index:2;}
+${overlaySelector} .pc-click{z-index:3;}
+${overlaySelector} .pc-hand{z-index:4;}
+${overlaySelector} .pc-cursor{z-index:5;}
+${overlaySelector} .pc-rig-body{z-index:6;}
+${overlaySelector} .pc-rig-puff,${overlaySelector} .pc-rig-cloud{z-index:7;}
 ${overlaySelector} .pc-marquee{
   position:absolute;
   top:0;
@@ -568,16 +591,18 @@ ${overlaySelector} .pc-ink{
   opacity:0;
 }
 ${overlaySelector} .pc-ink.is-inking{opacity:0.9;}
+/* A resting presenter steps back: its body (cursor, wand or robot) is hidden and its marks stay on the page. */
+${overlaySelector}.pc-resting > :not(.pc-ink){visibility:hidden;}
 ${overlaySelector} .pc-ink path{
-  fill:var(--sn-presenter-marker, var(--sn-sys-accent));
+  fill:var(--robla-marker);
   fill-opacity:0.96;
   stroke:none;
   shape-rendering:geometricPrecision;
-  filter:drop-shadow(0 0 3px color-mix(in oklab, var(--sn-presenter-marker, var(--sn-sys-accent)) 35%, transparent));
+  filter:drop-shadow(0 0 3px color-mix(in oklab, var(--robla-marker) 35%, transparent));
 }
 ${overlaySelector} .pc-ink[data-render-mode="stroke"] path{
   fill:none;
-  stroke:var(--sn-presenter-marker, var(--sn-sys-accent));
+  stroke:var(--robla-marker);
   stroke-width:4.2;
   stroke-opacity:0.96;
   stroke-linecap:round;
@@ -589,11 +614,11 @@ ${overlaySelector} .pc-click{
   left:0;
   width:${CLICK_RIPPLE_SIZE_PX}px;
   height:${CLICK_RIPPLE_SIZE_PX}px;
-  border:2px solid var(--sn-presenter-click, var(--sn-sys-accent));
+  border:2px solid var(--robla-click);
   border-radius:999px;
-  background:color-mix(in oklab, var(--sn-presenter-click, var(--sn-sys-accent)) 18%, transparent);
-  box-shadow:0 0 0 1px color-mix(in oklab, var(--sn-sys-surface) 40%, transparent),
-    0 0 14px color-mix(in oklab, var(--sn-presenter-click, var(--sn-sys-accent)) 42%, transparent);
+  background:color-mix(in oklab, var(--robla-click) 18%, transparent);
+  box-shadow:0 0 0 1px color-mix(in oklab, var(--robla-paper) 40%, transparent),
+    0 0 14px color-mix(in oklab, var(--robla-click) 42%, transparent);
   opacity:0;
   transform:translate(-50%, -50%) scale(0.45);
   pointer-events:none;
@@ -1020,9 +1045,10 @@ function semanticGestureSeed(annotation) {
 // Marker path factories live in the Node-safe presenter-marker-geometry module.
 
 function symbolRect(rect, placement = 'after') {
-  let min = Math.max(18, Math.min(44, Math.min(rect.width || 24, rect.height || 24) * 0.9));
-  let size = Math.max(min, Math.min(48, Math.max(rect.width, rect.height) * 0.28));
-  let gap = Math.max(6, size * 0.2);
+  // A symbol is a hand-drawn glyph beside its target: a little taller than a line of text, so it reads at a glance.
+  let min = Math.max(34, Math.min(60, Math.min(rect.width || 24, rect.height || 24) * 1.5));
+  let size = Math.max(min, Math.min(64, Math.max(rect.width, rect.height) * 0.28));
+  let gap = Math.max(8, size * 0.2);
   let cx = rect.left + rect.width / 2;
   let cy = rect.top + rect.height / 2;
   if (placement === 'after') cx = rect.left + rect.width + gap + size / 2;
@@ -1036,6 +1062,11 @@ function symbolRect(rect, placement = 'after') {
     cy = rect.top - gap - size / 2;
   }
   return { left: cx - size / 2, top: cy - size / 2, width: size, height: size };
+}
+
+/** A filled round dot as SVG path data, to join to an ink ribbon. */
+function dotPath({ x, y, r }) {
+  return `M${(x - r).toFixed(2)} ${y.toFixed(2)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 }
 
 function pointListPlan(points, rest = points[points.length - 1], loops = 0) {
@@ -1057,25 +1088,30 @@ function pointListPlan(points, rest = points[points.length - 1], loops = 0) {
 const SYMBOLS = {
   question(rect, seed, opts = {}) {
     let r = symbolRect(rect, opts.placement);
+    let s = r.height;
     let cx = r.left + r.width / 2;
-    let top = r.top + r.height * 0.16;
-    let mid = r.top + r.height * 0.48;
-    let lower = r.top + r.height * 0.68;
-    let dotY = r.top + r.height * 0.84;
-    let w = r.width * (0.24 + (variation(seed, 71) * 0.5 + 0.5) * 0.08);
-    let points = [
-      { x: cx - w * 0.9, y: top + r.height * 0.08 },
-      { x: cx - w * 0.4, y: top },
-      { x: cx + w * 0.8, y: top + r.height * 0.06 },
-      { x: cx + w, y: mid - r.height * 0.08 },
-      { x: cx + w * 0.2, y: mid + r.height * 0.04 },
-      { x: cx, y: lower },
-      { x: cx, y: dotY - r.height * 0.08 },
-      { x: cx + w * 0.2, y: dotY },
-      { x: cx - w * 0.18, y: dotY + r.height * 0.02 },
-      { x: cx + w * 0.12, y: dotY - r.height * 0.03 },
-    ];
-    return pointListPlan(points, points[points.length - 1], 0);
+    // The hook: an arc over the top from the lower left round to the right, then a curve in to the stem.
+    let radius = s * (0.24 + (variation(seed, 71) * 0.5 + 0.5) * 0.03);
+    let hookY = r.top + radius + s * 0.06;
+    let points = [];
+    for (let step = 0; step <= 36; step += 1) {
+      let angle = (-200 + 245 * step / 36) * Math.PI / 180;
+      points.push({ x: cx + Math.cos(angle) * radius, y: hookY + Math.sin(angle) * radius });
+    }
+    let from = points.at(-1);
+    let stemTop = { x: cx + s * 0.01, y: r.top + s * 0.64 };
+    let bend = { x: cx + s * 0.02, y: from.y + s * 0.1 };
+    for (let step = 1; step <= 12; step += 1) {
+      let t = step / 12;
+      points.push({
+        x: (1 - t) ** 2 * from.x + 2 * (1 - t) * t * bend.x + t ** 2 * stemTop.x,
+        y: (1 - t) ** 2 * from.y + 2 * (1 - t) * t * bend.y + t ** 2 * stemTop.y,
+      });
+    }
+    points.push({ x: cx, y: r.top + s * 0.74 });
+    // The dot is a separate touch of the pen: it lands once the stroke is done.
+    let dot = { x: cx, y: r.top + s * 0.9, r: Math.max(3.2, s * 0.055) };
+    return { ...pointListPlan(points), dots: [dot] };
   },
 
   cross(rect, seed, opts = {}) {
@@ -1093,13 +1129,26 @@ const SYMBOLS = {
 
   check(rect, seed, opts = {}) {
     let r = symbolRect(rect, opts.placement);
-    let pad = r.width * 0.18;
-    let lift = variation(seed, 79) * 2;
-    return pointListPlan([
-      { x: r.left + pad, y: r.top + r.height * 0.58 },
-      { x: r.left + r.width * 0.42, y: r.top + r.height - pad + lift },
-      { x: r.left + r.width - pad, y: r.top + pad },
-    ]);
+    let s = r.height;
+    let lift = variation(seed, 79) * s * 0.03;
+    // A short stroke down into the corner, then a long one up and out that bows a little, as a quick tick does.
+    let start = { x: r.left + s * 0.1, y: r.top + s * 0.5 };
+    let corner = { x: r.left + s * 0.36, y: r.top + s * 0.82 + lift };
+    let end = { x: r.left + s * 0.95, y: r.top + s * 0.06 };
+    let bow = { x: r.left + s * 0.58, y: r.top + s * 0.36 };
+    let points = [];
+    for (let step = 0; step <= 8; step += 1) {
+      let t = step / 8;
+      points.push({ x: start.x + (corner.x - start.x) * t, y: start.y + (corner.y - start.y) * t + Math.sin(t * Math.PI) * s * 0.02 });
+    }
+    for (let step = 1; step <= 20; step += 1) {
+      let t = step / 20;
+      points.push({
+        x: (1 - t) ** 2 * corner.x + 2 * (1 - t) * t * bow.x + t ** 2 * end.x,
+        y: (1 - t) ** 2 * corner.y + 2 * (1 - t) * t * bow.y + t ** 2 * end.y,
+      });
+    }
+    return pointListPlan(points);
   },
 
   heart(rect, seed, opts = {}) {
@@ -1384,6 +1433,9 @@ function inertCursor() {
       return { presented: false, reason: 'unsupported' };
     },
     clearAccumulatedAnnotations() {},
+    fadeAccumulatedAnnotations() { return false; },
+    setAway() {},
+    getOverlay() { return null; },
     clear() {},
     dispose() {},
     isSupported() {
@@ -1400,7 +1452,7 @@ function inertCursor() {
  * env this returns inert no-ops and `isSupported()` is false.
  *
  * @param {Document} [doc] - document to render into (defaults to the global one).
- * @returns {{ moveTo: (el: Element, opts?: object) => void, markElement: (el: Element, opts?: object) => void, annotateElement: (el: Element, opts?: object) => void, presentApproachFrame: (el: Element, frame: object) => object, presentFocusFrame: (el: Element, frame: object) => object, presentCursorFrame: (el: Element, frame: object) => object, presentAnnotationFrame: (el: Element, annotation: object, frame: object) => object, presentClickFrame: (el: Element, frame: object) => object, clickElement: (el: Element, opts?: object) => void, clearAccumulatedAnnotations: () => void, clear: (opts?: object) => void, dispose: () => void, isSupported: () => boolean }}
+ * @returns {{ moveTo: (el: Element, opts?: object) => void, markElement: (el: Element, opts?: object) => void, annotateElement: (el: Element, opts?: object) => void, presentApproachFrame: (el: Element, frame: object) => object, presentFocusFrame: (el: Element, frame: object) => object, presentCursorFrame: (el: Element, frame: object) => object, presentAnnotationFrame: (el: Element, annotation: object, frame: object) => object, presentClickFrame: (el: Element, frame: object) => object, clickElement: (el: Element, opts?: object) => void, clearAccumulatedAnnotations: () => void, setAway: (on: boolean) => void, fadeAccumulatedAnnotations: (opts?: { durationMs?: number }) => boolean, clear: (opts?: object) => void, dispose: () => void, isSupported: () => boolean }}
  */
 function layerStartMs(layer) {
   let value = Number(layer?.startMs ?? layer?.startTime ?? 0);
@@ -1504,6 +1556,11 @@ function projectStroke(layer, timeMs, seed, registry, normalizeName, options = {
     ? points[points.length - 1]
     : { ...kinematics.samples[0] };
   if (frame.completed) strokeTip = { ...kinematics.samples.at(-1) };
+  // Dots (the point of a question mark) are separate touches of the pen: they land, and the tip taps them, once
+  // the stroke is done.
+  let dots = frame.completed && Array.isArray(plan.dots) ? plan.dots : [];
+  if (dots.length) strokeTip = { x: dots.at(-1).x, y: dots.at(-1).y };
+  let ribbonPath = frame.ribbonPath + dots.map(dotPath).join('');
   let cursorPoint = clampPresenterPoint({
     x: strokeTip.x - INK_CURSOR_SIZE * 0.35,
     y: strokeTip.y - INK_CURSOR_SIZE * 0.35,
@@ -1523,7 +1580,7 @@ function projectStroke(layer, timeMs, seed, registry, normalizeName, options = {
   return {
     visible: true,
     path: frame.centerlinePath,
-    ribbonPath: frame.ribbonPath,
+    ribbonPath,
     points,
     widthSamples: points.map((point) => point.widthPx),
     opacity: 1,
@@ -2939,7 +2996,7 @@ export function createPresenterCursor(
         activeStroke.startTime = 0;
         activeStroke.duration = gestureDuration;
 
-        let rest = clampPresenterPoint(plan.kinematics.samples.at(-1) || startPoint, viewport);
+        let rest = clampPresenterPoint(plan.dots?.at(-1) || plan.kinematics.samples.at(-1) || startPoint, viewport);
         activeLayers.cursor = {
           active: true,
           x: rest.x,
@@ -3260,6 +3317,35 @@ export function createPresenterCursor(
     ink.classList.remove('is-inking');
   }
 
+  // A fading erase moves the committed marks onto a copy of the ink layer that fades out and is removed; the layer
+  // itself is free at once, so a drawing that starts meanwhile is not faded with them. The copy sits just below the
+  // ink layer, so new ink lies over the fading marks.
+  let fadingInk = new Set();
+  function removeFadingInk() {
+    for (let copy of fadingInk) copy.remove();
+    fadingInk.clear();
+  }
+  function fadeAccumulatedAnnotations(opts = {}) {
+    let durationMs = Math.max(0, Number(opts.durationMs ?? PRESENTER_MARK_FADE_MS) || 0);
+    if (!accumulatedAnnotationPaths.size) return false;
+    if (durationMs > 0) {
+      let copy = doc.createElementNS(SVG_NS, 'svg');
+      copy.setAttribute('class', 'pc-ink is-inking pc-ink-fading');
+      copy.dataset.renderMode = ink.dataset.renderMode || 'ribbon';
+      let path = doc.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', [...accumulatedAnnotationPaths.values()].join(' '));
+      copy.appendChild(path);
+      overlay.insertBefore(copy, ink);
+      fadingInk.add(copy);
+      let done = () => { copy.remove(); fadingInk.delete(copy); };
+      let animation = copy.animate?.([{ opacity: 0.9 }, { opacity: 0 }], { duration: durationMs, easing: 'ease-in', fill: 'forwards' });
+      if (animation) animation.onfinish = done;
+      else (doc.defaultView ?? globalThis).setTimeout(done, durationMs);
+    }
+    clearAccumulatedAnnotations();
+    return true;
+  }
+
   function renderAccumulatedAnnotations() {
     if (individualInk) {
       inkPath.setAttribute('d', '');
@@ -3283,7 +3369,10 @@ export function createPresenterCursor(
     abortCurrentAction();
     let preservedInk = opts.preserveInk === true && renderAccumulatedAnnotations();
     let preservedCursor = opts.preserveCursor === true;
-    if (opts.preserveInk !== true) clearAccumulatedAnnotations();
+    if (opts.preserveInk !== true) {
+      clearAccumulatedAnnotations();
+      removeFadingInk();
+    }
     hideMarqueeFrame();
     clickHalo.style.display = 'none';
     cursor.classList.remove('is-inking');
@@ -3323,6 +3412,7 @@ export function createPresenterCursor(
   }
 
   return {
+    getOverlay() { return overlay; },
     planApproach(target, receipt) {
       let viewport = resolveViewport();
       let from = hose?.getPosition() || currentCursorPoint(viewport);
@@ -3386,6 +3476,11 @@ export function createPresenterCursor(
     // Subtitles of the flying presenter (its speech cloud); the hose has none.
     setSubtitles(on) { hose?.setSubtitles?.(on); },
     present() { hose?.present?.(); },
+    // Sends the flying presenter to its rest point and keeps it there until `setAway(false)`; the plain wand has
+    // nothing to send.
+    setAway(on) { hose?.setAway?.(on); },
+    // Resting hides the presenter's body and keeps its marks, for a performer who is on stage but not acting.
+    setResting(on) { overlay.classList.toggle('pc-resting', on === true); },
     setPresenterRig(options, nextHoseOptions = hoseOptions) {
       if (disposed || (!resolveHoseAnchor && !(nextHoseOptions?.wandLength > 0))) return;
       hose?.dispose();
@@ -3417,6 +3512,7 @@ export function createPresenterCursor(
     presentClickFrame,
     clickElement,
     clearAccumulatedAnnotations,
+    fadeAccumulatedAnnotations,
     clear,
     dispose,
     isSupported() {

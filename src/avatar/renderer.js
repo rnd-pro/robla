@@ -1,0 +1,277 @@
+// WebGL2 drawing of a rig's output. Layers are drawn in order with their blend mode and opacity; a layer with a
+// `clip` is masked by the alpha of the clipping layer, rendered into an offscreen buffer of the same size, so
+// the mask edge is soft. The atlas is premultiplied when it is uploaded (filtering then never mixes in the colour of
+// transparent pixels, so raster parts get no dark or light fringes) and mipmapped (a large atlas drawn small stays
+// smooth). Pure GL: no timers, no DOM beyond the canvas it is given.
+
+const VERTEX = `#version 300 es
+layout(location = 0) in vec2 a_position;
+layout(location = 1) in vec2 a_uv;
+uniform vec4 u_xform;
+out vec2 v_uv;
+void main() {
+  v_uv = a_uv;
+  gl_Position = vec4(a_position * vec2(u_xform.x, u_xform.z) + vec2(u_xform.y, u_xform.w), 0.0, 1.0);
+}`;
+
+const FRAGMENT = `#version 300 es
+precision mediump float;
+uniform sampler2D u_atlas;
+uniform float u_opacity;
+in vec2 v_uv;
+out vec4 o;
+void main() {
+  o = texture(u_atlas, v_uv) * u_opacity;
+}`;
+
+const MASKED_FRAGMENT = `#version 300 es
+precision mediump float;
+uniform sampler2D u_atlas;
+uniform sampler2D u_mask;
+uniform float u_opacity;
+uniform vec2 u_resolution;
+in vec2 v_uv;
+out vec4 o;
+void main() {
+  float m = texture(u_mask, gl_FragCoord.xy / u_resolution).a;
+  o = texture(u_atlas, v_uv) * (u_opacity * m);
+}`;
+
+/** Premultiplied-alpha blend factors per blend mode: [srcRGB, dstRGB, srcAlpha, dstAlpha] as GL names. */
+const BLEND = {
+  normal: ['ONE', 'ONE_MINUS_SRC_ALPHA', 'ONE', 'ONE_MINUS_SRC_ALPHA'],
+  multiply: ['DST_COLOR', 'ONE_MINUS_SRC_ALPHA', 'ONE', 'ONE_MINUS_SRC_ALPHA'],
+  screen: ['ONE', 'ONE_MINUS_SRC_COLOR', 'ONE', 'ONE_MINUS_SRC_ALPHA'],
+  add: ['ONE', 'ONE', 'ONE', 'ONE'],
+};
+
+function compile(gl, type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(shader);
+    gl.deleteShader(shader);
+    throw new Error(`avatar shader: ${log}`);
+  }
+  return shader;
+}
+
+function link(gl, fragmentSource) {
+  const program = gl.createProgram();
+  const shaders = [compile(gl, gl.VERTEX_SHADER, VERTEX), compile(gl, gl.FRAGMENT_SHADER, fragmentSource)];
+  shaders.forEach((shader) => gl.attachShader(program, shader));
+  gl.linkProgram(program);
+  shaders.forEach((shader) => gl.deleteShader(shader));
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(program);
+    gl.deleteProgram(program);
+    throw new Error(`avatar program: ${log}`);
+  }
+  return program;
+}
+
+/**
+ * @param {{
+ *   canvas: HTMLCanvasElement,
+ *   rig: ReturnType<typeof import('./rig.js').createRig>,
+ *   size: { width: number, height: number },
+ *   atlas: TexImageSource,
+ *   view?: { x: number, y: number, width: number, height: number },
+ * }} options `size` is the avatar's own canvas size in its units. `view` is the region shown, in the same units
+ * (default: the whole canvas); it is fitted into the canvas, centred. A view larger than the avatar's canvas keeps
+ * a pose that reaches past its edges from being cut; one that ends above the bottom sinks the figure into the
+ * page's edge.
+ */
+export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) {
+  const view = shown ?? { x: 0, y: 0, width: size.width, height: size.height };
+  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
+  if (!gl) throw new Error('avatar: WebGL2 is not available');
+  const layerInfo = rig.layers;
+  let plain = null;
+  let masked = null;
+  let atlasTexture = null;
+  let maskTexture = null;
+  let maskBuffer = null;
+  let layers = [];
+  let lost = false;
+  let width = canvas.width;
+  let height = canvas.height;
+
+  function build() {
+    plain = link(gl, FRAGMENT);
+    masked = link(gl, MASKED_FRAGMENT);
+    atlasTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    for (const [param, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) {
+      gl.texParameteri(gl.TEXTURE_2D, param, value);
+    }
+    const anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (anisotropic) {
+      const max = gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+      gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, max));
+    }
+    layers = layerInfo.map((info) => {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const position = gl.createBuffer();
+      const uv = gl.createBuffer();
+      const index = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, position);
+      gl.bufferData(gl.ARRAY_BUFFER, info.vertexCount * 8, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, uv);
+      gl.bufferData(gl.ARRAY_BUFFER, info.vertexCount * 8, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, info.indices, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, position, uv, index, count: info.indices.length, frame: null };
+    });
+    resizeMask();
+  }
+
+  function freeMask() {
+    if (maskTexture) gl.deleteTexture(maskTexture);
+    if (maskBuffer) gl.deleteFramebuffer(maskBuffer);
+    maskTexture = null;
+    maskBuffer = null;
+  }
+
+  function resizeMask() {
+    freeMask();
+    maskTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, maskTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    maskBuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, maskBuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, maskTexture, 0);
+    const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!complete) throw new Error('avatar: mask buffer is incomplete');
+  }
+
+  function setBlend(mode) {
+    const [sr, dr, sa, da] = BLEND[mode] ?? BLEND.normal;
+    gl.blendFuncSeparate(gl[sr], gl[dr], gl[sa], gl[da]);
+  }
+
+  function transform() {
+    // Fit the shown region of the avatar into the drawing buffer, centred, and map pixels to clip space (y down).
+    const scale = Math.min(width / view.width, height / view.height);
+    const ox = (width - view.width * scale) / 2 - view.x * scale;
+    const oy = (height - view.height * scale) / 2 - view.y * scale;
+    return [(2 * scale) / width, (2 * ox) / width - 1, (-2 * scale) / height, 1 - (2 * oy) / height];
+  }
+
+  function drawLayer(index, program, opacity, blend, maskIndex) {
+    const state = layers[index];
+    gl.useProgram(program);
+    gl.uniform4fv(gl.getUniformLocation(program, 'u_xform'), transform());
+    gl.uniform1f(gl.getUniformLocation(program, 'u_opacity'), opacity);
+    gl.uniform1i(gl.getUniformLocation(program, 'u_atlas'), 0);
+    if (maskIndex !== null) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, maskTexture);
+      gl.uniform1i(gl.getUniformLocation(program, 'u_mask'), 1);
+      gl.uniform2f(gl.getUniformLocation(program, 'u_resolution'), width, height);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+    setBlend(blend);
+    gl.bindVertexArray(state.vao);
+    gl.drawElements(gl.TRIANGLES, state.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  function draw(outputs) {
+    if (lost || !plain) return;
+    // Upload first: a clipping layer may come after the layer it clips in draw order.
+    outputs.forEach((out) => {
+      const state = layers[out.index];
+      gl.bindBuffer(gl.ARRAY_BUFFER, state.position);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, out.positions);
+      if (state.frame !== out.frame) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, state.uv);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, out.uvs);
+        state.frame = out.frame;
+      }
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.enable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const byId = new Map(outputs.map((out) => [out.id, out.index]));
+    outputs.forEach((out) => {
+      const i = out.index;
+      if (out.opacity <= 0) return;
+      if (out.clip !== null && byId.has(out.clip)) {
+        const maskIndex = byId.get(out.clip);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, maskBuffer);
+        gl.viewport(0, 0, width, height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        drawLayer(maskIndex, plain, 1, 'normal', null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, width, height);
+        drawLayer(i, masked, out.opacity, out.blend, maskIndex);
+      } else {
+        drawLayer(i, plain, out.opacity, out.blend, null);
+      }
+    });
+    gl.bindVertexArray(null);
+  }
+
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    lost = true;
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false;
+    build();
+  });
+  build();
+
+  return {
+    /** Sets the drawing-buffer size in pixels; the mask buffer follows it. */
+    resize(nextWidth, nextHeight) {
+      if (nextWidth === width && nextHeight === height) return;
+      width = nextWidth;
+      height = nextHeight;
+      canvas.width = nextWidth;
+      canvas.height = nextHeight;
+      if (!lost && plain) resizeMask();
+    },
+    draw,
+    dispose() {
+      lost = true;
+      if (!plain) return;
+      for (const state of layers) {
+        gl.deleteBuffer(state.position);
+        gl.deleteBuffer(state.uv);
+        gl.deleteBuffer(state.index);
+        gl.deleteVertexArray(state.vao);
+      }
+      gl.deleteTexture(atlasTexture);
+      gl.deleteProgram(plain);
+      gl.deleteProgram(masked);
+      freeMask();
+      plain = null;
+      masked = null;
+      layers = [];
+    },
+  };
+}

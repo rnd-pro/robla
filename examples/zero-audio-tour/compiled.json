@@ -65,7 +65,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "architecture overview right here"
+          "quote": "architecture overview right here",
+          "wordIndex": 15
         },
         "gestureDurationMs": 1000,
         "leadMs": 2650,
@@ -97,7 +98,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "architecture overview right here"
+          "quote": "architecture overview right here",
+          "wordIndex": 15
         },
         "gestureDurationMs": 1200,
         "leadMs": 1450,
@@ -130,7 +132,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "step-by-step workflow"
+          "quote": "step-by-step workflow",
+          "wordIndex": 27
         },
         "gestureDurationMs": 1000,
         "leadMs": 2450,
@@ -163,7 +166,8 @@
           "edge": "start",
           "occurrence": 1,
           "offsetMs": 0,
-          "quote": "step-by-step workflow"
+          "quote": "step-by-step workflow",
+          "wordIndex": 27
         },
         "gestureDurationMs": 1000,
         "leadMs": 1250,

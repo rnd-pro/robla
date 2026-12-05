@@ -7,11 +7,13 @@ import {
   estimateNarrationTimings,
 } from './align.js';
 import { readShowCatalog } from './catalog.js';
+import { fitNarrationTimings } from './word-align.js';
 import { canonicalizeJson, sha256Hex } from './hash.js';
 import { SUPPORTED_AUDIO_PROFILES } from './manifest.js';
 import { SHOWMD_V1_NARRATION_MODES } from './parser.js';
+import { COMPILED_PROJECT_SCHEMA } from './project-schema.js';
 
-export const COMPILED_PROJECT_SCHEMA = 'workspace-presentation-authoring-project-v2';
+export { COMPILED_PROJECT_SCHEMA };
 
 export const DEFAULT_COMPILE_TIMING = Object.freeze({
   setupMarginMs: 600,
@@ -199,6 +201,8 @@ export function compileShowCatalog({
   let assets = [];
   let entries = {};
   let directives = {};
+  let timings = {};
+  let cellSources = {};
   let story = null;
   for (let item of scenes) {
     let fail = (line, message) => errors.push({ file: item.file, line, message });
@@ -221,7 +225,12 @@ export function compileShowCatalog({
       narrations.push(compiled.narration);
       cueCells.push(...compiled.cues, ...compiled.clips);
       Object.assign(directives, compiled.directives);
+      Object.assign(cellSources, compiled.sources);
       if (media) {
+        timings[item.scene.id] = {
+          durationMs: media.durationMs,
+          words: fitNarrationTimings(item.scene.words.map((word) => word.text).join(' '), media.words, locale).words,
+        };
         assets.push({
           alignmentHash: media.alignedSequenceHash,
           contentHash: media.wavHash,
@@ -305,7 +314,7 @@ export function compileShowCatalog({
     }
   }
   if (validateProject) validateProject(input);
-  return { project: input, errors };
+  return { project: input, errors, timings, cellSources };
 }
 
 function resolveSceneNarrationMode(frontmatter, scene, { defaultNarrationMode, requireAudio }) {
@@ -385,7 +394,10 @@ function compileScene(item, fail, media, estimated, ctx) {
       claims: [],
       dialogueAct: frontmatter.act ?? 'explain',
       id,
-      persona: ctx.persona,
+      // A scene can name its own performer (`persona` in its front matter), for tours with two hosts.
+      persona: frontmatter.persona ?? ctx.persona,
+      // The performer's emotion while it says the scene; an avatar shows it on its face and hands.
+      ...(frontmatter.mood ? { mood: frontmatter.mood } : {}),
       ...(item.parent ? { replyTo: item.parent } : {}),
       sourceRefs: [],
       text,
@@ -395,6 +407,7 @@ function compileScene(item, fail, media, estimated, ctx) {
 
   let cues = [];
   let directives = {};
+  let sources = {};
   let setupIds = [];
   let navigationId = null;
   let index = 0;
@@ -407,6 +420,12 @@ function compileScene(item, fail, media, estimated, ctx) {
     ? alignNarrationWords(scene.words, media.words, ctx.locale).startMs
     : estimated.words.map((word) => word.startMs);
   let waitPolicy = frontmatter.speechWait || ctx.defaultSpeechWait;
+  // `setupWait: none`: the scene's first command plays with its first word instead of holding the narration until
+  // it is done, for scenes that stay on the screen the previous one set up (a dialog).
+  if (frontmatter.setupWait && frontmatter.setupWait !== 'none') {
+    fail(scene.heading, `setupWait must be "none" (got "${frontmatter.setupWait}")`);
+  }
+  let setupHolds = frontmatter.setupWait !== 'none';
   let waits = [];
   for (let anchor of anchors) {
     index += 1;
@@ -421,6 +440,7 @@ function compileScene(item, fail, media, estimated, ctx) {
         navigationId: navigationId ?? setupIds[0] ?? null,
         layers: ctx.layers,
         waitPolicy,
+        setupHolds,
         timing: ctx.timing,
       });
     } catch (error) {
@@ -430,7 +450,8 @@ function compileScene(item, fail, media, estimated, ctx) {
     }
     cues.push(...built.cells);
     directives[cellId] = { policy: anchor.policy ?? 'required', refinements: built.refinements };
-    if (built.setup) setupIds.push(cellId);
+    sources[cellId] = { file: item.file, line: anchor.line };
+    if (built.setup && setupHolds) setupIds.push(cellId);
     if (built.navigates) navigationId = cellId;
     if (built.waits) waits.push({ cellId, scroll: built.cells[0], atMs: wordStartMs[anchor.wordIndex] });
   }
@@ -438,6 +459,7 @@ function compileScene(item, fail, media, estimated, ctx) {
     narration,
     cues,
     directives,
+    sources,
     clips: media ? speechRanges(id, media, setupIds, waits, ctx) : [],
   };
 }
@@ -511,7 +533,7 @@ function buildCue(anchor, cellId, scene) {
   let visible = visibleCue(anchor, annotation, scene.layers);
   let setup = anchor.wordIndex === 0;
   let base = { targetId: anchor.target };
-  if (setup) {
+  if (setup && scene.setupHolds !== false) {
     let gesture = scene.timing.setupGestureMs[visible.timingKey];
     return {
       setup: true,
@@ -535,7 +557,7 @@ function buildCue(anchor, cellId, scene) {
     };
   }
 
-  let at = speechAnchor(anchor, scene);
+  let at = setup ? { anchor: 'turn-start', offsetMs: 0 } : speechAnchor(anchor, scene);
   let timing = { ...scene.timing.speech[visible.timingKey] };
   let markerGesture = scene.timing.markerGestureMs[visible.cue.annotation?.marker];
   if (markerGesture) {
@@ -562,6 +584,25 @@ function buildCue(anchor, cellId, scene) {
     },
     turnId: scene.id,
   };
+  if (setup) {
+    // A first command that does not hold the narration starts with the turn and, like one that does, needs no
+    // scroll of its own.
+    return {
+      setup: true,
+      navigates: visible.navigates,
+      waits: false,
+      refinements,
+      cells: [{
+        cue: { ...visible.cue, ...base },
+        dependsOn: [],
+        id: cellId,
+        kind: 'cue',
+        layerId: visible.layerId,
+        timing: { at, gestureDurationMs: timing.gestureDurationMs, leadMs: 0, settleBy: 'none', until },
+        turnId: scene.id,
+      }],
+    };
+  }
   let waits = options.wait === 'yes'
     ? true
     : options.wait === 'no'
@@ -637,5 +678,5 @@ function speechAnchor(anchor, scene) {
     from = found + Math.max(1, quote.length);
   }
   if (occurrence < 1) throw new CompileError(`@${anchor.intent} anchor "${quote}" is not found in the narration`);
-  return { anchor: 'speech', edge: 'start', occurrence, offsetMs: 0, quote };
+  return { anchor: 'speech', edge: 'start', occurrence, offsetMs: 0, quote, wordIndex: anchor.wordIndex };
 }

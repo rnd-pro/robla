@@ -108,9 +108,10 @@ const TRACE_SAMPLE_MS = 150;
 // periodic state sample, so a bug in the motion can be read back afterwards.
 export default function createPresenterRig(overlay, resolvePlayer, {
   avatarSrc = '', onTrace = null, speechClock = null, mask: maskName = DEFAULT_MASK, onMaskChange = null,
-  isPaused = null, subtitles = true, isWaiting = null,
+  isPaused = null, subtitles = true, isWaiting = null, captionsFromClock = false, onPlay = null,
 } = {}) {
   // While the lesson waits for the learner (the visor is up by then) a timer counts how long the robot has waited.
+  // While the show is paused the face shows a play sign instead; with `onPlay` a click on the robot calls it.
   let waitingNow = () => typeof isWaiting === 'function' && Boolean(isWaiting());
   // The speech cloud is the subtitles: it hides on pause and can be switched off.
   let subtitlesOn = subtitles !== false;
@@ -128,9 +129,9 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     border-radius:50%;opacity:0;
     /* A translucent matte-white ring: the page shows through it (softly blurred), and the dark
        outline stays. The face is clipped to the padding box, so only the ring is glass. */
-    border:3px solid color-mix(in srgb, var(--presenter-hose-outline, #fff) 66%, transparent);
+    border:3px solid color-mix(in srgb, var(--robla-paper) 66%, transparent);
     -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
-    box-shadow:0 0 0 2px var(--presenter-hose-ink, #22251f), 0 6px 18px rgba(0,0,0,.28)`;
+    box-shadow:0 0 0 2px var(--robla-ink), 0 6px 18px rgba(0,0,0,.28)`;
   // Connectors where the hoses leave the body, drawn like the hose ports on
   // the claws (the body sits above the hose layer and would hide those).
   // The photo is its own layer, so it can fade out under the face mask and let the page show through.
@@ -149,8 +150,18 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     mask:radial-gradient(circle closest-side, transparent calc(100% - 5px), #000 calc(100% - 5px))`;
   let faceText = doc.createElement('span');
   faceText.style.cssText = 'position:relative';
+  let facePlay = doc.createElement('span');
+  facePlay.style.cssText = 'position:absolute;inset:0;display:none;place-items:center;pointer-events:none';
+  facePlay.innerHTML = `<svg viewBox="0 0 24 24" width="${Math.round(BODY_RADIUS * 0.8)}" height="${Math.round(BODY_RADIUS * 0.8)}" aria-hidden="true"
+    style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))"><path d="M8.5 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L10 4.74a1 1 0 0 0-1.5.86Z" fill="#fff"/></svg>`;
   photo.appendChild(faceTicks);
   photo.appendChild(faceText);
+  photo.appendChild(facePlay);
+  body.addEventListener('click', (event) => {
+    if (body.dataset.face !== 'play' || typeof onPlay !== 'function') return;
+    event.stopPropagation();
+    onPlay();
+  });
   let mask = doc.createElement('span');
   mask.setAttribute('data-rig-mask', 'up');
   mask.style.cssText = `position:absolute;inset:0;border-radius:50%;overflow:hidden;pointer-events:none`;
@@ -194,7 +205,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   let mouth = doc.createElement('span');
   mouth.style.cssText = `position:absolute;left:50%;top:68%;box-sizing:border-box;border-radius:50%;
     transform:translate(-50%,-50%);opacity:0;overflow:hidden;
-    background:#240a0c;border:1.5px solid var(--presenter-hose-outline, #fff);
+    background:#240a0c;border:1.5px solid var(--robla-paper);
     box-shadow:0 0 0 1px rgba(0,0,0,.35)`;
   let tongue = doc.createElement('span');
   tongue.style.cssText = `position:absolute;left:50%;bottom:-18%;width:70%;height:55%;border-radius:50%;
@@ -204,16 +215,16 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   let connectors = ['left', 'right'].map((side) => {
     let connector = doc.createElement('span');
     connector.style.cssText = `position:absolute;top:50%;${side}:-8px;width:6px;height:14px;margin-top:-7px;
-      box-sizing:border-box;border-radius:3px;background:var(--presenter-hose-ink, #22251f);
-      box-shadow:0 0 0 2px var(--presenter-hose-outline, #fff)`;
+      box-sizing:border-box;border-radius:3px;background:var(--robla-ink);
+      box-shadow:0 0 0 2px var(--robla-paper)`;
     body.appendChild(connector);
     return connector;
   });
   overlay.appendChild(body);
-  let ink = 'var(--presenter-hose-ink, #22251f)';
-  let paper = 'var(--presenter-hose-outline, #fff)';
+  let ink = 'var(--robla-ink)';
+  let paper = 'var(--robla-paper)';
   // Theme-bound: the cloud's fill is the panel surface, its text the theme ink.
-  let fill = 'var(--sn-sys-surface-panel, var(--presenter-hose-outline, #fff))';
+  let fill = 'var(--robla-paper)';
   let cloud = doc.createElement('div');
   cloud.className = 'pc-rig-cloud';
   cloud.setAttribute('aria-hidden', 'true');
@@ -252,6 +263,8 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   let active = null;
   let lastArm = 1;
   let docked = true;
+  /** Sent to its rest point by `setAway`: gestures do not move it. */
+  let away = false;
   let gripClosed = false;
   let disposed = false;
   let pos = null;
@@ -562,12 +575,15 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   let readSpeech = (time) => {
     if (time - speech.lastPollAt < SPEECH_POLL_MS) return;
     speech.lastPollAt = time;
-    let nodes = [...doc.querySelectorAll('.chat-show-caption-word')];
+    let clock = speechNow;
+    let nodes = captionsFromClock ? [] : [...doc.querySelectorAll('.chat-show-caption-word')];
+    let texts = captionsFromClock
+      ? (clock?.words ?? []).map((word) => word.text)
+      : nodes.map((node) => node.textContent || '');
     let activeIndex = nodes.findIndex((node) => node.hasAttribute('active'));
     // The caption highlight only moves on the player's coarse time updates and
     // trails the voice; the narration clock (same words, read now) does not.
-    let clock = speechNow;
-    if (clock && clock.playing && clock.advancing && clock.words && clock.words.length === nodes.length) {
+    if (clock && clock.playing && clock.advancing && clock.words && clock.words.length === texts.length) {
       let at = clock.positionMs + MOUTH_LEAD_MS;
       let index = -1;
       for (let k = 0; k < clock.words.length && clock.words[k].startMs <= at; k++) index = k;
@@ -575,7 +591,6 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     }
     if (activeIndex < 0) return;
     speech.lastActiveAt = time;
-    let texts = nodes.map((node) => node.textContent || '');
     // Walk back to the sentence start, then cut it into short phrases and
     // take the one holding the active word.
     let sentence = activeIndex;
@@ -632,7 +647,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
       let index = speech.first + offset;
       let current = index === activeIndex;
       span.style.opacity = '1';
-      span.style.background = current ? 'var(--presenter-hose-accent, var(--sn-sys-accent, #ff6237))' : 'transparent';
+      span.style.background = current ? 'var(--robla-accent)' : 'transparent';
       span.style.color = current ? '#fff' : 'inherit';
     });
   };
@@ -663,7 +678,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
         : state === 'down' ? 'transform .38s cubic-bezier(.34,1.56,.64,1)' : 'transform .26s cubic-bezier(.5,0,.75,0)';
       maskSvg.style.transform = state === 'down' ? 'translateY(0)' : 'translateY(-110%)';
       // On the mask the mouth is a lit slot, without the cartoon lips.
-      mouth.style.borderColor = state === 'down' ? '#e9e7e2' : 'var(--presenter-hose-outline, #fff)';
+      mouth.style.borderColor = state === 'down' ? '#e9e7e2' : 'var(--robla-paper)';
       mouth.style.background = state === 'down' ? '#0d0d10' : '#240a0c';
     }
     if (!maskState.on || media.matches) return;
@@ -712,7 +727,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   const BEAD_SPEED = 1.5; // rad/s
   let beads = Array.from({ length: 12 }, () => {
     let el = doc.createElement('span');
-    el.style.cssText = 'position:absolute;left:0;top:0;border-radius:50%;opacity:0;background:color-mix(in srgb, var(--presenter-hose-ink, #22251f) 55%, transparent);will-change:transform';
+    el.style.cssText = 'position:absolute;left:0;top:0;border-radius:50%;opacity:0;background:color-mix(in srgb, var(--robla-ink) 55%, transparent);will-change:transform';
     orbit.appendChild(el);
     return { el, born: -1, angle: 0, size: 0 };
   });
@@ -809,11 +824,19 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     return w > 0 && h > 0 ? w * h : 0;
   };
 
-  // While the lesson waits for the learner the face layer is a dial: hour marks and the time waited (m:ss), counted from
+  // On pause the face layer shows a play sign. While the lesson waits for the learner it is a dial: hour marks and the time waited (m:ss), counted from
   // the moment the visor starts to lift, so the dial is there when the face is revealed. The lift itself is the
   // faceplate's own; while the visor is down the face is hidden and the count starts over.
   let updateFaceTimer = (time) => {
-    let waiting = waitingNow() && !maskState.on && !docked && scale > 0.5;
+    let paused = typeof isPaused === 'function' && Boolean(isPaused());
+    let showPlay = paused && !maskState.on && scale > 0.5;
+    let face = showPlay ? 'play' : '';
+    if ((body.dataset.face || '') !== face) {
+      body.dataset.face = face;
+      facePlay.style.display = showPlay ? 'grid' : 'none';
+      body.style.cursor = showPlay && typeof onPlay === 'function' ? 'pointer' : '';
+    }
+    let waiting = !paused && waitingNow() && !maskState.on && !docked && scale > 0.5;
     if (waiting && !timerState.since) timerState.since = time;
     if (!waiting) timerState.since = 0;
     let text = '';
@@ -1253,7 +1276,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     // The cursor announces where the next gesture is headed so the body can
     // fly there while the arm is still extending.
     setTarget(point, rect) {
-      if (!point || disposed || gripClosed) return;
+      if (!point || disposed || gripClosed || away) return;
       undock(point);
       // A new event far from the current area passes to the other arm; the
       // frames of one illustration stay with the same arm and perch.
@@ -1271,7 +1294,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     // The body keeps flying while the claw works: it trails the cursor and
     // slides around the area's perimeter, always on the outer side.
     move(x, y) {
-      if (disposed) return;
+      if (disposed || away) return;
       retireDueAt = 0;
       let first = docked || active === null;
       cursorPoint = { x, y };
@@ -1334,6 +1357,20 @@ export default function createPresenterRig(overlay, resolvePlayer, {
       // Beside the player, not on it: the body would otherwise sit over the transport buttons.
       pos = pos || { x: Math.max(BODY_RADIUS + 12, rest.x - BODY_RADIUS - 18), y: rest.y, vx: 0, vy: 0 };
       undock(rest);
+      ensureLoop();
+    },
+    // Away: the arm draws in and the body flies back to its rest point, beside the player, so another performer's
+    // marks have the page. Gestures still under way (a scroll finishing) no longer move it until it is back.
+    setAway(on) {
+      away = on === true;
+      let rest = restPoint();
+      if (!away || disposed || docked || !rest) return;
+      retireDueAt = 0;
+      retireActive();
+      plan = null;
+      aim = null;
+      hintPoint = null;
+      goal = { x: Math.max(BODY_RADIUS + 12, rest.x - BODY_RADIUS - 18), y: rest.y };
       ensureLoop();
     },
     setSubtitles(on) { subtitlesOn = on !== false; },

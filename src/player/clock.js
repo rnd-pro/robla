@@ -3,7 +3,8 @@
  *
  * One media element plays the narration turns in order. The tour position is
  * the current turn's start plus the element's `currentTime`, so the presentation
- * follows the real audio, not an estimate.
+ * follows the real audio, not an estimate. A turn's lead-in (`leadInMs`, the
+ * scene setup before its narration) runs by wall time before its clip starts.
  *
  * When the last clip ends but the timeline still has cues (a cue after the last
  * turn), the clock keeps the position moving by wall time until the timeline ends.
@@ -20,7 +21,7 @@ const defaultNow = () => (typeof performance !== 'undefined' ? performance.now()
 
 /**
  * @param {{
- *   timeline: { turns: { id: string, startMs: number, durationMs: number }[], durationMs: number },
+ *   timeline: { turns: { id: string, startMs: number, leadInMs?: number, durationMs: number, words?: Array<{ text: string, startMs: number, endMs: number }> }[], durationMs: number },
  *   sources: Record<string, string>,
  *   createAudio?: () => any,
  *   now?: () => number,
@@ -43,13 +44,16 @@ export function createMediaClock({
   let playing = false;
   let rate = 1;
   let onEnded = null;
+  let playAttempt = 0;
   // After the last clip ends: where the tail starts (timeline ms) and the wall time it started at.
   let tail = null;
+  // Before a clip with a lead-in starts: the position it started from and the wall time.
+  let lead = null;
 
   const turnIndexAt = (ms) => {
     let found = 0;
     for (let i = 0; i < turns.length; i += 1) {
-      if (turns[i].startMs <= ms) found = i;
+      if (turns[i].startMs - (turns[i].leadInMs ?? 0) <= ms) found = i;
     }
     return found;
   };
@@ -62,12 +66,19 @@ export function createMediaClock({
       audio.playbackRate = rate;
     }
     audio.currentTime = Math.max(0, offsetMs) / 1000;
+    lead = offsetMs < 0 ? { fromMs: turns[next].startMs + offsetMs, at: now() } : null;
+    if (lead) audio.pause();
   };
 
+  const leadPosition = () => lead.fromMs + (playing ? Math.max(0, (now() - lead.at) * rate) : 0);
+
   const startAudio = () => {
+    if (lead) return;
+    const attempt = ++playAttempt;
     const result = audio.play();
     if (result && typeof result.catch === 'function') {
       result.catch((error) => {
+        if (attempt !== playAttempt || !playing) return;
         playing = false;
         tail = null;
         onBlocked?.(error);
@@ -75,17 +86,25 @@ export function createMediaClock({
     }
   };
 
-  audio.addEventListener('ended', () => {
+  const handleEnded = () => {
     if (!playing) return;
     if (index + 1 < turns.length) {
-      load(index + 1, 0);
+      load(index + 1, -(turns[index + 1].leadInMs ?? 0));
       startAudio();
       return;
     }
     const last = turns[index];
     tail = { fromMs: last.startMs + last.durationMs, at: now() };
     onEnded?.();
-  });
+  };
+  const handleError = () => {
+    if (!playing || !audio.error) return;
+    playing = false;
+    tail = null;
+    onBlocked?.(new Error(audio.error.message || 'Recorded narration could not be played'));
+  };
+  audio.addEventListener('ended', handleEnded);
+  audio.addEventListener('error', handleError);
 
   return {
     /** Position on the tour timeline, in ms. */
@@ -95,18 +114,40 @@ export function createMediaClock({
         return Math.min(timeline.durationMs, tail.fromMs + Math.max(0, (now() - tail.at) * rate));
       }
       const turn = turns[index];
+      if (lead) {
+        const at = leadPosition();
+        if (at < turn.startMs) return at;
+        lead = null;
+        startAudio();
+        return turn.startMs;
+      }
       return turn.startMs + Math.min(turn.durationMs, audio.currentTime * 1000);
+    },
+
+    /** The same media position and aligned words used to dispatch tour cues. */
+    speechSnapshot() {
+      if (index < 0 || tail) return null;
+      const turn = turns[index];
+      return {
+        turnId: turn.id,
+        words: turn.words ?? [],
+        positionMs: this.position(),
+        playing: playing && !lead && !audio.paused && !audio.seeking && !audio.ended
+          && (audio.readyState ?? 3) >= 3,
+      };
     },
 
     /** Starts playback from a tour position. */
     start(ms) {
       const next = turnIndexAt(ms);
-      load(next, ms - turns[next].startMs);
       playing = true;
+      load(next, ms - turns[next].startMs);
       startAudio();
     },
 
     stop() {
+      playAttempt += 1;
+      if (lead) lead = { fromMs: leadPosition(), at: now() };
       playing = false;
       tail = null;
       audio.pause();
@@ -116,9 +157,9 @@ export function createMediaClock({
     seek(ms) {
       const target = Math.max(0, Math.min(timeline.durationMs, Number(ms) || 0));
       const next = turnIndexAt(target);
-      const changed = next !== index;
+      const silent = next !== index || lead !== null;
       load(next, target - turns[next].startMs);
-      if (playing && changed) startAudio();
+      if (playing && silent) startAudio();
     },
 
     setRate(nextRate) {
@@ -128,6 +169,7 @@ export function createMediaClock({
         rate = nextRate;
         tail = { fromMs: at, at: now() };
       } else {
+        if (lead) lead = { fromMs: leadPosition(), at: now() };
         rate = nextRate;
       }
       audio.playbackRate = nextRate;
@@ -144,9 +186,12 @@ export function createMediaClock({
     },
 
     destroy() {
+      playAttempt += 1;
       playing = false;
       tail = null;
       audio.pause();
+      audio.removeEventListener?.('ended', handleEnded);
+      audio.removeEventListener?.('error', handleError);
       onEnded = null;
       onBlocked = null;
     },

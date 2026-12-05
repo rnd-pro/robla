@@ -60,6 +60,25 @@ describe('robla ShowMD v1 toolchain', () => {
     assert.equal(parsed.scene.anchors[1].endWordIndex, 4);
   });
 
+  it('keeps punctuation glued to a cue with the word before it', () => {
+    let source = [
+      '---',
+      'id: intro',
+      'lang: en-US',
+      'showmd: v1',
+      '---',
+      '',
+      '## [intro] Intro',
+      '',
+      'I <!-- @select phrase -->select it word by word<!-- /select -->. Then <!-- @show a -->go<!-- @show b -->on.',
+    ].join('\n');
+    let { errors, scene } = parseShowMdV1(source);
+    assert.equal(errors.length, 0);
+    assert.deepEqual(scene.words.map((word) => word.text), ['I', 'select', 'it', 'word', 'by', 'word.', 'Then', 'go', 'on.']);
+    assert.equal(scene.anchors.find((anchor) => anchor.intent === 'select').endWordIndex, 6);
+    assert.equal(scene.anchors.find((anchor) => anchor.target === 'b').wordIndex, 8);
+  });
+
   it('builds aligned sequences, manifests, checks, compiles, and analyzes rhythm end-to-end', () => {
     let dir = mkdtempSync(join(tmpdir(), 'robla-test-'));
     try {

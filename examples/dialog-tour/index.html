@@ -19,39 +19,49 @@
   #dock { position: absolute; top: 110px; left: calc(var(--side) - 22px); width: 6px; height: 6px; }
   #note { position: absolute; top: 58px; left: 12px; z-index: 1; }
   article { position: absolute; top: 88px; left: var(--side); right: 23px; bottom: 130px;
-    border: 2px solid; overflow: hidden; background: #fff; }
+    border: 2px solid; border-radius: 22px; overflow: hidden; background: #fff; }
   .appbar { height: 38px; display: flex; align-items: center; justify-content: space-between;
     padding: 0 13px; border-bottom: 2px solid; font: 11px ui-monospace, monospace;
-    letter-spacing: .09em; }
+    letter-spacing: .09em; background: linear-gradient(#ededed, #fafafa); }
   #sheet { height: calc(100% - 38px); overflow: auto; scrollbar-width: none; }
   section { min-height: 100%; padding: 30px 32px 24px; }
   h2 { display: inline-block; margin: 0; font-size: 34px; letter-spacing: -.055em; }
   .copy { margin: 14px 0 30px; font-size: 18px; max-width: 560px; line-height: 1.45; }
   .cards { display: grid; grid-template-columns: 1fr 60px 1fr; gap: 20px; align-items: center;
     margin: 0 0 30px; }
-  .card { min-height: 92px; border: 2px solid; padding: 14px; display: grid; gap: 6px; }
+  .card { min-height: 92px; border: 2px solid; border-radius: 16px; padding: 14px; display: grid; gap: 6px; }
   .card code { font: 12px/1.5 ui-monospace, monospace; color: #555; }
   .flow { text-align: center; font-size: 30px; }
   small { font: 10px ui-monospace, monospace; letter-spacing: .09em; }
   button { border: 2px solid #000; background: #111; color: #fff; font: 700 14px Arial, sans-serif;
-    padding: 11px 16px; }
+    padding: 11px 16px; border-radius: 10px; }
   button[data-active] { background: #fff; color: #111; }
   #details { border-top: 2px solid; background: #f1f1ef; }
-  #character { border-top: 2px solid; }
-  .character-art { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
-  .character-art figure { margin: 0; min-width: 0; }
-  .character-art img { display: block; width: 100%; height: min(38vh, 260px); object-fit: contain; }
-  .character-art figcaption { margin-top: 8px; }
+  #character { border-top: 2px solid; padding-inline: clamp(14px, 2.4vw, 32px); }
+  .character-art {
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 12px; margin-top: 16px;
+  }
+  .character-art figure {
+    display: grid; grid-template-rows: auto 1fr; gap: 10px;
+    margin: 0; min-width: 0; padding: 10px; border: 1px solid #ddd;
+    border-radius: 16px; background: #f7f7f7;
+  }
+  .character-art img {
+    display: block; align-self: center; width: 100%; max-height: min(29vh, 220px);
+    object-fit: contain; border-radius: 8px;
+  }
+  .character-art figcaption { font-size: 13px; font-weight: 700; line-height: 1.3; }
   ol { list-style: none; padding: 0; margin: 22px 0; display: grid;
     grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  li { border: 2px solid #bbb; background: #fff; padding: 14px; display: grid; gap: 6px;
+  li { border: 2px solid #bbb; border-radius: 16px; background: #fff; padding: 14px; display: grid; gap: 6px;
     color: #999; }
   li[data-open] { border-color: #111; color: #111; }
   .row { display: flex; gap: 24px; align-items: center; }
-  .badge { border: 2px solid; padding: 6px 10px; font: 11px ui-monospace, monospace;
+  .badge { border: 2px solid; border-radius: 10px; padding: 6px 10px; font: 11px ui-monospace, monospace;
     letter-spacing: .08em; }
   pre { margin: 26px 0 0; display: inline-block; background: #111; color: #fff;
-    padding: 14px 18px; font: 15px ui-monospace, monospace; }
+    padding: 14px 18px; border-radius: 10px; font: 15px ui-monospace, monospace; }
   ::selection { background: #171717; color: #fff; }
   #sheet li { transition: border-color .25s, color .25s; }
   body[data-recording] #record { visibility: hidden; }
@@ -61,7 +71,7 @@
   #player-dock { position: absolute; left: var(--side); right: 23px; bottom: 12px;
     display: flex; justify-content: center; z-index: 2147483001; }
   #player-dock > * { width: min(100%, 580px); }
-  #caption { position: absolute; left: var(--side); right: 23px; bottom: 124px; z-index: 2147483647;
+  #caption { position: absolute; left: 12px; right: calc(100% - var(--side) + 12px); bottom: 22px; z-index: 2147483647;
     text-align: center; pointer-events: none; }
   #caption span { background: #111; color: #fff; padding: 6px 12px; font-size: 18px; line-height: 1.6; }
   #caption b { color: #ffd84d; font-weight: 400; }
@@ -107,12 +117,12 @@
         <h2 data-tour="character">Make your own guide</h2>
         <div class="character-art">
           <figure data-tour="portrait">
-            <img src="./assets/host-portrait.jpg" alt="Original illustration of the tour host">
             <figcaption>AI-generated portrait</figcaption>
+            <img src="./assets/host-portrait.jpg" alt="Original illustration of the tour host">
           </figure>
           <figure data-tour="layers">
-            <img src="./assets/host-layers.jpg" alt="Separate facial layers prepared for animation">
             <figcaption>Layers prepared for animation</figcaption>
+            <img src="./assets/host-layers.jpg" alt="Separate facial layers prepared for animation">
           </figure>
         </div>
       </section>
@@ -352,11 +362,15 @@
     targetId: 'tourPlayer',
     skin: playerSkin,
     controls: { subtitles: false },
+    onSubtitlesChange: (enabled) => {
+      caption.hidden = !enabled;
+      tour.cursor.setSubtitles(enabled);
+    },
   });
   const alternatePlayerSkin = {
     ...playerSkin,
-    '--robla-bg': 'rgb(23 23 23 / 86%)',
-    '--robla-glow': 'rgb(58 58 58 / 65%)',
+    '--robla-bg': '#000',
+    '--robla-glow': 'transparent',
     '--robla-fg': '#fff',
     '--robla-accent': '#fff',
     '--robla-panel-border': '2px solid #fff',

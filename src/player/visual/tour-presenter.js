@@ -18,7 +18,7 @@
  */
 import { ShowAttentionController } from './attention.js';
 import { createPresenterCursor } from './cursor.js';
-import { scrollSpaceIntoView } from './scroll.js';
+import { animateScrollIntoView, scrollContainers, scrollSpaceIntoView } from './scroll.js';
 
 /**
  * @param {{
@@ -70,6 +70,28 @@ export function createTourPresenter(options = {}) {
     const area = visibleArea(target);
     if (!area) return {};
     return { viewport: { ...area, width: globalThis.innerWidth, height: globalThis.innerHeight } };
+  };
+
+  const revealFocusTarget = (target, event) => {
+    let view = doc.defaultView;
+    if (!view || !target.getClientRects?.().length) return;
+    let area = visibleArea(target) ?? { top: 0, right: view.innerWidth, bottom: view.innerHeight, left: 0 };
+    let rect = target.getBoundingClientRect();
+    let visible = { top: area.top, right: area.right, bottom: area.bottom, left: area.left };
+    for (let container of scrollContainers(target, doc)) {
+      if (container === doc.scrollingElement) continue;
+      let bounds = container.getBoundingClientRect();
+      visible.top = Math.max(visible.top, bounds.top + container.clientTop);
+      visible.left = Math.max(visible.left, bounds.left + container.clientLeft);
+      visible.bottom = Math.min(visible.bottom, bounds.top + container.clientTop + container.clientHeight);
+      visible.right = Math.min(visible.right, bounds.left + container.clientLeft + container.clientWidth);
+    }
+    let clippedWidth = Math.min(rect.right, visible.right) - Math.max(rect.left, visible.left);
+    let clippedHeight = Math.min(rect.bottom, visible.bottom) - Math.max(rect.top, visible.top);
+    if (clippedWidth + 1 >= Math.min(rect.width, visible.right - visible.left)
+      && clippedHeight + 1 >= Math.min(rect.height, visible.bottom - visible.top)) return;
+    void animateScrollIntoView(target, { document: doc, durationMs: 0, area })
+      .catch((error) => options.onError?.(error, event));
   };
 
   const request = (event, base) => {
@@ -124,6 +146,7 @@ export function createTourPresenter(options = {}) {
           target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
           return;
         case 'focus:frame':
+          revealFocusTarget(target, event);
           request(event, { mode: 'frame', target, frame: frame(target) });
           return;
         case 'interaction:click': {

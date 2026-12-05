@@ -38,6 +38,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 }
 .lesson-actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
 .lesson-actions .speed { justify-self: start; min-width: 50px; min-height: 34px; }
+.lesson-extras { justify-self: end; display: flex; align-items: center; gap: 6px; }
 .transport { display: flex; gap: 9px; align-items: center; }
 .transport button { width: 38px; height: 38px; border-radius: 50%; font-size: 18px; padding: 0; }
 .transport .primary {
@@ -69,6 +70,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
  *   layout?: 'fixed' | 'inline',
  *   appearance?: 'standard' | 'lesson',
  *   targetId?: string,
+ *   onSubtitlesChange?: (enabled: boolean) => void,
  *   skin?: Record<string, string>,
  *   controls?: Partial<Record<
  *     'previous' | 'play' | 'next' | 'details' | 'progress' | 'time' | 'speed' | 'subtitles',
@@ -114,6 +116,16 @@ export function mountTourPanel(player, options = {}) {
     if (availableBranch) player.enterBranch(availableBranch.id);
   });
   details.hidden = true;
+  let subtitlesOn = true;
+  let subtitleToggle = button(doc, 'CC', () => {
+    subtitlesOn = !subtitlesOn;
+    subtitleToggle.setAttribute('aria-pressed', String(subtitlesOn));
+    subtitle.hidden = !subtitlesOn || options.controls?.subtitles === false;
+    options.onSubtitlesChange?.(subtitlesOn);
+  });
+  subtitleToggle.setAttribute('aria-label', labels.subtitles ?? 'Subtitles');
+  subtitleToggle.setAttribute('aria-pressed', 'true');
+  subtitleToggle.hidden = !options.onSubtitlesChange;
   const progress = doc.createElement('input');
   progress.type = 'range';
   progress.min = '0';
@@ -156,7 +168,10 @@ export function mountTourPanel(player, options = {}) {
     next.setAttribute('aria-label', labels.next);
     next.textContent = '⏭';
     transport.append(previous, toggle, next);
-    row.append(cycleRate, transport, details);
+    let extras = doc.createElement('div');
+    extras.className = 'lesson-extras';
+    extras.append(details, subtitleToggle);
+    row.append(cycleRate, transport, extras);
     steps.className = 'steps';
     steps.hidden = options.controls?.progress === false;
     stepCaption.className = 'step-caption';
@@ -169,7 +184,7 @@ export function mountTourPanel(player, options = {}) {
       return step;
     });
   } else {
-    row.append(previous, toggle, next, details, progress, time, rate);
+    row.append(previous, toggle, next, details, progress, time, rate, subtitleToggle);
   }
   panel.append(subtitle, row);
   if (lessonStyle) panel.append(steps, stepCaption);

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>robla logo</title>
+<style>
+body{margin:0;padding:24px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181a;background:#f6f6f4}
+main{max-width:860px;margin:0 auto}
+h1{font-size:18px;font-weight:600;margin:0 0 16px}
+.stage{background:#fff;border:1px solid #d9d9d6;border-radius:12px;padding:22px 22px 12px}
+.stage svg{width:100%;height:auto}
+.framed .stage svg{outline:1px dashed #c33}
+.fonts{font-size:12px;color:#5b5f63;margin:8px 0 0;min-height:17px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0}
+.controls button,.controls select{font:inherit;font-size:13px;padding:7px 13px;border-radius:8px;border:1px solid #d9d9d6;background:#fff;color:inherit;cursor:pointer}
+.controls button.primary{background:#16181a;color:#fff;border-color:#16181a}
+.controls label{font-size:12px;display:flex;align-items:center;gap:6px}
+.controls input[type=range]{width:110px}
+</style>
+</head>
+<body>
+<main id="page">
+<h1>robla logo</h1>
+<div class="stage"><div id="logo"></div><p class="fonts" id="fonts"></p></div>
+<div class="controls">
+<button class="primary" id="next">Next</button>
+<select id="mode"><option value="free">Every letter its own font</option><option value="pair">Two fonts: light and bold</option><option value="one">One family</option></select>
+<label><input type="checkbox" id="frame"> Show the box</label>
+<label>Gap to the mark <input type="range" id="gap" min="10" max="120" step="5" value="30"></label>
+<label>Air <input type="range" id="air" min="30" max="100" step="5" value="60"></label>
+<label>Tilt <input type="range" id="tilt" min="0" max="14" step="1" value="7"></label>
+<label>Jitter <input type="range" id="jitter" min="0" max="20" step="1" value="10"></label>
+</div>
+</main>
+<script type="module">
+import { createRoblaLogo } from '../../src/logo/index.js';
+
+let fonts = document.getElementById('fonts');
+let logo = createRoblaLogo(document.getElementById('logo'));
+let caption = () => { fonts.textContent = logo.design.letters.map((letter) => letter.face.name).join(' · '); };
+caption();
+document.getElementById('next').addEventListener('click', () => { logo.next(); caption(); });
+document.getElementById('mode').addEventListener('change', (event) => { logo.update({ mode: event.target.value }); logo.next(); caption(); });
+document.getElementById('frame').addEventListener('change', (event) => document.getElementById('page').classList.toggle('framed', event.target.checked));
+for (let name of ['gap', 'air', 'tilt', 'jitter']) {
+  document.getElementById(name).addEventListener('input', (event) => logo.update({ [name]: Number(event.target.value) }));
+}
+</script>
+</body>
+</html>

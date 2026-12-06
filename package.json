@@ -43,7 +43,8 @@
     "./voice": "./src/voice/index.js",
     "./avatar": "./src/avatar/index.js",
     "./avatar/pack": "./src/avatar/pack.js",
-    "./avatar/png": "./src/avatar/png.js"
+    "./avatar/png": "./src/avatar/png.js",
+    "./logo": "./src/logo/index.js"
   },
   "bin": {
     "robla": "./bin/robla.js"

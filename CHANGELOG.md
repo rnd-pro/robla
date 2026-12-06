@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/logo`: the dynamic robla logo. `createRoblaLogo(host)` sets the word letter by letter from 31 open font families (58 faces, the letters shipped as outlines in `src/logo/glyphs.js`, built by `scripts/build-logo-glyphs.py`), alternating light and bold from the second letter, with air from each font's counter, no touching letters and a fixed outer box; the intro flips the letters through fonts while the connectors orbit the mark. Example: `examples/logo/`.
 - Dialog tour example: the viewer picks the guide (`?guide=host` or `?guide=dino`), a raster dinosaur built by `avatars/jade-dinosaur` from the tools in `avatars/tools`; the other character visits as a round portrait, and both speak recorded lines.
 - `robla avatar-check <avatar.json>` (and `checkAvatar` in `robla/avatar`) reports the engine inputs an avatar does not declare or does not show, a flat head turn, states without a face of their own, and missing mouth positions, physics or inner parallax; `AVATAR_INPUTS` and `AVATAR_MOODS` are exported. The sheet `examples/avatar/check.html` shows an avatar's poses, state faces and single layers; `examples/avatar/live.html` plays it through the tour inputs.
 - `robla/avatar`: an avatar can ship several atlas sizes (`atlas.density`, `atlas.variants`); `loadAvatar(url, { pixelsPerUnit, maxTextureSize })` and `pickAtlas` choose the one that fits the size on screen and the device's texture limit. The dialog tour's host ships 2048, 1536, 1024 and 640 px wide atlases.

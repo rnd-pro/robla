@@ -184,6 +184,7 @@ if (compiled.errors.length) {
 | `robla/check` | `checkShowCatalog`, `checkShowMdScene`, `localeFromLang` |
 | `robla/compile` | `compileShowCatalog`, `readSceneMedia`, `DEFAULT_COMPILE_TIMING`, `COMPILED_PROJECT_SCHEMA` |
 | `robla/rhythm` | `analyzeTourRhythm`, `formatRhythmReport`, `DEFAULT_RHYTHM_RULES` |
+| `robla/logo` | `createRoblaLogo`, `randomRoblaLogoDesign`, `buildRoblaLogo`, `ROBLA_LOGO_VIEWBOX` |
 
 ## Browser Player
 
@@ -265,6 +266,19 @@ An avatar is `avatar.json` plus an atlas image. The file is a tree and a set of 
 Skins are expected to be raster, for example generated layer by layer. `robla avatar-pack <rig.json> <skinDir> --out <dir> [--scale 2]` (or `packAvatar` and `readSkin` from `robla/avatar/pack`, Node only) takes one full-canvas PNG per layer frame (`<layer>.png`, `<layer>@<frame>.png`, at the rig's canvas size times `scale`), each drawn whole, hidden parts included. It crops every layer to its alpha (the frames of a layer share one rectangle), gives it a mesh that follows the silhouette and is dense enough to bend smoothly, packs the frames into `atlas.png` with an 8 px gap and writes the rig's layers to point at it; nodes, parameters, physics, parallax and switches are kept. A layer of the rig with `parallax: { id, root? }` gets a denser mesh and its `weights` from its own contrast: lines inside it (strands, folds) weigh most, flat areas and the silhouette little, and `root` `[from, to, floor]` grows the weight down the layer from `floor` above `from` to full below `to` (fractions of its height), so the roots of hair and the seams of clothing stay. The renderer premultiplies the atlas when it uploads it and mipmaps it, so transparent edges get no fringes and a large atlas drawn small stays smooth.
 
 Check an avatar before showing it: `robla avatar-check <avatar.json> [--json]` (or `checkAvatar` from `robla/avatar`) reports every parameter the engine drives that the avatar does not declare or does not visibly use, a head turn that moves its layers at fewer than 4 depths, a `happy`, `hint` or `wrong` face that looks like `idle`, fewer than 3 mouth positions and missing physics or inner parallax; it exits with 1 while anything remains. Then look at `examples/avatar/check.html?avatar=<url of avatar.json>` (served from the repository root): the poses, the state faces and every layer alone; `examples/avatar/live.html?avatar=<url>` plays it through the tour inputs (mouse look, states, speech). `node avatars/tools/serve.mjs` serves the repository for both.
+
+## Logo
+
+`robla/logo` draws the robla logo in the browser: the robot mark and the word "robla", each letter from a pool of open fonts (SIL Open Font License) shipped as outlines, so no font loads. The weight alternates light and bold from the second letter, the air between letters follows the white inside their fonts, letters never touch, and every design fits the same box (`ROBLA_LOGO_VIEWBOX`, 244 by 84).
+
+```js
+import { createRoblaLogo } from 'robla/logo';
+
+const logo = createRoblaLogo(document.querySelector('#logo'));
+logo.next(); // a new random design
+```
+
+On mount, and on `next()`, the letters flip through random fonts and stop one by one while the two connectors orbit the disc (skipped under `prefers-reduced-motion`). Options: `mode` (`free`, `pair`, `one`), `tilt`, `jitter`, `air`, `gap`, `intro`, `random`. Colours follow `--robla-logo-ink` and `--robla-logo-paper`. `scripts/build-logo-glyphs.py` rebuilds `src/logo/glyphs.js` from the fonts; the example is `examples/logo/`.
 
 ## Agent Skill
 

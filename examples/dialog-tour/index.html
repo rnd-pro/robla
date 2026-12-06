@@ -13,7 +13,7 @@
     --column: max(286px, min(calc((100vh - 112px) * .806), 43vw)); --side: calc(var(--column) + 8px);
     --host-h: min(calc(100vh - 112px), calc(var(--column) / var(--host-ratio, .806)));
   }
-  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overflow: clip; overscroll-behavior: none; }
   body { background: #eaeaea; color: #111; font: 16px Arial, sans-serif; }
   main { position: absolute; inset: 22px; border: 2px solid; background: #fafafa;
     --host-accent: #be235b; }
@@ -808,6 +808,8 @@
     },
   });
   // The robot rests at the content window's top-left corner, above it; the screen's edge hides its outer arm.
+  // The page itself never scrolls (focus or a scroll-into-view inside the frame must not shift it).
+  addEventListener('scroll', () => scrollTo(0, 0));
   const dock = document.querySelector('#dock');
   const placeDock = () => {
     const at = document.querySelector('article').getBoundingClientRect();

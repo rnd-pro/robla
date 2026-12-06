@@ -213,17 +213,14 @@
     .row { flex-wrap: wrap; gap: 10px; }
   }
   #actions { margin: 0 auto 0 0; height: 100dvh; max-height: 100dvh; width: min(300px, 85vw);
-    max-width: 85vw; border: 0; padding: 20px; position: fixed; overflow: visible;
-    background: linear-gradient(90deg, rgb(250 250 250 / 58%) 0, rgb(250 250 250 / 38%) 55%, rgb(250 250 250 / 0%) 100%); }
-  #actions::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 45%, transparent 100%);
-    mask-image: linear-gradient(90deg, #000 0, #000 45%, transparent 100%); }
+    max-width: 85vw; border: 0; border-right: 2px solid #111; padding: 20px;
+    background: linear-gradient(90deg, rgb(250 250 250 / 78%) 0, rgb(250 250 250 / 62%) 60%, rgb(250 250 250 / 38%) 100%);
+    backdrop-filter: blur(14px); }
   #actions::backdrop { background: rgb(0 0 0 / 18%); }
   #actions[open] { display: flex; flex-direction: column; gap: 16px; animation: drawer-in .2s ease-out; }
   #actions button { min-height: 44px; }
   #actions-close { align-self: end; background: transparent; color: #111; }
-  #actions-toggle { order: -1; background: rgb(255 255 255 / 35%); color: #111; padding: 6px 12px; min-height: 44px; }
+  #actions-toggle { order: -1; background: rgb(255 255 255 / 35%); color: #111; padding: 0; width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
   @keyframes drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
   @media (prefers-reduced-motion: reduce) { #actions[open] { animation: none; } }
 </style>

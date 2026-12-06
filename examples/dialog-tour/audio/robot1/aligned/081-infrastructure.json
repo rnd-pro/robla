@@ -2,141 +2,141 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 13170,
-    "hash": "sha256:a1c9e64c5137bf7138df0a11e1a29ab1eacb4568cbdac67ee67a7d4130c8fa9c",
+    "durationMs": 10650,
+    "hash": "sha256:4131aa91689623213e8886ab19be9ad89d4c839d6f53ed48fc0e2898e520e3c4",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-UZFgyAveKjSCPPQ/G0pmPW0L/yT+Yo1JyJED/9gpzuw=",
+  "timelineHash": "presentation-timeline-v3:sha256-Z/BqXQPxjY6AjjzTKbg0YxnhiAEkqDYEJH3kgXenq3s=",
   "turns": [
     {
-      "endMs": 13170,
+      "endMs": 10650,
       "speaker": "robot",
       "startMs": 0,
       "transcript": "Your team writes and builds the tour on its own infrastructure. Connect the cues to your page, and the tour plays inside your app.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 640,
+          "endMs": 600,
           "startMs": 420,
           "text": "Your"
         },
         {
-          "endMs": 1220,
-          "startMs": 740,
+          "endMs": 1000,
+          "startMs": 660,
           "text": "team"
         },
         {
-          "endMs": 1820,
-          "startMs": 1260,
+          "endMs": 1540,
+          "startMs": 1060,
           "text": "writes"
         },
         {
-          "endMs": 2080,
-          "startMs": 1900,
+          "endMs": 1780,
+          "startMs": 1620,
           "text": "and"
         },
         {
-          "endMs": 2620,
-          "startMs": 2160,
+          "endMs": 2220,
+          "startMs": 1860,
           "text": "builds"
         },
         {
-          "endMs": 2820,
-          "startMs": 2680,
+          "endMs": 2400,
+          "startMs": 2280,
           "text": "the"
         },
         {
-          "endMs": 3400,
-          "startMs": 2900,
+          "endMs": 2900,
+          "startMs": 2460,
           "text": "tour"
         },
         {
-          "endMs": 3700,
-          "startMs": 3500,
+          "endMs": 3100,
+          "startMs": 3000,
           "text": "on"
         },
         {
-          "endMs": 4040,
-          "startMs": 3800,
+          "endMs": 3340,
+          "startMs": 3160,
           "text": "its"
         },
         {
-          "endMs": 4540,
-          "startMs": 4160,
+          "endMs": 3700,
+          "startMs": 3420,
           "text": "own"
         },
         {
-          "endMs": 5760,
-          "startMs": 4660,
+          "endMs": 4640,
+          "startMs": 3800,
           "text": "infrastructure."
         },
         {
-          "endMs": 7060,
-          "startMs": 6520,
+          "endMs": 5700,
+          "startMs": 5260,
           "text": "Connect"
         },
         {
-          "endMs": 7260,
-          "startMs": 7140,
+          "endMs": 5880,
+          "startMs": 5760,
           "text": "the"
         },
         {
-          "endMs": 7900,
-          "startMs": 7360,
+          "endMs": 6320,
+          "startMs": 5960,
           "text": "cues"
         },
         {
-          "endMs": 8240,
-          "startMs": 7980,
+          "endMs": 6520,
+          "startMs": 6400,
           "text": "to"
         },
         {
-          "endMs": 8540,
-          "startMs": 8320,
+          "endMs": 6740,
+          "startMs": 6580,
           "text": "your"
         },
         {
-          "endMs": 9400,
-          "startMs": 8640,
+          "endMs": 7160,
+          "startMs": 6820,
           "text": "page,"
         },
         {
-          "endMs": 9640,
-          "startMs": 9500,
+          "endMs": 7700,
+          "startMs": 7560,
           "text": "and"
         },
         {
-          "endMs": 9840,
-          "startMs": 9700,
+          "endMs": 7880,
+          "startMs": 7760,
           "text": "the"
         },
         {
-          "endMs": 10320,
-          "startMs": 9920,
+          "endMs": 8320,
+          "startMs": 7960,
           "text": "tour"
         },
         {
-          "endMs": 11000,
-          "startMs": 10400,
+          "endMs": 8800,
+          "startMs": 8400,
           "text": "plays"
         },
         {
-          "endMs": 11820,
-          "startMs": 11120,
+          "endMs": 9420,
+          "startMs": 8900,
           "text": "inside"
         },
         {
-          "endMs": 12140,
-          "startMs": 11880,
+          "endMs": 9680,
+          "startMs": 9480,
           "text": "your"
         },
         {
-          "endMs": 12620,
-          "startMs": 12300,
+          "endMs": 10100,
+          "startMs": 9820,
           "text": "app."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-CIbbTpgBq/9SqnwJy7NhZM5LWFaIUYaFHoOYnv9EFhE="
+  "hash": "workspace-aligned-sequence-v3:sha256-cKtvUwaObSOIwUBbJId7Xw3MD1dChM2rT/gmt8S7eaQ="
 }

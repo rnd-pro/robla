@@ -2,106 +2,106 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 11730,
-    "hash": "sha256:0ca458eaaf4347512d5cb5d04c74c0e575e31f94c074c3d316872e88b38f7452",
+    "durationMs": 8789,
+    "hash": "sha256:75244219ec7ead374358338e2837641df36bdabcae509e1b0577cbab3e444ae5",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-jLmNE8SS2HMuUjLXlX74IyvD8oZonrKBrlFf7/ep2Fs=",
+  "timelineHash": "presentation-timeline-v3:sha256-A/mE4DNiHzVG9zjKdfdrg2oTQhYw2XBLmtJrtW93FZU=",
   "turns": [
     {
-      "endMs": 11730,
+      "endMs": 8789,
       "speaker": "robot",
       "startMs": 0,
       "transcript": "This little file. Plain Markdown. It holds every line I say, and every place I point at.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 920,
+          "endMs": 640,
           "startMs": 420,
           "text": "This"
         },
         {
-          "endMs": 1480,
-          "startMs": 1020,
+          "endMs": 980,
+          "startMs": 720,
           "text": "little"
         },
         {
-          "endMs": 2140,
-          "startMs": 1580,
+          "endMs": 1460,
+          "startMs": 1080,
           "text": "file."
         },
         {
-          "endMs": 3380,
-          "startMs": 2780,
+          "endMs": 2320,
+          "startMs": 1960,
           "text": "Plain"
         },
         {
-          "endMs": 4500,
-          "startMs": 3500,
+          "endMs": 3080,
+          "startMs": 2420,
           "text": "Markdown."
         },
         {
-          "endMs": 5340,
-          "startMs": 5220,
+          "endMs": 3720,
+          "startMs": 3560,
           "text": "It"
         },
         {
-          "endMs": 5960,
-          "startMs": 5440,
+          "endMs": 4320,
+          "startMs": 3800,
           "text": "holds"
         },
         {
-          "endMs": 6520,
-          "startMs": 6140,
+          "endMs": 4680,
+          "startMs": 4420,
           "text": "every"
         },
         {
-          "endMs": 7160,
-          "startMs": 6620,
+          "endMs": 5160,
+          "startMs": 4760,
           "text": "line"
         },
         {
-          "endMs": 7460,
-          "startMs": 7380,
+          "endMs": 5400,
+          "startMs": 5320,
           "text": "I"
         },
         {
-          "endMs": 7960,
-          "startMs": 7560,
+          "endMs": 5980,
+          "startMs": 5500,
           "text": "say,"
         },
         {
-          "endMs": 8740,
-          "startMs": 8520,
+          "endMs": 6260,
+          "startMs": 6060,
           "text": "and"
         },
         {
-          "endMs": 9220,
-          "startMs": 8900,
+          "endMs": 6660,
+          "startMs": 6360,
           "text": "every"
         },
         {
-          "endMs": 9900,
-          "startMs": 9300,
+          "endMs": 7180,
+          "startMs": 6720,
           "text": "place"
         },
         {
-          "endMs": 10200,
-          "startMs": 10120,
+          "endMs": 7400,
+          "startMs": 7340,
           "text": "I"
         },
         {
-          "endMs": 10720,
-          "startMs": 10300,
+          "endMs": 7860,
+          "startMs": 7480,
           "text": "point"
         },
         {
-          "endMs": 11180,
-          "startMs": 10860,
+          "endMs": 8239,
+          "startMs": 7980,
           "text": "at."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-8i0Y/eiXImISIUFqIfxi6y2SbZWzgJeCxwuIwyoN5yo="
+  "hash": "workspace-aligned-sequence-v3:sha256-CbwKPoeb7UwKFDVU3VTyLggihOP+UIjg31QLMBM+kZM="
 }

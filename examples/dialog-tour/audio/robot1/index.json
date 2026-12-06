@@ -1,37 +1,37 @@
 {
-  "voice": "Charon",
+  "voice": "Puck",
   "model": "google/gemini-2.5-pro-tts",
   "turns": {
     "markdown": {
-      "audio": "clips/020-markdown-0ca458eaaf43.opus",
+      "audio": "clips/020-markdown-75244219ec7e.opus",
       "align": "aligned/020-markdown.json"
     },
     "select": {
-      "audio": "clips/040-select-26cf388423b2.opus",
+      "audio": "clips/040-select-2b2703caec67.opus",
       "align": "aligned/040-select.json"
     },
     "click": {
-      "audio": "clips/060-click-b368183e1fe1.opus",
+      "audio": "clips/060-click-a1ed526da965.opus",
       "align": "aligned/060-click.json"
     },
     "steps": {
-      "audio": "clips/080-steps-1224084c5431.opus",
+      "audio": "clips/080-steps-ecbeb6c46610.opus",
       "align": "aligned/080-steps.json"
     },
     "infrastructure": {
-      "audio": "clips/081-infrastructure-a1c9e64c5137.opus",
+      "audio": "clips/081-infrastructure-4131aa916896.opus",
       "align": "aligned/081-infrastructure.json"
     },
     "portrait": {
-      "audio": "clips/086-portrait-f33692a8fe0b.opus",
+      "audio": "clips/086-portrait-df4cd7e30066.opus",
       "align": "aligned/086-portrait.json"
     },
     "layers": {
-      "audio": "clips/088-layers-12623fecadd1.opus",
+      "audio": "clips/088-layers-4a19697eb12c.opus",
       "align": "aligned/088-layers.json"
     },
     "anyone": {
-      "audio": "clips/092-anyone-f9a47701968c.opus",
+      "audio": "clips/092-anyone-8a988d72affe.opus",
       "align": "aligned/092-anyone.json"
     }
   }

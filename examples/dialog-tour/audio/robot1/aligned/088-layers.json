@@ -2,141 +2,141 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 14250,
-    "hash": "sha256:12623fecadd18394e027fdcf5bd64b75fd3dbe25b97113687dbc0791783023ea",
+    "durationMs": 11450,
+    "hash": "sha256:4a19697eb12c8b187c6f7bf93667e3425052da0d5d7c2c0fa8a13d4d5c4b7eae",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-e2KqUHjWO1wlG/CoxtvNZHUfWkI5XF5AvPmLu5KiMRE=",
+  "timelineHash": "presentation-timeline-v3:sha256-/iKbVWuNWC3ePD5uXQy86GWeOeoBp634pQZ5SNUt/1g=",
   "turns": [
     {
-      "endMs": 14250,
+      "endMs": 11450,
       "speaker": "robot",
       "startMs": 0,
       "transcript": "Here are the layers we prepared for animation. Robla's avatar engine moves the eyes and head and animates the mouth as the guide speaks.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 740,
+          "endMs": 700,
           "startMs": 420,
           "text": "Here"
         },
         {
-          "endMs": 1060,
-          "startMs": 840,
+          "endMs": 920,
+          "startMs": 780,
           "text": "are"
         },
         {
-          "endMs": 1280,
-          "startMs": 1140,
+          "endMs": 1080,
+          "startMs": 960,
           "text": "the"
         },
         {
-          "endMs": 2020,
-          "startMs": 1380,
+          "endMs": 1640,
+          "startMs": 1140,
           "text": "layers"
         },
         {
-          "endMs": 2320,
-          "startMs": 2120,
+          "endMs": 1860,
+          "startMs": 1720,
           "text": "we"
         },
         {
-          "endMs": 3120,
-          "startMs": 2380,
+          "endMs": 2460,
+          "startMs": 1920,
           "text": "prepared"
         },
         {
-          "endMs": 3460,
-          "startMs": 3200,
+          "endMs": 2780,
+          "startMs": 2540,
           "text": "for"
         },
         {
-          "endMs": 4620,
-          "startMs": 3600,
+          "endMs": 3640,
+          "startMs": 2880,
           "text": "animation."
         },
         {
-          "endMs": 6980,
-          "startMs": 4620,
+          "endMs": 4920,
+          "startMs": 3640,
           "text": "Robla's"
         },
         {
-          "endMs": 6981,
-          "startMs": 6980,
+          "endMs": 5440,
+          "startMs": 4920,
           "text": "avatar"
         },
         {
-          "endMs": 7480,
-          "startMs": 6981,
+          "endMs": 6040,
+          "startMs": 5540,
           "text": "engine"
         },
         {
-          "endMs": 8220,
-          "startMs": 7900,
+          "endMs": 6420,
+          "startMs": 6120,
           "text": "moves"
         },
         {
-          "endMs": 8420,
-          "startMs": 8280,
+          "endMs": 6620,
+          "startMs": 6480,
           "text": "the"
         },
         {
-          "endMs": 9060,
-          "startMs": 8540,
+          "endMs": 7160,
+          "startMs": 6720,
           "text": "eyes"
         },
         {
-          "endMs": 9320,
-          "startMs": 9160,
+          "endMs": 7440,
+          "startMs": 7260,
           "text": "and"
         },
         {
-          "endMs": 9800,
-          "startMs": 9420,
+          "endMs": 7980,
+          "startMs": 7500,
           "text": "head"
         },
         {
-          "endMs": 10360,
-          "startMs": 10160,
+          "endMs": 8280,
+          "startMs": 8080,
           "text": "and"
         },
         {
-          "endMs": 11160,
-          "startMs": 10500,
+          "endMs": 8940,
+          "startMs": 8400,
           "text": "animates"
         },
         {
-          "endMs": 11340,
-          "startMs": 11240,
+          "endMs": 9100,
+          "startMs": 9000,
           "text": "the"
         },
         {
-          "endMs": 12060,
-          "startMs": 11420,
+          "endMs": 9540,
+          "startMs": 9180,
           "text": "mouth"
         },
         {
-          "endMs": 12380,
-          "startMs": 12200,
+          "endMs": 9860,
+          "startMs": 9680,
           "text": "as"
         },
         {
-          "endMs": 12540,
-          "startMs": 12440,
+          "endMs": 10000,
+          "startMs": 9920,
           "text": "the"
         },
         {
-          "endMs": 13040,
-          "startMs": 12620,
+          "endMs": 10380,
+          "startMs": 10040,
           "text": "guide"
         },
         {
-          "endMs": 13700,
-          "startMs": 13160,
+          "endMs": 10900,
+          "startMs": 10480,
           "text": "speaks."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-M/1u5xaxiJobYsZPvHgvFeQD5N2eLHNmZPDy80nut04="
+  "hash": "workspace-aligned-sequence-v3:sha256-4/F/54MibQoIA/Z4lZYiSl9FhDwOWtTxYihr5yudueQ="
 }

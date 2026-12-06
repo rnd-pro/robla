@@ -2,81 +2,81 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 7230,
-    "hash": "sha256:26cf388423b2f96a358e4a30c000260890d1d81d7280ca3dc349b0091163b9f5",
+    "durationMs": 5950,
+    "hash": "sha256:2b2703caec6782ae5b067bc0f2d44e0a823d39b232afad09abbb72d48ac098ad",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-5C7pDguLkR6FJL5cGkNe5v2fj812QBmdlfcD2RG6ZSE=",
+  "timelineHash": "presentation-timeline-v3:sha256-w101s31OgP8hnnqZzJii/f+9pFZXeGADLXafv+zsDMA=",
   "turns": [
     {
-      "endMs": 7230,
+      "endMs": 5950,
       "speaker": "robot",
       "startMs": 0,
       "transcript": "Then I select it, word by word, right inside your own app.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 860,
+          "endMs": 720,
           "startMs": 420,
           "text": "Then"
         },
         {
-          "endMs": 1160,
-          "startMs": 1000,
+          "endMs": 980,
+          "startMs": 900,
           "text": "I"
         },
         {
-          "endMs": 1800,
-          "startMs": 1260,
+          "endMs": 1480,
+          "startMs": 1060,
           "text": "select"
         },
         {
-          "endMs": 2080,
-          "startMs": 1880,
+          "endMs": 1760,
+          "startMs": 1540,
           "text": "it,"
         },
         {
-          "endMs": 2900,
-          "startMs": 2460,
+          "endMs": 2240,
+          "startMs": 1840,
           "text": "word"
         },
         {
-          "endMs": 3260,
-          "startMs": 3000,
+          "endMs": 2520,
+          "startMs": 2320,
           "text": "by"
         },
         {
-          "endMs": 3760,
-          "startMs": 3340,
+          "endMs": 2920,
+          "startMs": 2600,
           "text": "word,"
         },
         {
-          "endMs": 4499,
-          "startMs": 4180,
+          "endMs": 3560,
+          "startMs": 3280,
           "text": "right"
         },
         {
-          "endMs": 5360,
-          "startMs": 4620,
+          "endMs": 4320,
+          "startMs": 3640,
           "text": "inside"
         },
         {
-          "endMs": 5700,
-          "startMs": 5460,
+          "endMs": 4640,
+          "startMs": 4420,
           "text": "your"
         },
         {
-          "endMs": 6200,
-          "startMs": 5800,
+          "endMs": 5040,
+          "startMs": 4740,
           "text": "own"
         },
         {
-          "endMs": 6680,
-          "startMs": 6360,
+          "endMs": 5420,
+          "startMs": 5180,
           "text": "app."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-cNY1jFV+jWHx5/p5ln5s+u3drlz2gSnTWv7/uu67Dms="
+  "hash": "workspace-aligned-sequence-v3:sha256-6OVSbnmYfejeYB9fFvW7ag0sbkIIn9fgQvoNwBloYjE="
 }

@@ -2,86 +2,86 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 6830,
-    "hash": "sha256:f9a47701968c3892ee7c56c98dde229f55fbda5231cf208ebec0bea9d65ac500",
+    "durationMs": 5270,
+    "hash": "sha256:8a988d72affedeee34383f3623759ac56f4b95a8278d60e9bf93b4282e598b6c",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-ExZPhIyJlnFYgNoHo1PffV0cDwMNRiMyoYV28lrQcQE=",
+  "timelineHash": "presentation-timeline-v3:sha256-TqiW9KAZLu02uzozdRqz4tVjjNrOve0666CkbdyiCIE=",
   "turns": [
     {
-      "endMs": 6830,
+      "endMs": 5270,
       "speaker": "robot",
       "startMs": 0,
       "transcript": "And there is more than one kind of guide. Here is another one.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 580,
+          "endMs": 540,
           "startMs": 420,
           "text": "And"
         },
         {
-          "endMs": 940,
-          "startMs": 640,
+          "endMs": 780,
+          "startMs": 600,
           "text": "there"
         },
         {
-          "endMs": 1200,
-          "startMs": 1060,
+          "endMs": 1000,
+          "startMs": 880,
           "text": "is"
         },
         {
-          "endMs": 1640,
-          "startMs": 1280,
+          "endMs": 1320,
+          "startMs": 1080,
           "text": "more"
         },
         {
-          "endMs": 1900,
-          "startMs": 1700,
+          "endMs": 1580,
+          "startMs": 1380,
           "text": "than"
         },
         {
-          "endMs": 2260,
-          "startMs": 2020,
+          "endMs": 1820,
+          "startMs": 1660,
           "text": "one"
         },
         {
-          "endMs": 2820,
-          "startMs": 2340,
+          "endMs": 2260,
+          "startMs": 1900,
           "text": "kind"
         },
         {
-          "endMs": 3060,
-          "startMs": 2920,
+          "endMs": 2460,
+          "startMs": 2360,
           "text": "of"
         },
         {
-          "endMs": 3640,
-          "startMs": 3140,
+          "endMs": 2860,
+          "startMs": 2520,
           "text": "guide."
         },
         {
-          "endMs": 4740,
-          "startMs": 4320,
+          "endMs": 3620,
+          "startMs": 3380,
           "text": "Here"
         },
         {
-          "endMs": 5080,
-          "startMs": 4880,
+          "endMs": 3940,
+          "startMs": 3740,
           "text": "is"
         },
         {
-          "endMs": 5800,
-          "startMs": 5180,
+          "endMs": 4440,
+          "startMs": 4040,
           "text": "another"
         },
         {
-          "endMs": 6280,
-          "startMs": 5960,
+          "endMs": 4720,
+          "startMs": 4560,
           "text": "one."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-exNQIoyTgddRN1aO1yPjIeKrm/xTocpAFhu0V7N6CI4="
+  "hash": "workspace-aligned-sequence-v3:sha256-QXvmo5cY3lO9phyUoMb3K0Bwo5KUB3PthFLX8UkUkkI="
 }

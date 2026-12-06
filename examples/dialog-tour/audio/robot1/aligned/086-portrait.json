@@ -2,91 +2,91 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 8350,
-    "hash": "sha256:f33692a8fe0bd63c8243fed3b55552d0dd5e6418ce5acdde6fb29d78b76aa745",
+    "durationMs": 7150,
+    "hash": "sha256:df4cd7e300661635a1786d2c4bfc1ced3bb8df37136974c98a9174bfe80a28d1",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-lgVWrhuMm44yz3zbP0dSbBzZmnSYE4Xs7UkvJ+H5tng=",
+  "timelineHash": "presentation-timeline-v3:sha256-apN8Pv/iOiHBNugWV722qNGzZpO21NtTRh/2Vqkm0pQ=",
   "turns": [
     {
-      "endMs": 8350,
+      "endMs": 7150,
       "speaker": "robot",
       "startMs": 0,
       "transcript": "Yes. Describe your character and use AI to create a portrait like this one.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 820,
+          "endMs": 740,
           "startMs": 420,
           "text": "Yes."
         },
         {
-          "endMs": 2000,
-          "startMs": 1240,
+          "endMs": 1780,
+          "startMs": 1180,
           "text": "Describe"
         },
         {
-          "endMs": 2300,
-          "startMs": 2080,
+          "endMs": 2020,
+          "startMs": 1880,
           "text": "your"
         },
         {
-          "endMs": 3340,
-          "startMs": 2360,
+          "endMs": 2800,
+          "startMs": 2100,
           "text": "character"
         },
         {
-          "endMs": 3600,
-          "startMs": 3420,
+          "endMs": 3020,
+          "startMs": 2880,
           "text": "and"
         },
         {
-          "endMs": 4080,
-          "startMs": 3760,
+          "endMs": 3380,
+          "startMs": 3140,
           "text": "use"
         },
         {
-          "endMs": 4980,
-          "startMs": 4200,
+          "endMs": 4040,
+          "startMs": 3500,
           "text": "AI"
         },
         {
-          "endMs": 5200,
-          "startMs": 5060,
+          "endMs": 4260,
+          "startMs": 4120,
           "text": "to"
         },
         {
-          "endMs": 5800,
-          "startMs": 5260,
+          "endMs": 4800,
+          "startMs": 4320,
           "text": "create"
         },
         {
-          "endMs": 6020,
-          "startMs": 5900,
+          "endMs": 4980,
+          "startMs": 4880,
           "text": "a"
         },
         {
-          "endMs": 6720,
-          "startMs": 6080,
+          "endMs": 5640,
+          "startMs": 5040,
           "text": "portrait"
         },
         {
-          "endMs": 7080,
-          "startMs": 6820,
+          "endMs": 5980,
+          "startMs": 5740,
           "text": "like"
         },
         {
-          "endMs": 7380,
-          "startMs": 7140,
+          "endMs": 6240,
+          "startMs": 6060,
           "text": "this"
         },
         {
-          "endMs": 7800,
-          "startMs": 7500,
+          "endMs": 6600,
+          "startMs": 6360,
           "text": "one."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-hUMVr1teRZg0/F7eSlVsUXI2KxoX1+dtFkDh1CNOEwQ="
+  "hash": "workspace-aligned-sequence-v3:sha256-x52w6QGhy4bML66PHhVN41K/rdtiLl3r5LafCv1loBg="
 }

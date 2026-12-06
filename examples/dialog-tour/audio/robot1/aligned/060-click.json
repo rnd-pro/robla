@@ -2,96 +2,96 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 8670,
-    "hash": "sha256:b368183e1fe15ea74e923c5184b4beb882a85d7f5b9aed8d1a7233abb273bda4",
+    "durationMs": 6990,
+    "hash": "sha256:a1ed526da96586f968076a4d3ff18950ef4db169b8c5f6014f4f2487175c8fc6",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-FGvIAwE6OcHeQaJfHJaVXTDrht+odyNIbQEaf4HN0rU=",
+  "timelineHash": "presentation-timeline-v3:sha256-rD8fZueYgXahboEPoJfLvN2obd67mMzotO97fj8Gmxw=",
   "turns": [
     {
-      "endMs": 8670,
+      "endMs": 6990,
       "speaker": "robot",
       "startMs": 0,
       "transcript": "Like this. Click! And when there is more below, I scroll right down to it.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 720,
+          "endMs": 640,
           "startMs": 420,
           "text": "Like"
         },
         {
-          "endMs": 1240,
-          "startMs": 800,
+          "endMs": 1020,
+          "startMs": 720,
           "text": "this."
         },
         {
-          "endMs": 2240,
-          "startMs": 1800,
+          "endMs": 1780,
+          "startMs": 1460,
           "text": "Click!"
         },
         {
-          "endMs": 3060,
-          "startMs": 2900,
+          "endMs": 2420,
+          "startMs": 2300,
           "text": "And"
         },
         {
-          "endMs": 3380,
-          "startMs": 3140,
+          "endMs": 2640,
+          "startMs": 2480,
           "text": "when"
         },
         {
-          "endMs": 3700,
-          "startMs": 3440,
+          "endMs": 2880,
+          "startMs": 2680,
           "text": "there"
         },
         {
-          "endMs": 3980,
-          "startMs": 3820,
+          "endMs": 3100,
+          "startMs": 2960,
           "text": "is"
         },
         {
-          "endMs": 4480,
-          "startMs": 4060,
+          "endMs": 3440,
+          "startMs": 3180,
           "text": "more"
         },
         {
-          "endMs": 5100,
-          "startMs": 4560,
+          "endMs": 3920,
+          "startMs": 3500,
           "text": "below,"
         },
         {
-          "endMs": 5720,
-          "startMs": 5600,
+          "endMs": 4440,
+          "startMs": 4340,
           "text": "I"
         },
         {
-          "endMs": 6520,
-          "startMs": 5820,
+          "endMs": 5060,
+          "startMs": 4520,
           "text": "scroll"
         },
         {
-          "endMs": 6940,
-          "startMs": 6620,
+          "endMs": 5460,
+          "startMs": 5140,
           "text": "right"
         },
         {
-          "endMs": 7480,
-          "startMs": 7040,
+          "endMs": 5900,
+          "startMs": 5540,
           "text": "down"
         },
         {
-          "endMs": 7740,
-          "startMs": 7560,
+          "endMs": 6180,
+          "startMs": 5980,
           "text": "to"
         },
         {
-          "endMs": 8120,
-          "startMs": 7920,
+          "endMs": 6500,
+          "startMs": 6260,
           "text": "it."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-IXntXH+v1xoqy9VmEgENJQr9UTppP8nNPo9hGRmzt1s="
+  "hash": "workspace-aligned-sequence-v3:sha256-6iuWcYfMQbk5Yn5nXOKswymNJAlrbTryr0O/l6aLPyA="
 }

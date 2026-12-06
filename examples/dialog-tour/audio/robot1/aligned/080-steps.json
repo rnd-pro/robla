@@ -2,131 +2,131 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 12250,
-    "hash": "sha256:1224084c5431d70a68fbaa7271bd4cf3024f6e4544393a0696fc030fd5d79755",
+    "durationMs": 9810,
+    "hash": "sha256:ecbeb6c466104b357a49bd7498246d3acf1e2d66ba1a30e94270b854809a03ca",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-cuyOunsmz29InBXJB9dx3vHN/qFPCYGutWncEObyWKE=",
+  "timelineHash": "presentation-timeline-v3:sha256-BUUHBdO6aFdWbS40VUGeaeQHU6eH1ZPRNJcJAV7Jfjk=",
   "turns": [
     {
-      "endMs": 12250,
+      "endMs": 9810,
       "speaker": "robot",
       "startMs": 0,
       "transcript": "Three steps. First you write the whole script, and after that you record the voice, and then, at last, you press play.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 720,
+          "endMs": 660,
           "startMs": 420,
           "text": "Three"
         },
         {
-          "endMs": 1420,
-          "startMs": 840,
+          "endMs": 1180,
+          "startMs": 760,
           "text": "steps."
         },
         {
-          "endMs": 2580,
-          "startMs": 2100,
+          "endMs": 1960,
+          "startMs": 1660,
           "text": "First"
         },
         {
-          "endMs": 2820,
-          "startMs": 2680,
+          "endMs": 2200,
+          "startMs": 2080,
           "text": "you"
         },
         {
-          "endMs": 3360,
-          "startMs": 2860,
+          "endMs": 2560,
+          "startMs": 2240,
           "text": "write"
         },
         {
-          "endMs": 3580,
-          "startMs": 3420,
+          "endMs": 2740,
+          "startMs": 2620,
           "text": "the"
         },
         {
-          "endMs": 3960,
-          "startMs": 3660,
+          "endMs": 3040,
+          "startMs": 2800,
           "text": "whole"
         },
         {
-          "endMs": 4560,
-          "startMs": 4080,
+          "endMs": 3520,
+          "startMs": 3140,
           "text": "script,"
         },
         {
-          "endMs": 5220,
-          "startMs": 5019,
+          "endMs": 4100,
+          "startMs": 3940,
           "text": "and"
         },
         {
-          "endMs": 5720,
-          "startMs": 5360,
+          "endMs": 4500,
+          "startMs": 4220,
           "text": "after"
         },
         {
-          "endMs": 6380,
-          "startMs": 5800,
+          "endMs": 4840,
+          "startMs": 4560,
           "text": "that"
         },
         {
-          "endMs": 6620,
-          "startMs": 6480,
+          "endMs": 5140,
+          "startMs": 5060,
           "text": "you"
         },
         {
-          "endMs": 7320,
-          "startMs": 6700,
+          "endMs": 5660,
+          "startMs": 5200,
           "text": "record"
         },
         {
-          "endMs": 7520,
-          "startMs": 7380,
+          "endMs": 5820,
+          "startMs": 5720,
           "text": "the"
         },
         {
-          "endMs": 8100,
-          "startMs": 7600,
+          "endMs": 6280,
+          "startMs": 5900,
           "text": "voice,"
         },
         {
-          "endMs": 8720,
-          "startMs": 8580,
+          "endMs": 6860,
+          "startMs": 6740,
           "text": "and"
         },
         {
-          "endMs": 9400,
-          "startMs": 8780,
+          "endMs": 7400,
+          "startMs": 6920,
           "text": "then,"
         },
         {
-          "endMs": 9640,
-          "startMs": 9480,
+          "endMs": 7620,
+          "startMs": 7500,
           "text": "at"
         },
         {
-          "endMs": 10380,
-          "startMs": 9720,
+          "endMs": 8040,
+          "startMs": 7700,
           "text": "last,"
         },
         {
-          "endMs": 10600,
-          "startMs": 10460,
+          "endMs": 8340,
+          "startMs": 8240,
           "text": "you"
         },
         {
-          "endMs": 11100,
-          "startMs": 10660,
+          "endMs": 8780,
+          "startMs": 8400,
           "text": "press"
         },
         {
-          "endMs": 11700,
-          "startMs": 11180,
+          "endMs": 9260,
+          "startMs": 8840,
           "text": "play."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-tesdImv7ZenIevT4e+WP67TRNt2So7nXELvwBu893gs="
+  "hash": "workspace-aligned-sequence-v3:sha256-Z3PX1p0z/3gtmLNhZSAvNsQoPSiHAT+ATPqC3u3LLVk="
 }

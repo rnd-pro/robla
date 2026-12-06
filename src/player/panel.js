@@ -51,10 +51,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .steps button::after {
   content: ''; display: block; height: 8px; box-sizing: border-box; border-radius: 5px;
   border: var(--robla-button-border, 0);
-  background: var(--robla-step-bg, transparent);
+  background: var(--robla-step-bg, var(--robla-muted, #dfc6ba));
 }
 .steps button[data-past]::after,
-.steps button[aria-current="step"]::after { background: var(--robla-step-bg, transparent); }
+.steps button[aria-current="step"]::after { background: var(--robla-step-done, var(--robla-accent, #a93830)); }
 .steps button[aria-current="step"]::after {
   border: var(--robla-step-active-border, 3px solid currentColor);
   box-shadow: none;

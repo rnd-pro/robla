@@ -733,6 +733,34 @@
     return { toViewer: since < TO_VIEWER_MS, side: SIDES[ends.length % SIDES.length], nod: nodding ? NOD.down : 0 };
   };
   const look = { x: 0, y: 0, vx: 0, vy: 0 };
+  // The phone's tilt (gamma left-right, beta front-back) against its own slowly following rest angle, so holding the
+  // phone at any angle sits centred; a turn of about 25 degrees gives the full head turn. iOS asks permission once,
+  // from the viewer's first touch.
+  const tilt = { x: 0, y: 0, goalX: 0, goalY: 0, live: false, baseG: null, baseB: null, at: 0 };
+  const onTilt = (event) => {
+    if (event.gamma == null || event.beta == null) return;
+    const now = performance.now();
+    const dt = tilt.at ? Math.min(0.2, (now - tilt.at) / 1000) : 0;
+    tilt.at = now;
+    if (tilt.baseG === null) { tilt.baseG = event.gamma; tilt.baseB = event.beta; }
+    tilt.baseG += (event.gamma - tilt.baseG) * Math.min(1, dt / 4);
+    tilt.baseB += (event.beta - tilt.baseB) * Math.min(1, dt / 4);
+    const unit = (value) => Math.max(-1, Math.min(1, value / 25));
+    tilt.goalX = -unit(event.gamma - tilt.baseG);
+    tilt.goalY = unit(event.beta - tilt.baseB) * 0.6;
+    tilt.live = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  };
+  if (typeof DeviceOrientationEvent !== 'undefined') {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      addEventListener('pointerdown', () => {
+        DeviceOrientationEvent.requestPermission().then((answer) => {
+          if (answer === 'granted') addEventListener('deviceorientation', onTilt);
+        }).catch(() => {});
+      }, { once: true });
+    } else {
+      addEventListener('deviceorientation', onTilt);
+    }
+  }
   let lastFrame = null;
   const follow = (now) => {
     const dt = lastFrame === null ? 0 : Math.min(0.05, (now - lastFrame) / 1000);
@@ -757,9 +785,13 @@
       look[v] += (w * w * (goal[axis] - look[axis]) - 2 * w * look[v]) * dt;
       look[axis] += look[v] * dt;
     }
-    // At rest with nothing to watch, the avatar's own drift takes over once the eyes are back ahead.
+    // At rest with nothing to watch the avatar answers the phone's tilt (its inner parallax follows the head), or,
+    // without a tilt sensor, its own drift takes over once the eyes are back ahead.
     const settled = !point && !phrase && Math.hypot(look.x, look.y) < 0.02;
-    if (settled) avatarAdapter.lookAt(null);
+    tilt.x += (tilt.goalX - tilt.x) * Math.min(1, dt * 6);
+    tilt.y += (tilt.goalY - tilt.y) * Math.min(1, dt * 6);
+    if (settled && tilt.live) avatarAdapter.lookAt(tilt.x, tilt.y);
+    else if (settled) avatarAdapter.lookAt(null);
     else avatarAdapter.lookAt(look.x, look.y, [seen.x, seen.y]);
     requestAnimationFrame(follow);
   };

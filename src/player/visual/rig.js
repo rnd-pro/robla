@@ -903,15 +903,18 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     let body = { left: anchor.x - bodyR, right: anchor.x + bodyR, top: anchor.y - bodyR, bottom: anchor.y + bodyR };
     let zones = [...focusZones(time), body];
     let covered = (c) => zones.reduce((sum, zone) => sum + overlapArea(c.x, c.y, width, height, zone, 8), 0);
-    // Keep the spot already in use while it stays clear, so the cloud does not hop.
+    // Keep the spot already in use while it stays clear and close to the robot, so the cloud does not hop; the
+    // centred spots do not move with the robot, so a robot that flew off must not leave its cloud behind.
+    let away = (c) => Math.hypot(c.x - anchor.x, c.y - anchor.y);
     let kept = candidates[cloudState.slot ?? 0];
     let chosen = candidates[0];
-    if (kept && covered(kept) === 0) chosen = kept;
+    if (kept && covered(kept) === 0 && away(kept) <= near * 1.6) chosen = kept;
     else {
+      // A little overlap with the marked area costs less than a cloud far from the robot that speaks it.
       let best = null;
       candidates.forEach((c, index) => {
-        let area = covered(c);
-        if (!best || area < best.area - 1) best = { c, index, area };
+        let cost = covered(c) + away(c) * Math.max(8, width * height * 0.006);
+        if (!best || cost < best.cost - 1) best = { c, index, cost };
       });
       chosen = best.c;
       cloudState.slot = best.index;

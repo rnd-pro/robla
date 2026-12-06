@@ -211,14 +211,18 @@
   #actions[open] { display: flex; flex-direction: column; gap: 16px; animation: drawer-in .2s ease-out; }
   #actions button { min-height: 44px; }
   #actions-close { align-self: end; background: transparent; color: #111; }
-  #actions-toggle { order: -1; background: rgb(255 255 255 / 35%); color: #111; padding: 0; width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  #actions-toggle { order: -1; background: rgb(255 255 255 / 35%); color: #111; padding: 0; width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+    display: grid; place-items: center; }
+  /* Three bars as thick as the frame's lines, with the air of the frame's gaps. */
+  #actions-toggle::before { content: ''; width: 20px; height: 3px; border-radius: 2px; background: currentColor;
+    box-shadow: 0 -8px currentColor, 0 8px currentColor; }
   @keyframes drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
   @media (prefers-reduced-motion: reduce) { #actions[open] { animation: none; } }
 </style>
 </head>
 <body>
 <main>
-  <header><b>robla</b><button id="actions-toggle" aria-label="Additional actions" aria-haspopup="dialog" aria-controls="actions" aria-expanded="false">☰</button></header>
+  <header><b>robla</b><button id="actions-toggle" aria-label="Additional actions" aria-haspopup="dialog" aria-controls="actions" aria-expanded="false"></button></header>
   <dialog id="actions" aria-label="Additional actions">
     <button id="actions-close" aria-label="Close menu">✕</button>
     <button id="change" hidden>Change guide</button>

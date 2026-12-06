@@ -2,51 +2,51 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 2961,
-    "hash": "sha256:4182b1127af542344235f51c32330c33fba8dfc915a7a0422915887cb3338286",
+    "durationMs": 3830,
+    "hash": "sha256:6720d59ca109030939e0ab932461e63d137a11532050304b1da26ddb51c8f2f3",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-idGZbIRLecPMWBlhb3OH9uP+ZLGCDb/mvTW354eX2JY=",
+  "timelineHash": "presentation-timeline-v3:sha256-h27dzVV0aaxIPfejAIrPrLQklT24d0DQsupE/PEOdCE=",
   "turns": [
     {
-      "endMs": 2961,
+      "endMs": 3830,
       "speaker": "dino",
       "startMs": 0,
       "transcript": "Wait. That's me. My turn, then.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 660,
+          "endMs": 700,
           "startMs": 420,
           "text": "Wait."
         },
         {
-          "endMs": 1140,
-          "startMs": 960,
+          "endMs": 1580,
+          "startMs": 1340,
           "text": "That's"
         },
         {
-          "endMs": 1420,
-          "startMs": 1180,
+          "endMs": 1880,
+          "startMs": 1640,
           "text": "me."
         },
         {
-          "endMs": 2100,
-          "startMs": 1980,
+          "endMs": 2760,
+          "startMs": 2600,
           "text": "My"
         },
         {
-          "endMs": 2300,
-          "startMs": 2140,
+          "endMs": 3020,
+          "startMs": 2840,
           "text": "turn,"
         },
         {
-          "endMs": 2500,
-          "startMs": 2340,
+          "endMs": 3280,
+          "startMs": 3060,
           "text": "then."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-9rftesegFpShl0nPl98oMLv8KmIkTGctH6Gqls0PIDA="
+  "hash": "workspace-aligned-sequence-v3:sha256-jfMRbaivZJK8r+rMm8R28hMbheh5lWenm0E2MGFmD80="
 }

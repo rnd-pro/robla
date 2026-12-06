@@ -84,7 +84,7 @@ function link(gl, fragmentSource) {
  * page's edge.
  */
 export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) {
-  const view = shown ?? { x: 0, y: 0, width: size.width, height: size.height };
+  let view = shown ?? { x: 0, y: 0, width: size.width, height: size.height };
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
   if (!gl) throw new Error('avatar: WebGL2 is not available');
   const layerInfo = rig.layers;
@@ -254,6 +254,10 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
       canvas.width = nextWidth;
       canvas.height = nextHeight;
       if (!lost && plain) resizeMask();
+    },
+    /** Shows another region from the next draw on. */
+    setView(next) {
+      view = next;
     },
     draw,
     dispose() {

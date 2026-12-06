@@ -4,11 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Robla dialog tour</title>
+<link rel="preload" as="image" href="./assets/host-stand.webp">
+<link rel="preload" as="image" href="./assets/dino/stand.webp">
 <style>
   * { box-sizing: border-box; }
-  /* The host fills the height under the title and buttons, so on a larger screen she takes a larger share; the
-     side column follows her width (her proportions come from the page script as --host-ratio). */
-  :root { --host-h: min(calc(100vh - 112px), calc(43vw / var(--host-ratio, .75))); --side: max(294px, calc(var(--host-h) * var(--host-ratio, .75) + 8px)); }
+  /* The lead fills the height under the title and buttons, so on a larger screen it takes a larger share. The side
+     column has the host's proportions whoever leads; a narrower character (--host-ratio, from the page script) stands
+     in its middle. */
+  :root {
+    --column: max(286px, min(calc((100vh - 112px) * .806), 43vw)); --side: calc(var(--column) + 8px);
+    --host-h: min(calc(100vh - 112px), calc(var(--column) / var(--host-ratio, .806)));
+  }
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
   body { background: #eaeaea; color: #111; font: 16px Arial, sans-serif; }
   main { position: absolute; inset: 22px; border: 2px solid; background: #fafafa;
@@ -74,9 +80,11 @@
   ::selection { background: #171717; color: #fff; }
   #sheet li { transition: border-color .25s, color .25s; }
   body[data-recording] #record { visibility: hidden; }
-  /* The avatar stands on the bottom edge of the frame: its cut-off bust meets the border. */
-  #avatar { position: absolute; left: 0; bottom: 0; height: var(--host-h); width: auto;
-    aspect-ratio: var(--host-canvas-ratio, var(--host-ratio, .75)); pointer-events: none; }
+  /* Where the lead stands: on the bottom edge of the frame, so its cut-off bust meets the border. Its canvas covers
+     the whole frame under the header, so hands, hair and a tail never meet an edge of their own. */
+  #stand { position: absolute; left: calc((var(--column) - var(--host-h) * var(--host-ratio, .806)) / 2); bottom: 0;
+    height: var(--host-h); aspect-ratio: var(--host-ratio, .806); pointer-events: none; }
+  #avatar { position: absolute; left: 0; top: 57px; width: 100%; height: calc(100% - 57px); pointer-events: none; }
   /* Captions lie over both presenters' layers. */
   #player-dock { position: absolute; left: var(--side); right: 23px; bottom: 12px;
     display: flex; justify-content: center; z-index: 2147483001; }
@@ -94,7 +102,14 @@
   /* Before the tour: whoever is picked leads it. */
   #chooser { position: absolute; inset: 57px 0 0; z-index: 2147483647; display: grid; place-content: center;
     justify-items: center; gap: 34px; background: #fafafa; }
-  #chooser[hidden], #change[hidden] { display: none; }
+  #chooser[hidden], #loader[hidden], #change[hidden] { display: none; }
+  /* Until the picked guide's tour is ready, its still stands where its avatar will: the same column, height and
+     bottom edge, so the avatar takes its place without a jump. */
+  #loader { position: absolute; inset: 57px 0 0; z-index: 2147483647; pointer-events: none; }
+  #loader img { position: absolute; left: 0; bottom: 0; width: var(--column); height: calc(100vh - 112px);
+    object-fit: contain; object-position: bottom; }
+  #loader span { position: absolute; left: var(--side); right: 23px; bottom: 48px; text-align: center;
+    font: 13px ui-monospace, monospace; letter-spacing: .09em; }
   #chooser > div { display: flex; gap: 48px; }
   #chooser button { display: grid; justify-items: center; gap: 14px; padding: 0; border: 0; background: none;
     color: #111; font-size: 17px; cursor: pointer; }
@@ -112,15 +127,56 @@
 <body>
 <main>
   <header><b>robla</b><button id="record" hidden>Record</button><button id="change" hidden>Change guide</button><span>THE DIALOG</span></header>
-  <div id="chooser" role="dialog" aria-labelledby="chooser-title" hidden>
+  <div id="chooser" role="dialog" aria-labelledby="chooser-title">
     <h2 id="chooser-title">Who will guide you?</h2>
     <div>
-      <button type="button" data-lead="host"><i></i><b>The host</b></button>
-      <button type="button" data-lead="dino"><i></i><b>The dinosaur</b></button>
+      <button type="button" data-lead="host" data-still="./assets/host-stand.webp"><i></i><b>The host</b></button>
+      <button type="button" data-lead="dino" data-still="./assets/dino/stand.webp"><i></i><b>The dinosaur</b></button>
     </div>
   </div>
+  <div id="loader" role="status" hidden><img alt=""><span>LOADING THE TOUR&hellip;</span></div>
+  <script>
+    // Runs before the tour's modules and data arrive, so the page opens on what the viewer is to see: the choice of
+    // guide, or the loading screen when the address already names one (`?guide=`). A tour is built for one guide, so
+    // going back or forward through the choices loads the page anew.
+    (() => {
+      let params = new URLSearchParams(location.search);
+      let chooser = document.querySelector('#chooser');
+      let loader = document.querySelector('#loader');
+      let buttons = [...chooser.querySelectorAll('[data-lead]')];
+      // The recorded video (`?record`) is the tour the host leads.
+      let named = params.has('record') ? 'host' : params.get('guide');
+      window.guideChoice = new Promise((resolve) => {
+        let open = (id, picked) => {
+          chooser.hidden = true;
+          let still = loader.querySelector('img');
+          // The classic host (`?host=classic`) has no still.
+          if (id === 'host' && params.get('host') === 'classic') still.remove();
+          else still.src = buttons.find((button) => button.dataset.lead === id).dataset.still;
+          loader.hidden = false;
+          resolve({ id, picked });
+        };
+        if (buttons.some((button) => button.dataset.lead === named)) {
+          open(named, false);
+          return;
+        }
+        for (let button of buttons) {
+          button.addEventListener('click', () => {
+            params.set('guide', button.dataset.lead);
+            history.pushState(null, '', `?${params}`);
+            open(button.dataset.lead, true);
+          });
+        }
+      });
+      addEventListener('popstate', () => location.reload());
+      let fail = () => { loader.querySelector('span').textContent = 'The tour did not load. Reload the page.'; };
+      addEventListener('error', fail);
+      addEventListener('unhandledrejection', fail);
+    })();
+  </script>
   <p id="note" role="status"></p>
-  <canvas id="avatar" width="600" height="800" aria-label="Skeletal avatar"></canvas>
+  <div id="stand"></div>
+  <canvas id="avatar" aria-label="Skeletal avatar"></canvas>
   <div id="dock"></div>
   <article>
     <div class="appbar"><span>Guided workspace</span><span id="status">01 / Overview</span></div>
@@ -189,19 +245,15 @@
   let node = (id) => document.querySelector(`[data-tour="${id}"]`);
   let loadJson = async (url) => (await fetch(url)).json();
   let base = 'audio/rev2/';
-  let project = await loadJson('compiled.json');
-  let manifest = await loadJson(`${base}manifest.json`);
-  let recordings = {};
-  for (let clip of manifest.clips) {
-    recordings[clip.id] = {
-      url: base + clip.deliveryFile,
-      alignment: await loadJson(base + clip.alignedSequenceFile),
-    };
-  }
+  let [project, manifest] = await Promise.all([loadJson('compiled.json'), loadJson(`${base}manifest.json`)]);
+  let recordings = Object.fromEntries(await Promise.all(manifest.clips.map(async (clip) => [clip.id, {
+    url: base + clip.deliveryFile,
+    alignment: await loadJson(base + clip.alignedSequenceFile),
+  }])));
 
   // Either character can lead the tour: the lead takes the stage and speaks the host's lines, the other is the guest
-  // inside the page as a portrait. `view` is the region of a character's canvas shown on the stage, where `spare` adds
-  // room beside it and `headroom` above it, and `face` is the height of its face in it; `portraitView` is the square
+  // inside the page as a portrait. `view` is the region of a character's canvas that stands on the stage, where
+  // `headroom` adds room above it, and `face` is the height of its face in it; `portraitView` is the square
   // around its head and shoulders.
   let params = new URLSearchParams(location.search);
   // The default host is the bundled generated bust. ?host=classic loads the example avatar.
@@ -224,7 +276,6 @@
       portraitView: (size) => (classicHost
         ? { x: 0, y: 0, width: size.width, height: size.width }
         : { x: 66, y: -12, width: 380, height: 380 }),
-      spare: classicHost ? 0 : 180,
       headroom: 0,
       face: 0.25,
     },
@@ -238,33 +289,13 @@
       layers: './assets/dino/layers.jpg',
       view: () => ({ x: 30, y: 70, width: 900, height: 1400 }),
       portraitView: () => ({ x: 280, y: 55, width: 640, height: 640 }),
-      spare: 0,
       // The robot waits above the stage's right edge, clear of the crest.
       headroom: 200,
       face: 0.27,
     },
   };
-  // The recorded video (`?record`) is the tour the host leads.
   let recordable = params.has('record');
-  let picked = false;
-  const choose = () => new Promise((resolve) => {
-    let chooser = document.querySelector('#chooser');
-    chooser.hidden = false;
-    for (let button of chooser.querySelectorAll('[data-lead]')) {
-      button.addEventListener('click', () => {
-        chooser.hidden = true;
-        picked = true;
-        params.set('guide', button.dataset.lead);
-        history.pushState(null, '', `?${params}`);
-        resolve(button.dataset.lead);
-      });
-    }
-  });
-  // The address names the guide (`?guide=`): without one the page asks. A tour is built for one guide, so going back
-  // or forward through the choices loads the page anew.
-  addEventListener('popstate', () => location.reload());
-  let leadId = recordable ? 'host' : params.get('guide');
-  if (!Object.hasOwn(CHARACTERS, leadId ?? '')) leadId = await choose();
+  let { id: leadId, picked } = await window.guideChoice;
   let lead = CHARACTERS[leadId];
   let guest = CHARACTERS[leadId === 'host' ? 'dino' : 'host'];
   document.querySelector('main').style.setProperty('--host-accent', lead.accent);
@@ -277,12 +308,11 @@
   // recordings (a system voice, not published) are used only for the recorded video, which cannot capture the browser
   // voice.
   let played = { host: lead, guest };
-  let ownLines = {};
-  for (let { recorded } of [lead, guest]) {
-    ownLines[recorded] = (await loadJson(`${recorded}index.json`)).turns;
-  }
+  let ownLines = Object.fromEntries(await Promise.all([lead, guest].map(async ({ recorded }) => (
+    [recorded, (await loadJson(`${recorded}index.json`)).turns]
+  ))));
   let personas = new Map(project.cells.filter((cell) => cell.turn).map((cell) => [cell.turn.id, cell.turn.persona]));
-  for (let [id, persona] of personas) {
+  await Promise.all([...personas].map(async ([id, persona]) => {
     let folder = played[persona]?.recorded;
     let own = folder && ownLines[folder][id];
     if (own) {
@@ -291,7 +321,7 @@
       recordings[id].live = { voice: ROBOT_VOICE };
       if (!recordable) delete recordings[id].url;
     }
-  }
+  }));
 
   node('play').addEventListener('click', () => {
     node('play').dataset.active = '';
@@ -309,30 +339,42 @@
   let hostCanvas = document.querySelector('#avatar');
   let guestCanvas = document.querySelector('#guest');
   guestCanvas.setAttribute('aria-label', guest.label);
-  // The stage canvas takes the proportions of its character's shown region; each canvas's device pixels per canvas
+  // The lead's stand takes the proportions of its character's shown region; each canvas's device pixels per canvas
   // unit pick the atlas. A recording takes the full atlas, whatever the window size.
+  let stand = document.querySelector('#stand');
   let hostShown = null;
   const densityOf = (canvas, region) => (canvas.getBoundingClientRect().height * devicePixelRatio) / region.height;
   const fitHost = ({ canvas: size }) => {
     let region = lead.view(size);
     hostShown = { ...region, y: region.y - lead.headroom, height: region.height + lead.headroom };
-    let width = hostShown.width + lead.spare;
     document.documentElement.style.setProperty('--host-ratio', String(hostShown.width / hostShown.height));
-    document.documentElement.style.setProperty('--host-canvas-ratio', String(width / hostShown.height));
-    return recordable ? Infinity : densityOf(hostCanvas, hostShown);
+    return recordable ? Infinity : densityOf(stand, hostShown);
   };
-  let hostAvatar = await loadAvatar(lead.avatar, { pixelsPerUnit: fitHost });
-  if (!hostShown) fitHost(hostAvatar.avatar);
-  let avatarAdapter = createSkeletalAvatar({
-    canvas: hostCanvas, ...hostAvatar, view: { ...hostShown, width: hostShown.width + lead.spare },
-  });
   let guestShown = null;
   const fitGuest = ({ canvas: size }) => {
     guestShown = guest.portraitView(size);
     return recordable ? Infinity : densityOf(guestCanvas, guestShown);
   };
-  let guestAvatar = await loadAvatar(guest.avatar, { pixelsPerUnit: fitGuest });
+  let [hostAvatar, guestAvatar] = await Promise.all([
+    loadAvatar(lead.avatar, { pixelsPerUnit: fitHost }),
+    loadAvatar(guest.avatar, { pixelsPerUnit: fitGuest }),
+  ]);
+  if (!hostShown) fitHost(hostAvatar.avatar);
   if (!guestShown) fitGuest(guestAvatar.avatar);
+  // The region of the lead's canvas units that the whole stage canvas shows, with the shown region on the stand.
+  const stageView = () => {
+    let at = stand.getBoundingClientRect();
+    let all = hostCanvas.getBoundingClientRect();
+    let scale = at.height / hostShown.height;
+    return {
+      x: hostShown.x - (at.left - all.left) / scale, y: hostShown.y - (at.top - all.top) / scale,
+      width: all.width / scale, height: all.height / scale,
+    };
+  };
+  let avatarAdapter = createSkeletalAvatar({ canvas: hostCanvas, ...hostAvatar, view: stageView() });
+  let restage = new ResizeObserver(() => avatarAdapter.setView(stageView()));
+  restage.observe(stand);
+  restage.observe(hostCanvas);
   let guestScale = recordable ? 1 : Math.max(0.4, densityOf(guestCanvas, guestShown));
   Object.assign(guestCanvas, {
     width: Math.round(guestShown.width * guestScale), height: Math.round(guestShown.height * guestScale),
@@ -507,8 +549,7 @@
   const follow = (now) => {
     const dt = lastFrame === null ? 0 : Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
-    const box = hostCanvas.getBoundingClientRect();
-    let hostWidth = box.height * hostShown.width / hostShown.height;
+    const box = stand.getBoundingClientRect();
     const clock = tour.player.state().playing ? tour.getSpeechClock() : null;
     const turn = clock?.turnId ?? null;
     const hers = Boolean(turn) && !robotPerforms(turn) && !GUEST_TURNS.has(turn);
@@ -517,7 +558,7 @@
     const { reach, springS } = hers ? LOOK_ACTIVE : LOOK_WAITING;
     const clamp = (value) => Math.max(-1, Math.min(1, value));
     const seen = point
-      ? { x: clamp((point.x - (box.left + hostWidth / 2)) / (hostWidth * 0.8)), y: clamp((point.y - (box.top + box.height * lead.face)) / (box.height * 0.6)) }
+      ? { x: clamp((point.x - (box.left + box.width / 2)) / (box.width * 0.8)), y: clamp((point.y - (box.top + box.height * lead.face)) / (box.height * 0.6)) }
       : { x: 0, y: 0 };
     const goal = phrase?.toViewer
       ? { x: phrase.side, y: phrase.nod }
@@ -544,7 +585,7 @@
     const speaking = GUEST_TURNS.has(clock?.turnId);
     const clamp = (value) => Math.max(-1, Math.min(1, value));
     let point = pointer;
-    if (clock) point = speaking ? null : centreOf(robotPerforms(clock.turnId) ? document.querySelector('.pc-rig-body') : hostCanvas);
+    if (clock) point = speaking ? null : centreOf(robotPerforms(clock.turnId) ? document.querySelector('.pc-rig-body') : stand);
     if (speaking) {
       const phrase = gazePlan(clock);
       visitor.lookAt(phrase.toViewer ? phrase.side * 0.5 : -phrase.side, phrase.nod);
@@ -623,9 +664,13 @@
   let change = document.querySelector('#change');
   change.hidden = recordable;
   change.addEventListener('click', () => {
-    params.delete('guide');
-    location.search = params.toString();
+    let search = new URLSearchParams(location.search);
+    search.delete('guide');
+    location.search = search.toString();
   });
+  // The still stays until the avatar has drawn its first frame.
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  document.querySelector('#loader').hidden = true;
   // Picking a guide is the viewer's first gesture, so the tour starts with it.
   if (picked) tour.player.play();
 </script>

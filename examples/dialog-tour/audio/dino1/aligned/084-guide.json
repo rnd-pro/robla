@@ -2,42 +2,42 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 2761,
-    "hash": "sha256:b6db69b239480e0183018f3fcf576c8d11ab74d2cdd7fcbca51e9afbecb7a8fd",
+    "durationMs": 2830,
+    "hash": "sha256:89bf2d4d6d2606f4c8fce5824aaf52814e7f9e61b437cfae5bf3fa8df4bce187",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-Uah71/EbSzS5wRwfW7izS/3pdO5ibokkBfyN6QeifPo=",
+  "timelineHash": "presentation-timeline-v3:sha256-TKIZCP0TSs9vVH0C9KSHRLaK2RCjMvyGX9S1O85CfP8=",
   "turns": [
     {
-      "endMs": 2761,
+      "endMs": 2830,
       "speaker": "dino",
       "startMs": 0,
       "transcript": "Could we create a guide of our own, too?",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 500,
-          "startMs": 340,
+          "endMs": 580,
+          "startMs": 420,
           "text": "Could"
         },
         {
-          "endMs": 700,
-          "startMs": 560,
+          "endMs": 780,
+          "startMs": 660,
           "text": "we"
         },
         {
-          "endMs": 1040,
-          "startMs": 780,
+          "endMs": 1080,
+          "startMs": 860,
           "text": "create"
         },
         {
-          "endMs": 1160,
-          "startMs": 1100,
+          "endMs": 1200,
+          "startMs": 1120,
           "text": "a"
         },
         {
           "endMs": 1460,
-          "startMs": 1220,
+          "startMs": 1260,
           "text": "guide"
         },
         {
@@ -52,16 +52,16 @@
         },
         {
           "endMs": 1980,
-          "startMs": 1760,
+          "startMs": 1780,
           "text": "own,"
         },
         {
-          "endMs": 2300,
+          "endMs": 2280,
           "startMs": 2060,
           "text": "too?"
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-LCgYypFnvDnrAFjqdGMACbrIx4p/Q9GuEW+FMM5pfsQ="
+  "hash": "workspace-aligned-sequence-v3:sha256-IIkE9RQjtV/1OkpuNQnF6UXJ5wmzAqglLuMaJQvZymI="
 }

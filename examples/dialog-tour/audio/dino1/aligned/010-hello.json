@@ -2,111 +2,111 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 6681,
-    "hash": "sha256:326eb16701cdf5f982bb644995cd6c0966f91ce49cfaf27c46ea5f736a894ce6",
+    "durationMs": 6570,
+    "hash": "sha256:5d347619d7e5d00e52ffc70eec6a2ad6ec6b10fefaa14438c2e3df6806d32840",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-E6V2023HJzk8xDeveHw2jzS9nwJPPyPDFKyUjjnpV5E=",
+  "timelineHash": "presentation-timeline-v3:sha256-prph5qzGh8MlOw1xcNoWerlkOvMVcMWcFS9386hU/nM=",
   "turns": [
     {
-      "endMs": 6681,
+      "endMs": 6570,
       "speaker": "dino",
       "startMs": 0,
       "transcript": "Hi! I'm your host, and this is Robla. So tell me, what is a tour actually made of?",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 740,
-          "startMs": 400,
+          "endMs": 680,
+          "startMs": 420,
           "text": "Hi!"
         },
         {
-          "endMs": 1180,
-          "startMs": 1060,
+          "endMs": 1200,
+          "startMs": 1100,
           "text": "I'm"
         },
         {
-          "endMs": 1320,
-          "startMs": 1240,
+          "endMs": 1360,
+          "startMs": 1260,
           "text": "your"
         },
         {
-          "endMs": 1740,
-          "startMs": 1380,
+          "endMs": 1720,
+          "startMs": 1420,
           "text": "host,"
         },
         {
-          "endMs": 2100,
-          "startMs": 1900,
+          "endMs": 2020,
+          "startMs": 1860,
           "text": "and"
         },
         {
-          "endMs": 2440,
-          "startMs": 2180,
+          "endMs": 2220,
+          "startMs": 2080,
           "text": "this"
         },
         {
-          "endMs": 2620,
-          "startMs": 2500,
+          "endMs": 2380,
+          "startMs": 2280,
           "text": "is"
         },
         {
-          "endMs": 3040,
-          "startMs": 2660,
+          "endMs": 2820,
+          "startMs": 2440,
           "text": "Robla."
         },
         {
-          "endMs": 3620,
-          "startMs": 3500,
+          "endMs": 3520,
+          "startMs": 3400,
           "text": "So"
         },
         {
-          "endMs": 3840,
-          "startMs": 3680,
+          "endMs": 3740,
+          "startMs": 3580,
           "text": "tell"
         },
         {
-          "endMs": 4040,
-          "startMs": 3900,
+          "endMs": 3900,
+          "startMs": 3780,
           "text": "me,"
         },
         {
           "endMs": 4440,
-          "startMs": 4280,
+          "startMs": 4320,
           "text": "what"
         },
         {
           "endMs": 4580,
-          "startMs": 4500,
+          "startMs": 4480,
           "text": "is"
         },
         {
-          "endMs": 4700,
-          "startMs": 4640,
+          "endMs": 4680,
+          "startMs": 4620,
           "text": "a"
         },
         {
-          "endMs": 5080,
-          "startMs": 4780,
+          "endMs": 5000,
+          "startMs": 4740,
           "text": "tour"
         },
         {
-          "endMs": 5620,
-          "startMs": 5180,
+          "endMs": 5520,
+          "startMs": 5120,
           "text": "actually"
         },
         {
-          "endMs": 5900,
-          "startMs": 5680,
+          "endMs": 5760,
+          "startMs": 5580,
           "text": "made"
         },
         {
-          "endMs": 6220,
-          "startMs": 6000,
+          "endMs": 6020,
+          "startMs": 5840,
           "text": "of?"
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-0W/kONyhe6Xw2sqwi6phILOhMIviiYf7ye9qDbfVf0Y="
+  "hash": "workspace-aligned-sequence-v3:sha256-mtaKuEaY4VC70VFKkiQ5+oM8Q7T+4SnfaO8dWHgYFUA="
 }

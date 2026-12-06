@@ -2,61 +2,61 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 4521,
-    "hash": "sha256:0fe3e184dc36dcc07b4be7d03c4fd37ed3318e25219d653213afe2e4e3180925",
+    "durationMs": 4190,
+    "hash": "sha256:c09d57c29241b9500333c883a3e2118565dad73b76ece3fa1fc791db227f4a6b",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-TLeKt2WVxdOUWaAlWh120GrlZeBuaih48Iqc2s1xOio=",
+  "timelineHash": "presentation-timeline-v3:sha256-DzllgOfacXkNmH3jg+TmNxC8m+4LVDJhLdLXuaSp6wk=",
   "turns": [
     {
-      "endMs": 4521,
+      "endMs": 4190,
       "speaker": "dino",
       "startMs": 0,
       "transcript": "Okay. But what if one phrase really matters?",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 520,
-          "startMs": 220,
+          "endMs": 780,
+          "startMs": 420,
           "text": "Okay."
         },
         {
-          "endMs": 1460,
-          "startMs": 1300,
+          "endMs": 1520,
+          "startMs": 1200,
           "text": "But"
         },
         {
-          "endMs": 1620,
-          "startMs": 1500,
+          "endMs": 1700,
+          "startMs": 1599,
           "text": "what"
         },
         {
-          "endMs": 1880,
-          "startMs": 1700,
+          "endMs": 1920,
+          "startMs": 1760,
           "text": "if"
         },
         {
-          "endMs": 2460,
-          "startMs": 2160,
+          "endMs": 2220,
+          "startMs": 2040,
           "text": "one"
         },
         {
-          "endMs": 3020,
-          "startMs": 2500,
+          "endMs": 2700,
+          "startMs": 2280,
           "text": "phrase"
         },
         {
-          "endMs": 3520,
-          "startMs": 3260,
+          "endMs": 3140,
+          "startMs": 2820,
           "text": "really"
         },
         {
-          "endMs": 4000,
-          "startMs": 3580,
+          "endMs": 3640,
+          "startMs": 3200,
           "text": "matters?"
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-A85avvRmmmX/iAZM+gISCX0H9tPNowyORVvbTxl+34I="
+  "hash": "workspace-aligned-sequence-v3:sha256-Aj9AatlRTGQf6tnWeG/WvbAdolno6pG12pd85D7OnbU="
 }

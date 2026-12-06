@@ -2,61 +2,61 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 2761,
-    "hash": "sha256:a80bdc2406a7b50602bd5648d29e483bee0e7c66b0113d88f3bc075edbee903d",
+    "durationMs": 2590,
+    "hash": "sha256:e4e96e50461541505cb6bf8a60cb6b96721750cf4e7bbe3571eab1469a8e89f6",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-X4YzrduIbtkXJDmzKvnFrxwJjJAwC0CECp82aZsVElc=",
+  "timelineHash": "presentation-timeline-v3:sha256-KtTSN7Q5zayN8NZoJYFefYURvU8YdUNSd+wp5gtIHtk=",
   "turns": [
     {
-      "endMs": 2761,
+      "endMs": 2590,
       "speaker": "dino",
       "startMs": 0,
       "transcript": "So, how do I make my own tour?",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 720,
-          "startMs": 500,
+          "endMs": 540,
+          "startMs": 420,
           "text": "So,"
         },
         {
-          "endMs": 1220,
-          "startMs": 1120,
+          "endMs": 920,
+          "startMs": 820,
           "text": "how"
         },
         {
-          "endMs": 1320,
-          "startMs": 1260,
+          "endMs": 1040,
+          "startMs": 960,
           "text": "do"
         },
         {
-          "endMs": 1420,
-          "startMs": 1380,
+          "endMs": 1140,
+          "startMs": 1100,
           "text": "I"
         },
         {
-          "endMs": 1620,
-          "startMs": 1480,
+          "endMs": 1360,
+          "startMs": 1200,
           "text": "make"
         },
         {
-          "endMs": 1780,
-          "startMs": 1660,
+          "endMs": 1520,
+          "startMs": 1400,
           "text": "my"
         },
         {
-          "endMs": 1980,
-          "startMs": 1820,
+          "endMs": 1720,
+          "startMs": 1580,
           "text": "own"
         },
         {
-          "endMs": 2300,
-          "startMs": 2040,
+          "endMs": 2040,
+          "startMs": 1800,
           "text": "tour?"
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-+ljnVl+7OCjI2d128DYUHjkMFDJnkz6XbEZtvI4PCS4="
+  "hash": "workspace-aligned-sequence-v3:sha256-SNsDatB0fjs7OD7sCZ9aGN5Zoe2DUR2fGCutP04+VnM="
 }

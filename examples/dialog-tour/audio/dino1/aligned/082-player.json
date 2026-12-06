@@ -2,14 +2,14 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 4841,
-    "hash": "sha256:e0114c45015f334d2db46d41f0bfc5f306eaeedb609e4c05e03eb2d5fd404d96",
+    "durationMs": 4910,
+    "hash": "sha256:c972258c850defc6926ddf5536cf8c90e0da6d029051273c324f8b9a521dfcec",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-glpJ7H9lGywh5vugwPMMy394nsJEKsrGg94+CoKBhDY=",
+  "timelineHash": "presentation-timeline-v3:sha256-Me4NvPxiotOy0RgW/pXAMWTV/o8nhexWNlCpsSLPtvc=",
   "turns": [
     {
-      "endMs": 4841,
+      "endMs": 4910,
       "speaker": "dino",
       "startMs": 0,
       "transcript": "See the player you started with? You can give it a different look to fit your site.",
@@ -21,87 +21,87 @@
           "text": "See"
         },
         {
-          "endMs": 700,
-          "startMs": 600,
+          "endMs": 660,
+          "startMs": 580,
           "text": "the"
         },
         {
-          "endMs": 1020,
-          "startMs": 740,
+          "endMs": 980,
+          "startMs": 720,
           "text": "player"
         },
         {
-          "endMs": 1200,
-          "startMs": 1100,
+          "endMs": 1120,
+          "startMs": 1040,
           "text": "you"
         },
         {
-          "endMs": 1580,
-          "startMs": 1280,
+          "endMs": 1480,
+          "startMs": 1200,
           "text": "started"
         },
         {
-          "endMs": 1840,
-          "startMs": 1640,
+          "endMs": 1760,
+          "startMs": 1520,
           "text": "with?"
         },
         {
-          "endMs": 2360,
-          "startMs": 2300,
+          "endMs": 2160,
+          "startMs": 2080,
           "text": "You"
         },
         {
-          "endMs": 2520,
-          "startMs": 2400,
+          "endMs": 2320,
+          "startMs": 2180,
           "text": "can"
         },
         {
-          "endMs": 2680,
-          "startMs": 2560,
+          "endMs": 2480,
+          "startMs": 2380,
           "text": "give"
         },
         {
-          "endMs": 2760,
-          "startMs": 2700,
+          "endMs": 2620,
+          "startMs": 2520,
           "text": "it"
         },
         {
-          "endMs": 2900,
-          "startMs": 2800,
+          "endMs": 2800,
+          "startMs": 2680,
           "text": "a"
         },
         {
-          "endMs": 3240,
-          "startMs": 2940,
+          "endMs": 3180,
+          "startMs": 2860,
           "text": "different"
         },
         {
-          "endMs": 3540,
-          "startMs": 3320,
+          "endMs": 3500,
+          "startMs": 3260,
           "text": "look"
         },
         {
-          "endMs": 3700,
-          "startMs": 3600,
+          "endMs": 3660,
+          "startMs": 3560,
           "text": "to"
         },
         {
-          "endMs": 3880,
-          "startMs": 3760,
+          "endMs": 3840,
+          "startMs": 3720,
           "text": "fit"
         },
         {
-          "endMs": 4040,
-          "startMs": 3920,
+          "endMs": 3980,
+          "startMs": 3880,
           "text": "your"
         },
         {
-          "endMs": 4420,
-          "startMs": 4100,
+          "endMs": 4360,
+          "startMs": 4060,
           "text": "site."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-eAuzPWpubmzbT7LR3u379n1KXlW2j1vRSvW2CRTPYd0="
+  "hash": "workspace-aligned-sequence-v3:sha256-BzFJERah+X2Z88S8lEPlvNzMsRulGiNSH8FaLPkZ4ss="
 }

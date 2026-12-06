@@ -2,56 +2,56 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 3441,
-    "hash": "sha256:a9373b70b3de3f1a70b4db3b9eb19ba0016dcee071740c3bcda8625b2296b5d1",
+    "durationMs": 3010,
+    "hash": "sha256:54f937f615bfe3a2289c521c4bfa77b32286941937578c72305d8f95860f7e21",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-iwgXuaUNiRiH/mE905VzVG/+IUvb9/1txYazcqfnfaU=",
+  "timelineHash": "presentation-timeline-v3:sha256-6ysHBgJFs57bB/h/CmU8rRwnpoAz2DeVgUaRk37jcVg=",
   "turns": [
     {
-      "endMs": 3441,
+      "endMs": 3010,
       "speaker": "dino",
       "startMs": 0,
       "transcript": "Nice. And can you press that button?",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 940,
+          "endMs": 840,
           "startMs": 420,
           "text": "Nice."
         },
         {
-          "endMs": 1620,
-          "startMs": 1340,
+          "endMs": 1400,
+          "startMs": 1260,
           "text": "And"
         },
         {
-          "endMs": 1820,
-          "startMs": 1700,
+          "endMs": 1580,
+          "startMs": 1460,
           "text": "can"
         },
         {
-          "endMs": 1940,
-          "startMs": 1860,
+          "endMs": 1700,
+          "startMs": 1600,
           "text": "you"
         },
         {
-          "endMs": 2260,
-          "startMs": 1980,
+          "endMs": 1940,
+          "startMs": 1740,
           "text": "press"
         },
         {
-          "endMs": 2540,
-          "startMs": 2340,
+          "endMs": 2120,
+          "startMs": 2000,
           "text": "that"
         },
         {
-          "endMs": 2920,
-          "startMs": 2600,
+          "endMs": 2460,
+          "startMs": 2180,
           "text": "button?"
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-tgBTRKnsRyHMxsH7EI9bEFNH9uWbQUDiH2UA1DBgvb4="
+  "hash": "workspace-aligned-sequence-v3:sha256-p3pr6R7z1q7mvbRUUxkBCrtvY0GtzmNUSUlk/0o7eEQ="
 }

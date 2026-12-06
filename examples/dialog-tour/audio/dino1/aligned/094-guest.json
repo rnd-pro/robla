@@ -2,131 +2,131 @@
   "contractVersion": "workspace-aligned-sequence-v3",
   "events": [],
   "media": {
-    "durationMs": 10601,
-    "hash": "sha256:f1197ca4ea6155e341e4ded1620c3e675b8f370df58c2fcc7befb5e96cdded11",
+    "durationMs": 7990,
+    "hash": "sha256:08958688472192630fb6561e4213979c958c2a78d2d48a7c2077e500917d17dc",
     "locale": "en-US"
   },
-  "timelineHash": "presentation-timeline-v3:sha256-b6GgQB5Jd+ciWXAmTVDQa2r3m/nl2rb7go2dIE0Kh+I=",
+  "timelineHash": "presentation-timeline-v3:sha256-ydv7pDA7DEHXMbqXKtPLB7ssdX6BbdA/llh9RPHH3dI=",
   "turns": [
     {
-      "endMs": 10601,
+      "endMs": 7990,
       "speaker": "dino",
       "startMs": 0,
       "transcript": "Hey there! An image model drew me in layers, and an agent rigged me. Watch my eyes, my mouth, and my moves.",
       "turnIndex": 0,
       "words": [
         {
-          "endMs": 680,
-          "startMs": 460,
+          "endMs": 560,
+          "startMs": 420,
           "text": "Hey"
         },
         {
-          "endMs": 1080,
-          "startMs": 800,
+          "endMs": 820,
+          "startMs": 620,
           "text": "there!"
         },
         {
-          "endMs": 1640,
-          "startMs": 1520,
+          "endMs": 1380,
+          "startMs": 1260,
           "text": "An"
         },
         {
-          "endMs": 2200,
-          "startMs": 1840,
+          "endMs": 1720,
+          "startMs": 1480,
           "text": "image"
         },
         {
-          "endMs": 2600,
-          "startMs": 2260,
+          "endMs": 2040,
+          "startMs": 1780,
           "text": "model"
         },
         {
-          "endMs": 3020,
-          "startMs": 2760,
+          "endMs": 2260,
+          "startMs": 2100,
           "text": "drew"
         },
         {
-          "endMs": 3300,
-          "startMs": 3080,
+          "endMs": 2440,
+          "startMs": 2300,
           "text": "me"
         },
         {
-          "endMs": 3520,
-          "startMs": 3380,
+          "endMs": 2620,
+          "startMs": 2500,
           "text": "in"
         },
         {
-          "endMs": 4140,
-          "startMs": 3600,
+          "endMs": 3340,
+          "startMs": 2720,
           "text": "layers,"
         },
         {
-          "endMs": 4560,
-          "startMs": 4420,
+          "endMs": 3460,
+          "startMs": 3380,
           "text": "and"
         },
         {
-          "endMs": 4820,
-          "startMs": 4600,
+          "endMs": 3620,
+          "startMs": 3500,
           "text": "an"
         },
         {
-          "endMs": 5440,
-          "startMs": 4920,
+          "endMs": 4040,
+          "startMs": 3700,
           "text": "agent"
         },
         {
-          "endMs": 5840,
-          "startMs": 5560,
+          "endMs": 4300,
+          "startMs": 4100,
           "text": "rigged"
         },
         {
-          "endMs": 6120,
-          "startMs": 5900,
+          "endMs": 4480,
+          "startMs": 4340,
           "text": "me."
         },
         {
-          "endMs": 6920,
-          "startMs": 6660,
+          "endMs": 5160,
+          "startMs": 4940,
           "text": "Watch"
         },
         {
-          "endMs": 7140,
-          "startMs": 6980,
+          "endMs": 5340,
+          "startMs": 5220,
           "text": "my"
         },
         {
-          "endMs": 7820,
-          "startMs": 7360,
+          "endMs": 5800,
+          "startMs": 5440,
           "text": "eyes,"
         },
         {
-          "endMs": 8340,
-          "startMs": 8140,
+          "endMs": 6120,
+          "startMs": 6020,
           "text": "my"
         },
         {
-          "endMs": 8740,
-          "startMs": 8420,
+          "endMs": 6520,
+          "startMs": 6200,
           "text": "mouth,"
         },
         {
-          "endMs": 9280,
-          "startMs": 9080,
+          "endMs": 6840,
+          "startMs": 6720,
           "text": "and"
         },
         {
-          "endMs": 9520,
-          "startMs": 9360,
+          "endMs": 6980,
+          "startMs": 6880,
           "text": "my"
         },
         {
-          "endMs": 10140,
-          "startMs": 9600,
+          "endMs": 7440,
+          "startMs": 7040,
           "text": "moves."
         }
       ]
     }
   ],
-  "hash": "workspace-aligned-sequence-v3:sha256-A5HsVzrLFmVfYKxFqM+3C1/qC//Ddmewt1Ys0Nfn2Ww="
+  "hash": "workspace-aligned-sequence-v3:sha256-CEdGMOuIH5TvSadQ1uGwJLXgHnOJhYyecmNk52SDkzo="
 }

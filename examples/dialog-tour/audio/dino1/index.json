@@ -3,43 +3,43 @@
   "model": "google/gemini-2.5-pro-tts",
   "turns": {
     "hello": {
-      "audio": "clips/010-hello-326eb16701cd.opus",
+      "audio": "clips/010-hello-5d347619d7e5.opus",
       "align": "aligned/010-hello.json"
     },
     "important": {
-      "audio": "clips/030-important-0fe3e184dc36.opus",
+      "audio": "clips/030-important-c09d57c29241.opus",
       "align": "aligned/030-important.json"
     },
     "press": {
-      "audio": "clips/050-press-a9373b70b3de.opus",
+      "audio": "clips/050-press-54f937f615bf.opus",
       "align": "aligned/050-press.json"
     },
     "make": {
-      "audio": "clips/070-make-a80bdc2406a7.opus",
+      "audio": "clips/070-make-e4e96e504615.opus",
       "align": "aligned/070-make.json"
     },
     "player": {
-      "audio": "clips/082-player-e0114c45015f.opus",
+      "audio": "clips/082-player-c972258c850d.opus",
       "align": "aligned/082-player.json"
     },
     "guide": {
-      "audio": "clips/084-guide-b6db69b23948.opus",
+      "audio": "clips/084-guide-89bf2d4d6d26.opus",
       "align": "aligned/084-guide.json"
     },
     "reveal": {
-      "audio": "clips/090-reveal-4182b1127af5.opus",
+      "audio": "clips/090-reveal-6720d59ca109.opus",
       "align": "aligned/090-reveal.json"
     },
     "guest": {
-      "audio": "clips/094-guest-f1197ca4ea61.opus",
+      "audio": "clips/094-guest-089586884721.opus",
       "align": "aligned/094-guest.json"
     },
     "start-own": {
-      "audio": "clips/100-start-own-aab1a4529846.opus",
+      "audio": "clips/100-start-own-587e2dd8162b.opus",
       "align": "aligned/100-start-own.json"
     },
     "bye": {
-      "audio": "clips/110-bye-79e2ac2842fd.opus",
+      "audio": "clips/110-bye-6d40833213ef.opus",
       "align": "aligned/110-bye.json"
     }
   }

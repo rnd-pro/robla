@@ -122,7 +122,7 @@ export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
  *   random?: () => number,
  *   view?: { x: number, y: number, width: number, height: number },
  * }} options `view` is the region of the avatar shown, in its canvas units (default: its whole canvas); see
- *   createAvatarRenderer.
+ *   createAvatarRenderer. `setView` shows another region later, for a page that lays the avatar out anew.
  */
 export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotion = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches), random }) {
   const rig = createRig(avatar);
@@ -142,6 +142,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
   let last = null;
   let visible = true;
   let disposed = false;
+  let region = view;
 
   const arm = (mood, clock, timeMs) => {
     const raised = greets(clock);
@@ -210,7 +211,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
   // Size: the drawing buffer follows the displayed size times the device pixel ratio.
   const sizeTo = () => {
     const dpr = globalThis.devicePixelRatio || 1;
-    const shown = view ?? avatar.canvas;
+    const shown = region ?? avatar.canvas;
     const width = Math.max(1, Math.round((canvas.clientWidth || shown.width) * dpr));
     const height = Math.max(1, Math.round((canvas.clientHeight || shown.height) * dpr));
     renderer.resize(width, height);
@@ -229,6 +230,12 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
   const within = (value) => Math.max(-1, Math.min(1, value));
 
   return {
+    /** Shows another region of the avatar (`view`, in its canvas units). */
+    setView(next) {
+      region = next;
+      renderer.setView(next);
+      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+    },
     /** Holds a parameter at a value; `null` gives it back to the avatar's own life. */
     setParameter(id, value) {
       if (value == null) delete overrides[id];

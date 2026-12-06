@@ -1,0 +1,107 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 11730,
+    "hash": "sha256:0ca458eaaf4347512d5cb5d04c74c0e575e31f94c074c3d316872e88b38f7452",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-jLmNE8SS2HMuUjLXlX74IyvD8oZonrKBrlFf7/ep2Fs=",
+  "turns": [
+    {
+      "endMs": 11730,
+      "speaker": "robot",
+      "startMs": 0,
+      "transcript": "This little file. Plain Markdown. It holds every line I say, and every place I point at.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 920,
+          "startMs": 420,
+          "text": "This"
+        },
+        {
+          "endMs": 1480,
+          "startMs": 1020,
+          "text": "little"
+        },
+        {
+          "endMs": 2140,
+          "startMs": 1580,
+          "text": "file."
+        },
+        {
+          "endMs": 3380,
+          "startMs": 2780,
+          "text": "Plain"
+        },
+        {
+          "endMs": 4500,
+          "startMs": 3500,
+          "text": "Markdown."
+        },
+        {
+          "endMs": 5340,
+          "startMs": 5220,
+          "text": "It"
+        },
+        {
+          "endMs": 5960,
+          "startMs": 5440,
+          "text": "holds"
+        },
+        {
+          "endMs": 6520,
+          "startMs": 6140,
+          "text": "every"
+        },
+        {
+          "endMs": 7160,
+          "startMs": 6620,
+          "text": "line"
+        },
+        {
+          "endMs": 7460,
+          "startMs": 7380,
+          "text": "I"
+        },
+        {
+          "endMs": 7960,
+          "startMs": 7560,
+          "text": "say,"
+        },
+        {
+          "endMs": 8740,
+          "startMs": 8520,
+          "text": "and"
+        },
+        {
+          "endMs": 9220,
+          "startMs": 8900,
+          "text": "every"
+        },
+        {
+          "endMs": 9900,
+          "startMs": 9300,
+          "text": "place"
+        },
+        {
+          "endMs": 10200,
+          "startMs": 10120,
+          "text": "I"
+        },
+        {
+          "endMs": 10720,
+          "startMs": 10300,
+          "text": "point"
+        },
+        {
+          "endMs": 11180,
+          "startMs": 10860,
+          "text": "at."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-8i0Y/eiXImISIUFqIfxi6y2SbZWzgJeCxwuIwyoN5yo="
+}

@@ -1,0 +1,97 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 8670,
+    "hash": "sha256:b368183e1fe15ea74e923c5184b4beb882a85d7f5b9aed8d1a7233abb273bda4",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-FGvIAwE6OcHeQaJfHJaVXTDrht+odyNIbQEaf4HN0rU=",
+  "turns": [
+    {
+      "endMs": 8670,
+      "speaker": "robot",
+      "startMs": 0,
+      "transcript": "Like this. Click! And when there is more below, I scroll right down to it.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 720,
+          "startMs": 420,
+          "text": "Like"
+        },
+        {
+          "endMs": 1240,
+          "startMs": 800,
+          "text": "this."
+        },
+        {
+          "endMs": 2240,
+          "startMs": 1800,
+          "text": "Click!"
+        },
+        {
+          "endMs": 3060,
+          "startMs": 2900,
+          "text": "And"
+        },
+        {
+          "endMs": 3380,
+          "startMs": 3140,
+          "text": "when"
+        },
+        {
+          "endMs": 3700,
+          "startMs": 3440,
+          "text": "there"
+        },
+        {
+          "endMs": 3980,
+          "startMs": 3820,
+          "text": "is"
+        },
+        {
+          "endMs": 4480,
+          "startMs": 4060,
+          "text": "more"
+        },
+        {
+          "endMs": 5100,
+          "startMs": 4560,
+          "text": "below,"
+        },
+        {
+          "endMs": 5720,
+          "startMs": 5600,
+          "text": "I"
+        },
+        {
+          "endMs": 6520,
+          "startMs": 5820,
+          "text": "scroll"
+        },
+        {
+          "endMs": 6940,
+          "startMs": 6620,
+          "text": "right"
+        },
+        {
+          "endMs": 7480,
+          "startMs": 7040,
+          "text": "down"
+        },
+        {
+          "endMs": 7740,
+          "startMs": 7560,
+          "text": "to"
+        },
+        {
+          "endMs": 8120,
+          "startMs": 7920,
+          "text": "it."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-IXntXH+v1xoqy9VmEgENJQr9UTppP8nNPo9hGRmzt1s="
+}

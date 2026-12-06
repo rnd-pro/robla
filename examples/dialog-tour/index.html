@@ -441,11 +441,10 @@
   node('portrait').querySelector('img').alt = `Original illustration of ${lead.label.toLowerCase()}`;
 
   // Lines are generated ahead of time: the scenes' own audio for the host as the lead, and a character's own
-  // recordings for the turns they cover. The robot is spoken live by the browser as the tour plays; its placeholder
-  // recordings (a system voice, not published) are used only for the recorded video, which cannot capture the browser
-  // voice.
-  let played = { host: lead, guest };
-  let ownLines = Object.fromEntries(await Promise.all([lead, guest].map(async ({ recorded }) => (
+  // recordings for the turns they cover. The robot has recordings of its own too (a synthetic voice made mechanical in `audio/robot1/`); where one is
+  // missing the browser speaks it live, and the recorded video falls back to the placeholder in `audio/rev2/`.
+  let played = { host: lead, guest, robot: { recorded: 'audio/robot1/' } };
+  let ownLines = Object.fromEntries(await Promise.all([lead, guest, played.robot].map(async ({ recorded }) => (
     [recorded, (await loadJson(`${recorded}index.json`)).turns]
   ))));
   let personas = new Map(project.cells.filter((cell) => cell.turn).map((cell) => [cell.turn.id, cell.turn.persona]));

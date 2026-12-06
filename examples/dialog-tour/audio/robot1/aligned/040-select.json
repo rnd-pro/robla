@@ -1,0 +1,82 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 7230,
+    "hash": "sha256:26cf388423b2f96a358e4a30c000260890d1d81d7280ca3dc349b0091163b9f5",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-5C7pDguLkR6FJL5cGkNe5v2fj812QBmdlfcD2RG6ZSE=",
+  "turns": [
+    {
+      "endMs": 7230,
+      "speaker": "robot",
+      "startMs": 0,
+      "transcript": "Then I select it, word by word, right inside your own app.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 860,
+          "startMs": 420,
+          "text": "Then"
+        },
+        {
+          "endMs": 1160,
+          "startMs": 1000,
+          "text": "I"
+        },
+        {
+          "endMs": 1800,
+          "startMs": 1260,
+          "text": "select"
+        },
+        {
+          "endMs": 2080,
+          "startMs": 1880,
+          "text": "it,"
+        },
+        {
+          "endMs": 2900,
+          "startMs": 2460,
+          "text": "word"
+        },
+        {
+          "endMs": 3260,
+          "startMs": 3000,
+          "text": "by"
+        },
+        {
+          "endMs": 3760,
+          "startMs": 3340,
+          "text": "word,"
+        },
+        {
+          "endMs": 4499,
+          "startMs": 4180,
+          "text": "right"
+        },
+        {
+          "endMs": 5360,
+          "startMs": 4620,
+          "text": "inside"
+        },
+        {
+          "endMs": 5700,
+          "startMs": 5460,
+          "text": "your"
+        },
+        {
+          "endMs": 6200,
+          "startMs": 5800,
+          "text": "own"
+        },
+        {
+          "endMs": 6680,
+          "startMs": 6360,
+          "text": "app."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-cNY1jFV+jWHx5/p5ln5s+u3drlz2gSnTWv7/uu67Dms="
+}

@@ -1,0 +1,92 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 8350,
+    "hash": "sha256:f33692a8fe0bd63c8243fed3b55552d0dd5e6418ce5acdde6fb29d78b76aa745",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-lgVWrhuMm44yz3zbP0dSbBzZmnSYE4Xs7UkvJ+H5tng=",
+  "turns": [
+    {
+      "endMs": 8350,
+      "speaker": "robot",
+      "startMs": 0,
+      "transcript": "Yes. Describe your character and use AI to create a portrait like this one.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 820,
+          "startMs": 420,
+          "text": "Yes."
+        },
+        {
+          "endMs": 2000,
+          "startMs": 1240,
+          "text": "Describe"
+        },
+        {
+          "endMs": 2300,
+          "startMs": 2080,
+          "text": "your"
+        },
+        {
+          "endMs": 3340,
+          "startMs": 2360,
+          "text": "character"
+        },
+        {
+          "endMs": 3600,
+          "startMs": 3420,
+          "text": "and"
+        },
+        {
+          "endMs": 4080,
+          "startMs": 3760,
+          "text": "use"
+        },
+        {
+          "endMs": 4980,
+          "startMs": 4200,
+          "text": "AI"
+        },
+        {
+          "endMs": 5200,
+          "startMs": 5060,
+          "text": "to"
+        },
+        {
+          "endMs": 5800,
+          "startMs": 5260,
+          "text": "create"
+        },
+        {
+          "endMs": 6020,
+          "startMs": 5900,
+          "text": "a"
+        },
+        {
+          "endMs": 6720,
+          "startMs": 6080,
+          "text": "portrait"
+        },
+        {
+          "endMs": 7080,
+          "startMs": 6820,
+          "text": "like"
+        },
+        {
+          "endMs": 7380,
+          "startMs": 7140,
+          "text": "this"
+        },
+        {
+          "endMs": 7800,
+          "startMs": 7500,
+          "text": "one."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-hUMVr1teRZg0/F7eSlVsUXI2KxoX1+dtFkDh1CNOEwQ="
+}

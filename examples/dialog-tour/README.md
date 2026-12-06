@@ -11,7 +11,14 @@ layer sheet the tour shows. The other one appears inside the page as a round por
 the lines of that scene and of its introduction must fit either character. The lead's canvas covers the whole frame under the header, and `setView` keeps the figure on its stand as the window changes. The library drives one avatar adapter and the
 robot; the page shares that adapter out between the two avatars by the turn's performer.
 
-Serve the repository root over HTTP and open `/examples/dialog-tour/`.
+Only the presenter scrolls the page: `scrollAnchor` brings the section around a control into view.
+
+Serve the repository root over HTTP and open `/examples/dialog-tour/`. After changing a scene, a recording or the
+layout, play both guides through the rhythm check, which reports scroll jumps and bounces:
+
+```sh
+node ../../bin/robla.js rhythm scenes --locale en --strict --page "http://localhost:<port>/examples/dialog-tour/?guide=host"
+```
 
 After editing a scene or replacing its narration, from this folder:
 
@@ -25,9 +32,7 @@ The voices show both narration modes. The recorded lines are generated with `goo
 OpenRouter and aligned with `robla align`: the host's as the lead (voice `Kore`, the scenes' own audio in `audio/rev2/`),
 her line as the guest (the same voice, `audio/host1/`) and all of the dinosaur's (voice `Puck`, `audio/dino1/`). Those
 two folders name the recording of each turn in `index.json`, and the page puts them in place of the scenes' audio; redo
-such a line after editing its scene. All lines of a character in such a folder are generated in one take and cut apart, so the voice stays the same from line to line. The browser speaks the robot live (`recordings[id].live`). The robot's and the
-guest scene's recordings in `audio/rev2/` are placeholders synthesized with a system voice: the robot's are used only
-for the recorded video (`?record`, always led by the host), and published builds leave them out.
+such a line after editing its scene. All lines of a character in such a folder are generated in one take and cut apart, so the voice stays the same from line to line. The robot's (voice `Charon`, directed to sound synthetic and made mechanical with a phase-vocoder filter, `audio/robot1/`) are made the same way (`node tmp/avatar-dino/voice/lines.mjs robot`); a robot turn without a recording is spoken live by the browser (`recordings[id].live`). The guest scene's recordings in `audio/rev2/` are placeholders synthesized with a system voice, and published builds leave them out.
 
 While the host speaks she looks at the viewer, a little to alternating sides, as her line begins and after each phrase, then at what her wand shows, and nods on every third word.
 

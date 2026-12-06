@@ -1,0 +1,132 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 12250,
+    "hash": "sha256:1224084c5431d70a68fbaa7271bd4cf3024f6e4544393a0696fc030fd5d79755",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-cuyOunsmz29InBXJB9dx3vHN/qFPCYGutWncEObyWKE=",
+  "turns": [
+    {
+      "endMs": 12250,
+      "speaker": "robot",
+      "startMs": 0,
+      "transcript": "Three steps. First you write the whole script, and after that you record the voice, and then, at last, you press play.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 720,
+          "startMs": 420,
+          "text": "Three"
+        },
+        {
+          "endMs": 1420,
+          "startMs": 840,
+          "text": "steps."
+        },
+        {
+          "endMs": 2580,
+          "startMs": 2100,
+          "text": "First"
+        },
+        {
+          "endMs": 2820,
+          "startMs": 2680,
+          "text": "you"
+        },
+        {
+          "endMs": 3360,
+          "startMs": 2860,
+          "text": "write"
+        },
+        {
+          "endMs": 3580,
+          "startMs": 3420,
+          "text": "the"
+        },
+        {
+          "endMs": 3960,
+          "startMs": 3660,
+          "text": "whole"
+        },
+        {
+          "endMs": 4560,
+          "startMs": 4080,
+          "text": "script,"
+        },
+        {
+          "endMs": 5220,
+          "startMs": 5019,
+          "text": "and"
+        },
+        {
+          "endMs": 5720,
+          "startMs": 5360,
+          "text": "after"
+        },
+        {
+          "endMs": 6380,
+          "startMs": 5800,
+          "text": "that"
+        },
+        {
+          "endMs": 6620,
+          "startMs": 6480,
+          "text": "you"
+        },
+        {
+          "endMs": 7320,
+          "startMs": 6700,
+          "text": "record"
+        },
+        {
+          "endMs": 7520,
+          "startMs": 7380,
+          "text": "the"
+        },
+        {
+          "endMs": 8100,
+          "startMs": 7600,
+          "text": "voice,"
+        },
+        {
+          "endMs": 8720,
+          "startMs": 8580,
+          "text": "and"
+        },
+        {
+          "endMs": 9400,
+          "startMs": 8780,
+          "text": "then,"
+        },
+        {
+          "endMs": 9640,
+          "startMs": 9480,
+          "text": "at"
+        },
+        {
+          "endMs": 10380,
+          "startMs": 9720,
+          "text": "last,"
+        },
+        {
+          "endMs": 10600,
+          "startMs": 10460,
+          "text": "you"
+        },
+        {
+          "endMs": 11100,
+          "startMs": 10660,
+          "text": "press"
+        },
+        {
+          "endMs": 11700,
+          "startMs": 11180,
+          "text": "play."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-tesdImv7ZenIevT4e+WP67TRNt2So7nXELvwBu893gs="
+}

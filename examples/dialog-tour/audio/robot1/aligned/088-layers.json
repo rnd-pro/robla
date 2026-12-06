@@ -1,0 +1,142 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 14250,
+    "hash": "sha256:12623fecadd18394e027fdcf5bd64b75fd3dbe25b97113687dbc0791783023ea",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-e2KqUHjWO1wlG/CoxtvNZHUfWkI5XF5AvPmLu5KiMRE=",
+  "turns": [
+    {
+      "endMs": 14250,
+      "speaker": "robot",
+      "startMs": 0,
+      "transcript": "Here are the layers we prepared for animation. Robla's avatar engine moves the eyes and head and animates the mouth as the guide speaks.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 740,
+          "startMs": 420,
+          "text": "Here"
+        },
+        {
+          "endMs": 1060,
+          "startMs": 840,
+          "text": "are"
+        },
+        {
+          "endMs": 1280,
+          "startMs": 1140,
+          "text": "the"
+        },
+        {
+          "endMs": 2020,
+          "startMs": 1380,
+          "text": "layers"
+        },
+        {
+          "endMs": 2320,
+          "startMs": 2120,
+          "text": "we"
+        },
+        {
+          "endMs": 3120,
+          "startMs": 2380,
+          "text": "prepared"
+        },
+        {
+          "endMs": 3460,
+          "startMs": 3200,
+          "text": "for"
+        },
+        {
+          "endMs": 4620,
+          "startMs": 3600,
+          "text": "animation."
+        },
+        {
+          "endMs": 6980,
+          "startMs": 4620,
+          "text": "Robla's"
+        },
+        {
+          "endMs": 6981,
+          "startMs": 6980,
+          "text": "avatar"
+        },
+        {
+          "endMs": 7480,
+          "startMs": 6981,
+          "text": "engine"
+        },
+        {
+          "endMs": 8220,
+          "startMs": 7900,
+          "text": "moves"
+        },
+        {
+          "endMs": 8420,
+          "startMs": 8280,
+          "text": "the"
+        },
+        {
+          "endMs": 9060,
+          "startMs": 8540,
+          "text": "eyes"
+        },
+        {
+          "endMs": 9320,
+          "startMs": 9160,
+          "text": "and"
+        },
+        {
+          "endMs": 9800,
+          "startMs": 9420,
+          "text": "head"
+        },
+        {
+          "endMs": 10360,
+          "startMs": 10160,
+          "text": "and"
+        },
+        {
+          "endMs": 11160,
+          "startMs": 10500,
+          "text": "animates"
+        },
+        {
+          "endMs": 11340,
+          "startMs": 11240,
+          "text": "the"
+        },
+        {
+          "endMs": 12060,
+          "startMs": 11420,
+          "text": "mouth"
+        },
+        {
+          "endMs": 12380,
+          "startMs": 12200,
+          "text": "as"
+        },
+        {
+          "endMs": 12540,
+          "startMs": 12440,
+          "text": "the"
+        },
+        {
+          "endMs": 13040,
+          "startMs": 12620,
+          "text": "guide"
+        },
+        {
+          "endMs": 13700,
+          "startMs": 13160,
+          "text": "speaks."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-M/1u5xaxiJobYsZPvHgvFeQD5N2eLHNmZPDy80nut04="
+}

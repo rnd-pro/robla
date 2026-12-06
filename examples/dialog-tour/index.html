@@ -21,7 +21,8 @@
     padding: 0 25px; border-bottom: 2px solid; font: 11px ui-monospace, monospace;
     letter-spacing: .13em; }
   header b { order: 1; font: 800 30px Arial, sans-serif; letter-spacing: -.08em; }
-  #dock { position: absolute; top: clamp(110px, 17vh, 150px); left: calc(var(--column) * .35 + 48px); width: 6px; height: 6px; }
+  /* Where the robot waits: set from the content window's top-left corner, just above it. */
+  #dock { position: absolute; top: 110px; left: 0; width: 6px; height: 6px; }
   #note { position: absolute; top: 58px; left: 12px; z-index: 1; }
   article { position: absolute; top: 88px; left: var(--side); right: 23px; bottom: 130px;
     border: 2px solid; border-radius: 22px; overflow: hidden; background: #fff; }
@@ -188,7 +189,6 @@
       bottom: calc(100% - var(--events-top, 40%) + 8px);
     }
     .caption-line { font-size: 15px; padding: 6px 10px; }
-    #dock { left: clamp(96px, 22vw, 104px); right: auto; top: 110px; }
     #chooser { gap: 24px; padding: 16px; }
     #chooser > div { gap: 24px; }
     #chooser i { width: min(34vw, 150px); height: min(34vw, 150px); }
@@ -807,6 +807,19 @@
       tour.cursor.setSubtitles(enabled);
     },
   });
+  // The robot rests at the content window's top-left corner, above it; the screen's edge hides its outer arm.
+  const dock = document.querySelector('#dock');
+  const placeDock = () => {
+    const at = document.querySelector('article').getBoundingClientRect();
+    const main = document.querySelector('main').getBoundingClientRect();
+    dock.style.left = `${at.left - main.left}px`;
+    dock.style.top = `${Math.max(36, at.top - main.top - 44)}px`;
+  };
+  placeDock();
+  addEventListener('resize', placeDock);
+  const dockWatch = new ResizeObserver(placeDock);
+  dockWatch.observe(document.querySelector('article'));
+  dockWatch.observe(document.querySelector('main'));
   const playerSize = new ResizeObserver(([entry]) => {
     document.querySelector('main').style.setProperty('--player-height', entry.target.getBoundingClientRect().height + 'px');
   });

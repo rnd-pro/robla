@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Robla dialog tour</title>
-<link rel="preload" as="image" href="./assets/host-stand.webp">
-<link rel="preload" as="image" href="./assets/dino/stand.webp">
 <style>
   * { box-sizing: border-box; }
   /* The lead fills the height under the title and buttons, so on a larger screen it takes a larger share. The side
@@ -115,14 +113,10 @@
   /* Before the tour: whoever is picked leads it. */
   #chooser { position: absolute; inset: 57px 0 0; z-index: 2147483647; display: grid; place-content: center;
     justify-items: center; gap: 34px; background: #fafafa; }
-  #chooser[hidden], #loader[hidden], #change[hidden] { display: none; }
-  /* Until the picked guide's tour is ready, its still stands where its avatar will: the same column, height and
-     bottom edge, so the avatar takes its place without a jump. */
-  #loader { position: absolute; inset: 57px 0 0; z-index: 2147483647; pointer-events: none; }
-  #loader img { position: absolute; left: 0; bottom: 0; width: var(--column); height: calc(100vh - 112px);
-    object-fit: contain; object-position: bottom; }
-  #loader span { position: absolute; left: var(--side); right: 23px; bottom: 48px; text-align: center;
-    font: 13px ui-monospace, monospace; letter-spacing: .09em; }
+  #chooser[hidden], #change[hidden] { display: none; }
+  /* The page content shows first; the guide fades in once its first frame is drawn. */
+  #avatar, [class*="pc-rig"] { transition: opacity .7s ease; }
+  body:not([data-ready]) :is(#avatar, [class*="pc-rig"]) { opacity: 0; }
   #chooser > div { display: flex; gap: 48px; }
   #chooser button { display: grid; justify-items: center; gap: 14px; padding: 0; border: 0; background: none;
     color: #111; font-size: 17px; cursor: pointer; }
@@ -198,9 +192,6 @@
     #chooser { gap: 24px; padding: 16px; }
     #chooser > div { gap: 24px; }
     #chooser i { width: min(34vw, 150px); height: min(34vw, 150px); }
-    #loader { background: #fafafa; }
-    #loader img { width: 100%; height: var(--host-h); bottom: 22dvh; }
-    #loader span { left: 12px; right: 12px; bottom: 22%; }
   }
   @media (max-height: 540px) and (orientation: landscape) {
     :root { --column: 34vw; --host-h: calc(100dvh - 64px); }
@@ -277,11 +268,10 @@
   <div id="chooser" role="dialog" aria-labelledby="chooser-title">
     <h2 id="chooser-title">Who will guide you?</h2>
     <div>
-      <button type="button" data-lead="host" data-still="./assets/host-stand.webp"><i></i><b>The host</b></button>
-      <button type="button" data-lead="dino" data-still="./assets/dino/stand.webp"><i></i><b>The dinosaur</b></button>
+      <button type="button" data-lead="host"><i></i><b>The host</b></button>
+      <button type="button" data-lead="dino"><i></i><b>The dinosaur</b></button>
     </div>
   </div>
-  <div id="loader" role="status" hidden><img alt=""><span>LOADING THE TOUR&hellip;</span></div>
   <script>
     // Runs before the tour's modules and data arrive, so the page opens on what the viewer is to see: the choice of
     // guide, or the loading screen when the address already names one (`?guide=`). A tour is built for one guide, so
@@ -289,18 +279,12 @@
     (() => {
       let params = new URLSearchParams(location.search);
       let chooser = document.querySelector('#chooser');
-      let loader = document.querySelector('#loader');
       let buttons = [...chooser.querySelectorAll('[data-lead]')];
       // The recorded video (`?record`) is the tour the host leads.
       let named = params.has('record') ? 'host' : params.get('guide');
       window.guideChoice = new Promise((resolve) => {
         let open = (id, picked) => {
           chooser.hidden = true;
-          let still = loader.querySelector('img');
-          // The classic host (`?host=classic`) has no still.
-          if (id === 'host' && params.get('host') === 'classic') still.remove();
-          else still.src = buttons.find((button) => button.dataset.lead === id).dataset.still;
-          loader.hidden = false;
           resolve({ id, picked });
         };
         if (buttons.some((button) => button.dataset.lead === named)) {
@@ -316,7 +300,7 @@
         }
       });
       addEventListener('popstate', () => location.reload());
-      let fail = () => { loader.querySelector('span').textContent = 'The tour did not load. Reload the page.'; };
+      let fail = () => { document.querySelector('#note').textContent = 'The tour did not load. Reload the page.'; };
       addEventListener('error', fail);
       addEventListener('unhandledrejection', fail);
     })();
@@ -869,9 +853,9 @@
     search.delete('guide');
     location.search = search.toString();
   });
-  // The still stays until the avatar has drawn its first frame.
+  // The guide fades in once its avatar has drawn its first frame.
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  document.querySelector('#loader').hidden = true;
+  document.body.dataset.ready = '';
   // Picking a guide is the viewer's first gesture, so the tour starts with it.
   if (picked) tour.player.play();
 </script>

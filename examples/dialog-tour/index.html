@@ -815,7 +815,9 @@
     const at = document.querySelector('article').getBoundingClientRect();
     const main = document.querySelector('main').getBoundingClientRect();
     dock.style.left = `${at.left - main.left}px`;
-    dock.style.top = `${Math.max(36, at.top - main.top - 44)}px`;
+    // On a narrow screen the captions lie just above the window (two lines of them), so the robot waits above them.
+    const captions = matchMedia('(max-width: 899px) and (orientation: portrait)').matches ? 76 : 0;
+    dock.style.top = `${Math.max(36, at.top - main.top - 44 - captions)}px`;
   };
   placeDock();
   addEventListener('resize', placeDock);

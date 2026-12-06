@@ -16,6 +16,8 @@
   /* The robot's theme is black: its marks, clicks and the spoken word in its cloud. */
   :root { --presenter-hose-accent: #111; --presenter-hose-ink: #111; --sn-presenter-marker: #111; --sn-presenter-click: #111; }
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overflow: clip; overscroll-behavior: none; }
+  /* The frame is fixed to the screen: on a phone the page must not scroll under the player, whatever the browser bars do. */
+  body { position: fixed; inset: 0; }
   body { background: #eaeaea; color: #111; font: 16px Arial, sans-serif; }
   main { position: absolute; inset: 22px; border: 2px solid; background: #fafafa;
     --host-accent: #be235b; }

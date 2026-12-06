@@ -80,15 +80,18 @@ const easeInOutSine = (progress) => -(Math.cos(Math.PI * progress) - 1) / 2;
 
 /**
  * Where the target should sit: the centre of the readable area, or its top for a target taller than the area.
- * `area` is { top, bottom } in viewport coordinates; null means the whole window.
+ * `area` is { top, bottom, headroom? } in viewport coordinates, `headroom` the space left above a tall target
+ * (default 12); null means the whole window.
  */
 export function aimFor(rect, area, view) {
   const top = area ? area.top : 0;
   const bottom = area ? area.bottom : (view?.innerHeight || 720);
+  // A section made to the area's height sits flush in it, with no strip of its neighbour above.
+  if (Math.abs(rect.height - (bottom - top)) <= 1) return { current: rect.top, aim: top };
   const tall = rect.height > (bottom - top) - 24;
   return {
     current: tall ? rect.top : rect.top + rect.height / 2,
-    aim: tall ? top + 12 : (top + bottom) / 2,
+    aim: tall ? top + (area?.headroom ?? 12) : (top + bottom) / 2,
   };
 }
 

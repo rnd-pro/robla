@@ -22,15 +22,23 @@
   header { height: 57px; display: flex; align-items: center; justify-content: space-between;
     padding: 0 25px; border-bottom: 2px solid; font: 11px ui-monospace, monospace;
     letter-spacing: .13em; }
-  header b { font: 800 30px Arial, sans-serif; letter-spacing: -.08em; }
-  #dock { position: absolute; top: 110px; left: calc(var(--side) - 22px); width: 6px; height: 6px; }
+  header b { order: 1; font: 800 30px Arial, sans-serif; letter-spacing: -.08em; }
+  #dock { position: absolute; top: clamp(110px, 17vh, 150px); left: calc(var(--column) * .35 + 48px); width: 6px; height: 6px; }
   #note { position: absolute; top: 58px; left: 12px; z-index: 1; }
   article { position: absolute; top: 88px; left: var(--side); right: 23px; bottom: 130px;
     border: 2px solid; border-radius: 22px; overflow: hidden; background: #fff; }
   .appbar { height: 38px; display: flex; align-items: center; justify-content: space-between;
     padding: 0 13px; border-bottom: 2px solid; font: 11px ui-monospace, monospace;
-    letter-spacing: .09em; background: linear-gradient(#ededed, #fafafa); }
-  #sheet { height: calc(100% - 38px); overflow: auto; scrollbar-width: none; }
+    letter-spacing: .09em; font-weight: 700; background: linear-gradient(#ededed, #fafafa); }
+  #sheet {
+    height: calc(100% - 38px); overflow: auto;
+    scrollbar-width: none; padding-right: 12px;
+    scrollbar-gutter: stable;
+  }
+  #sheet::-webkit-scrollbar { display: none; }
+  #sheet::-webkit-scrollbar-track { background: rgb(0 0 0 / 7%); border-radius: 8px; margin-block: 12px; }
+  #sheet::-webkit-scrollbar-thumb { background: #222; border: 2px solid rgb(255 255 255 / 75%); border-radius: 8px; }
+  #sheet::-webkit-scrollbar-thumb:hover { background: #555; }
   section { min-height: 100%; padding: 30px 32px 24px; }
   h2 { display: inline-block; margin: 0; font-size: 34px; letter-spacing: -.055em; }
   .copy { margin: 14px 0 30px; font-size: 18px; max-width: 560px; line-height: 1.45; }
@@ -78,6 +86,11 @@
   pre { margin: 26px 0 0; display: inline-block; background: #111; color: #fff;
     padding: 14px 18px; border-radius: 10px; font: 15px ui-monospace, monospace; }
   ::selection { background: #171717; color: #fff; }
+  #sheet-scroll {
+    position: absolute; right: 5px; top: 48px; bottom: 14px; width: 6px; border: 0;
+    border-radius: 8px; background: transparent; touch-action: none;
+  }
+  #sheet-scroll-thumb { position: absolute; width: 100%; min-height: 24px; border-radius: 8px; background: #222; }
   #sheet li { transition: border-color .25s, color .25s; }
   body[data-recording] #record { visibility: hidden; }
   /* Where the lead stands: on the bottom edge of the frame, so its cut-off bust meets the border. Its canvas covers
@@ -88,8 +101,8 @@
   /* Captions lie over both presenters' layers. */
   #player-dock { position: absolute; left: var(--side); right: 23px; bottom: 12px;
     display: flex; justify-content: center; z-index: 2147483001; }
-  #player-dock > * { width: min(100%, 580px); }
-  #caption { position: absolute; left: 12px; right: calc(100% - var(--side) + 12px); bottom: 22px; z-index: 2147483647;
+  #player-dock > * { width: min(calc(100% - 32px), 548px); }
+  #caption { position: absolute; left: 12px; right: calc(100% - var(--side) + 12px); bottom: 22px; z-index: 2147483644;
     text-align: center; pointer-events: none; }
   #guest-caption { margin: 0; display: grid; justify-items: start; }
   .caption-line { display: inline-block; max-width: 100%; background: rgb(255 255 255 / 92%);
@@ -122,11 +135,144 @@
   #chooser [data-lead="host"] i { background-image: url(./assets/host-face.jpg); }
   #chooser [data-lead="dino"] i { background-image: url(./assets/dino/face.jpg); }
   #change { padding: 6px 12px; background: #fff; color: #111; font-size: 12px; }
+
+  @media (max-width: 899px) and (orientation: portrait) {
+    :root {
+      --column: 84vw;
+      --side: 0px;
+      --host-h: min(78dvh, calc(125vw / var(--host-ratio, .806)));
+    }
+    main { inset: 0; border: 0; height: 100dvh; }
+    header { padding: env(safe-area-inset-top) 14px 0; height: calc(57px + env(safe-area-inset-top)); }
+    header {
+      position: relative; z-index: 2; border-bottom: 0;
+      background: linear-gradient(to bottom, rgb(250 250 250 / 65%), rgb(250 250 250 / 28%) 65%, rgb(250 250 250 / 0%));
+    }
+    header span { font-size: 10px; }
+    #change { background: rgb(255 255 255 / 40%); }
+    #stand { bottom: 22dvh; }
+    body[data-guide="host"] #stand { left: calc((100% - var(--host-h) * var(--host-ratio, .806)) / 2); }
+    #avatar { top: 0; height: 100%; }
+    article { background: rgb(255 255 255 / 62%); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); top: var(--events-top, 40%); left: 8px; right: 8px; bottom: calc(var(--player-height, 140px) + 16px + env(safe-area-inset-bottom)); border-radius: 20px; }
+    #details, #character, #anyone { background: transparent; }
+    .card, li, .character-art figure { background: rgb(255 255 255 / 30%); }
+    .appbar { background: rgb(255 255 255 / 40%); height: 32px; padding: 0 10px; font-size: 10px; letter-spacing: .03em; }
+    #sheet { height: calc(100% - 32px); }
+    section { padding: 14px; scroll-margin-top: 8px; }
+    h2 { font-size: clamp(23px, 6vw, 30px); }
+    .copy { font-size: 16px; margin: 10px 0 16px; }
+    .cards { grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
+    .card { padding: 10px; min-width: 0; overflow-wrap: anywhere; }
+    .flow { font-size: 24px; }
+    ol { grid-template-columns: 1fr; gap: 8px; margin: 12px 0; }
+    li { padding: 10px; grid-template-columns: 22px 48px minmax(0, 1fr); align-items: start; }
+    li > small { font-weight: 800; font-variant-numeric: tabular-nums; align-self: center; text-align: center; letter-spacing: 0; }
+    li > b { align-self: center; }
+    li span { font-size: 14px; line-height: 1.35; }
+    .card code { font-size: 11px; line-height: 1.4; }
+    .card b { font-size: 14px; }
+    .row > button { flex: 1 1 120px; }
+    .badge { width: 100%; text-align: center; line-height: 1.4; }
+    #character .character-art { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: stretch; }
+    #character .character-art figure { grid-template-rows: minmax(32px, auto) 1fr; }
+    #character .character-art img { max-height: 160px; }
+    #guest-caption .caption-line { font-size: 13px; padding: 6px 8px; }
+
+    .row { flex-wrap: wrap; gap: 10px; }
+    button { min-height: 44px; }
+    pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+    .character-art { gap: 8px; }
+    .character-art figure { padding: 8px; }
+    .character-art figcaption { font-size: 12px; }
+    .guest-stage { gap: 10px; padding: 10px; }
+    .guest-stage canvas { width: min(30vw, 140px); }
+    #anyone { height: auto; min-height: 100%; }
+    #player-dock > * { width: 100%; }
+    #player-dock { left: 24px; right: 24px; bottom: max(8px, env(safe-area-inset-bottom)); }
+    #caption {
+      left: 12px; right: 12px; margin: 0;
+      bottom: calc(100% - var(--events-top, 40%) + 8px);
+    }
+    .caption-line { font-size: 15px; padding: 6px 10px; }
+    #dock { left: clamp(96px, 22vw, 104px); right: auto; top: 110px; }
+    #chooser { gap: 24px; padding: 16px; }
+    #chooser > div { gap: 24px; }
+    #chooser i { width: min(34vw, 150px); height: min(34vw, 150px); }
+    #loader { background: #fafafa; }
+    #loader img { width: 100%; height: var(--host-h); bottom: 22dvh; }
+    #loader span { left: 12px; right: 12px; bottom: 22%; }
+  }
+  @media (max-height: 540px) and (orientation: landscape) {
+    :root { --column: 34vw; --host-h: calc(100dvh - 64px); }
+    main { inset: 4px; }
+    article { top: 66px; right: 8px; bottom: 118px; }
+    #player-dock { right: 8px; bottom: 4px; }
+    section { padding: 16px; }
+    h2 { font-size: 26px; }
+    .copy { font-size: 16px; margin: 10px 0 16px; }
+    .row { flex-wrap: wrap; gap: 10px; }
+  }
+  #actions { margin: 0 auto 0 0; height: 100dvh; max-height: 100dvh; width: min(300px, 85vw);
+    max-width: 85vw; border: 0; border-right: 2px solid #111; padding: 20px;
+    background: rgb(250 250 250 / 86%); backdrop-filter: blur(18px); }
+  #actions::backdrop { background: rgb(0 0 0 / 18%); }
+  #actions[open] { display: flex; flex-direction: column; gap: 16px; animation: drawer-in .2s ease-out; }
+  #actions button { min-height: 44px; }
+  #actions-close { align-self: end; background: transparent; color: #111; }
+  #actions-toggle { order: -1; background: rgb(255 255 255 / 35%); color: #111; padding: 6px 12px; min-height: 44px; }
+  @keyframes drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  @media (prefers-reduced-motion: reduce) { #actions[open] { animation: none; } }
 </style>
 </head>
 <body>
 <main>
-  <header><b>robla</b><button id="record" hidden>Record</button><button id="change" hidden>Change guide</button><span>THE DIALOG</span></header>
+  <header><b>robla</b><button id="actions-toggle" aria-label="Additional actions" aria-haspopup="dialog" aria-controls="actions" aria-expanded="false">☰</button></header>
+  <dialog id="actions" aria-label="Additional actions">
+    <button id="actions-close" aria-label="Close menu">✕</button>
+    <button id="change" hidden>Change guide</button>
+    <button id="record" hidden>Record</button>
+  </dialog>
+  <script>
+    {
+      const drawer = document.querySelector('#actions');
+      const toggle = document.querySelector('#actions-toggle');
+      const close = document.querySelector('#actions-close');
+      const open = () => {
+        if (drawer.open) return;
+        drawer.showModal();
+        toggle.setAttribute('aria-expanded', 'true');
+      };
+      toggle.addEventListener('click', open);
+      close.addEventListener('click', () => drawer.close());
+      drawer.addEventListener('close', () => {
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.focus();
+      });
+      drawer.addEventListener('click', (event) => {
+        if (event.target !== drawer) return;
+        const box = drawer.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) drawer.close();
+      });
+      let start = null;
+      document.addEventListener('touchstart', (event) => {
+        if (event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        start = { x: touch.clientX, y: touch.clientY, open: drawer.open };
+      }, { passive: true });
+      document.addEventListener('touchend', (event) => {
+        if (!start || !event.changedTouches.length) return;
+        const touch = event.changedTouches[0];
+        const dx = touch.clientX - start.x;
+        const dy = touch.clientY - start.y;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          if (start.open && dx < 0) drawer.close();
+          else if (!start.open && start.x < 28 && dx > 0) open();
+        }
+        start = null;
+      }, { passive: true });
+      document.addEventListener('touchcancel', () => { start = null; }, { passive: true });
+    }
+  </script>
   <div id="chooser" role="dialog" aria-labelledby="chooser-title">
     <h2 id="chooser-title">Who will guide you?</h2>
     <div>
@@ -234,6 +380,7 @@
         <pre data-tour="cta">npx robla init ./my-tour</pre>
       </section>
     </div>
+    <div id="sheet-scroll" aria-hidden="true"><div id="sheet-scroll-thumb"></div></div>
   </article>
   <div id="player-dock"></div>
   <p id="caption" aria-live="off"></p>
@@ -297,6 +444,7 @@
   let recordable = params.has('record');
   let { id: leadId, picked } = await window.guideChoice;
   let lead = CHARACTERS[leadId];
+  document.body.dataset.guide = leadId;
   let guest = CHARACTERS[leadId === 'host' ? 'dino' : 'host'];
   document.querySelector('main').style.setProperty('--host-accent', lead.accent);
   document.querySelector('main').style.setProperty('--guest-accent', guest.accent);
@@ -336,6 +484,7 @@
 
   let note = document.querySelector('#note');
   const { createSkeletalAvatar, loadAvatar } = await import('../../src/avatar/index.js');
+  const { fitAvatarHead } = await import('../../src/avatar/layout.js');
   let hostCanvas = document.querySelector('#avatar');
   let guestCanvas = document.querySelector('#guest');
   guestCanvas.setAttribute('aria-label', guest.label);
@@ -366,6 +515,23 @@
     let at = stand.getBoundingClientRect();
     let all = hostCanvas.getBoundingClientRect();
     let scale = at.height / hostShown.height;
+    const header = document.querySelector('header').getBoundingClientRect();
+    const events = document.querySelector('article').getBoundingClientRect();
+    const portrait = matchMedia('(max-width: 899px) and (orientation: portrait)').matches;
+    const top = portrait ? Math.max(8, header.bottom - all.top - 12) : header.bottom - all.top + 8;
+    const headHeight = portrait
+      ? Math.max(48, events.top - all.top - top - 24)
+      : Math.min(all.height * .38, 280);
+    const headWidth = portrait ? all.width * .62 : at.width * .76;
+    const fitted = fitAvatarHead(hostAvatar.avatar, {
+      width: all.width, height: all.height,
+      area: {
+        x: (portrait ? all.width / 2 : at.left - all.left + at.width / 2) - headWidth / 2,
+        y: portrait ? top : Math.max(top, all.height * .12),
+        width: headWidth, height: headHeight,
+      },
+    });
+    if (fitted) return fitted;
     return {
       x: hostShown.x - (at.left - all.left) / scale, y: hostShown.y - (at.top - all.top) / scale,
       width: all.width / scale, height: all.height / scale,
@@ -375,6 +541,7 @@
   let restage = new ResizeObserver(() => avatarAdapter.setView(stageView()));
   restage.observe(stand);
   restage.observe(hostCanvas);
+  restage.observe(document.querySelector('article'));
   let guestScale = recordable ? 1 : Math.max(0.4, densityOf(guestCanvas, guestShown));
   Object.assign(guestCanvas, {
     width: Math.round(guestShown.width * guestScale), height: Math.round(guestShown.height * guestScale),
@@ -413,6 +580,37 @@
   // between its words.
   const PHRASE_WORDS = 10;
   let tour = null;
+  const sheet = document.querySelector('#sheet');
+  const scrollRail = document.querySelector('#sheet-scroll');
+  const scrollThumb = document.querySelector('#sheet-scroll-thumb');
+  const updateScrollThumb = () => {
+    const range = sheet.scrollHeight - sheet.clientHeight;
+    scrollRail.hidden = range <= 1;
+    const height = Math.max(24, scrollRail.clientHeight * sheet.clientHeight / sheet.scrollHeight);
+    scrollThumb.style.height = height + 'px';
+    scrollThumb.style.top = (range > 0 ? sheet.scrollTop / range * (scrollRail.clientHeight - height) : 0) + 'px';
+  };
+  sheet.addEventListener('scroll', updateScrollThumb, { passive: true });
+  const scrollSize = new ResizeObserver(updateScrollThumb);
+  scrollSize.observe(sheet);
+  for (const section of sheet.children) scrollSize.observe(section);
+  let scrollGrab = null;
+  scrollRail.addEventListener('pointerdown', (event) => {
+    const thumb = scrollThumb.getBoundingClientRect();
+    scrollGrab = event.target === scrollThumb ? event.clientY - thumb.top : thumb.height / 2;
+    scrollRail.setPointerCapture(event.pointerId);
+    moveScrollThumb(event);
+    event.preventDefault();
+  });
+  function moveScrollThumb(event) {
+    if (scrollGrab === null) return;
+    const range = scrollRail.clientHeight - scrollThumb.clientHeight;
+    const position = event.clientY - scrollRail.getBoundingClientRect().top - scrollGrab;
+    sheet.scrollTop = range > 0 ? Math.max(0, Math.min(1, position / range)) * (sheet.scrollHeight - sheet.clientHeight) : 0;
+  }
+  scrollRail.addEventListener('pointermove', moveScrollThumb);
+  scrollRail.addEventListener('pointerup', () => { scrollGrab = null; });
+  scrollRail.addEventListener('pointercancel', () => { scrollGrab = null; });
   let caption = document.querySelector('#caption');
   let shown = '';
   let phrases = new WeakMap();
@@ -479,6 +677,14 @@
     anchor: document.querySelector('#dock'),
     resolveTarget: node,
     resolveVisibleArea: () => document.querySelector('#sheet').getBoundingClientRect(),
+    // A tour scrolls to the section around a control, so long as the control shows with the section at the top; only
+    // the presenter scrolls the page.
+    scrollAnchor: (target) => {
+      let section = target.closest('#sheet > section');
+      if (!section) return null;
+      let reach = target.getBoundingClientRect().bottom - section.getBoundingClientRect().top;
+      return reach <= document.querySelector('#sheet').clientHeight ? section : null;
+    },
     rig: { mask: 'astro' },
     onClick: (target) => {
       if (target === node('playerSkin')) {
@@ -495,16 +701,6 @@
       if (!turnId || turnId === lastPageTurn) return;
       lastPageTurn = turnId;
       if (turnId === 'guide') setPlayerSkin(false);
-      if (turnId === 'hello') node('title').closest('section').scrollIntoView({ block: 'start' });
-      if (['portrait', 'layers', 'reveal'].includes(turnId)) {
-        document.querySelector('#character').scrollIntoView({ block: 'start' });
-      }
-      if (turnId === 'anyone' || GUEST_TURNS.has(turnId)) {
-        document.querySelector('#anyone').scrollIntoView({ block: 'start' });
-      }
-      if (turnId === 'start-own' || turnId === 'bye') {
-        node('cta').closest('section').scrollIntoView({ block: 'start' });
-      }
     },
   });
 
@@ -622,6 +818,10 @@
       tour.cursor.setSubtitles(enabled);
     },
   });
+  const playerSize = new ResizeObserver(([entry]) => {
+    document.querySelector('main').style.setProperty('--player-height', entry.target.getBoundingClientRect().height + 'px');
+  });
+  playerSize.observe(document.querySelector('#player-dock'));
   const alternatePlayerSkin = {
     ...playerSkin,
     '--robla-bg': '#000',

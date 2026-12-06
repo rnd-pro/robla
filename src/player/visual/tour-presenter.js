@@ -13,12 +13,19 @@
  * activate the control. The press lands when the drawn halo shows, or at the latest when the click
  * gesture completes: a throttled tab that draws no frame inside the short halo window still presses. With `animatedScroll`, drawn marks are erased once the page moves.
  *
+ * `scrollAnchor` names what a scroll brings into view for a target, for example the section around it; the gesture
+ * still points at the target. Let the presenter do all of a tour's scrolling: a page that scrolls on its own moves
+ * against the presenter's scroll.
+ *
  * Plug it into `createTourPlayer({ presenter })`. The player calls `perform(event)`
  * for every cue and `clear()` on seek and stop.
  */
 import { ShowAttentionController } from './attention.js';
 import { createPresenterCursor } from './cursor.js';
 import { scrollContainers, scrollSpaceIntoView } from './scroll.js';
+
+/** How far from the top of the visible area a tall scroll anchor may rest. */
+const ANCHOR_TOLERANCE_PX = 16;
 
 /**
  * @param {{
@@ -27,6 +34,7 @@ import { scrollContainers, scrollSpaceIntoView } from './scroll.js';
  *   visibleArea?: () => ({ left: number, top: number, right: number, bottom: number } | null),
  *   cursorOptions?: object,
  *   animatedScroll?: boolean,
+ *   scrollAnchor?: ((target: Element) => Element | null) | null,
  *   onClick?: (target: Element, event: object) => void,
  *   onError?: (error: unknown, event: object) => void,
  * }} [options]
@@ -34,6 +42,7 @@ import { scrollContainers, scrollSpaceIntoView } from './scroll.js';
 export function createTourPresenter(options = {}) {
   const doc = options.document ?? globalThis.document;
   const resolve = options.resolveTarget ?? ((id) => defaultTarget(id, doc));
+  const anchorOf = (target) => options.scrollAnchor?.(target) ?? target;
   const panelTargets = () => [...doc.querySelectorAll('[data-robla-panel-target]')];
   const cursor = createPresenterCursor(doc, options.cursorOptions ?? {});
   const attention = new ShowAttentionController({ cursor, resolveTarget: (target) => target });
@@ -70,7 +79,8 @@ export function createTourPresenter(options = {}) {
   const frame = (target) => {
     const area = visibleArea(target);
     if (!area) return {};
-    return { viewport: { ...area, width: globalThis.innerWidth, height: globalThis.innerHeight } };
+    const { left, top, right, bottom } = area;
+    return { viewport: { left, top, right, bottom, width: globalThis.innerWidth, height: globalThis.innerHeight } };
   };
 
   const focusScrollArea = (target) => {
@@ -103,6 +113,38 @@ export function createTourPresenter(options = {}) {
     }
   };
 
+  /** Draws a gesture once its target is in view, scrolling there first when it is clipped. */
+  const inView = (target, event, gesture) => {
+    scroll?.abort();
+    scroll = null;
+    const anchor = anchorOf(target);
+    const area = focusScrollArea(anchor);
+    // An anchor too tall to show whole is in place once it starts at the top and the target shows.
+    const placed = area && anchor !== target && !focusScrollArea(target)
+      && Math.abs(anchor.getBoundingClientRect().top - area.top) <= ANCHOR_TOLERANCE_PX;
+    if (!area || placed) {
+      gesture();
+      return;
+    }
+    const controller = new AbortController();
+    scroll = controller;
+    cursor.clearAccumulatedAnnotations();
+    void scrollSpaceIntoView(anchor, {
+      document: doc,
+      cursor,
+      signal: controller.signal,
+      // A tall anchor is a section with its own padding: it starts right at the top.
+      area: anchor === target ? area : { ...area, headroom: 0 },
+      budgetMs: event.gestureDurationMs || 1_000,
+    }).then(() => {
+      if (!controller.signal.aborted) gesture();
+    }).catch((error) => {
+      if (!controller.signal.aborted) options.onError?.(error, event);
+    }).finally(() => {
+      if (scroll === controller) scroll = null;
+    });
+  };
+
   // Show the arrow once the host page is laid out, as the ShowMD runtime does.
   globalThis.requestAnimationFrame?.(() => cursor.present?.());
 
@@ -124,7 +166,7 @@ export function createTourPresenter(options = {}) {
             // Marks are drawn in viewport space: once the content moves they point at nothing.
             const eraseMarks = () => cursor.clearAccumulatedAnnotations();
             doc.addEventListener('scroll', eraseMarks, { capture: true, once: true });
-            void scrollSpaceIntoView(target, {
+            void scrollSpaceIntoView(anchorOf(target), {
               document: doc,
               cursor,
               signal: controller.signal,
@@ -143,35 +185,11 @@ export function createTourPresenter(options = {}) {
             });
             return;
           }
-          target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+          anchorOf(target).scrollIntoView?.({ block: 'center', behavior: 'smooth' });
           return;
-        case 'focus:frame': {
-          scroll?.abort();
-          scroll = null;
-          let focus = () => request(event, { mode: 'frame', target, frame: frame(target) });
-          let area = focusScrollArea(target);
-          if (!area) {
-            focus();
-            return;
-          }
-          let controller = new AbortController();
-          scroll = controller;
-          cursor.clearAccumulatedAnnotations();
-          void scrollSpaceIntoView(target, {
-            document: doc,
-            cursor,
-            signal: controller.signal,
-            area,
-            budgetMs: event.gestureDurationMs || 1_000,
-          }).then(() => {
-            if (!controller.signal.aborted) focus();
-          }).catch((error) => {
-            if (!controller.signal.aborted) options.onError?.(error, event);
-          }).finally(() => {
-            if (scroll === controller) scroll = null;
-          });
+        case 'focus:frame':
+          inView(target, event, () => request(event, { mode: 'frame', target, frame: frame(target) }));
           return;
-        }
         case 'interaction:click': {
           const press = { target, event };
           pressed = press;
@@ -188,13 +206,13 @@ export function createTourPresenter(options = {}) {
         }
         case 'annotation': {
           const annotation = cue.annotation ?? {};
-          request(event, {
+          inView(target, event, () => request(event, {
             mode: 'marker',
             marker: annotation.marker || 'underline',
             intent: annotation.intent || 'emphasize',
             target,
             frame: frame(target),
-          });
+          }));
           return;
         }
         default:

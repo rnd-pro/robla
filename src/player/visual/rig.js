@@ -234,14 +234,14 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     width:max-content;max-width:${Math.round(176 * unit)}px;padding:${7 * unit}px ${15 * unit}px ${8 * unit}px;
     color:${ink};background:${fill};font:800 ${12 * unit}px/1.2 var(--sn-font, system-ui, sans-serif);
     text-align:center;text-transform:uppercase;letter-spacing:.03em;white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:none;
-    border:3px solid ${paper};border-radius:${22 * unit}px ${26 * unit}px ${24 * unit}px ${20 * unit}px / ${20 * unit}px ${22 * unit}px ${20 * unit}px ${24 * unit}px;
-    box-shadow:0 0 0 2px ${ink}, 0 ${6 * unit}px ${18 * unit}px rgba(0,0,0,.28);will-change:transform;`;
+    border:2px solid var(--robla-caption-border, #000);border-radius:${22 * unit}px ${26 * unit}px ${24 * unit}px ${20 * unit}px / ${20 * unit}px ${22 * unit}px ${20 * unit}px ${24 * unit}px;
+    box-shadow:0 ${6 * unit}px ${18 * unit}px rgba(0,0,0,.28);will-change:transform;`;
   let puffs = [9, 6.5, 4].map((size) => {
     let puff = doc.createElement('div');
     puff.className = 'pc-rig-puff';
     puff.style.cssText = `position:absolute;left:0;top:0;box-sizing:border-box;pointer-events:none;opacity:0;
       width:${size}px;height:${size}px;margin:${-size / 2}px 0 0 ${-size / 2}px;border-radius:50%;
-      background:${fill};border:2px solid ${paper};box-shadow:0 0 0 1.5px ${ink};will-change:transform;`;
+      background:${fill};border:2px solid var(--robla-caption-border, #000);will-change:transform;`;
     overlay.appendChild(puff);
     return puff;
   });
@@ -357,10 +357,12 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   // The selection frame holds the text being presented: the body perches
   // outside it, on whichever side needs the least flight.
   let selectionRect = () => {
-    let frame = overlay.querySelector('.pc-marquee');
-    if (!frame || frame.classList.contains('pc-marquee-faded')) return null;
-    let rect = frame.getBoundingClientRect();
-    return rect.width > 4 && rect.height > 4 ? rect : null;
+    for (let frame of doc.querySelectorAll('.pc-marquee')) {
+      if (frame.classList.contains('pc-marquee-faded')) continue;
+      let rect = frame.getBoundingClientRect();
+      if (rect.width > 4 && rect.height > 4 && win.getComputedStyle(frame).opacity !== '0') return rect;
+    }
+    return null;
   };
   let clearOfSelection = (spot, view) => {
     let rect = selectionRect();
@@ -396,10 +398,10 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     let low = BODY_RADIUS + EDGE_MARGIN;
     // Beside the claw at the default arm length (the end of the selection), but
     // never closer to the frame than the body gap.
-    let raw = side === 'right' ? { x: Math.max(rect.right + PERCH_GAP_PX, point.x + REACH), y: clamp(point.y, rect.top, rect.bottom) }
-      : side === 'left' ? { x: Math.min(rect.left - PERCH_GAP_PX, point.x - REACH), y: clamp(point.y, rect.top, rect.bottom) }
-        : side === 'top' ? { x: clamp(point.x, rect.left, rect.right), y: Math.min(rect.top - PERCH_GAP_PX, point.y - REACH) }
-          : { x: clamp(point.x, rect.left, rect.right), y: Math.max(rect.bottom + PERCH_GAP_PX, point.y + REACH) };
+    let raw = side === 'right' ? { x: Math.max(rect.right + PERCH_GAP_PX, point.x + reachNow), y: clamp(point.y, rect.top, rect.bottom) }
+      : side === 'left' ? { x: Math.min(rect.left - PERCH_GAP_PX, point.x - reachNow), y: clamp(point.y, rect.top, rect.bottom) }
+        : side === 'top' ? { x: clamp(point.x, rect.left, rect.right), y: Math.min(rect.top - PERCH_GAP_PX, point.y - reachNow) }
+          : { x: clamp(point.x, rect.left, rect.right), y: Math.max(rect.bottom + PERCH_GAP_PX, point.y + reachNow) };
     let spot = { x: clamp(raw.x, low, view.width - low), y: clamp(raw.y, low, view.height - low) };
     let player = resolvePlayer()?.getBoundingClientRect();
     let blocked = Boolean(player
@@ -992,6 +994,9 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     let reachGoal = gripClosed && active !== null ? HOLD_REACH : REACH;
     reachNow = media.matches ? reachGoal : reachNow + (reachGoal - reachNow) * (1 - Math.exp(-dt / REACH_TAU_S));
     if (goal) {
+      // The other performer can own the focus while this robot returns home.
+      Object.assign(goal, clearOfSelection(goal, viewport()));
+      aim = aim ? clearOfSelection(aim, viewport()) : aim;
       if (cursorPoint && active !== null && !docked && !drag && !pinned) {
         let look = hintPoint || cursorPoint;
         if (hintPoint && Math.hypot(cursorPoint.x - hintPoint.x, cursorPoint.y - hintPoint.y) < 60) hintPoint = null;
@@ -1053,6 +1058,11 @@ export default function createPresenterRig(overlay, resolvePlayer, {
         }
       }
       moving = (aim && Math.hypot(aim.x - goal.x, aim.y - goal.y) > 0.4) || Math.hypot(goal.x - pos.x, goal.y - pos.y) > 0.4 || Math.hypot(pos.vx, pos.vy) > 4;
+    }
+    // Springs and hover must respect the focus even while no arm is active.
+    let safePosition = clearOfSelection(pos, viewport());
+    if (safePosition.x !== pos.x || safePosition.y !== pos.y) {
+      Object.assign(pos, safePosition, { vx: 0, vy: 0 });
     }
     let scaleGoal = docked ? 0 : 1;
     scale = media.matches ? scaleGoal : scale + (scaleGoal - scale) * (1 - Math.exp(-dt * 12));
@@ -1278,9 +1288,11 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     setTarget(point, rect) {
       if (!point || disposed || gripClosed || away) return;
       undock(point);
+      let changedArea = rect && plan?.hasBox && ['left', 'top', 'right', 'bottom']
+        .some((edge) => Math.abs(rect[edge] - plan.rect[edge]) > 2);
       // A new event far from the current area passes to the other arm; the
       // frames of one illustration stay with the same arm and perch.
-      if (active === null || !centroid
+      if (active === null || !centroid || changedArea
         || Math.hypot(point.x - centroid.x, point.y - centroid.y) > EVENT_DISTANCE_PX) {
         plan = choosePlan(point, rect);
         startEvent(point, plan.workArm);

@@ -273,6 +273,7 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
   let homeResolver = null;
   let homePromise = Promise.resolve(Object.freeze({ status: 'home' }));
 
+  let lastTargetRect = null;
   let finishHome = (status) => {
     if (!homeResolver) return;
     let resolve = homeResolver;
@@ -321,6 +322,27 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
         let preferRight = position.x + 140 < viewW - margin;
         let perchX = Math.max(margin, Math.min(viewW - margin, position.x + (preferRight ? 42 : -42)));
         let perchY = Math.max(margin + 24, Math.min(viewH - margin, position.y - 24));
+        // Park the entire rod outside the focus, including the other performer's frame.
+        let focusRects = [...doc.querySelectorAll('.pc-marquee')]
+          .filter((frame) => !frame.classList.contains('pc-marquee-faded') && win.getComputedStyle(frame).opacity !== '0')
+          .map((frame) => frame.getBoundingClientRect());
+        if (lastTargetRect) focusRects.push(lastTargetRect);
+        for (let rect of focusRects) {
+          if (rect.width <= 4 || rect.height <= 4) continue;
+          let gap = rodLength + 14;
+          let candidates = [
+            { x: rect.left - gap, y: perchY },
+            { x: rect.right + gap, y: perchY },
+            { x: perchX, y: rect.top - gap },
+            { x: perchX, y: rect.bottom + gap },
+          ].filter((point) => point.x >= margin && point.x <= viewW - margin
+            && point.y >= margin && point.y <= viewH - margin);
+          if (perchX > rect.left - gap && perchX < rect.right + gap
+            && perchY > rect.top - gap && perchY < rect.bottom + gap && candidates.length) {
+            candidates.sort((a, b) => Math.hypot(a.x - position.x, a.y - position.y) - Math.hypot(b.x - position.x, b.y - position.y));
+            ({ x: perchX, y: perchY } = candidates[0]);
+          }
+        }
         wandHover.active = true;
         wandHover.perch = { x: perchX, y: perchY };
         wandHover.vel = { x: 0, y: 0 };
@@ -591,6 +613,7 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
 
   return {
     getPosition() { return position && { ...position }; },
+    setTarget(point, rect) { lastTargetRect = rect || null; },
     isIdle() { return isWand && (!position || wandHover.active); },
     present() {
       if (!isWand || disposed || position) return;

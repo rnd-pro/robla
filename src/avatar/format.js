@@ -13,7 +13,7 @@ export const ATLAS_PADDING = 2;
 /** A mesh indexes its vertices with 16-bit numbers. */
 export const MAX_VERTICES = 65535;
 
-const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'atlas', 'parameters', 'nodes', 'layers', 'physics', 'parallax'];
+const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'parameters', 'nodes', 'layers', 'physics', 'parallax'];
 const PARALLAX_KEYS = ['id', 'axes', 'keyforms'];
 const PHYSICS_KEYS = ['id', 'inputs', 'chain', 'outputs'];
 const CHAIN_KEYS = ['segments', 'length', 'direction', 'gravity', 'stiffness', 'damping', 'wind'];
@@ -156,6 +156,11 @@ export function validateAvatar(avatar) {
   unknownKeys(avatar, TOP_KEYS, 'avatar', warnings);
   if (avatar.schemaVersion !== AVATAR_SCHEMA_VERSION) errors.push(`schemaVersion must be "${AVATAR_SCHEMA_VERSION}"`);
   if (!(isPositiveInt(avatar.canvas?.width) && isPositiveInt(avatar.canvas?.height))) errors.push('canvas needs a positive integer width and height');
+  if (avatar.head !== undefined && !isRect(avatar.head)) errors.push('head needs [x, y, width, height] in canvas units with positive dimensions');
+  if (avatar.eyeLine !== undefined && (!isRect(avatar.head) || !isNumber(avatar.eyeLine)
+    || avatar.eyeLine <= avatar.head[1] || avatar.eyeLine >= avatar.head[1] + avatar.head[3])) {
+    errors.push('eyeLine needs a y coordinate strictly inside the head rectangle');
+  }
   const { atlas } = avatar;
   if (!(typeof atlas?.file === 'string' && isPositiveInt(atlas.width) && isPositiveInt(atlas.height))) errors.push('atlas needs a file and a positive integer width and height');
   if (atlas?.variants !== undefined && !(Array.isArray(atlas.variants) && [atlas, ...atlas.variants].every(isSizedAtlas))) {

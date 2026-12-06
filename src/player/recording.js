@@ -63,6 +63,7 @@ function readRecording({ id, text }, entry) {
  *   together?: boolean,
  *   wandInk?: string,
  *   marks?: 'turn' | 'keep',
+ *   scrollAnchor?: ((target: Element) => Element | null) | null,
  * }} options A recording with `live` is spoken by the browser voice as the tour plays (`live.voice` names one of
  *   `speechSynthesis.getVoices()`), timed by its `alignment`; its `url`, if given, plays when the browser cannot
  *   speak and while the tour is recorded. `avatarAdapter` replaces the robot: the presenter's hand becomes a free wand, and the avatar is told
@@ -75,6 +76,7 @@ function readRecording({ id, text }, entry) {
  *   listens during the robot's turns and watches each control it shows, and the robot flies back to its rest point
  *   while the avatar has the stage, off the page it marks. The layer of the performer on stage lies
  *   over the other's, so a new mark is never drawn under an older one.
+ *   `scrollAnchor` names what to bring into view for a target (see `createTourPresenter`).
  *   `wandInk` is a CSS colour for the marks the wand draws, so they read as the avatar's and not the robot's.
  *   `marks` is how long a mark stays: `turn` (the default with `together`) fades the marks of earlier turns out
  *   once the next turn makes its first gesture other than a scroll, so a question stays up until the answer
@@ -83,7 +85,7 @@ function readRecording({ id, text }, entry) {
 export function createNarratedTour({
   project, recordings, anchor, resolveTarget, resolveVisibleArea, rig = {}, soundOptions = {},
   onClick, onEvent, onPresenterError, avatarAdapter = null, robotPerforms = null, onPerformer, together = false,
-  wandInk, marks = together ? 'turn' : 'keep',
+  wandInk, marks = together ? 'turn' : 'keep', scrollAnchor,
 }) {
   const doc = anchor?.ownerDocument;
   if (!doc?.body || !anchor.isConnected) throw new TypeError('Connect a presenter anchor to the page first');
@@ -126,6 +128,7 @@ export function createNarratedTour({
     resolveTarget,
     visibleArea: resolveVisibleArea,
     animatedScroll: true,
+    scrollAnchor,
     onClick(target, event) {
       sound.cue('click');
       onClick?.(target, event);
@@ -168,6 +171,7 @@ export function createNarratedTour({
     else if (overlay) overlay.style.visibility = visible ? '' : 'hidden';
   };
   let performer = null;
+  let returnTimer = null;
   /** In a duet, brings the performer of a turn on stage and takes the other one off. */
   const enter = (turnId) => {
     if (!duet || !turnId) return;
@@ -183,8 +187,18 @@ export function createNarratedTour({
       const overlay = presenter.cursor.getOverlay();
       if (overlay) overlay.style.zIndex = String(presenter === onStage ? PRESENTER_LAYER_Z : PRESENTER_LAYER_Z - 1);
     }
-    // Together, the robot flies back to its rest point while the avatar has the stage, off the page she marks.
-    if (together) robotPresenter?.cursor.setAway?.(next === 'avatar');
+    // Let the last gesture settle before leaving; a new robot turn cancels the return.
+    if (together) {
+      view.clearTimeout(returnTimer);
+      returnTimer = null;
+      robotPresenter?.cursor.setAway?.(false);
+      if (next === 'avatar') {
+        returnTimer = view.setTimeout(() => {
+          returnTimer = null;
+          robotPresenter?.cursor.setAway?.(true);
+        }, 1200);
+      }
+    }
     onPerformer?.(next, turnId);
   };
   enter(turns[0].id);
@@ -261,6 +275,7 @@ export function createNarratedTour({
     destroy() {
       if (disposed) return;
       disposed = true;
+      view.clearTimeout(returnTimer);
       lifetime.abort(new Error('The narrated tour was destroyed'));
       player.destroy();
       clock.destroy();

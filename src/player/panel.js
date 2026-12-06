@@ -47,16 +47,17 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   color: var(--robla-accent, #a93830);
 }
 .steps { display: flex; gap: 4px; }
-.steps button { flex: 1; min-width: 0; padding: 6px 0; border: 0; }
+.steps button { flex: 1; min-width: 0; padding: 6px 0; border: 0; background: transparent; }
 .steps button::after {
   content: ''; display: block; height: 8px; box-sizing: border-box; border-radius: 5px;
   border: var(--robla-button-border, 0);
-  background: var(--robla-muted, #dfc6ba);
+  background: var(--robla-step-bg, transparent);
 }
 .steps button[data-past]::after,
-.steps button[aria-current="step"]::after { background: var(--robla-accent, #a93830); }
+.steps button[aria-current="step"]::after { background: var(--robla-step-bg, transparent); }
 .steps button[aria-current="step"]::after {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--robla-accent, #a93830) 25%, transparent);
+  border: var(--robla-step-active-border, 3px solid currentColor);
+  box-shadow: none;
 }
 .step-caption { text-align: center; font-weight: 600; }
 `;

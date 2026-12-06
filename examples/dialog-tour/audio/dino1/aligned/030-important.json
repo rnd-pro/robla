@@ -1,0 +1,62 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 4521,
+    "hash": "sha256:0fe3e184dc36dcc07b4be7d03c4fd37ed3318e25219d653213afe2e4e3180925",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-TLeKt2WVxdOUWaAlWh120GrlZeBuaih48Iqc2s1xOio=",
+  "turns": [
+    {
+      "endMs": 4521,
+      "speaker": "dino",
+      "startMs": 0,
+      "transcript": "Okay. But what if one phrase really matters?",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 520,
+          "startMs": 220,
+          "text": "Okay."
+        },
+        {
+          "endMs": 1460,
+          "startMs": 1300,
+          "text": "But"
+        },
+        {
+          "endMs": 1620,
+          "startMs": 1500,
+          "text": "what"
+        },
+        {
+          "endMs": 1880,
+          "startMs": 1700,
+          "text": "if"
+        },
+        {
+          "endMs": 2460,
+          "startMs": 2160,
+          "text": "one"
+        },
+        {
+          "endMs": 3020,
+          "startMs": 2500,
+          "text": "phrase"
+        },
+        {
+          "endMs": 3520,
+          "startMs": 3260,
+          "text": "really"
+        },
+        {
+          "endMs": 4000,
+          "startMs": 3580,
+          "text": "matters?"
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-A85avvRmmmX/iAZM+gISCX0H9tPNowyORVvbTxl+34I="
+}

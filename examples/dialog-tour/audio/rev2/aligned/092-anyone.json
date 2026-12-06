@@ -1,0 +1,87 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 3440,
+    "hash": "sha256:dd6da88ff3e14b6f00a1d4ff0437b77ee0c258188b2f26d88fa026f73a2cff1c",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-MowLLgYaj061Iglgta9lxP8v3b6a9fbslnPxRE1r/Vc=",
+  "turns": [
+    {
+      "endMs": 3440,
+      "speaker": "robot",
+      "startMs": 0,
+      "transcript": "And there is more than one kind of guide. Here is another one.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 232,
+          "startMs": 89,
+          "text": "And"
+        },
+        {
+          "endMs": 502,
+          "startMs": 264,
+          "text": "there"
+        },
+        {
+          "endMs": 665,
+          "startMs": 534,
+          "text": "is"
+        },
+        {
+          "endMs": 887,
+          "startMs": 697,
+          "text": "more"
+        },
+        {
+          "endMs": 1110,
+          "startMs": 920,
+          "text": "than"
+        },
+        {
+          "endMs": 1285,
+          "startMs": 1143,
+          "text": "one"
+        },
+        {
+          "endMs": 1508,
+          "startMs": 1318,
+          "text": "kind"
+        },
+        {
+          "endMs": 1671,
+          "startMs": 1540,
+          "text": "of"
+        },
+        {
+          "endMs": 1941,
+          "startMs": 1704,
+          "text": "guide."
+        },
+        {
+          "endMs": 2380,
+          "startMs": 2190,
+          "text": "Here"
+        },
+        {
+          "endMs": 2544,
+          "startMs": 2413,
+          "text": "is"
+        },
+        {
+          "endMs": 2909,
+          "startMs": 2576,
+          "text": "another"
+        },
+        {
+          "endMs": 3084,
+          "startMs": 2941,
+          "text": "one."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-dElJ0pLdKrb8IPJMXyavMVR7/1RxMEpPA2Iwy0eT7ZQ="
+}

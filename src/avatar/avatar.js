@@ -23,12 +23,15 @@ const STEERED = Object.freeze({
   'arm.r.wave': 0.18,
 });
 
+/** Every parameter the avatar drives; a rig that does not declare one never shows that motion. */
+export const AVATAR_INPUTS = Object.freeze(['breath', 'eyes.open', 'mouth.open', ...Object.keys(STEERED)]);
+
 /**
  * The face of each state of the lesson runtime. `brows.angle` -1 lifts the inner ends (worried), `eyes.smile` pushes
  * the lower lids up, `mouth.form` -1 is narrow and round, 1 a wide smile; `roll` tilts the head. `arms` is the pose
  * of the left and right hand on the wrist waves: positive opens a hand out to the side, negative brings it in front.
  */
-const MOODS = Object.freeze({
+export const AVATAR_MOODS = Object.freeze({
   idle: { 'eyes.smile': 0, 'brows.y': 0, 'brows.angle': 0, 'mouth.form': 0.2, roll: 0, arms: [0, 0] },
   listening: { 'eyes.smile': 0.15, 'brows.y': 0.15, 'brows.angle': 0, 'mouth.form': 0.3, roll: 0.15, arms: [-0.4, -0.4] },
   speaking: { 'eyes.smile': 0.1, 'brows.y': 0.1, 'brows.angle': 0, 'mouth.form': 0.2, roll: 0, arms: [0.05, 0.1] },
@@ -155,7 +158,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
   const targets = (drift, clock, timeMs) => {
     const [x, y] = look ?? [0, 0];
     const [gazeX, gazeY] = eyes ?? [x, y];
-    const mood = MOODS[state] ?? MOODS.idle;
+    const mood = AVATAR_MOODS[state] ?? AVATAR_MOODS.idle;
     return {
       'head.yaw': 0.85 * x + drift.yaw,
       'head.pitch': -0.75 * y + drift.pitch,
@@ -243,7 +246,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
     },
     /** `idle`, `listening`, `speaking`, `happy`, `hint` or `wrong`: the face eases into the state's expression. */
     setState(next) {
-      state = MOODS[next] ? next : 'idle';
+      state = AVATAR_MOODS[next] ? next : 'idle';
     },
     setSpeechClock(clockFn) {
       speechClock = clockFn;

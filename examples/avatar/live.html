@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avatar live preview</title>
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; grid-template-rows: 1fr auto; justify-items: center;
+    gap: 10px; padding: 12px; box-sizing: border-box; font: 15px system-ui; color: #141414; background: #f4f4f2; }
+  body.dark { color: #eee; background: #202124; }
+  canvas { height: min(82dvh, 140vw); aspect-ratio: var(--ratio, 2 / 3); min-height: 0; align-self: center; }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  button { font: inherit; color: #141414; background: #fff; border: 2px solid #141414; border-radius: 10px; padding: 6px 12px; }
+  button[aria-pressed="true"] { color: #fff; background: #141414; }
+  output { white-space: pre-wrap; }
+</style>
+<canvas aria-label="Avatar"></canvas>
+<nav aria-label="Avatar controls"></nav>
+<output role="status"></output>
+<script type="module">
+  // ?avatar=<url of avatar.json> &bg=dark &view=x,y,width,height (canvas units)
+  // The avatar is driven only through the engine's tour inputs: lookAt, setState, setSpeechClock.
+  import { AVATAR_MOODS, createSkeletalAvatar, loadAvatar } from '../../src/avatar/index.js';
+
+  const LINES = {
+    Greeting: 'Hello! I am glad to see you.',
+    Speak: 'Open the map, and show me where our two roads meet tomorrow.',
+  };
+  const WORD_MS = 420;
+
+  let query = new URLSearchParams(location.search);
+  document.body.classList.toggle('dark', query.get('bg') === 'dark');
+  let nav = document.querySelector('nav');
+  let button = (title, onClick) => {
+    let element = document.createElement('button');
+    element.textContent = title;
+    element.addEventListener('click', () => onClick(element));
+    nav.append(element);
+    return element;
+  };
+
+  try {
+    let loaded = await loadAvatar(query.get('avatar') ?? '../dialog-tour/assets/host/avatar.json');
+    let view = query.get('view')?.split(',').map(Number);
+    let [x, y, width, height] = view ?? [0, 0, loaded.avatar.canvas.width, loaded.avatar.canvas.height];
+    let canvas = document.querySelector('canvas');
+    document.body.style.setProperty('--ratio', `${width} / ${height}`);
+    let scale = (canvas.clientHeight * devicePixelRatio) / height;
+    Object.assign(canvas, { width: Math.round(width * scale), height: Math.round(height * scale) });
+    let avatar = createSkeletalAvatar({ canvas, ...loaded, view: { x, y, width, height } });
+
+    for (let state of Object.keys(AVATAR_MOODS)) {
+      let element = button(state, () => {
+        avatar.setState(state);
+        for (let other of nav.querySelectorAll('[aria-pressed]')) other.setAttribute('aria-pressed', String(other === element));
+      });
+      element.setAttribute('aria-pressed', String(state === 'idle'));
+    }
+
+    let words = [];
+    let started = -Infinity;
+    avatar.setSpeechClock(() => {
+      let positionMs = performance.now() - started;
+      return { playing: positionMs < words.length * WORD_MS, positionMs, words };
+    });
+    for (let [title, line] of Object.entries(LINES)) {
+      button(title, () => {
+        words = line.split(' ').map((text, i) => ({ text, startMs: i * WORD_MS, endMs: (i + 0.85) * WORD_MS }));
+        started = performance.now();
+      });
+    }
+
+    addEventListener('pointermove', (event) => {
+      let box = canvas.getBoundingClientRect();
+      let clamp = (v) => Math.max(-1, Math.min(1, v));
+      avatar.lookAt(
+        clamp((event.clientX - box.x - box.width / 2) / (innerWidth / 3)),
+        clamp((event.clientY - box.y - box.height / 3) / (innerHeight / 3)),
+      );
+    });
+    document.documentElement.addEventListener('pointerleave', () => avatar.lookAt(0, 0));
+  } catch (error) {
+    document.querySelector('output').textContent = error.message;
+  }
+</script>
+</html>

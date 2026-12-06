@@ -8,3 +8,4 @@ export * from './idle.js';
 export * from './physics.js';
 export * from './renderer.js';
 export * from './avatar.js';
+export * from './check.js';

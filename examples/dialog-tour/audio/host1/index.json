@@ -1,0 +1,10 @@
+{
+  "voice": "Kore",
+  "model": "google/gemini-2.5-pro-tts",
+  "turns": {
+    "guest": {
+      "audio": "clips/094-guest-449e431be1dc.opus",
+      "align": "aligned/094-guest.json"
+    }
+  }
+}

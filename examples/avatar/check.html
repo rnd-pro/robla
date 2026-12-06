@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avatar acceptance sheet</title>
+<style>
+  body { margin: 0; padding: 12px; font: 13px system-ui; color: #141414; background: #ddd; }
+  body.dark { color: #eee; background: #222; }
+  h2 { font-size: 14px; margin: 16px 0 6px; }
+  section { display: flex; flex-wrap: wrap; gap: 8px; }
+  figure { margin: 0; display: grid; gap: 2px; justify-items: center; }
+  canvas { width: var(--w, 200px); height: auto; outline: 1px solid #8886; }
+  pre { margin: 0; white-space: pre-wrap; }
+</style>
+<pre id="report"></pre>
+<h2>Poses</h2>
+<section id="poses"></section>
+<h2>States, as the engine plays them</h2>
+<section id="states"></section>
+<h2>Layers in draw order</h2>
+<section id="layers"></section>
+<script type="module">
+  // ?avatar=<url of avatar.json> &view=x,y,width,height (canvas units) &bg=dark &width=<px>
+  import { AVATAR_MOODS, checkAvatar, createAvatarRenderer, createRig, loadAvatar }
+    from '../../src/avatar/index.js';
+
+  const POSES = {
+    rest: {},
+    'turn left': { 'head.yaw': -1, 'body.yaw': -1 },
+    'turn right': { 'head.yaw': 1, 'body.yaw': 1 },
+    'look up': { 'head.pitch': 1 },
+    'look down': { 'head.pitch': -1 },
+    tilt: { 'head.roll': 1 },
+    'gaze corner': { 'gaze.x': 1, 'gaze.y': 1 },
+    'eyes shut': { 'eyes.open': 0 },
+    'mouth a': { 'mouth.open': 1 },
+    'mouth ee': { 'mouth.open': 0.6, 'mouth.form': 0.65 },
+    'mouth oh': { 'mouth.open': 0.6, 'mouth.form': -0.35 },
+    'arm raised': { 'arm.r': 1, 'arm.r.wave': 0.15 },
+    'hands out': { 'arm.l.wave': 1, 'arm.r.wave': 1 },
+    'hands in': { 'arm.l.wave': -1, 'arm.r.wave': -1 },
+    breath: { breath: 1 },
+    'all at once': { 'head.yaw': 1, 'head.pitch': 1, 'head.roll': 1, 'body.yaw': 1, 'arm.r': 1, 'mouth.open': 1 },
+  };
+
+  let query = new URLSearchParams(location.search);
+  document.body.classList.toggle('dark', query.get('bg') === 'dark');
+  document.body.style.setProperty('--w', `${Number(query.get('width')) || 200}px`);
+  let report = document.querySelector('#report');
+
+  let figure = (parent, title, width, height) => {
+    let box = document.createElement('figure');
+    let canvas = document.createElement('canvas');
+    Object.assign(canvas, { width, height });
+    box.append(canvas, title);
+    document.querySelector(parent).append(box);
+    return canvas;
+  };
+
+  try {
+    let { avatar, atlas } = await loadAvatar(query.get('avatar') ?? '../dialog-tour/assets/host/avatar.json');
+    let { problems } = checkAvatar(avatar);
+    report.textContent = problems.length ? problems.join('\n') : 'avatar-check OK';
+    let [x, y, width, height] = query.get('view')?.split(',').map(Number)
+      ?? [0, 0, avatar.canvas.width, avatar.canvas.height];
+    let size = { width: 400, height: Math.round((400 * height) / width) };
+
+    // One renderer draws every figure: browsers allow only a few WebGL contexts at once.
+    let stage = document.createElement('canvas');
+    Object.assign(stage, size);
+    let rig = createRig(avatar);
+    let renderer = createAvatarRenderer({ canvas: stage, rig, size: avatar.canvas, atlas, view: { x, y, width, height } });
+    let shoot = (parent, title, layers) => {
+      renderer.draw(layers);
+      figure(parent, title, size.width, size.height).getContext('2d').drawImage(stage, 0, 0, size.width, size.height);
+    };
+    for (let [title, values] of Object.entries(POSES)) shoot('#poses', title, rig.evaluate(values));
+    for (let [state, mood] of Object.entries(AVATAR_MOODS)) {
+      let [left, right] = mood.arms;
+      shoot('#states', state, rig.evaluate({
+        'eyes.smile': mood['eyes.smile'],
+        'brows.y': mood['brows.y'],
+        'brows.angle': mood['brows.angle'],
+        'mouth.form': mood['mouth.form'],
+        'head.roll': mood.roll,
+        'arm.l.wave': left,
+        'arm.r.wave': right,
+      }));
+    }
+    for (let layer of rig.evaluate({})) {
+      shoot('#layers', layer.id, [{ ...layer, opacity: 1, clip: null, blend: 'normal' }]);
+    }
+  } catch (error) {
+    report.textContent = error.message;
+  }
+</script>
+</html>

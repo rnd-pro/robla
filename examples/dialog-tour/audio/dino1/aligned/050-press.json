@@ -1,0 +1,57 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 3441,
+    "hash": "sha256:a9373b70b3de3f1a70b4db3b9eb19ba0016dcee071740c3bcda8625b2296b5d1",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-iwgXuaUNiRiH/mE905VzVG/+IUvb9/1txYazcqfnfaU=",
+  "turns": [
+    {
+      "endMs": 3441,
+      "speaker": "dino",
+      "startMs": 0,
+      "transcript": "Nice. And can you press that button?",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 940,
+          "startMs": 420,
+          "text": "Nice."
+        },
+        {
+          "endMs": 1620,
+          "startMs": 1340,
+          "text": "And"
+        },
+        {
+          "endMs": 1820,
+          "startMs": 1700,
+          "text": "can"
+        },
+        {
+          "endMs": 1940,
+          "startMs": 1860,
+          "text": "you"
+        },
+        {
+          "endMs": 2260,
+          "startMs": 1980,
+          "text": "press"
+        },
+        {
+          "endMs": 2540,
+          "startMs": 2340,
+          "text": "that"
+        },
+        {
+          "endMs": 2920,
+          "startMs": 2600,
+          "text": "button?"
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-tgBTRKnsRyHMxsH7EI9bEFNH9uWbQUDiH2UA1DBgvb4="
+}

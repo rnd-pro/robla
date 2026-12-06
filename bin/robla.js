@@ -12,6 +12,7 @@ import {
   readAlignedWords,
 } from '../src/align.js';
 import { formatSrt, formatWebVtt } from '../src/captions.js';
+import { checkAvatar } from '../src/avatar/check.js';
 import { packAvatar, readSkin } from '../src/avatar/pack.js';
 import { encodePng } from '../src/avatar/png.js';
 import { readShowCatalog } from '../src/catalog.js';
@@ -134,12 +135,29 @@ function printHelp() {
     '  avatar-pack <rig.json> <skinDir> --out <dir> [--scale 1]',
     '                                        Pack full-canvas layer PNGs (<layer>.png, <layer>@<frame>.png) onto a rig:',
     '                                        writes avatar.json and atlas.png with silhouette meshes',
+    '  avatar-check <avatar.json> [--json]   Report engine inputs the avatar drops, flat head turns and states',
+    '                                        without a face of their own (exit 1 while any remain)',
     '',
     'Global options:',
     '  -h, --help                            Show this help message',
     '  -v, --version                         Show package version',
     '',
   ].join('\n'));
+}
+
+function formatAvatarReport({ inputs, depths, moods, features, problems }) {
+  let share = (motion) => `${(motion * 100).toFixed(1)}%`;
+  return [
+    'inputs (farthest motion as a share of the canvas height, + layers that swap or fade):',
+    ...inputs.map((input) => `  ${input.id.padEnd(12)} ${input.status.padEnd(8)} ${share(input.motion)} +${input.swapped}`),
+    ...depths.map((turn) => `depths of ${turn.id}: ${turn.depths} across ${turn.layers} moving layers`),
+    `state faces against idle: ${moods.map((mood) => `${mood.state} ${share(mood.motion)} +${mood.swapped}`).join(', ')}`,
+    `mouth positions ${features.mouthShapes}, physics chains ${features.physics}, inner parallax layers ${features.parallax}, `
+      + `clipped layers ${features.clipped}`,
+    problems.length ? `robla avatar-check: ${problems.length} problem(s)` : 'robla avatar-check OK',
+    ...problems.map((problem) => `  - ${problem}`),
+    '',
+  ].join('\n');
 }
 
 function resolveCatalogLocale(catalogDir, requestedLocale) {
@@ -600,6 +618,19 @@ async function main() {
     writeFileSync(join(resolve(outDir), avatar.atlas.file), encodePng(atlas));
     let vertices = avatar.layers.reduce((sum, layer) => sum + layer.mesh.vertices.length, 0);
     process.stdout.write(`robla avatar-pack OK: ${avatar.layers.length} layers, ${vertices} vertices, atlas ${atlas.width}x${atlas.height} -> ${outDir}\n`);
+    return;
+  }
+
+  if (command === 'avatar-check') {
+    let [avatarPath] = positionals;
+    if (!avatarPath) {
+      process.stderr.write('robla avatar-check requires <avatar.json>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let report = checkAvatar(JSON.parse(readFileSync(resolve(avatarPath), 'utf8')));
+    process.stdout.write(flags['--json'] ? `${JSON.stringify(report, null, 2)}\n` : formatAvatarReport(report));
+    if (report.problems.length) process.exitCode = 1;
     return;
   }
 

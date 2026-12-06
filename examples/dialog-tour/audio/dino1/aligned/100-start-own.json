@@ -1,0 +1,97 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 5081,
+    "hash": "sha256:aab1a4529846d7522a7b8ca5d3b612c3ea2b35db4659ee3dceb5094a0ebf5b8c",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-s2eUKaBPbqsMPMxKkkqhko+MAEgR/Pa5Iwzz9SS4saU=",
+  "turns": [
+    {
+      "endMs": 5081,
+      "speaker": "dino",
+      "startMs": 0,
+      "transcript": "To make a tour for your own site, start with this command in your project.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 500,
+          "startMs": 400,
+          "text": "To"
+        },
+        {
+          "endMs": 740,
+          "startMs": 560,
+          "text": "make"
+        },
+        {
+          "endMs": 900,
+          "startMs": 800,
+          "text": "a"
+        },
+        {
+          "endMs": 1260,
+          "startMs": 960,
+          "text": "tour"
+        },
+        {
+          "endMs": 1440,
+          "startMs": 1320,
+          "text": "for"
+        },
+        {
+          "endMs": 1640,
+          "startMs": 1500,
+          "text": "your"
+        },
+        {
+          "endMs": 1920,
+          "startMs": 1720,
+          "text": "own"
+        },
+        {
+          "endMs": 2320,
+          "startMs": 2000,
+          "text": "site,"
+        },
+        {
+          "endMs": 2880,
+          "startMs": 2640,
+          "text": "start"
+        },
+        {
+          "endMs": 3080,
+          "startMs": 2920,
+          "text": "with"
+        },
+        {
+          "endMs": 3300,
+          "startMs": 3120,
+          "text": "this"
+        },
+        {
+          "endMs": 3780,
+          "startMs": 3340,
+          "text": "command"
+        },
+        {
+          "endMs": 3900,
+          "startMs": 3820,
+          "text": "in"
+        },
+        {
+          "endMs": 4040,
+          "startMs": 3940,
+          "text": "your"
+        },
+        {
+          "endMs": 4580,
+          "startMs": 4080,
+          "text": "project."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-ur1wnoCrkUNjndofLuo7cgK78wjHnPoXqTszkI2YW0c="
+}

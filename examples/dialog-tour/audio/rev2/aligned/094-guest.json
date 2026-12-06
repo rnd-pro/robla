@@ -1,0 +1,132 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 8958,
+    "hash": "sha256:29343a1426847f3120e30d6f4ff369d1bd828d15e9e12be25f83e57d9ef2ea97",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-uWCBYF9hrRYVCcUrTbzXIGO1CyyrNZe19lxo55b/L1U=",
+  "turns": [
+    {
+      "endMs": 8958,
+      "speaker": "guest",
+      "startMs": 0,
+      "transcript": "Hey there! An image model drew me in layers, and an agent rigged me. Watch my eyes, my mouth, and my moves.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 353,
+          "startMs": 136,
+          "text": "Hey"
+        },
+        {
+          "endMs": 765,
+          "startMs": 403,
+          "text": "there!"
+        },
+        {
+          "endMs": 1345,
+          "startMs": 1146,
+          "text": "An"
+        },
+        {
+          "endMs": 1757,
+          "startMs": 1395,
+          "text": "image"
+        },
+        {
+          "endMs": 2169,
+          "startMs": 1807,
+          "text": "model"
+        },
+        {
+          "endMs": 2509,
+          "startMs": 2219,
+          "text": "drew"
+        },
+        {
+          "endMs": 2758,
+          "startMs": 2559,
+          "text": "me"
+        },
+        {
+          "endMs": 3007,
+          "startMs": 2808,
+          "text": "in"
+        },
+        {
+          "endMs": 3492,
+          "startMs": 3057,
+          "text": "layers,"
+        },
+        {
+          "endMs": 3872,
+          "startMs": 3655,
+          "text": "and"
+        },
+        {
+          "endMs": 4121,
+          "startMs": 3922,
+          "text": "an"
+        },
+        {
+          "endMs": 4533,
+          "startMs": 4171,
+          "text": "agent"
+        },
+        {
+          "endMs": 5018,
+          "startMs": 4583,
+          "text": "rigged"
+        },
+        {
+          "endMs": 5267,
+          "startMs": 5068,
+          "text": "me."
+        },
+        {
+          "endMs": 6010,
+          "startMs": 5647,
+          "text": "Watch"
+        },
+        {
+          "endMs": 6259,
+          "startMs": 6060,
+          "text": "my"
+        },
+        {
+          "endMs": 6598,
+          "startMs": 6309,
+          "text": "eyes,"
+        },
+        {
+          "endMs": 6961,
+          "startMs": 6762,
+          "text": "my"
+        },
+        {
+          "endMs": 7373,
+          "startMs": 7011,
+          "text": "mouth,"
+        },
+        {
+          "endMs": 7753,
+          "startMs": 7536,
+          "text": "and"
+        },
+        {
+          "endMs": 8002,
+          "startMs": 7803,
+          "text": "my"
+        },
+        {
+          "endMs": 8415,
+          "startMs": 8052,
+          "text": "moves."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-pbFBeD+fCKscYGZyOBhzu/AztZmUnDAmcL80kdBG7w0="
+}

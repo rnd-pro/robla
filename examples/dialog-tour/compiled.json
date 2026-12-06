@@ -127,6 +127,24 @@
       "sourceTimelineHash": "presentation-timeline-v3:sha256-TNlrZlKqNePGfK0aNpHlzKHNXLVfGX67eVesfFMCWf0="
     },
     {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-dElJ0pLdKrb8IPJMXyavMVR7/1RxMEpPA2Iwy0eT7ZQ=",
+      "contentHash": "sha256:dd6da88ff3e14b6f00a1d4ff0437b77ee0c258188b2f26d88fa026f73a2cff1c",
+      "durationMs": 3440,
+      "id": "show:audio:anyone",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-MowLLgYaj061Iglgta9lxP8v3b6a9fbslnPxRE1r/Vc="
+    },
+    {
+      "alignmentHash": "workspace-aligned-sequence-v3:sha256-pbFBeD+fCKscYGZyOBhzu/AztZmUnDAmcL80kdBG7w0=",
+      "contentHash": "sha256:29343a1426847f3120e30d6f4ff369d1bd828d15e9e12be25f83e57d9ef2ea97",
+      "durationMs": 8958,
+      "id": "show:audio:guest",
+      "kind": "audio",
+      "mediaType": "audio/ogg",
+      "sourceTimelineHash": "presentation-timeline-v3:sha256-uWCBYF9hrRYVCcUrTbzXIGO1CyyrNZe19lxo55b/L1U="
+    },
+    {
       "alignmentHash": "workspace-aligned-sequence-v3:sha256-uRkOLJXp3xBk+7azHdYpCB7YpPlm/j9FdmVSpL6dsY4=",
       "contentHash": "sha256:7455470f160d2c30c078e45c17bd54a3128e363cca3d5a1bec3dcf42444b7ce8",
       "durationMs": 4451,
@@ -359,6 +377,37 @@
         "text": "Wait. That's me. My turn, then."
       },
       "turnId": "reveal"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:anyone",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "anyone",
+        "persona": "robot",
+        "sourceRefs": [],
+        "text": "And there is more than one kind of guide. Here is another one."
+      },
+      "turnId": "anyone"
+    },
+    {
+      "dependsOn": [],
+      "id": "show:narration:guest",
+      "kind": "narration",
+      "layerId": "show:layer:narration",
+      "turn": {
+        "claims": [],
+        "dialogueAct": "explain",
+        "id": "guest",
+        "persona": "guest",
+        "mood": "happy",
+        "sourceRefs": [],
+        "text": "Hey there! An image model drew me in layers, and an agent rigged me. Watch my eyes, my mouth, and my moves."
+      },
+      "turnId": "guest"
     },
     {
       "dependsOn": [],
@@ -1366,6 +1415,90 @@
           "mode": "frame"
         },
         "kind": "focus",
+        "targetId": "anyone"
+      },
+      "dependsOn": [],
+      "id": "show:cue:anyone.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "anyone"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:anyone",
+        "sourceInMs": 0,
+        "sourceOutMs": 3440
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:anyone:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "anyone"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
+        "targetId": "anyone"
+      },
+      "dependsOn": [],
+      "id": "show:cue:guest.01",
+      "kind": "cue",
+      "layerId": "show:layer:focus",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        },
+        "gestureDurationMs": 1200,
+        "leadMs": 0,
+        "settleBy": "none",
+        "until": null
+      },
+      "turnId": "guest"
+    },
+    {
+      "audio": {
+        "assetId": "show:audio:guest",
+        "sourceInMs": 0,
+        "sourceOutMs": 8958
+      },
+      "dependsOn": [],
+      "id": "show:audio-clip:guest:01",
+      "kind": "audio-clip",
+      "layerId": "show:layer:audio",
+      "timing": {
+        "at": {
+          "anchor": "turn-start",
+          "offsetMs": 0
+        }
+      },
+      "turnId": "guest"
+    },
+    {
+      "cue": {
+        "focus": {
+          "mode": "frame"
+        },
+        "kind": "focus",
         "targetId": "cta"
       },
       "dependsOn": [],
@@ -1509,7 +1642,7 @@
     "locale": "en",
     "metadata": {
       "show": {
-        "contractRevision": "e61e303b7ddbf5e95afe6c92b6f1a60b8818e662757ab7e08909cef8adb46d63",
+        "contractRevision": "d94b20859aa3954e66b0238f899e72b368e60a754e7c054d214dbef7288044b2",
         "conversationRevision": "show-agent-context-v1",
         "directives": {
           "show:cue:hello.01": {
@@ -1589,6 +1722,14 @@
             "refinements": {}
           },
           "show:cue:reveal.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:anyone.01": {
+            "policy": "required",
+            "refinements": {}
+          },
+          "show:cue:guest.01": {
             "policy": "required",
             "refinements": {}
           },
@@ -1867,6 +2008,44 @@
             "return": null,
             "subtitle": "Wait. That's me. My turn, then.",
             "title": "That is me"
+          },
+          "anyone": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 3440,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-dElJ0pLdKrb8IPJMXyavMVR7/1RxMEpPA2Iwy0eT7ZQ=",
+              "sourceAlignmentFileHash": "sha256:6c5b687d9155ba8119c7983f6b29c56cc96b8c6f0871af7111cae36ae08beea0",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-MowLLgYaj061Iglgta9lxP8v3b6a9fbslnPxRE1r/Vc=",
+              "wavHash": "sha256:dd6da88ff3e14b6f00a1d4ff0437b77ee0c258188b2f26d88fa026f73a2cff1c"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "And there is more than one kind of guide. Here is another one.",
+            "title": "Any character"
+          },
+          "guest": {
+            "branchId": null,
+            "chat": {
+              "text": "The host asks, the robot answers."
+            },
+            "media": {
+              "durationMilliseconds": 8958,
+              "sourceAlignedSequenceHash": "workspace-aligned-sequence-v3:sha256-pbFBeD+fCKscYGZyOBhzu/AztZmUnDAmcL80kdBG7w0=",
+              "sourceAlignmentFileHash": "sha256:902ee77800dc7dfe8e8e74345e5d61d9349759e4c3590995265472946b39a66c",
+              "sourceNarrationCellHash": "",
+              "sourceTimelineHash": "presentation-timeline-v3:sha256-uWCBYF9hrRYVCcUrTbzXIGO1CyyrNZe19lxo55b/L1U=",
+              "wavHash": "sha256:29343a1426847f3120e30d6f4ff369d1bd828d15e9e12be25f83e57d9ef2ea97"
+            },
+            "period": null,
+            "projectId": null,
+            "return": null,
+            "subtitle": "Hey there! An image model drew me in layers, and an agent rigged me. Watch my eyes, my mouth, and my moves.",
+            "title": "Another guide"
           },
           "start-own": {
             "branchId": null,

@@ -2,6 +2,14 @@
 
 The host asks, the robot answers: both stay on stage, she marks with her wand while the robot waits at its rest point, off her drawings, and the robot demonstrates (`robotPerforms` with `together: true` in `createNarratedTour`). The scenes use `setupWait: none`, so the lines follow each other without a pause.
 
+The page starts with a choice of guide, the host or a dinosaur (`assets/dino/`, built by
+`DINO_OUT=examples/dialog-tour/assets/dino node avatars/jade-dinosaur/build.mjs`). The choice is part of the address:
+`?guide=host` or `?guide=dino` opens the tour with that guide, and the browser's back and forward move between the
+choices. The picked character leads: it takes the stage, speaks the `persona: host` lines and supplies the portrait and
+layer sheet the tour shows. The other one appears inside the page as a round portrait and speaks `persona: guest`, so
+the lines of that scene and of its introduction must fit either character. The library drives one avatar adapter and the
+robot; the page shares that adapter out between the two avatars by the turn's performer.
+
 Serve the repository root over HTTP and open `/examples/dialog-tour/`.
 
 After editing a scene or replacing its narration, from this folder:
@@ -12,7 +20,13 @@ node ../../bin/robla.js check scenes --require-audio
 node ../../bin/robla.js compile scenes --locale en --require-audio --out compiled.json
 ```
 
-The two voices show both narration modes. The host's lines are pre-generated with `google/gemini-2.5-pro-tts` (voice `Kore`) through OpenRouter and aligned with `robla align`. The browser speaks the robot's lines live (`recordings[id].live`); their recordings are placeholders synthesized with a system voice, used only for the recorded video (`?record`) and left out of published builds.
+The voices show both narration modes. The recorded lines are generated with `google/gemini-2.5-pro-tts` through
+OpenRouter and aligned with `robla align`: the host's as the lead (voice `Kore`, the scenes' own audio in `audio/rev2/`),
+her line as the guest (the same voice, `audio/host1/`) and all of the dinosaur's (voice `Puck`, `audio/dino1/`). Those
+two folders name the recording of each turn in `index.json`, and the page puts them in place of the scenes' audio; redo
+such a line after editing its scene. The browser speaks the robot live (`recordings[id].live`). The robot's and the
+guest scene's recordings in `audio/rev2/` are placeholders synthesized with a system voice: the robot's are used only
+for the recorded video (`?record`, always led by the host), and published builds leave them out.
 
 While the host speaks she looks at the viewer, a little to alternating sides, as her line begins and after each phrase, then at what her wand shows, and nods on every third word.
 

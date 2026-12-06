@@ -57,6 +57,15 @@
   li { border: 2px solid #bbb; border-radius: 16px; background: #fff; padding: 14px; display: grid; gap: 6px;
     color: #999; }
   li[data-open] { border-color: #111; color: #111; }
+  /* The other character lives inside the page the tour walks through: it fills its section, with its own line. */
+  #anyone { height: 100%; display: grid; grid-template-rows: auto auto 1fr; gap: 8px; border-top: 2px solid; }
+  #anyone h2 { justify-self: start; }
+  .guest-stage { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); gap: 20px;
+    align-items: center;
+    border: 2px solid; border-radius: 16px; background: #eef6f3; padding: 8px 20px; overflow: hidden; }
+  /* The guest is a portrait in a black ring. */
+  .guest-stage canvas { width: min(250px, 36vh, 20vw); aspect-ratio: 1; border: 2px solid #000; border-radius: 50%;
+    background: #fff; }
   .row { display: flex; gap: 24px; align-items: center; }
   .badge { border: 2px solid; border-radius: 10px; padding: 6px 10px; font: 11px ui-monospace, monospace;
     letter-spacing: .08em; }
@@ -74,17 +83,42 @@
   #player-dock > * { width: min(100%, 580px); }
   #caption { position: absolute; left: 12px; right: calc(100% - var(--side) + 12px); bottom: 22px; z-index: 2147483647;
     text-align: center; pointer-events: none; }
-  #caption .caption-line { display: inline-block; max-width: 100%; background: rgb(255 255 255 / 92%);
+  #guest-caption { margin: 0; display: grid; justify-items: start; }
+  .caption-line { display: inline-block; max-width: 100%; background: rgb(255 255 255 / 92%);
     color: #111; border: 2px solid #000; border-radius: 16px; padding: 7px 12px;
     font-size: 16px; font-weight: 600; line-height: 1.4; }
-  #caption .caption-word { display: inline-block; white-space: nowrap; padding: 0 .16em;
+  .caption-word { display: inline-block; white-space: nowrap; padding: 0 .16em;
     border-radius: .45em; }
-  #caption .caption-word[data-current] { background: var(--host-accent); color: #fff; }
+  .caption-word[data-current] { background: var(--host-accent); color: #fff; }
+  #guest-caption .caption-word[data-current] { background: var(--guest-accent); }
+  /* Before the tour: whoever is picked leads it. */
+  #chooser { position: absolute; inset: 57px 0 0; z-index: 2147483647; display: grid; place-content: center;
+    justify-items: center; gap: 34px; background: #fafafa; }
+  #chooser[hidden], #change[hidden] { display: none; }
+  #chooser > div { display: flex; gap: 48px; }
+  #chooser button { display: grid; justify-items: center; gap: 14px; padding: 0; border: 0; background: none;
+    color: #111; font-size: 17px; cursor: pointer; }
+  #chooser i { width: 150px; height: 150px; border: 2px solid #000; border-radius: 50%;
+    background: #fff center / cover no-repeat; transition: transform .2s; }
+  #chooser button:is(:hover, :focus-visible) i { transform: scale(1.06); }
+  #chooser button:focus-visible { outline: none; }
+  #chooser button:focus-visible b { text-decoration: underline; text-underline-offset: 4px; }
+  /* Stills in the same framing as the guest's portrait (`portraitView`). */
+  #chooser [data-lead="host"] i { background-image: url(./assets/host-face.jpg); }
+  #chooser [data-lead="dino"] i { background-image: url(./assets/dino/face.jpg); }
+  #change { padding: 6px 12px; background: #fff; color: #111; font-size: 12px; }
 </style>
 </head>
 <body>
 <main>
-  <header><b>robla</b><button id="record" hidden>Record</button><span>THE DIALOG</span></header>
+  <header><b>robla</b><button id="record" hidden>Record</button><button id="change" hidden>Change guide</button><span>THE DIALOG</span></header>
+  <div id="chooser" role="dialog" aria-labelledby="chooser-title" hidden>
+    <h2 id="chooser-title">Who will guide you?</h2>
+    <div>
+      <button type="button" data-lead="host"><i></i><b>The host</b></button>
+      <button type="button" data-lead="dino"><i></i><b>The dinosaur</b></button>
+    </div>
+  </div>
   <p id="note" role="status"></p>
   <canvas id="avatar" width="600" height="800" aria-label="Skeletal avatar"></canvas>
   <div id="dock"></div>
@@ -131,6 +165,14 @@
           </figure>
         </div>
       </section>
+      <section id="anyone">
+        <small>04 / ANY CHARACTER</small>
+        <h2 data-tour="anyone">A guide of any kind</h2>
+        <div class="guest-stage">
+          <canvas id="guest" width="400" height="690"></canvas>
+          <p id="guest-caption" aria-live="off"></p>
+        </div>
+      </section>
       <section>
         <h2>Your own tour</h2><br>
         <pre data-tour="cta">npx robla init ./my-tour</pre>
@@ -157,14 +199,98 @@
     };
   }
 
-  // The host's lines are generated ahead of time; the robot is spoken live by the browser as the tour plays. Its
-  // placeholder recordings (a system voice, not published) are used only for the recorded video (`?record`), which
-  // cannot capture the browser voice.
-  const recordable = new URLSearchParams(location.search).has('record');
-  for (const cell of project.cells) {
-    if (cell.turn?.persona !== 'robot') continue;
-    recordings[cell.turn.id].live = { voice: 'Daniel' };
-    if (!recordable) delete recordings[cell.turn.id].url;
+  // Either character can lead the tour: the lead takes the stage and speaks the host's lines, the other is the guest
+  // inside the page as a portrait. `view` is the region of a character's canvas shown on the stage, where `spare` adds
+  // room beside it and `headroom` above it, and `face` is the height of its face in it; `portraitView` is the square
+  // around its head and shoulders.
+  let params = new URLSearchParams(location.search);
+  // The default host is the bundled generated bust. ?host=classic loads the example avatar.
+  let classicHost = params.get('host') === 'classic';
+  const ROBOT_VOICE = 'Daniel';
+  const CHARACTERS = {
+    host: {
+      avatar: classicHost ? '../avatar/raster/avatar.json' : './assets/host/avatar.json',
+      label: 'The tour host',
+      accent: '#be235b',
+      // Her line as the guest; as the lead she speaks the scenes' own audio.
+      recorded: 'audio/host1/',
+      portrait: './assets/host-portrait.jpg',
+      layers: './assets/host-layers.jpg',
+      // The shown region leaves room at the sides and top for the hands and hair as she moves, and ends above the
+      // hem, so the skirt sinks into the frame's bottom edge.
+      view: (size) => (classicHost
+        ? { x: 0, y: 0, ...size }
+        : { x: -56, y: -40, width: size.width + 112, height: size.height + 40 - 34 }),
+      portraitView: (size) => (classicHost
+        ? { x: 0, y: 0, width: size.width, height: size.width }
+        : { x: 66, y: -12, width: 380, height: 380 }),
+      spare: classicHost ? 0 : 180,
+      headroom: 0,
+      face: 0.25,
+    },
+    dino: {
+      avatar: './assets/dino/avatar.json',
+      label: 'The dinosaur',
+      accent: '#0b7d6b',
+      // Its own lines, as the lead and as the guest: `index.json` names the recording of each turn it covers.
+      recorded: 'audio/dino1/',
+      portrait: './assets/dino/portrait.jpg',
+      layers: './assets/dino/layers.jpg',
+      view: () => ({ x: 30, y: 70, width: 900, height: 1400 }),
+      portraitView: () => ({ x: 280, y: 55, width: 640, height: 640 }),
+      spare: 0,
+      // The robot waits above the stage's right edge, clear of the crest.
+      headroom: 200,
+      face: 0.27,
+    },
+  };
+  // The recorded video (`?record`) is the tour the host leads.
+  let recordable = params.has('record');
+  let picked = false;
+  const choose = () => new Promise((resolve) => {
+    let chooser = document.querySelector('#chooser');
+    chooser.hidden = false;
+    for (let button of chooser.querySelectorAll('[data-lead]')) {
+      button.addEventListener('click', () => {
+        chooser.hidden = true;
+        picked = true;
+        params.set('guide', button.dataset.lead);
+        history.pushState(null, '', `?${params}`);
+        resolve(button.dataset.lead);
+      });
+    }
+  });
+  // The address names the guide (`?guide=`): without one the page asks. A tour is built for one guide, so going back
+  // or forward through the choices loads the page anew.
+  addEventListener('popstate', () => location.reload());
+  let leadId = recordable ? 'host' : params.get('guide');
+  if (!Object.hasOwn(CHARACTERS, leadId ?? '')) leadId = await choose();
+  let lead = CHARACTERS[leadId];
+  let guest = CHARACTERS[leadId === 'host' ? 'dino' : 'host'];
+  document.querySelector('main').style.setProperty('--host-accent', lead.accent);
+  document.querySelector('main').style.setProperty('--guest-accent', guest.accent);
+  for (let art of ['portrait', 'layers']) node(art).querySelector('img').src = lead[art];
+  node('portrait').querySelector('img').alt = `Original illustration of ${lead.label.toLowerCase()}`;
+
+  // Lines are generated ahead of time: the scenes' own audio for the host as the lead, and a character's own
+  // recordings for the turns they cover. The robot is spoken live by the browser as the tour plays; its placeholder
+  // recordings (a system voice, not published) are used only for the recorded video, which cannot capture the browser
+  // voice.
+  let played = { host: lead, guest };
+  let ownLines = {};
+  for (let { recorded } of [lead, guest]) {
+    ownLines[recorded] = (await loadJson(`${recorded}index.json`)).turns;
+  }
+  let personas = new Map(project.cells.filter((cell) => cell.turn).map((cell) => [cell.turn.id, cell.turn.persona]));
+  for (let [id, persona] of personas) {
+    let folder = played[persona]?.recorded;
+    let own = folder && ownLines[folder][id];
+    if (own) {
+      recordings[id] = { url: folder + own.audio, alignment: await loadJson(folder + own.align) };
+    } else if (persona === 'robot') {
+      recordings[id].live = { voice: ROBOT_VOICE };
+      if (!recordable) delete recordings[id].url;
+    }
   }
 
   node('play').addEventListener('click', () => {
@@ -180,32 +306,66 @@
 
   let note = document.querySelector('#note');
   const { createSkeletalAvatar, loadAvatar } = await import('../../src/avatar/index.js');
-  // The default host is the bundled generated bust. ?host=classic loads the example avatar.
-  const classicHost = new URLSearchParams(location.search).get('host') === 'classic';
-  const hostCanvas = document.querySelector('#avatar');
-  // The shown region leaves room at the sides and top for the hands and hair as she moves, and ends above the hem,
-  // so the skirt sinks into the frame's bottom edge; the canvas takes that region's proportions.
+  let hostCanvas = document.querySelector('#avatar');
+  let guestCanvas = document.querySelector('#guest');
+  guestCanvas.setAttribute('aria-label', guest.label);
+  // The stage canvas takes the proportions of its character's shown region; each canvas's device pixels per canvas
+  // unit pick the atlas. A recording takes the full atlas, whatever the window size.
   let hostShown = null;
-  let view = null;
-  // Sizes the canvas for the loaded avatar, and returns its device pixels per canvas unit: the atlas is picked by it.
-  // A recording takes the full atlas, whatever the window size.
+  const densityOf = (canvas, region) => (canvas.getBoundingClientRect().height * devicePixelRatio) / region.height;
   const fitHost = ({ canvas: size }) => {
-    hostShown = classicHost ? size : { x: -56, y: -40, width: size.width + 112, height: size.height + 40 - 34 };
-    view = classicHost ? null : { ...hostShown, width: hostShown.width + 180 };
+    let region = lead.view(size);
+    hostShown = { ...region, y: region.y - lead.headroom, height: region.height + lead.headroom };
+    let width = hostShown.width + lead.spare;
     document.documentElement.style.setProperty('--host-ratio', String(hostShown.width / hostShown.height));
-    document.documentElement.style.setProperty('--host-canvas-ratio', String(
-      (view?.width ?? hostShown.width) / hostShown.height,
-    ));
-    return recordable ? Infinity : (hostCanvas.getBoundingClientRect().height * devicePixelRatio) / hostShown.height;
+    document.documentElement.style.setProperty('--host-canvas-ratio', String(width / hostShown.height));
+    return recordable ? Infinity : densityOf(hostCanvas, hostShown);
   };
-  const hostAvatar = await loadAvatar(classicHost ? '../avatar/raster/avatar.json' : './assets/host/avatar.json',
-    { pixelsPerUnit: fitHost });
+  let hostAvatar = await loadAvatar(lead.avatar, { pixelsPerUnit: fitHost });
   if (!hostShown) fitHost(hostAvatar.avatar);
-  const avatarAdapter = createSkeletalAvatar({ canvas: hostCanvas, ...hostAvatar, view });
+  let avatarAdapter = createSkeletalAvatar({
+    canvas: hostCanvas, ...hostAvatar, view: { ...hostShown, width: hostShown.width + lead.spare },
+  });
+  let guestShown = null;
+  const fitGuest = ({ canvas: size }) => {
+    guestShown = guest.portraitView(size);
+    return recordable ? Infinity : densityOf(guestCanvas, guestShown);
+  };
+  let guestAvatar = await loadAvatar(guest.avatar, { pixelsPerUnit: fitGuest });
+  if (!guestShown) fitGuest(guestAvatar.avatar);
+  let guestScale = recordable ? 1 : Math.max(0.4, densityOf(guestCanvas, guestShown));
+  Object.assign(guestCanvas, {
+    width: Math.round(guestShown.width * guestScale), height: Math.round(guestShown.height * guestScale),
+  });
+  let visitor = createSkeletalAvatar({ canvas: guestCanvas, ...guestAvatar, view: guestShown });
   // The host asks and marks with her wand, the robot answers and demonstrates: both stay on stage.
   // Each scene names its performer (`persona` in its front matter); the compiled turns carry it.
-  const ROBOT_TURNS = new Set(project.cells.filter((cell) => cell.turn?.persona === 'robot').map((cell) => cell.turn.id));
+  const turnsOf = (persona) => new Set(project.cells.filter((cell) => cell.turn?.persona === persona).map((cell) => cell.turn.id));
+  const ROBOT_TURNS = turnsOf('robot');
+  const GUEST_TURNS = turnsOf('guest');
   const robotPerforms = (turnId) => ROBOT_TURNS.has(turnId);
+  // The tour drives one avatar; here its speech and states are shared out between the two characters, each hearing
+  // only its own lines and listening to the other's.
+  const heardBy = (own) => (read) => () => {
+    let speech = read();
+    return speech && own(speech.turnId) ? speech : null;
+  };
+  const cast = {
+    ...avatarAdapter,
+    setSpeechClock(read) {
+      avatarAdapter.setSpeechClock(heardBy((turn) => !GUEST_TURNS.has(turn))(read));
+      visitor.setSpeechClock(heardBy((turn) => GUEST_TURNS.has(turn))(read));
+    },
+    setState(state) {
+      let guests = GUEST_TURNS.has(tour?.getSpeechClock()?.turnId);
+      avatarAdapter.setState(guests && state !== 'idle' ? 'listening' : state);
+      visitor.setState(guests || state === 'idle' ? state : 'listening');
+    },
+    // The page steers her gaze (below), so the tour's cues do not turn her head: two sources of gaze fight each
+    // other for a frame on every gesture, and the head twitches.
+    onCue() {},
+    onCueEnd() {},
+  };
   // The avatar has no speech cloud: the page shows the phrase it is saying, with the current word marked.
   // A phrase is a sentence, split into even parts of at most PHRASE_WORDS words; it stays up through the pauses
   // between its words.
@@ -243,6 +403,7 @@
     let [start, end] = phrasesOf(words).find(([, last]) => index <= last);
     return words.slice(start, end + 1).map((word, offset) => ({ text: word.text, current: start + offset === index }));
   };
+  let guestCaption = document.querySelector('#guest-caption');
   let showCaption = () => {
     let clock = tour?.getSpeechClock();
     let words = clock && !robotPerforms(clock.turnId) ? clock.words : [];
@@ -251,6 +412,7 @@
     if (key === shown) return;
     shown = key;
     caption.replaceChildren();
+    guestCaption.replaceChildren();
     if (index < 0) return;
     let line = document.createElement('span');
     line.className = 'caption-line';
@@ -261,13 +423,11 @@
       span.toggleAttribute('data-current', word.current);
       line.append(span, ' ');
     }
-    caption.append(line);
+    (GUEST_TURNS.has(clock.turnId) ? guestCaption : caption).append(line);
   };
   let lastPageTurn = null;
   tour = createNarratedTour({
-    // The page steers her gaze (below), so the tour's cues do not turn her head: two sources of gaze fight each
-    // other for a frame on every gesture, and the head twitches.
-    avatarAdapter: { ...avatarAdapter, onCue() {}, onCueEnd() {} },
+    avatarAdapter: cast,
     robotPerforms,
     together: true,
     // Her wand draws in her own colour, so her questions read apart from the robot's answers.
@@ -297,6 +457,9 @@
       if (['portrait', 'layers', 'reveal'].includes(turnId)) {
         document.querySelector('#character').scrollIntoView({ block: 'start' });
       }
+      if (turnId === 'anyone' || GUEST_TURNS.has(turnId)) {
+        document.querySelector('#anyone').scrollIntoView({ block: 'start' });
+      }
       if (turnId === 'start-own' || turnId === 'bye') {
         node('cta').closest('section').scrollIntoView({ block: 'start' });
       }
@@ -313,9 +476,11 @@
     const box = element.getBoundingClientRect();
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   };
-  const watched = () => (tour.player.state().playing
-    ? centreOf(document.querySelector('[data-wand-tip]')) ?? centreOf(document.querySelector('.pc-rig-body'))
-    : pointer);
+  const watched = () => {
+    if (!tour.player.state().playing) return pointer;
+    if (GUEST_TURNS.has(tour.getSpeechClock()?.turnId)) return centreOf(guestCanvas);
+    return centreOf(document.querySelector('[data-wand-tip]')) ?? centreOf(document.querySelector('.pc-rig-body'));
+  };
   // The look eases to its target on a critically damped spring, so a target that jumps (the wand flying home, the
   // turn passing to the robot) starts and stops the head smoothly instead of snapping it into motion.
   // While she waits (the tour is not playing, or the robot has the turn) she follows calmly: less far and slower,
@@ -346,13 +511,13 @@
     let hostWidth = box.height * hostShown.width / hostShown.height;
     const clock = tour.player.state().playing ? tour.getSpeechClock() : null;
     const turn = clock?.turnId ?? null;
-    const hers = Boolean(turn) && !robotPerforms(turn);
+    const hers = Boolean(turn) && !robotPerforms(turn) && !GUEST_TURNS.has(turn);
     const phrase = hers ? gazePlan(clock) : null;
     const point = phrase?.toViewer ? null : watched();
     const { reach, springS } = hers ? LOOK_ACTIVE : LOOK_WAITING;
     const clamp = (value) => Math.max(-1, Math.min(1, value));
     const seen = point
-      ? { x: clamp((point.x - (box.left + hostWidth / 2)) / (hostWidth * 0.8)), y: clamp((point.y - (box.top + box.height * 0.25)) / (box.height * 0.6)) }
+      ? { x: clamp((point.x - (box.left + hostWidth / 2)) / (hostWidth * 0.8)), y: clamp((point.y - (box.top + box.height * lead.face)) / (box.height * 0.6)) }
       : { x: 0, y: 0 };
     const goal = phrase?.toViewer
       ? { x: phrase.side, y: phrase.nod }
@@ -370,6 +535,28 @@
     requestAnimationFrame(follow);
   };
   requestAnimationFrame(follow);
+
+  // The guest talks to the viewer and nods along; otherwise it turns to whoever has the floor, and at rest to the
+  // pointer.
+  const followGuest = () => {
+    const box = guestCanvas.getBoundingClientRect();
+    const clock = tour.player.state().playing ? tour.getSpeechClock() : null;
+    const speaking = GUEST_TURNS.has(clock?.turnId);
+    const clamp = (value) => Math.max(-1, Math.min(1, value));
+    let point = pointer;
+    if (clock) point = speaking ? null : centreOf(robotPerforms(clock.turnId) ? document.querySelector('.pc-rig-body') : hostCanvas);
+    if (speaking) {
+      const phrase = gazePlan(clock);
+      visitor.lookAt(phrase.toViewer ? phrase.side * 0.5 : -phrase.side, phrase.nod);
+    } else if (point) {
+      visitor.lookAt(clamp((point.x - (box.left + box.width / 2)) / (box.width * 1.5)),
+        clamp((point.y - (box.top + box.height / 2)) / box.height));
+    } else {
+      visitor.lookAt(null);
+    }
+    requestAnimationFrame(followGuest);
+  };
+  requestAnimationFrame(followGuest);
 
   const playerSkin = {
     '--robla-bg': 'rgb(255 255 255 / 62%)',
@@ -390,6 +577,7 @@
     controls: { subtitles: false },
     onSubtitlesChange: (enabled) => {
       caption.hidden = !enabled;
+      guestCaption.style.visibility = enabled ? '' : 'hidden';
       tour.cursor.setSubtitles(enabled);
     },
   });
@@ -432,6 +620,14 @@
     }
   });
   window.tour = tour;
+  let change = document.querySelector('#change');
+  change.hidden = recordable;
+  change.addEventListener('click', () => {
+    params.delete('guide');
+    location.search = params.toString();
+  });
+  // Picking a guide is the viewer's first gesture, so the tour starts with it.
+  if (picked) tour.player.play();
 </script>
 </body>
 </html>

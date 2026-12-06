@@ -259,13 +259,19 @@ export function createNarratedTour({
   });
   let disposed = false;
   const lifetime = new AbortController();
-  // Marks are drawn in viewport space: once the page moves, the off-stage performer's marks point at nothing. A
-  // scroll cue alone does not erase them, since the page may already be where the cue wants it.
-  if (presenters.length > 1) {
-    doc.addEventListener('scroll', () => {
-      for (const each of presenters) if (each !== onStage) each.cursor.clearAccumulatedAnnotations?.();
-    }, { capture: true, passive: true, signal: lifetime.signal });
+  // Marks are drawn in viewport space: once the page moves, they point at nothing. The tour's own scrolls erase them
+  // in the presenter; here the viewer's scrolling (a wheel, touch, key or scrollbar drag a moment before the scroll)
+  // erases every performer's marks, while the late `scroll` event of a tour scroll that has already ended does not
+  // wipe a mark just drawn.
+  let viewerInputAt = -Infinity;
+  const noteInput = () => { viewerInputAt = view.performance?.now?.() ?? Date.now(); };
+  for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) {
+    doc.addEventListener(type, noteInput, { capture: true, passive: true, signal: lifetime.signal });
   }
+  doc.addEventListener('scroll', () => {
+    if ((view.performance?.now?.() ?? Date.now()) - viewerInputAt > 800) return;
+    for (const each of presenters) each.cursor.clearAccumulatedAnnotations?.();
+  }, { capture: true, passive: true, signal: lifetime.signal });
   if (liveVoice) liveVoices.set(player, { audio: liveVoice, silent: [...liveLines.values()].some((line) => !line.recording) });
   return {
     player,

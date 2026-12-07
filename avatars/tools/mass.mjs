@@ -29,11 +29,12 @@ const blurred = (values, width, height, radius) => {
  * @param {any} rig a rig of `bipedRig`, changed in place
  * @param {{ width: number, height: number, data: Uint8Array }} map the mobility map, in canvas units per pixel
  */
-export function addMass(rig, map) {
+export function addMass(rig, map, { bypassNodes = ['turn.eyewear'], motion = MOTION } = {}) {
   let { width, height } = map;
   let values = Float32Array.from({ length: width * height }, (_, i) => map.data[i * 4] / 255);
   let soft = blurred(values, width, height, SOFTEN);
   let wide = blurred(values, width, height, SWELL_SOFTEN);
+  let rigidGate = blurred(values, width, height, 4);
   let at = (field, x, y) => field[
     Math.min(height - 1, Math.max(0, Math.round(y))) * width + Math.min(width - 1, Math.max(0, Math.round(x)))
   ];
@@ -50,13 +51,14 @@ export function addMass(rig, map) {
           for (let c = 0; c <= cols; c += 1) {
             let px = left + (w * c) / cols;
             let py = top + (h * r) / rows;
-            let weight = at(soft, px, py);
+            let gate = at(rigidGate, px, py);
+            let weight = at(soft, px, py) * gate;
             // Outwards from the soft mass: against the slope of the map.
-            let outX = at(wide, px - CELL, py) - at(wide, px + CELL, py);
-            let outY = at(wide, px, py - CELL) - at(wide, px, py + CELL);
+            let outX = (at(wide, px - CELL, py) - at(wide, px + CELL, py)) * gate;
+            let outY = (at(wide, px, py - CELL) - at(wide, px, py + CELL)) * gate;
             points.push(
-              Math.round((weight * MOTION.x * x + outX * MOTION.swell * breath) * 100) / 100,
-              Math.round((weight * MOTION.y * y + outY * MOTION.swell * breath) * 100) / 100,
+              Math.round((weight * motion.x * x + outX * motion.swell * breath) * 100) / 100,
+              Math.round((weight * motion.y * y + outY * motion.swell * breath) * 100) / 100,
             );
           }
         }
@@ -71,6 +73,17 @@ export function addMass(rig, map) {
   rig.nodes.unshift({
     id: 'mass', type: 'warp', rect: torso.rect, grid: { cols, rows }, axes: ['mass.x', 'mass.y', 'breath'], keyforms,
   });
+  let neck = rig.nodes.find((node) => node.id === 'neck');
+  let bypassed = bypassNodes.map((id) => rig.nodes.find((node) => node.id === id)).filter(Boolean);
+  if (bypassed.length) {
+    let torsoRigid = { ...torso, id: 'torso.rigid' };
+    delete torsoRigid.parent;
+    rig.nodes.push(torsoRigid);
+    if (neck) rig.nodes.push({ ...neck, id: 'neck.rigid', parent: 'torso.rigid' });
+    for (let node of bypassed) {
+      node.parent = node.parent === 'torso' ? 'torso.rigid' : 'neck.rigid';
+    }
+  }
   torso.parent = 'mass';
   let spring = (id, direction, gravity, inputs) => ({
     id,

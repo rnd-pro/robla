@@ -1,0 +1,46 @@
+{
+  "voice": "Fenrir",
+  "model": "google/gemini-2.5-pro-tts",
+  "turns": {
+    "hello": {
+      "audio": "clips/010-hello-5c42ee7ebaee.opus",
+      "align": "aligned/010-hello.json"
+    },
+    "important": {
+      "audio": "clips/030-important-02f0afb5e8b5.opus",
+      "align": "aligned/030-important.json"
+    },
+    "press": {
+      "audio": "clips/050-press-51947a51645c.opus",
+      "align": "aligned/050-press.json"
+    },
+    "make": {
+      "audio": "clips/070-make-38e618b826a2.opus",
+      "align": "aligned/070-make.json"
+    },
+    "player": {
+      "audio": "clips/082-player-bd3af45fb209.opus",
+      "align": "aligned/082-player.json"
+    },
+    "guide": {
+      "audio": "clips/084-guide-0f4a2a6cf1e9.opus",
+      "align": "aligned/084-guide.json"
+    },
+    "reveal": {
+      "audio": "clips/090-reveal-63be6f79d256.opus",
+      "align": "aligned/090-reveal.json"
+    },
+    "guest": {
+      "audio": "clips/094-guest-6547c3484fe6.opus",
+      "align": "aligned/094-guest.json"
+    },
+    "start-own": {
+      "audio": "clips/100-start-own-58ed7538d06b.opus",
+      "align": "aligned/100-start-own.json"
+    },
+    "bye": {
+      "audio": "clips/110-bye-bd32e166b07c.opus",
+      "align": "aligned/110-bye.json"
+    }
+  }
+}

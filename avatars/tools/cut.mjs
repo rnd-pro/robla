@@ -39,6 +39,151 @@ export function connected(image, seeds, alike) {
 
 /** Peels the light blend a removed background leaves on an edge that has no outline: pixels within `reach` of
  * transparency that `blend(rgba)` names. */
+/**
+ * Parametric perimeter-gradient filter for any grayscale mask (or RGBA alpha): computes exact chamfer distance
+ * to the mask's contour, optionally erodes/dilates by `offset` px, and applies a smoothstep gradient of width
+ * `feather` px that follows the exact shape of the mask. Reusable for blending, soft cutouts, physics, and parallax.
+ */
+export function featherMask(mask, { offset = 0, feather = 16, channel = 0 } = {}) {
+  const { width, height, data } = mask;
+  const n = width * height;
+  const inside = new Uint8Array(n);
+  for (let i = 0; i < n; i += 1) inside[i] = data[i * 4 + channel] >= 128 ? 1 : 0;
+  const maxD = Math.max(1, Math.abs(offset) + feather + 2);
+  const distTo = (target) => {
+    const d = new Float32Array(n).fill(maxD);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = y * width + x;
+        if (inside[i] === target) { d[i] = 0; continue; }
+        if (x) d[i] = Math.min(d[i], d[i - 1] + 1);
+        if (y) d[i] = Math.min(d[i], d[i - width] + 1);
+      }
+    }
+    for (let y = height - 1; y >= 0; y -= 1) {
+      for (let x = width - 1; x >= 0; x -= 1) {
+        const i = y * width + x;
+        if (x < width - 1) d[i] = Math.min(d[i], d[i + 1] + 1);
+        if (y < height - 1) d[i] = Math.min(d[i], d[i + width] + 1);
+      }
+    }
+    return d;
+  };
+  const dOut = distTo(0);
+  const dIn = distTo(1);
+  const out = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i += 1) {
+    const signed = (inside[i] ? dOut[i] : -dIn[i]) + offset;
+    const t = Math.min(1, Math.max(0, (signed + feather * 0.5) / Math.max(1, feather)));
+    const v = Math.round(t * t * (3 - 2 * t) * 255);
+    out[i * 4] = v; out[i * 4 + 1] = v; out[i * 4 + 2] = v; out[i * 4 + 3] = 255;
+  }
+  return { width, height, data: out };
+}
+
+/**
+ * Builds a binary mask of pixels that differ between `base` and any image in `variants` by at least `threshold`
+ * (optionally restricted to an ellipse `near: [cx, cy, rx, ry]` so unrelated background/fur drift is ignored).
+ * Feed directly into `featherMask(mask, { offset, feather })` for instant parametric contour blending.
+ */
+export function diffMask(base, variants, { threshold = 28, near = null } = {}) {
+  const { width, height } = base;
+  const out = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4;
+      out[i + 3] = 255;
+      if (near) {
+        const dx = (x - near[0]) / near[2];
+        const dy = (y - near[1]) / near[3];
+        if (dx * dx + dy * dy > 1) continue;
+      }
+      let maxDiff = 0;
+      for (const v of variants) {
+        const d = Math.max(
+          Math.abs(base.data[i] - v.data[i]),
+          Math.abs(base.data[i + 1] - v.data[i + 1]),
+          Math.abs(base.data[i + 2] - v.data[i + 2]),
+          Math.abs(base.data[i + 3] - v.data[i + 3]),
+        );
+        if (d > maxDiff) maxDiff = d;
+      }
+      if (maxDiff >= threshold) {
+        out[i] = 255; out[i + 1] = 255; out[i + 2] = 255;
+      }
+    }
+  }
+  return { width, height, data: out };
+}
+
+/**
+ * Parametric outer-perimeter band mask (e.g. hair/fur tips from an RGBA layer's alpha channel):
+ * returns 255 at the outer contour of `image` and smoothly fades to 0 at `band` pixels inward.
+ * Ideal for driving secondary tip physics (`addMass`) or edge parallax without hand-painting.
+ */
+export function perimeterMask(image, { band = 42, bleed = 0, channel = 3 } = {}) {
+  const inner = featherMask(image, { offset: -band * 0.5, feather: band, channel });
+  const outer = bleed > 0 ? featherMask(image, { offset: bleed * 0.5, feather: bleed, channel }) : null;
+  const { width, height, data } = image;
+  const out = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i += 1) {
+    const inv = 255 - inner.data[i * 4];
+    const v = outer
+      ? Math.round((outer.data[i * 4] * inv) / 255)
+      : (data[i * 4 + channel] >= 128 ? inv : 0);
+    out[i * 4] = v; out[i * 4 + 1] = v; out[i * 4 + 2] = v; out[i * 4 + 3] = 255;
+  }
+  return { width, height, data: out };
+}
+
+/** Multiplies an RGBA image's alpha by a grayscale mask (0..255), producing a soft contour-feathered layer. */
+export function maskLayer(image, mask) {
+  const data = new Uint8Array(image.data);
+  for (let i = 0; i < data.length; i += 4) {
+    data[i + 3] = Math.round((data[i + 3] * mask.data[i]) / 255);
+  }
+  return { width: image.width, height: image.height, data };
+}
+
+export function blendByMask(base, variant, mask) {
+  const { width, height } = base;
+  const data = new Uint8Array(base.data);
+  for (let i = 0; i < data.length; i += 4) {
+    const w = mask.data[i] / 255;
+    if (w <= 0) continue;
+    if (w >= 1) {
+      data[i] = variant.data[i];
+      data[i + 1] = variant.data[i + 1];
+      data[i + 2] = variant.data[i + 2];
+      data[i + 3] = variant.data[i + 3];
+    } else {
+      for (let c = 0; c < 4; c += 1) {
+        data[i + c] = Math.round(base.data[i + c] * (1 - w) + variant.data[i + c] * w);
+      }
+    }
+  }
+  return { width, height, data };
+}
+
+export function lockHeadBase(base, variant, { cx, cy, rx, ry, feather = 32 }) {
+  const { width, height } = base;
+  const data = new Uint8Array(base.data);
+  const inner = Math.max(0, 1 - feather / Math.max(1, Math.min(rx, ry)));
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const dist = Math.hypot((x - cx) / rx, (y - cy) / ry);
+      if (dist >= 1) continue;
+      const t = dist <= inner ? 1 : 1 - (dist - inner) / (1 - inner);
+      const w = t * t * (3 - 2 * t);
+      const i = (y * width + x) * 4;
+      for (let c = 0; c < 4; c += 1) {
+        data[i + c] = Math.round(base.data[i + c] * (1 - w) + variant.data[i + c] * w);
+      }
+    }
+  }
+  return { width, height, data };
+}
+
 export function defringe(image, reach, blend) {
   let { width, data } = image;
   let bare = (x, y) => data[(y * width + x) * 4 + 3] < 8;

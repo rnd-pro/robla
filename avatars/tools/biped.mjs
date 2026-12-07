@@ -137,21 +137,53 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     let pull = (v['mouth.form'] - 0.2) * bell(x, y, mouthCorner, 75 * unitX);
     return [-9 * unitX * pull, -28 * unitX * pull];
   });
+  let jaw = anchors.jawLift ? warp('mouth.jaw', 'mouth.corner', headRect, 10, 10, ['mouth.open'], (x, y, v) => {
+    let jawCentre = [head.muzzle[0], head.muzzle[1] + 50 * unitX];
+    let pull = v['mouth.open'] * bell(x, y, jawCentre, 110 * unitX);
+    return [0, unitX * anchors.jawLift * pull];
+  }) : null;
 
   let brows = ['r', 'l'].map((side) => {
     let { rect, inner } = anchors[`brow.${side}`];
-    return warp(`brow.${side}`, 'turn.brows', rect, 2, 1, ['brows.y', 'brows.angle'], (x, y, v) => {
+    let axes = eyes.gazeLift > 0 ? ['brows.y', 'brows.angle', 'gaze.y'] : ['brows.y', 'brows.angle'];
+    return warp(`brow.${side}`, 'turn.brows', rect, 2, 1, axes, (x, y, v) => {
       let along = Math.min(1, Math.max(0, (x - rect[0]) / rect[2]));
       let near = inner === 'right' ? along : 1 - along;
-      return [0, unitX * (-22 * v['brows.y'] + v['brows.angle'] * (24 * near - 8))];
+      let gazeFollow = eyes.gazeLift > 0 ? 0.4 * eyes.gazeLift * Math.min(0, v['gaze.y']) : 0;
+      return [0, unitX * (-22 * v['brows.y'] + v['brows.angle'] * (24 * near - 8) + gazeFollow)];
     });
   });
 
   let eyeCentre = head.center[0];
+  let gazeLiftNode = eyes.gazeLift > 0 ? warp(
+    'eyes.gazeLift',
+    'turn.eyes',
+    [head.center[0] - head.half * 0.9, eyes.top - 70 * unitX, head.half * 1.8, (eyes.shut - eyes.top) + 120 * unitX],
+    2,
+    2,
+    ['gaze.y'],
+    (_x, y, v) => {
+      let topFactor = 1 - smooth(eyes.top + 38 * unitX, eyes.shut + 22 * unitX, y);
+      let lift = v['gaze.y'] < 0 ? eyes.gazeLift * v['gaze.y'] : 0.35 * eyes.gazeLift * v['gaze.y'];
+      return [0, unitX * lift * topFactor];
+    },
+  ) : null;
+  let eyewearNode = () => {
+    let [slide, curve] = DEPTHS.eyewear;
+    if (anchors.eyewear?.rigid) {
+      return bone('turn.eyewear', 'neck', head.center, ['head.yaw', 'head.pitch'], (v) => ({
+        x: unitX * (slide + curve) * v['head.yaw'],
+        y: -unitX * 0.65 * (slide + curve) * v['head.pitch'],
+      }));
+    }
+    return turn('eyewear');
+  };
+
   let face = [
-    turn('head'), corner,
+    turn('head'), corner, ...(jaw ? [jaw] : []),
     turn('eyes'),
-    bone('eyes.smile', 'turn.eyes', [eyeCentre, eyes.top], ['eyes.smile'], (v) => ({ scaleY: 1 - 0.3 * v['eyes.smile'] })),
+    ...(gazeLiftNode ? [gazeLiftNode] : []),
+    bone('eyes.smile', gazeLiftNode ? 'eyes.gazeLift' : 'turn.eyes', [eyeCentre, eyes.top], ['eyes.smile'], (v) => ({ scaleY: 1 - 0.3 * v['eyes.smile'] })),
     bone('eyes.blink', 'eyes.smile', [eyeCentre, eyes.shut], ['eyes.open'], (v) => ({ scaleY: 0.15 + 0.85 * v['eyes.open'] })),
     turn('irises'),
     bone('gaze', 'turn.irises', [eyeCentre, eyes.top], ['gaze.x', 'gaze.y'], (v) => ({
@@ -163,7 +195,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
       y: 2 * unitX * v['gaze.y'],
     })),
     turn('brows'), ...brows,
-    ...(parts.eyewear ? [turn('eyewear')] : []),
+    ...(parts.eyewear ? [eyewearNode()] : []),
     ...(parts['eyewear.shine'] ? [bone('shine', 'turn.eyewear', head.center, ['head.yaw', 'head.pitch', 'body.yaw'], (v) => ({
       x: unitX * (SHINE.head * v['head.yaw'] + SHINE.body * v['body.yaw']),
       y: unitX * SHINE.nod * v['head.pitch'],
@@ -171,19 +203,41 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
   ];
 
   let arms = ['r', 'l'].flatMap((side) => {
-    let { shoulder, elbow } = anchors[`arm.${side}`];
+    let cfg = anchors[`arm.${side}`];
+    let { shoulder, elbow, wrist } = cfg;
     // Positive opens the arm out to its own side: clockwise on screen for the character's right arm.
     let out = side === 'r' ? 1 : -1;
     let raised = side === 'r';
+    let raiseAngle = cfg.raiseAngle ?? out * 34;
+    let forearmRaiseAngle = cfg.forearmRaiseAngle ?? 0;
+    let handRaiseAngle = cfg.handRaiseAngle ?? 0;
+    let raiseY = cfg.raiseY ?? 0;
+    let waveAngle = cfg.waveAngle ?? out * 9;
+    let forearmWaveAngle = cfg.forearmWaveAngle ?? out * 15;
+    let handWaveAngle = cfg.handWaveAngle ?? out * 8;
+    let waveY = cfg.waveY ?? 0;
+    let inwardScale = cfg.inwardScale ?? 0.35;
     // An arm comes in only a little before it covers the belly or disappears behind it.
-    let wave = (v) => v[`arm.${side}.wave`] * (v[`arm.${side}.wave`] < 0 ? 0.35 : 1);
+    let wave = (v) => v[`arm.${side}.wave`] * (v[`arm.${side}.wave`] < 0 ? inwardScale : 1);
+    let forearmAxes = raised && forearmRaiseAngle
+      ? ['arm.r', `arm.${side}.wave`, `arm.${side}.swing`]
+      : [`arm.${side}.wave`, `arm.${side}.swing`];
+    let handAxes = raised && handRaiseAngle
+      ? ['arm.r', `arm.${side}.wave`, `arm.${side}.swing`]
+      : [`arm.${side}.wave`, `arm.${side}.swing`];
     return [
       bone(`arm.${side}`, 'torso', shoulder, raised ? ['arm.r', 'arm.r.wave'] : ['arm.l.wave'], (v) => ({
-        angle: out * (34 * (raised ? v['arm.r'] : 0) + 9 * wave(v)),
+        angle: raiseAngle * (raised ? v['arm.r'] : 0) + waveAngle * wave(v),
+        y: unitX * (raiseY * (raised ? v['arm.r'] : 0) + waveY * wave(v)),
       })),
-      bone(`forearm.${side}`, `arm.${side}`, elbow, [`arm.${side}.wave`, `arm.${side}.swing`], (v) => ({
-        angle: out * 15 * wave(v) + 7 * v[`arm.${side}.swing`],
+      bone(`forearm.${side}`, `arm.${side}`, elbow, forearmAxes, (v) => ({
+        angle: (raised ? forearmRaiseAngle * v['arm.r'] : 0) + forearmWaveAngle * wave(v) + 7 * v[`arm.${side}.swing`],
       })),
+      ...(wrist ? [
+        bone(`hand.${side}`, `forearm.${side}`, wrist, handAxes, (v) => ({
+          angle: (raised ? handRaiseAngle * v['arm.r'] : 0) + handWaveAngle * wave(v) + 5 * v[`arm.${side}.swing`],
+        })),
+      ] : []),
     ];
   });
 
@@ -230,7 +284,26 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
   });
   // The shoulder turns rigidly about the middle of its round end; only the hand's end bends at the elbow.
   let skinned = (side) => {
-    let { hand } = anchors[`arm.${side}`];
+    let { hand, wrist, elbow, shoulder } = anchors[`arm.${side}`];
+    if (wrist) {
+      // Parametric joint planes: everything past the wrist (palm, fingers, held props) is 100% rigid `hand`,
+      // between elbow and wrist is `forearm`, and before the elbow is `arm` (upper arm).
+      let fdx = wrist[0] - elbow[0], fdy = wrist[1] - elbow[1];
+      let hdx = hand[0] - wrist[0], hdy = hand[1] - wrist[1];
+      let sdx = elbow[0] - shoulder[0], sdy = elbow[1] - shoulder[1];
+      // Elbow plane bisects upper-arm and forearm directions so vertices past the elbow bend smoothly.
+      let eLen1 = Math.hypot(sdx, sdy) || 1, eLen2 = Math.hypot(fdx, fdy) || 1;
+      let edx = sdx / eLen1 + fdx / eLen2, edy = sdy / eLen1 + fdy / eLen2;
+      return {
+        parent: `arm.${side}`,
+        bind: [
+          [`hand.${side}`, { past: [wrist[0], wrist[1], hdx || fdx, hdy || fdy, 36 * unitX] }],
+          [`forearm.${side}`, { past: [elbow[0], elbow[1], edx || fdx, edy || fdy, 48 * unitX] }],
+          [`arm.${side}`, 'rest'],
+        ],
+        parallax: { id: `skin.arm.${side}`, root: [0.15, 0.6, 0] },
+      };
+    }
     return {
       parent: `arm.${side}`,
       bind: [
@@ -241,7 +314,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     };
   };
   // No inner parallax on the head base: its lines are mostly its outline, which parallax would double.
-  let headLayer = { parent: 'mouth.corner' };
+  let headLayer = { parent: jaw ? 'mouth.jaw' : 'mouth.corner' };
   // An arm in front of the torso joins it without a line; one behind it is separated by the torso's own outline.
   let [farArms, nearArms] = [true, false].map((far) => ['r', 'l']
     .filter((side) => Boolean(anchors[`arm.${side}`].behind) === far)
@@ -289,6 +362,8 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     parts['eyewear.shine'] && { id: 'eyewear.shine', parent: 'shine', clip: 'eyewear.lens' },
     // The same pixels, and the same deformation, as the head under it: only the eyewear goes behind.
     parts.snout && { id: 'snout', ...headLayer },
+    parts['arm.r.front'] && { id: 'arm.r.front', ...skinned('r') },
+    parts['arm.l.front'] && { id: 'arm.l.front', ...skinned('l') },
   ].filter(Boolean).map((layer, order) => ({ order, frames: { default: null }, ...layer }));
 
   return {

@@ -1,0 +1,47 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 3270,
+    "hash": "sha256:bd32e166b07c570cdf0398d000f37bcbde2a96fb3a3ec39cb2c6b19397411734",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-G+CwXwDBuuEYJ+Xl5ZQ+H7ZzRiyLgUv965j7KHrVZw0=",
+  "turns": [
+    {
+      "endMs": 3270,
+      "speaker": "rocker",
+      "startMs": 0,
+      "transcript": "Perfect. Thanks, Robla! Bye, everyone!",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 920,
+          "startMs": 420,
+          "text": "Perfect."
+        },
+        {
+          "endMs": 1320,
+          "startMs": 1120,
+          "text": "Thanks,"
+        },
+        {
+          "endMs": 1780,
+          "startMs": 1400,
+          "text": "Robla!"
+        },
+        {
+          "endMs": 2240,
+          "startMs": 2100,
+          "text": "Bye,"
+        },
+        {
+          "endMs": 2720,
+          "startMs": 2280,
+          "text": "everyone!"
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-GwSNd6yerxy9mGsFq3E3RqSBtCRYQV9b2JU9PmE5cQU="
+}

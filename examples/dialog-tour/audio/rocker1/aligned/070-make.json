@@ -1,0 +1,62 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 3030,
+    "hash": "sha256:38e618b826a2b1eb498126380616a075a48b5136fdbbccb4188b3d01dff70173",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-/YTI2PwPzYsFH+Vtk7CU4YNNF/ozVi0h6d/9yoTsyVI=",
+  "turns": [
+    {
+      "endMs": 3030,
+      "speaker": "rocker",
+      "startMs": 0,
+      "transcript": "So, how do I make my own tour?",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 780,
+          "startMs": 420,
+          "text": "So,"
+        },
+        {
+          "endMs": 1000,
+          "startMs": 860,
+          "text": "how"
+        },
+        {
+          "endMs": 1120,
+          "startMs": 1040,
+          "text": "do"
+        },
+        {
+          "endMs": 1280,
+          "startMs": 1240,
+          "text": "I"
+        },
+        {
+          "endMs": 1560,
+          "startMs": 1360,
+          "text": "make"
+        },
+        {
+          "endMs": 1780,
+          "startMs": 1620,
+          "text": "my"
+        },
+        {
+          "endMs": 2080,
+          "startMs": 1880,
+          "text": "own"
+        },
+        {
+          "endMs": 2480,
+          "startMs": 2160,
+          "text": "tour?"
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-e7F7zvSae6gigym434w2FrXADFdRVDqO1McFhE9qQKg="
+}

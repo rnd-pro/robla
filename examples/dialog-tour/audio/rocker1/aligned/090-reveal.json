@@ -1,0 +1,52 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 3050,
+    "hash": "sha256:63be6f79d256acb1ba8fb56540e685181ba1e58a7b7b4858a9a790843fa3dfc8",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-aafIebasF/WZSuCitpbSrK9kMU6qmOIQb6puLba3KoM=",
+  "turns": [
+    {
+      "endMs": 3050,
+      "speaker": "rocker",
+      "startMs": 0,
+      "transcript": "Wait. That's me. My turn, then.",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 639,
+          "startMs": 420,
+          "text": "Wait."
+        },
+        {
+          "endMs": 1040,
+          "startMs": 860,
+          "text": "That's"
+        },
+        {
+          "endMs": 1340,
+          "startMs": 1099,
+          "text": "me."
+        },
+        {
+          "endMs": 2000,
+          "startMs": 1860,
+          "text": "My"
+        },
+        {
+          "endMs": 2220,
+          "startMs": 2040,
+          "text": "turn,"
+        },
+        {
+          "endMs": 2500,
+          "startMs": 2260,
+          "text": "then."
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-HIj6A06pNEwv6QrTsyO6yreFKc4byS94bB5zMYk8Wsg="
+}

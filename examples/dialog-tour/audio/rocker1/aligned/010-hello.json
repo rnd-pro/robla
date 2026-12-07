@@ -1,0 +1,112 @@
+{
+  "contractVersion": "workspace-aligned-sequence-v3",
+  "events": [],
+  "media": {
+    "durationMs": 7570,
+    "hash": "sha256:5c42ee7ebaeef4bfc64a49e704bc5c25a2c3294f14182194c2f47c9f3d49adfb",
+    "locale": "en-US"
+  },
+  "timelineHash": "presentation-timeline-v3:sha256-ZDbmSGtH2eZgFio3RmtYxDFFRJ0qvZipNwvDd1re0XM=",
+  "turns": [
+    {
+      "endMs": 7570,
+      "speaker": "rocker",
+      "startMs": 0,
+      "transcript": "Hi! I'm your host, and this is Robla. So tell me, what is a tour actually made of?",
+      "turnIndex": 0,
+      "words": [
+        {
+          "endMs": 720,
+          "startMs": 420,
+          "text": "Hi!"
+        },
+        {
+          "endMs": 1200,
+          "startMs": 1080,
+          "text": "I'm"
+        },
+        {
+          "endMs": 1320,
+          "startMs": 1240,
+          "text": "your"
+        },
+        {
+          "endMs": 1700,
+          "startMs": 1380,
+          "text": "host,"
+        },
+        {
+          "endMs": 1940,
+          "startMs": 1780,
+          "text": "and"
+        },
+        {
+          "endMs": 2340,
+          "startMs": 2040,
+          "text": "this"
+        },
+        {
+          "endMs": 2540,
+          "startMs": 2420,
+          "text": "is"
+        },
+        {
+          "endMs": 3000,
+          "startMs": 2600,
+          "text": "Robla."
+        },
+        {
+          "endMs": 3840,
+          "startMs": 3640,
+          "text": "So"
+        },
+        {
+          "endMs": 4380,
+          "startMs": 4200,
+          "text": "tell"
+        },
+        {
+          "endMs": 4540,
+          "startMs": 4420,
+          "text": "me,"
+        },
+        {
+          "endMs": 5140,
+          "startMs": 5020,
+          "text": "what"
+        },
+        {
+          "endMs": 5280,
+          "startMs": 5200,
+          "text": "is"
+        },
+        {
+          "endMs": 5440,
+          "startMs": 5340,
+          "text": "a"
+        },
+        {
+          "endMs": 5860,
+          "startMs": 5540,
+          "text": "tour"
+        },
+        {
+          "endMs": 6480,
+          "startMs": 6000,
+          "text": "actually"
+        },
+        {
+          "endMs": 6760,
+          "startMs": 6560,
+          "text": "made"
+        },
+        {
+          "endMs": 7020,
+          "startMs": 6840,
+          "text": "of?"
+        }
+      ]
+    }
+  ],
+  "hash": "workspace-aligned-sequence-v3:sha256-kko2m5/oYMe0aMeqagDbMoC9ZSiIs8z1DcV92MDQr6A="
+}

@@ -117,24 +117,52 @@ function silhouetteMesh(images, imageWidth, [bx, by, bw, bh], { origin: [ox, oy]
 const smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const round3 = (w) => Math.round(w * 1e3) / 1e3;
 
-/** A bind gradient's weight at a vertex `[x, y, u, v]`: `{ fade }`, `{ grow }` down the layer or `{ near }` a point. */
-function bindWeight({ fade, grow, near }, [x, y, , v]) {
+/** A bind gradient's weight at a vertex `[x, y, u, v]`: `{ fade }`, `{ grow }` down the layer, `{ near }` a point, or `{ past }` a joint plane `[px, py, dx, dy, width]`. */
+function bindWeight({ fade, grow, near, past }, [x, y, , v]) {
   if (near) return 1 - smoothstep(near[2], near[3], Math.hypot(x - near[0], y - near[1]));
+  if (past) {
+    const [px, py, dx, dy, width = 40] = past;
+    const len = Math.hypot(dx, dy) || 1;
+    const d = ((x - px) * dx + (y - py) * dy) / len;
+    return smoothstep(-width * 0.5, width * 0.5, d);
+  }
   return (grow ? smoothstep(grow[0], grow[1], v) : 1) * (fade ? 1 - smoothstep(fade[0], fade[1], v) : 1);
 }
 
 /** A rig layer's bind with its gradients written as per-vertex weights (numbers stay; `'rest'` takes what is left). */
 function bindShares(bind, vertices) {
-  const shares = bind.map(([id, weight]) => [id, typeof weight === 'object' ? vertices.map((vertex) => bindWeight(weight, vertex)) : weight]);
-  const taken = vertices.map((_, i) => shares.reduce((sum, [, w]) => sum + (Array.isArray(w) ? w[i] : 0), 0));
-  return shares.map(([id, w]) => [id, w === 'rest' ? taken.map((sum) => round3(Math.max(0, 1 - sum))) : Array.isArray(w) ? w.map(round3) : w]);
+  const remaining = new Float64Array(vertices.length).fill(1);
+  return bind.map(([id, weight]) => {
+    if (weight === 'rest') return [id, Array.from(remaining, (r) => round3(Math.max(0, r)))];
+    if (typeof weight !== 'object') return [id, weight];
+    const out = vertices.map((vertex, i) => {
+      const w = Math.min(remaining[i], bindWeight(weight, vertex));
+      remaining[i] = Math.max(0, remaining[i] - w);
+      return round3(w);
+    });
+    return [id, out];
+  });
 }
 
 /** An inner parallax layer's cell: dense enough (a 48th of its longer side, at least 6 px) to bend its lines. */
 const parallaxCell = ([, , bw, bh]) => Math.max(6, Math.round(Math.max(bw, bh) / 48));
 
-/** The weight of every mesh vertex, sampled from the layer's contrast field, rounded to 3 decimals. */
-function parallaxWeights(images, imageWidth, bounds, vertices, root) {
+/** The weight of every mesh vertex, sampled from either the layer's contrast field or an explicit depth map, rounded to 3 decimals. */
+function parallaxWeights(images, imageWidth, bounds, vertices, parallax) {
+  const { root, source = 'contrast', map, invert = false } = parallax;
+  if (source === 'depth' && map) {
+    const [from, to, floor] = root ?? [0, 1, 0];
+    const [ox, oy] = map.placement?.origin ?? [0, 0];
+    const s = map.placement?.scale ?? 1;
+    return vertices.map(([x, y, , v]) => {
+      const mx = Math.min(map.width - 1, Math.max(0, Math.round((x - ox) * s)));
+      const my = Math.min(map.height - 1, Math.max(0, Math.round((y - oy) * s)));
+      let w = map.data[(my * map.width + mx) * 4] / 255;
+      if (invert) w = 1 - w;
+      const grow = from === to ? 1 : floor + (1 - floor) * smoothstep(from, to, v);
+      return round3(Math.min(1, Math.max(0, w * grow)));
+    });
+  }
   const [, , bw, bh] = bounds;
   const field = contrastWeights(images, imageWidth, bounds, { root });
   return vertices.map(([, , u, v]) => Math.round(field[Math.min(bh - 1, Math.round(v * bh)) * bw + Math.min(bw - 1, Math.round(u * bw))] * 1e3) / 1e3);
@@ -192,7 +220,7 @@ export function packAvatar({ rig, skin, scale = 1, padding = 8, atlasWidth = 204
     const { rect, ...rest } = layer;
     const mesh = silhouetteMesh(images, w0, bounds, placement, layer.parallax ? parallaxCell(bounds) : cellSize);
     if (layer.bind) rest.bind = bindShares(layer.bind, mesh.vertices);
-    if (layer.parallax) rest.parallax = { id: layer.parallax.id, weights: parallaxWeights(images, w0, bounds, mesh.vertices, layer.parallax.root) };
+    if (layer.parallax) rest.parallax = { id: layer.parallax.id, weights: parallaxWeights(images, w0, bounds, mesh.vertices, layer.parallax) };
     return { entry: { ...rest, mesh }, frames, first: start };
   });
 

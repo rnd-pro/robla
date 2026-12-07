@@ -151,6 +151,7 @@
   /* Stills in the same framing as the guest's portrait (`portraitView`). */
   #chooser [data-lead="host"] i { background-image: url(./assets/host-face.jpg); }
   #chooser [data-lead="dino"] i { background-image: url(./assets/dino/face.jpg); }
+  #chooser [data-lead="rocker"] i { background-image: url(./assets/rocker/face.jpg); }
   #change { padding: 6px 12px; background: #fff; color: #111; font-size: 12px; }
 
   @media (max-width: 899px) and (orientation: portrait) {
@@ -212,8 +213,6 @@
     }
     .caption-line { font-size: 15px; padding: 6px 10px; }
     #chooser { gap: 24px; padding: 16px; }
-    #chooser > div { gap: 24px; }
-    #chooser i { width: min(34vw, 150px); height: min(34vw, 150px); }
     #chooser > #chooser-logo { width: min(78vw, 300px, 44dvh); }
   }
   @media (max-height: 540px) and (orientation: landscape) {
@@ -265,11 +264,30 @@
     box-shadow: 0 -8px currentColor, 0 8px currentColor; }
   @keyframes drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
   @media (prefers-reduced-motion: reduce) { #actions[open] { animation: none; } }
-  /* A short window keeps the logo, the question and both faces on screen. */
+  /* A short window keeps the logo, the question and the guide choices on screen. */
   @media (max-height: 600px) {
     #chooser { gap: 16px; }
     #chooser i { width: 110px; height: 110px; }
     #chooser > #chooser-logo { width: min(360px, 40dvh); margin-bottom: 0; }
+  }
+  @media (max-width: 600px) {
+    #chooser { padding: 16px; grid-template-columns: minmax(0, 1fr); align-content: safe center; overflow-y: auto; }
+    #chooser > div:not(#chooser-logo) {
+      display: grid;
+      width: min(100%, 480px);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(8px, 3vw, 16px);
+      align-items: start;
+    }
+    #chooser button { gap: 8px; font-size: clamp(13px, 4vw, 17px); }
+    #chooser i { box-sizing: border-box; width: min(94%, 110px); height: auto; aspect-ratio: 1; }
+    #chooser-title { max-width: 100%; font-size: clamp(19px, 6vw, 26px); }
+  }
+  @media (max-height: 400px) {
+    #chooser { gap: 10px; }
+    #chooser > #chooser-logo { width: min(30dvh, 100%); }
+    #chooser-title { font-size: 18px; padding-block: 4px; }
+    #chooser i { width: 20dvh; height: 20dvh; }
   }
 </style>
 </head>
@@ -328,6 +346,7 @@
     <div>
       <button type="button" data-lead="host"><i></i><b>The host</b></button>
       <button type="button" data-lead="dino"><i></i><b>The dinosaur</b></button>
+      <button type="button" data-lead="rocker"><i></i><b>Coffee Rocker</b></button>
     </div>
   </div>
   <script>
@@ -499,6 +518,19 @@
       anchor: 'bottom',
       face: 0.27,
     },
+    rocker: {
+      avatar: './assets/rocker/avatar.json',
+      label: 'Coffee Rocker',
+      accent: '#c2410c',
+      recorded: 'audio/rocker1/',
+      portrait: './assets/rocker/portrait.jpg',
+      layers: './assets/rocker/layers.jpg',
+      view: () => ({ x: 40, y: 210, width: 944, height: 1240 }),
+      portraitView: () => ({ x: 200, y: 340, width: 620, height: 620 }),
+      headroom: 140,
+      anchor: 'bottom',
+      face: 0.36,
+    },
   };
   const exportFrames = params.has('export-frames');
   if (exportFrames) window.frameExport = createFrameExport(window);
@@ -516,9 +548,13 @@
   // recordings for the turns they cover. The robot has recordings of its own too (a synthetic voice made mechanical in `audio/robot1/`); where one is
   // missing the browser speaks it live, and the recorded video falls back to the placeholder in `audio/rev2/`.
   let played = { host: lead, guest, robot: { recorded: 'audio/robot1/' } };
-  let ownLines = Object.fromEntries(await Promise.all([lead, guest, played.robot].map(async ({ recorded }) => (
-    [recorded, (await loadJson(`${recorded}index.json`)).turns]
-  ))));
+  let ownLines = Object.fromEntries(await Promise.all([lead, guest, played.robot].map(async ({ recorded }) => {
+    try {
+      return [recorded, (await loadJson(`${recorded}index.json`)).turns];
+    } catch {
+      return [recorded, {}];
+    }
+  })));
   let personas = new Map(project.cells.filter((cell) => cell.turn).map((cell) => [cell.turn.id, cell.turn.persona]));
   await Promise.all([...personas].map(async ([id, persona]) => {
     let folder = played[persona]?.recorded;

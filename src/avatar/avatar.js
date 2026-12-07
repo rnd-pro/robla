@@ -17,6 +17,7 @@ const STEERED = Object.freeze({
   'eyes.smile': 0.12,
   'brows.y': 0.15,
   'brows.angle': 0.15,
+  'mouth.open': 0.038,
   'mouth.form': 0.07,
   'arm.r': 0.2,
   'arm.l.wave': 0.18,
@@ -24,7 +25,7 @@ const STEERED = Object.freeze({
 });
 
 /** Every parameter the avatar drives; a rig that does not declare one never shows that motion. */
-export const AVATAR_INPUTS = Object.freeze(['breath', 'eyes.open', 'mouth.open', ...Object.keys(STEERED)]);
+export const AVATAR_INPUTS = Object.freeze(['breath', 'eyes.open', ...Object.keys(STEERED)]);
 
 /**
  * The face of each state of the lesson runtime. `brows.angle` -1 lifts the inner ends (worried), `eyes.smile` pushes
@@ -171,6 +172,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
       'brows.y': mood['brows.y'],
       'brows.angle': mood['brows.angle'],
       // While it speaks, the vowels shape the mouth (wide for i/e, round for o/u) in every state; otherwise the state does.
+      'mouth.open': clock?.playing ? mouthOpenForClock(clock) : 0,
       'mouth.form': clock?.playing ? mouthFormForState(state, clock) : mood['mouth.form'],
       ...arm(mood, clock, timeMs),
     };
@@ -188,7 +190,6 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
       steered[id] += (goal[id] - steered[id]) * k;
       next[id] = steered[id];
     }
-    if (clock?.playing) next['mouth.open'] = mouthOpenForClock(clock);
     values = Object.assign(next, overrides);
     if (!reducedMotion) physics.step(values, dt, held);
     renderer.draw(rig.evaluate(values));

@@ -83,3 +83,31 @@ test('an inner parallax layer gets vertex weights from its contrast: strands fol
   assert.ok(at(15, 35).every(([, , w]) => w > 0.5), 'strands follow the offset');
   assert.ok(at(75, 90).every(([, , w]) => w < 0.2), 'a flat area barely moves');
 });
+
+test('an inner parallax layer can sample an explicit depth map instead of contrast', () => {
+  const size = 100;
+  const data = new Uint8Array(size * size * 4);
+  const mapData = new Uint8Array(size * size * 4);
+  for (let y = 10; y < 90; y += 1) {
+    for (let x = 10; x < 90; x += 1) {
+      data.set([180, 120, 90, 255], 4 * (y * size + x));
+      const d = x < 50 ? 255 : 0;
+      mapData.set([d, d, d, 255], 4 * (y * size + x));
+    }
+  }
+  const rig = {
+    schemaVersion: 'robla-avatar-v2', id: 'depth-test', name: 'Depth Test', canvas: { width: size, height: size },
+    parameters: [{ id: 'turn', min: -1, max: 1, default: 0, keys: [-1, 1] }],
+    nodes: [{ id: 'root', type: 'bone', pivot: [50, 50], axes: [], keyforms: [[0, 0, 0, 1, 1]] }],
+    parallax: [{ id: 'head', axes: ['turn'], keyforms: [[0, 0], [4, 0]] }],
+    layers: [{
+      id: 'head', parent: 'root', order: 0, frames: { default: [0, 0, 10, 10] },
+      parallax: { id: 'head', source: 'depth', map: { width: size, height: size, data: mapData }, root: [0, 0, 1] },
+    }],
+  };
+  const { avatar } = packAvatar({ rig, skin: { head: { default: { width: size, height: size, data } } }, scale: 1 });
+  const { mesh, parallax } = avatar.layers[0];
+  const at = (x0, x1) => mesh.vertices.map(([x, y], i) => [x, y, parallax.weights[i]]).filter(([x, y]) => x >= x0 && x <= x1 && y >= 15 && y <= 85);
+  assert.ok(at(15, 45).every(([, , w]) => w === 1), 'bright depth region gets full weight');
+  assert.ok(at(55, 85).every(([, , w]) => w === 0), 'dark depth region stays pinned');
+});

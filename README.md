@@ -4,9 +4,9 @@
 
 **Write guided tours in Markdown. Place a cue next to the word it belongs to, then play the scene on your website.**
 
-[![Watch the 4K Robla dialog tour with sound on YouTube](./assets/readme/robla-presenter.gif)](https://youtu.be/no6lnpfJ_SY)
+[![Watch the Robla dialog tour with sound on YouTube](./assets/readme/robla-presenter.gif)](https://youtu.be/no6lnpfJ_SY)
 
-[Watch in 4K with sound (Host Guide)](https://youtu.be/no6lnpfJ_SY) · [Alternate guide (Dino Guide)](https://youtu.be/pLPgW1tuJn8)
+[Watch with sound (Host Guide)](https://youtu.be/no6lnpfJ_SY) · [Alternate guide (Dino Guide)](https://youtu.be/pLPgW1tuJn8)
 
 Write the narration as prose and put cues beside the words that trigger actions on the page. Robla checks the scenes and compiles them for a dependency-free browser player — starting from plain text, browser TTS, or word-aligned audio with a robot presenter or AI-rigged 2D skeletal avatars. Node.js 20+, zero runtime dependencies.
 

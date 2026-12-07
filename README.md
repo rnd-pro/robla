@@ -1,6 +1,12 @@
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Node.js >=20](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org) [![ESM](https://img.shields.io/badge/ESM-only-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules) [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](./package.json)
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/robla-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/readme/robla-logo.svg">
+    <img alt="robla" src="./assets/readme/robla-logo.svg" height="64">
+  </picture>
+</p>
 
-# robla
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Node.js >=20](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org) [![ESM](https://img.shields.io/badge/ESM-only-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules) [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](./package.json)
 
 **Write guided tours in Markdown. Place a cue next to the word it belongs to, then play the scene on your website.**
 

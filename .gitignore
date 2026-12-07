@@ -3,3 +3,5 @@ tmp/
 TMP/
 .DS_Store
 *.log
+output/
+.claude/

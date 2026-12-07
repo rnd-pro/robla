@@ -109,9 +109,14 @@ const TRACE_SAMPLE_MS = 150;
 export default function createPresenterRig(overlay, resolvePlayer, {
   avatarSrc = '', onTrace = null, speechClock = null, mask: maskName = DEFAULT_MASK, onMaskChange = null,
   isPaused = null, subtitles = true, isWaiting = null, captionsFromClock = false, onPlay = null,
+  resolveBodyScale = () => 1,
 } = {}) {
   // While the lesson waits for the learner (the visor is up by then) a timer counts how long the robot has waited.
   // While the show is paused the face shows a play sign instead; with `onPlay` a click on the robot calls it.
+  const bodySize = () => {
+    const size = resolveBodyScale();
+    return Number.isFinite(size) && size > 0 ? size : 1;
+  };
   let waitingNow = () => typeof isWaiting === 'function' && Boolean(isWaiting());
   // The speech cloud is the subtitles: it hides on pause and can be switched off.
   let subtitlesOn = subtitles !== false;
@@ -234,14 +239,14 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     width:max-content;max-width:${Math.round(176 * unit)}px;padding:${7 * unit}px ${15 * unit}px ${8 * unit}px;
     color:${ink};background:${fill};font:800 ${12 * unit}px/1.2 var(--sn-font, system-ui, sans-serif);
     text-align:center;text-transform:uppercase;letter-spacing:.03em;white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:none;
-    border:2px solid var(--robla-caption-border, #000);border-radius:${22 * unit}px ${26 * unit}px ${24 * unit}px ${20 * unit}px / ${20 * unit}px ${22 * unit}px ${20 * unit}px ${24 * unit}px;
+    border:var(--robla-caption-border-width, 2px) solid var(--robla-caption-border, #000);border-radius:${22 * unit}px ${26 * unit}px ${24 * unit}px ${20 * unit}px / ${20 * unit}px ${22 * unit}px ${20 * unit}px ${24 * unit}px;
     box-shadow:0 ${6 * unit}px ${18 * unit}px rgba(0,0,0,.28);will-change:transform;`;
   let puffs = [9, 6.5, 4].map((size) => {
     let puff = doc.createElement('div');
     puff.className = 'pc-rig-puff';
     puff.style.cssText = `position:absolute;left:0;top:0;box-sizing:border-box;pointer-events:none;opacity:0;
       width:${size}px;height:${size}px;margin:${-size / 2}px 0 0 ${-size / 2}px;border-radius:50%;
-      background:${fill};border:2px solid var(--robla-caption-border, #000);will-change:transform;`;
+      background:${fill};border:var(--robla-caption-border-width, 2px) solid var(--robla-caption-border, #000);will-change:transform;`;
     overlay.appendChild(puff);
     return puff;
   });
@@ -255,7 +260,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   // Arm 0 leaves the left connector and reaches left; arm 1 mirrors it. Each
   // hose is anchored on its own connector, so a tilted, bobbing body still
   // has its hoses leave exactly from the connectors.
-  let arms = ['left', 'right'].map((side, index) => createPresenterHose(overlay, () => connectors[index], { side, rigid: true, before: body }));
+  let arms = ['left', 'right'].map((side, index) => createPresenterHose(overlay, () => connectors[index], { side, rigid: true, before: body, resolveScale: resolveBodyScale }));
   let parked = [true, true];
   let retiring = new Map();
   let lastMoveAt = 0;
@@ -863,6 +868,14 @@ export default function createPresenterRig(overlay, resolvePlayer, {
       puffs.forEach((puff) => { puff.style.opacity = '0'; });
       return;
     }
+    const captionSize = bodySize();
+    if (cloudState.captionSize !== captionSize) {
+      cloudState.captionSize = captionSize;
+      cloud.style.fontSize = `${12 * unit * captionSize}px`;
+      cloud.style.maxWidth = `${176 * unit * captionSize}px`;
+      cloud.style.padding = `${7 * unit * captionSize}px ${15 * unit * captionSize}px ${8 * unit * captionSize}px`;
+      cloudState.measureAt = 1;
+    }
     if (!cloudState.width || cloudState.measureAt > 0) {
       cloudState.width = cloud.offsetWidth || 140;
       cloudState.height = cloud.offsetHeight || 34;
@@ -994,7 +1007,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
       clawPrev = null;
       clawSpeed = 0;
     }
-    let reachGoal = gripClosed && active !== null ? HOLD_REACH : REACH;
+    let reachGoal = (gripClosed && active !== null ? HOLD_REACH : REACH) * bodySize();
     reachNow = media.matches ? reachGoal : reachNow + (reachGoal - reachNow) * (1 - Math.exp(-dt / REACH_TAU_S));
     if (goal) {
       // The other performer can own the focus while this robot returns home.
@@ -1067,7 +1080,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     if (safePosition.x !== pos.x || safePosition.y !== pos.y) {
       Object.assign(pos, safePosition, { vx: 0, vy: 0 });
     }
-    let scaleGoal = docked ? 0 : 1;
+    let scaleGoal = docked ? 0 : bodySize();
     scale = media.matches ? scaleGoal : scale + (scaleGoal - scale) * (1 - Math.exp(-dt * 12));
     if (Math.abs(scaleGoal - scale) < 0.01) scale = scaleGoal;
     // Roll: driven by the body's acceleration (inertia swings it against the

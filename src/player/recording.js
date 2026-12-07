@@ -1,5 +1,6 @@
 // Browser integration for recording a compiled, audio-aligned tour.
 import { fitNarrationTimings } from '../word-align.js';
+import { createExportSpeechClock, createSoundRecorder, renderExportSounds } from './frame-export.js';
 import { createMediaClock } from './clock.js';
 import { createLiveVoiceAudio } from './live-voice.js';
 import { createTourPlayer } from './player.js';
@@ -62,6 +63,7 @@ function readRecording({ id, text }, entry) {
  *   onPerformer?: (performer: 'robot' | 'avatar', turnId: string) => void,
  *   together?: boolean,
  *   wandInk?: string,
+ *   resolveWandScale?: () => number,
  *   marks?: 'turn' | 'keep',
  *   scrollAnchor?: ((target: Element) => Element | null) | null,
  * }} options A recording with `live` is spoken by the browser voice as the tour plays (`live.voice` names one of
@@ -85,7 +87,7 @@ function readRecording({ id, text }, entry) {
 export function createNarratedTour({
   project, recordings, anchor, resolveTarget, resolveVisibleArea, rig = {}, soundOptions = {},
   onClick, onEvent, onPresenterError, avatarAdapter = null, robotPerforms = null, onPerformer, together = false,
-  wandInk, marks = together ? 'turn' : 'keep', scrollAnchor,
+  wandInk, resolveWandScale, marks = together ? 'turn' : 'keep', scrollAnchor, frameExport = false,
 }) {
   const doc = anchor?.ownerDocument;
   if (!doc?.body || !anchor.isConnected) throw new TypeError('Connect a presenter anchor to the page first');
@@ -103,18 +105,18 @@ export function createNarratedTour({
   const timeline = buildTimeline(project, { timings });
   assertNoCollisions(timeline);
   const view = doc.defaultView;
-  const liveVoice = liveLines.size ? createLiveVoiceAudio({
+  const liveVoice = !frameExport && liveLines.size ? createLiveVoiceAudio({
     audio: doc.createElement('audio'),
     lines: liveLines,
     synth: view.speechSynthesis,
     createUtterance: (text) => new view.SpeechSynthesisUtterance(text),
   }) : null;
-  const clock = createMediaClock({
+  const clock = frameExport ? createExportSpeechClock(timeline, () => view.performance.now()) : createMediaClock({
     timeline,
     sources,
     createAudio: () => liveVoice ?? doc.createElement('audio'),
   });
-  const sound = createShowSoundscape(soundOptions);
+  const sound = frameExport ? createSoundRecorder(() => view.performance.now()) : createShowSoundscape(soundOptions);
   const duet = Boolean(avatarAdapter && robotPerforms);
   /** The narration clock as one of the two performers hears it: in a duet, only during its own turns. */
   const speechOf = (robot) => () => {
@@ -156,7 +158,7 @@ export function createNarratedTour({
     } : {
       resolveHoseAnchor: () => null,
       presenterRig: null,
-      hoseOptions: WAND_HOSE_OPTIONS,
+      hoseOptions: { ...WAND_HOSE_OPTIONS, resolveScale: resolveWandScale },
     },
   });
   const robotPresenter = !avatarAdapter || duet ? makePresenter(true) : null;
@@ -275,6 +277,12 @@ export function createNarratedTour({
   if (liveVoice) liveVoices.set(player, { audio: liveVoice, silent: [...liveLines.values()].some((line) => !line.recording) });
   return {
     player,
+    ...(frameExport && { exportSounds: () => renderExportSounds(sound.events, Math.max(...timeline.turns.map((turn) => turn.startMs + turn.durationMs)) + 1000, soundOptions) }),
+    ...(frameExport && { exportAudio: timeline.turns.map(({ id, startMs, durationMs }) => {
+      const url = recordings[id].url;
+      if (!url) throw new Error(`Frame export needs a recorded clip for "${id}"`);
+      return { url: new URL(url, doc.baseURI).href, startMs, durationMs };
+    }) }),
     cursor: presenters[0].cursor,
     getSpeechClock: () => clock.speechSnapshot(),
     get signal() { return lifetime.signal; },

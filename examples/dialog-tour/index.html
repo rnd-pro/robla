@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Robla dialog tour</title>
 <style>
+  :root {
+    --tour-outline-width: 2px;
+    --tour-ui-scale: 1;
+    --tour-outline: calc(var(--tour-outline-width) * var(--tour-ui-scale));
+    --robla-caption-border-width: var(--tour-outline);
+  }
   * { box-sizing: border-box; }
   /* The lead fills the height under the title and buttons, so on a larger screen it takes a larger share. The side
      column has the host's proportions whoever leads; a narrower character (--host-ratio, from the page script) stands
@@ -19,19 +25,21 @@
   /* The frame is fixed to the screen: on a phone the page must not scroll under the player, whatever the browser bars do. */
   body { position: fixed; inset: 0; }
   body { background: #eaeaea; color: #111; font: 16px Arial, sans-serif; }
-  main { position: absolute; inset: 22px; border: 2px solid; background: #fafafa;
+  main { position: absolute; inset: 22px; border: var(--tour-outline) solid; background: #fafafa;
     --host-accent: #be235b; }
   header { height: 57px; display: flex; align-items: center; justify-content: space-between;
-    padding: 0 25px; border-bottom: 2px solid; font: 11px ui-monospace, monospace;
+    padding: 0 25px; border-bottom: var(--tour-outline) solid; font: 11px ui-monospace, monospace;
     letter-spacing: .13em; }
-  header b { order: 1; font: 800 30px Arial, sans-serif; letter-spacing: -.08em; }
+  #logo { order: 1; width: 112px; padding: 0; border: 0; background: none; cursor: pointer;
+    --robla-logo-ink: #111; --robla-logo-paper: #fafafa; }
+  #logo svg { width: 100%; height: auto; }
   /* Where the robot waits: set from the content window's top-left corner, just above it. */
   #dock { position: absolute; top: 110px; left: 0; width: 6px; height: 6px; }
   #note { position: absolute; top: 58px; left: 12px; z-index: 1; }
   article { position: absolute; top: 88px; left: var(--side); right: 23px; bottom: 130px;
-    border: 2px solid; border-radius: 22px; overflow: hidden; background: #fff; }
+    border: var(--tour-outline) solid; border-radius: 22px; overflow: hidden; background: #fff; }
   .appbar { height: 38px; display: flex; align-items: center; justify-content: space-between;
-    padding: 0 13px; border-bottom: 2px solid; font: 11px ui-monospace, monospace;
+    padding: 0 13px; border-bottom: var(--tour-outline) solid; font: 11px ui-monospace, monospace;
     letter-spacing: .09em; font-weight: 700; background: linear-gradient(#ededed, #fafafa); }
   #sheet {
     height: calc(100% - 38px); overflow: auto;
@@ -40,22 +48,22 @@
   }
   #sheet::-webkit-scrollbar { display: none; }
   #sheet::-webkit-scrollbar-track { background: rgb(0 0 0 / 7%); border-radius: 8px; margin-block: 12px; }
-  #sheet::-webkit-scrollbar-thumb { background: #222; border: 2px solid rgb(255 255 255 / 75%); border-radius: 8px; }
+  #sheet::-webkit-scrollbar-thumb { background: #222; border: var(--tour-outline) solid rgb(255 255 255 / 75%); border-radius: 8px; }
   #sheet::-webkit-scrollbar-thumb:hover { background: #555; }
   section { min-height: 100%; padding: 30px 32px 24px; }
   h2 { display: inline-block; margin: 0; font-size: 34px; letter-spacing: -.055em; }
   .copy { margin: 14px 0 30px; font-size: 18px; max-width: 560px; line-height: 1.45; }
   .cards { display: grid; grid-template-columns: 1fr 60px 1fr; gap: 20px; align-items: center;
     margin: 0 0 30px; }
-  .card { min-height: 92px; border: 2px solid; border-radius: 16px; padding: 14px; display: grid; gap: 6px; }
+  .card { min-height: 92px; border: var(--tour-outline) solid; border-radius: 16px; padding: 14px; display: grid; gap: 6px; }
   .card code { font: 12px/1.5 ui-monospace, monospace; color: #555; }
   .flow { text-align: center; font-size: 30px; }
   small { font: 10px ui-monospace, monospace; letter-spacing: .09em; }
-  button { border: 2px solid #000; background: #111; color: #fff; font: 700 14px Arial, sans-serif;
+  button { border: var(--tour-outline) solid #000; background: #111; color: #fff; font: 700 14px Arial, sans-serif;
     padding: 11px 16px; border-radius: 10px; }
   button[data-active] { background: #fff; color: #111; }
-  #details { border-top: 2px solid; background: #f1f1ef; }
-  #character { border-top: 2px solid; }
+  #details { border-top: var(--tour-outline) solid; background: #f1f1ef; }
+  #character { border-top: var(--tour-outline) solid; }
   .character-art {
     display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 12px; margin-top: 16px;
@@ -71,20 +79,20 @@
   .character-art figcaption { font-size: 13px; font-weight: 700; line-height: 1.3; }
   ol { list-style: none; padding: 0; margin: 22px 0; display: grid;
     grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  li { border: 2px solid #bbb; border-radius: 16px; background: #fff; padding: 14px; display: grid; gap: 6px;
+  li { border: var(--tour-outline) solid #bbb; border-radius: 16px; background: #fff; padding: 14px; display: grid; gap: 6px;
     color: #999; }
   li[data-open] { border-color: #111; color: #111; }
   /* The other character lives inside the page the tour walks through: it fills its section, with its own line. */
-  #anyone { height: 100%; display: grid; grid-template-rows: auto auto 1fr; gap: 8px; border-top: 2px solid; }
+  #anyone { height: 100%; display: grid; grid-template-rows: auto auto 1fr; gap: 8px; border-top: var(--tour-outline) solid; }
   #anyone h2 { justify-self: start; }
   .guest-stage { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); gap: 20px;
     align-items: center;
-    border: 2px solid; border-radius: 16px; background: #eef6f3; padding: 8px 20px; overflow: hidden; }
+    border: var(--tour-outline) solid; border-radius: 16px; background: #eef6f3; padding: 8px 20px; overflow: hidden; }
   /* The guest is a portrait in a black ring. */
-  .guest-stage canvas { width: min(250px, 36vh, 20vw); aspect-ratio: 1; border: 2px solid #000; border-radius: 50%;
+  .guest-stage canvas { width: min(250px, 36vh, 20vw); aspect-ratio: 1; border: var(--tour-outline) solid #000; border-radius: 50%;
     background: #fff; }
   .row { display: flex; gap: 24px; align-items: center; }
-  .badge { border: 2px solid; border-radius: 10px; padding: 6px 10px; font: 11px ui-monospace, monospace;
+  .badge { border: var(--tour-outline) solid; border-radius: 10px; padding: 6px 10px; font: 11px ui-monospace, monospace;
     letter-spacing: .08em; }
   pre { margin: 26px 0 0; display: inline-block; background: #111; color: #fff;
     padding: 14px 18px; border-radius: 10px; font: 15px ui-monospace, monospace; }
@@ -109,7 +117,7 @@
     text-align: center; pointer-events: none; }
   #guest-caption { margin: 0; display: grid; justify-items: start; }
   .caption-line { display: inline-block; max-width: 100%; background: rgb(255 255 255 / 92%);
-    color: #111; border: 2px solid #000; border-radius: 16px; padding: 7px 12px;
+    color: #111; border: var(--tour-outline) solid #000; border-radius: 16px; padding: 7px 12px;
     font-size: 16px; font-weight: 600; line-height: 1.4; }
   .caption-word { display: inline-block; white-space: nowrap; padding: 0 .16em;
     border-radius: .45em; }
@@ -123,9 +131,19 @@
   #avatar { transition: opacity .7s ease; }
   body:not([data-ready]) #avatar { opacity: 0; }
   #chooser > div { display: flex; gap: 48px; }
+  #chooser > #chooser-logo { display: block; width: min(360px, 44dvh); margin-bottom: 6px; --robla-logo-ink: #111; --robla-logo-paper: #fafafa; }
+  #chooser-logo svg { width: 100%; height: auto; }
+  #chooser-title {
+    padding: 8px 16px;
+    border: var(--tour-outline) solid #000;
+    border-radius: 14px;
+    background: #fff;
+    color: #111;
+    text-align: center;
+  }
   #chooser button { display: grid; justify-items: center; gap: 14px; padding: 0; border: 0; background: none;
     color: #111; font-size: 17px; cursor: pointer; }
-  #chooser i { width: 150px; height: 150px; border: 2px solid #000; border-radius: 50%;
+  #chooser i { width: 150px; height: 150px; border: var(--tour-outline) solid #000; border-radius: 50%;
     background: #fff center / cover no-repeat; transition: transform .2s; }
   #chooser button:is(:hover, :focus-visible) i { transform: scale(1.06); }
   #chooser button:focus-visible { outline: none; }
@@ -196,6 +214,7 @@
     #chooser { gap: 24px; padding: 16px; }
     #chooser > div { gap: 24px; }
     #chooser i { width: min(34vw, 150px); height: min(34vw, 150px); }
+    #chooser > #chooser-logo { width: min(78vw, 300px, 44dvh); }
   }
   @media (max-height: 540px) and (orientation: landscape) {
     :root { --column: 34vw; --host-h: calc(100dvh - 64px); }
@@ -207,8 +226,32 @@
     .copy { font-size: 16px; margin: 10px 0 16px; }
     .row { flex-wrap: wrap; gap: 10px; }
   }
+  @media (min-width: 1920px) and (min-height: 1080px) {
+    :root { --header-scale: max(1, min(calc(100vw / 1920px), calc(100vh / 1080px))); }
+    header { height: calc(57px * var(--header-scale)); padding-inline: calc(25px * var(--header-scale)); }
+    header > button { zoom: var(--header-scale); }
+    #chooser { top: calc(57px * var(--header-scale)); }
+    article { top: calc(57px * var(--header-scale) + 31px); }
+  }
+  @media (min-width: 1200px) and (min-height: 680px) {
+    :root { --tour-ui-scale: clamp(1, min(calc(100vw / 1152px), calc(100vh / 648px)), 3.34); }
+    #sheet > section, .appbar > *, #player-dock > *, #chooser > * {
+      zoom: var(--tour-ui-scale);
+      --tour-outline: var(--tour-outline-width);
+    }
+    .caption-line {
+      --caption-scale: min(var(--tour-ui-scale), 1.5);
+      zoom: var(--caption-scale);
+      --tour-outline: calc(var(--tour-outline-width) * var(--tour-ui-scale) / var(--caption-scale));
+    }
+    .appbar { height: calc(38px * var(--tour-ui-scale)); }
+    #sheet { height: calc(100% - 38px * var(--tour-ui-scale)); }
+    #sheet > section:first-child { padding-top: 24px; }
+    #sheet > section:first-child .copy { margin-bottom: 19px; }
+    #sheet > section:first-child .cards { margin-bottom: 16px; }
+  }
   #actions { margin: 0 auto 0 0; height: 100dvh; max-height: 100dvh; width: min(300px, 85vw);
-    max-width: 85vw; border: 0; border-right: 2px solid #111; padding: 20px;
+    max-width: 85vw; border: 0; border-right: var(--tour-outline) solid #111; padding: 20px;
     background: linear-gradient(90deg, rgb(250 250 250 / 78%) 0, rgb(250 250 250 / 62%) 60%, rgb(250 250 250 / 38%) 100%);
     backdrop-filter: blur(14px); }
   #actions::backdrop { background: rgb(0 0 0 / 18%); }
@@ -222,11 +265,17 @@
     box-shadow: 0 -8px currentColor, 0 8px currentColor; }
   @keyframes drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
   @media (prefers-reduced-motion: reduce) { #actions[open] { animation: none; } }
+  /* A short window keeps the logo, the question and both faces on screen. */
+  @media (max-height: 600px) {
+    #chooser { gap: 16px; }
+    #chooser i { width: 110px; height: 110px; }
+    #chooser > #chooser-logo { width: min(360px, 40dvh); margin-bottom: 0; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <header><b>robla</b><button id="actions-toggle" aria-label="Additional actions" aria-haspopup="dialog" aria-controls="actions" aria-expanded="false"></button></header>
+  <header><button id="logo" hidden aria-label="robla: show another logo"></button><button id="actions-toggle" aria-label="Additional actions" aria-haspopup="dialog" aria-controls="actions" aria-expanded="false"></button></header>
   <dialog id="actions" aria-label="Additional actions">
     <button id="actions-close" aria-label="Close menu">✕</button>
     <button id="change" hidden>Change guide</button>
@@ -274,6 +323,7 @@
     }
   </script>
   <div id="chooser" role="dialog" aria-labelledby="chooser-title">
+    <div id="chooser-logo"></div>
     <h2 id="chooser-title">Who will guide you?</h2>
     <div>
       <button type="button" data-lead="host"><i></i><b>The host</b></button>
@@ -288,8 +338,7 @@
       let params = new URLSearchParams(location.search);
       let chooser = document.querySelector('#chooser');
       let buttons = [...chooser.querySelectorAll('[data-lead]')];
-      // The recorded video (`?record`) is the tour the host leads.
-      let named = params.has('record') ? 'host' : params.get('guide');
+      let named = params.get('guide');
       window.guideChoice = new Promise((resolve) => {
         let open = (id, picked) => {
           chooser.hidden = true;
@@ -313,6 +362,19 @@
       addEventListener('unhandledrejection', fail);
     })();
   </script>
+  <script type="module">
+    // The logo loads on its own, before the tour: large over the choice of guide, and small in the header once the
+    // guide is picked, so the two never show together.
+    import { createRoblaLogo } from '../../src/logo/index.js';
+
+    let button = document.querySelector('#logo');
+    if (!document.querySelector('#chooser').hidden) createRoblaLogo(document.querySelector('#chooser-logo'));
+    window.guideChoice.then(() => {
+      button.hidden = false;
+      let logo = createRoblaLogo(button);
+      button.addEventListener('click', () => logo.next());
+    });
+  </script>
   <p id="note" role="status"></p>
   <div id="stand"></div>
   <canvas id="avatar" aria-label="Skeletal avatar"></canvas>
@@ -331,7 +393,7 @@
           <div class="card" data-tour="target"><small>02 / TOUR</small><b>Your app</b>
             <code>cues, captions, voice</code></div>
         </div>
-        <button data-tour="play">Play tour</button>
+        <button data-tour="play">Try a demo button</button>
       </section>
       <section id="details">
         <small>02 / HOW IT WORKS</small><br>
@@ -371,6 +433,7 @@
       <section>
         <h2>Your own tour</h2><br>
         <pre data-tour="cta">npx robla init ./my-tour</pre>
+        <p><a href="https://github.com/rnd-pro/robla" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:12px;color:inherit;font-weight:600;text-decoration:none"><svg width="32" height="32" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>github.com/rnd-pro/robla</a></p>
       </section>
     </div>
     <div id="sheet-scroll" aria-hidden="true"><div id="sheet-scroll-thumb"></div></div>
@@ -380,6 +443,7 @@
 </main>
 <script type="module">
   import { mountTourPanel } from '../../src/player/index.js';
+  import { createFrameExport } from '../../src/player/frame-export.js';
   import { createNarratedTour, recordNarratedTour } from '../../src/player/recording.js';
 
   let node = (id) => document.querySelector(`[data-tour="${id}"]`);
@@ -417,6 +481,7 @@
         ? { x: 0, y: 0, width: size.width, height: size.width }
         : { x: 66, y: -12, width: 380, height: 380 }),
       headroom: 0,
+      anchor: 'bottom',
       face: 0.25,
     },
     dino: {
@@ -431,10 +496,13 @@
       portraitView: () => ({ x: 280, y: 55, width: 640, height: 640 }),
       // The robot waits above the stage's right edge, clear of the crest.
       headroom: 200,
+      anchor: 'bottom',
       face: 0.27,
     },
   };
-  let recordable = params.has('record');
+  const exportFrames = params.has('export-frames');
+  if (exportFrames) window.frameExport = createFrameExport(window);
+  let recordable = params.has('record') || exportFrames;
   let { id: leadId, picked } = await window.guideChoice;
   let lead = CHARACTERS[leadId];
   document.body.dataset.guide = leadId;
@@ -465,7 +533,7 @@
 
   node('play').addEventListener('click', () => {
     node('play').dataset.active = '';
-    node('play').textContent = 'Playing ✓';
+    node('play').textContent = 'Demo button clicked ✓';
     document.querySelector('#status').textContent = '01 / Playing';
   });
   node('nextStep').addEventListener('click', () => {
@@ -511,18 +579,38 @@
     const events = document.querySelector('article').getBoundingClientRect();
     const portrait = matchMedia('(max-width: 899px) and (orientation: portrait)').matches;
     const top = portrait ? Math.max(8, header.bottom - all.top - 12) : header.bottom - all.top + 8;
+    const desktopScale = matchMedia('(min-width: 1200px) and (min-height: 680px)').matches
+      ? Math.min(innerWidth / 1152, innerHeight / 648, 3.34)
+      : 1;
     const headHeight = portrait
       ? Math.max(48, events.top - all.top - top - 24)
-      : Math.min(all.height * .38, 280);
+      : Math.min(all.height * .38, 280 * desktopScale);
     const headWidth = portrait ? all.width * .62 : at.width * .76;
+    const headOffset = parseFloat(getComputedStyle(stand).getPropertyValue('--avatar-head-offset')) || 0;
     const fitted = fitAvatarHead(hostAvatar.avatar, {
       width: all.width, height: all.height,
       area: {
         x: (portrait ? all.width / 2 : at.left - all.left + at.width / 2) - headWidth / 2,
-        y: portrait ? top : Math.max(top, all.height * .12),
+        y: Math.max(0, (portrait ? top : Math.max(top, all.height * .12)) + headOffset),
         width: headWidth, height: headHeight,
       },
     });
+    if (fitted && lead.anchor === 'bottom') {
+      const bottom = at.bottom - all.top;
+      const avatarBottom = hostShown.y + hostShown.height;
+      const headTop = hostAvatar.avatar.head[1];
+      const fittedScale = all.width / fitted.width;
+      const anchoredScale = Math.min(fittedScale, (bottom - top) / (avatarBottom - headTop));
+      if (anchoredScale > 0) {
+        const width = all.width / anchoredScale;
+        return {
+          x: fitted.x + (fitted.width - width) / 2,
+          y: avatarBottom - bottom / anchoredScale,
+          width,
+          height: all.height / anchoredScale,
+        };
+      }
+    }
     if (fitted) return fitted;
     return {
       x: hostShown.x - (at.left - all.left) / scale, y: hostShown.y - (at.top - all.top) / scale,
@@ -657,12 +745,18 @@
     }
     (GUEST_TURNS.has(clock.turnId) ? guestCaption : caption).append(line);
   };
+  const presenterScale = () => {
+    if (!matchMedia('(min-width: 1200px) and (min-height: 680px)').matches) return 1;
+    return Math.min(innerWidth / 1152, innerHeight / 648, 1.5);
+  };
   let lastPageTurn = null;
   tour = createNarratedTour({
+    frameExport: exportFrames,
     avatarAdapter: cast,
     robotPerforms,
     together: true,
     // Her wand draws in her own colour, so her questions read apart from the robot's answers.
+    resolveWandScale: presenterScale,
     wandInk: getComputedStyle(hostCanvas).getPropertyValue('--host-accent').trim(),
     project,
     recordings,
@@ -677,7 +771,7 @@
       let reach = target.getBoundingClientRect().bottom - section.getBoundingClientRect().top;
       return reach <= document.querySelector('#sheet').clientHeight ? section : null;
     },
-    rig: { mask: 'astro' },
+    rig: { mask: 'astro', resolveBodyScale: presenterScale },
     onClick: (target) => {
       if (target === node('playerSkin')) {
         setPlayerSkin(true);
@@ -838,8 +932,9 @@
   const playerSkin = {
     '--robla-bg': 'rgb(255 255 255 / 62%)',
     '--robla-glow': 'rgb(226 228 232 / 55%)',
-    '--robla-panel-border': '2px solid #000',
-    '--robla-button-border': '2px solid #000',
+    '--robla-panel-border': 'var(--tour-outline-width) solid #000',
+    '--robla-button-border': 'var(--tour-outline-width) solid #000',
+    '--robla-step-active-border': 'var(--tour-outline-width) solid currentColor',
     '--robla-panel-backdrop': 'blur(14px)',
     '--robla-fg': '#111',
     '--robla-accent': '#111',
@@ -885,8 +980,8 @@
     '--robla-glow': 'transparent',
     '--robla-fg': '#fff',
     '--robla-accent': '#fff',
-    '--robla-panel-border': '2px solid #fff',
-    '--robla-button-border': '2px solid #fff',
+    '--robla-panel-border': 'var(--tour-outline-width) solid #fff',
+    '--robla-button-border': 'var(--tour-outline-width) solid #fff',
     '--robla-muted': '#777',
     '--robla-radius': '24px',
   };
@@ -929,7 +1024,7 @@
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   document.body.dataset.ready = '';
   // Picking a guide is the viewer's first gesture, so the tour starts with it.
-  if (picked) tour.player.play();
+  if (picked && !exportFrames) tour.player.play();
 </script>
 </body>
 </html>

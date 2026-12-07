@@ -1,21 +1,24 @@
 # robla
 
-> ShowMD v1 parser, catalog compiler, static rhythm analyzer, and OpenRouter word-alignment CLI for interactive guided tours.
+> ShowMD v1 parser, catalog compiler, static rhythm analyzer, OpenRouter word-alignment CLI, browser tour player, and WebGL2 2D skeletal avatar engine.
 
-Use `robla` when authoring, checking, aligning, exporting captions for, or compiling `.show.md` guided tour catalogs in Node.js. `robla` is a standalone, framework-independent library supporting zero-audio (`text`), browser TTS (`tts`), and ASR-aligned recorded audio (`audio`) scenes. It owns the Markdown scene grammar, directory catalog, timing estimation, OpenRouter ASR alignment, content-addressed audio manifests, WebVTT/SRT export, presentation compilation, and static rhythm reporting.
+Use `robla` when authoring, checking, aligning, exporting captions for, or compiling `.show.md` guided tour catalogs in Node.js, or playing them in the browser with zero runtime dependencies.
 
 ## Core Resources
 
 - README: https://github.com/rnd-pro/robla/blob/main/README.md
 - Package metadata: https://github.com/rnd-pro/robla/blob/main/package.json
 - ShowMD v1 specification: https://github.com/rnd-pro/robla/blob/main/docs/showmd-v1.md
+- Browser Player & Media Runtime: https://github.com/rnd-pro/robla/blob/main/docs/player.md
+- 2D Skeletal Avatars: https://github.com/rnd-pro/robla/blob/main/docs/avatars.md
 - Minimal offline example: https://github.com/rnd-pro/robla/tree/main/examples/minimal-tour
+- Dialog tour example: https://github.com/rnd-pro/robla/tree/main/examples/dialog-tour
 - Changelog: https://github.com/rnd-pro/robla/blob/main/CHANGELOG.md
 - License: https://github.com/rnd-pro/robla/blob/main/LICENSE
 
 ## Agent Skills
 
-- [robla](https://github.com/rnd-pro/robla/blob/main/skills/robla/SKILL.md): ShowMD v1 authoring, deictic media cues, OpenRouter ASR alignment, content-addressed audio manifests, rhythm checks, and host player integration contracts
+- [robla](https://github.com/rnd-pro/robla/blob/main/skills/robla/SKILL.md): ShowMD v1 authoring, deictic media cues, OpenRouter ASR alignment, content-addressed audio manifests, rhythm checks, host player integration, and AI-rigged 2D skeletal avatar workflows
 
 ## Module Entry Points
 
@@ -28,7 +31,16 @@ Use `robla` when authoring, checking, aligning, exporting captions for, or compi
 - Static validator (`robla/check`): https://github.com/rnd-pro/robla/blob/main/src/check.js
 - Presentation compiler (`robla/compile`): https://github.com/rnd-pro/robla/blob/main/src/compile.js
 - Rhythm analyzer (`robla/rhythm`): https://github.com/rnd-pro/robla/blob/main/src/rhythm.js
-- CLI entry (`init`, `inspect`, `check`, `rhythm`, `compile`, `align`, `manifest`, `export`): https://github.com/rnd-pro/robla/blob/main/bin/robla.js
+- Browser player (`robla/player`): https://github.com/rnd-pro/robla/blob/main/src/player/index.js
+- Narrated tours & recording (`robla/player/recording`): https://github.com/rnd-pro/robla/blob/main/src/player/recording.js
+- Presenter visuals (`robla/player/visual`): https://github.com/rnd-pro/robla/blob/main/src/player/visual/index.js
+- Lessons (`robla/lesson`): https://github.com/rnd-pro/robla/blob/main/src/lesson/index.js
+- Voice (`robla/voice`): https://github.com/rnd-pro/robla/blob/main/src/voice/index.js
+- 2D Avatars (`robla/avatar`): https://github.com/rnd-pro/robla/blob/main/src/avatar/index.js
+- Avatar packer (`robla/avatar/pack`): https://github.com/rnd-pro/robla/blob/main/src/avatar/pack.js
+- Avatar PNG (`robla/avatar/png`): https://github.com/rnd-pro/robla/blob/main/src/avatar/png.js
+- Dynamic logo (`robla/logo`): https://github.com/rnd-pro/robla/blob/main/src/logo/index.js
+- CLI (`init`, `inspect`, `check`, `rhythm`, `compile`, `align`, `manifest`, `export`, `avatar-pack`, `avatar-check`): https://github.com/rnd-pro/robla/blob/main/bin/robla.js
 
 ## Related Packages
 

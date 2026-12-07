@@ -22,9 +22,13 @@ import { sha256Hex } from '../src/hash.js';
 import { SUPPORTED_AUDIO_EXTENSIONS, buildAudioManifest } from '../src/manifest.js';
 import { SHOWMD_V1_NARRATION_MODES, parseShowMdV1 } from '../src/parser.js';
 import { analyzeTourRhythm, formatRhythmReport } from '../src/rhythm.js';
+import { formatScrollReport, watchTourScroll } from '../src/rhythm-live.js';
 
 const PACKAGE_JSON_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
 const VALUE_FLAGS = new Set([
+  '--page',
+  '--viewport',
+  '--chrome',
   '--locale',
   '--out',
   '--lang',
@@ -122,7 +126,10 @@ function printHelp() {
     '  check <catalogDir> [--locale <loc>] [--require-audio] [--json]',
     '                                        Validate ShowMD v1 syntax, targets, manifests, and timing windows',
     '  rhythm <catalogDir> [--locale <loc>] [--json] [--strict]',
-    '                                        Print static tour rhythm report (--strict fails on [important])',
+    '         [--page <url>] [--viewport 1280x720] [--chrome <path>]',
+    '                                        Print static tour rhythm report; --page also plays the tour of that',
+    '                                        page in headless Chrome and reports scroll jumps and bounces',
+    '                                        (--strict fails on [important])',
     '  compile <catalogDir> [--locale <loc>] [--out <file>] [--require-audio]',
     '          [--id <id>] [--title <title>] [--prefix <prefix>] [--speech-wait explicit|all]',
     '                                        Compile a ShowMD catalog to presentation project JSON',
@@ -487,12 +494,19 @@ async function main() {
       return;
     }
     let report = analyzeTourRhythm({ root: dir, locale });
+    let motion = null;
+    if (flags['--page']) {
+      let [width, height] = (flags['--viewport'] || '1280x720').split('x').map(Number);
+      if (!width || !height) throw new Error('--viewport takes <width>x<height>, for example 1280x720');
+      motion = await watchTourScroll({ page: flags['--page'], width, height, chrome: flags['--chrome'] });
+    }
     if (flags['--json']) {
-      process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify(motion ? { ...report, motion } : report, null, 2)}\n`);
     } else {
       process.stdout.write(formatRhythmReport(report));
+      if (motion) process.stdout.write(formatScrollReport(motion));
     }
-    if (flags['--strict'] && report.hints.some((hint) => hint.level === 'important')) {
+    if (flags['--strict'] && (report.hints.some((hint) => hint.level === 'important') || motion?.faults.length)) {
       process.exitCode = 1;
     }
     return;

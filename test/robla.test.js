@@ -25,6 +25,7 @@ import {
   sha256Hex,
   validateAudioManifest,
 } from '../src/index.js';
+import { findScrollFaults } from '../src/rhythm-live.js';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_BIN = join(REPO_ROOT, 'bin', 'robla.js');
@@ -250,7 +251,7 @@ describe('robla ShowMD v1 toolchain', () => {
   it('ships the public robla agent skill and example in package metadata', () => {
     let pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes('skills/'));
-    assert.ok(pkg.files.includes('examples/'));
+    assert.ok(pkg.files.includes('examples/minimal-tour/'));
     let skill = readFileSync(new URL('../skills/robla/SKILL.md', import.meta.url), 'utf8');
     assert.match(skill, /^---\nname: robla\n/u);
     assert.match(skill, /\nlicense: MIT\n/u);
@@ -454,5 +455,21 @@ describe('robla ShowMD v1 toolchain', () => {
     } finally {
       rmSync(brokenDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('live tour rhythm', () => {
+  let frames = (start, count, d, turn) => Array.from({ length: count }, (_, i) => ({
+    t: start + i * 16, dt: 16, d, view: 440, box: '#sheet', turn,
+  }));
+
+  it('accepts smooth scrolling, also back some time later', () => {
+    let { faults } = findScrollFaults([...frames(0, 20, 20, 'a'), ...frames(5000, 20, -20, 'b')]);
+    assert.deepEqual(faults, []);
+  });
+
+  it('reports a jump and the scroll that pulls straight back', () => {
+    let { faults } = findScrollFaults([...frames(0, 1, 441, 'anyone'), ...frames(40, 10, -29, 'anyone')]);
+    assert.deepEqual(faults.map(({ kind, turn }) => [kind, turn]), [['jump', 'anyone'], ['bounce', 'anyone']]);
   });
 });

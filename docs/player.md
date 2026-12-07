@@ -1,0 +1,63 @@
+# Browser Player & Media Runtime
+
+`robla` provides a dependency-free browser runtime for playing compiled ShowMD v1 tours, synchronizing gestures to recorded or synthesized speech, and recording or exporting video.
+
+## Core Player (`robla/player`)
+
+```js
+import { createTourPlayer, createDomPresenter, mountTourPanel } from 'robla/player';
+
+const project = await (await fetch('/tour/compiled.json')).json();
+const player = createTourPlayer({
+  project,
+  presenter: createDomPresenter(),
+  onEvent: (type, detail) => {},
+});
+mountTourPanel(player);
+```
+
+- **Timing modes:** By default, turns use the compiler's word-timing estimate so cue order matches `robla check`.
+- **Recorded audio:** Pass `timings` (from `timingFromAlignedSequence`) and a `createMediaClock` with one clip URL per turn to follow the real audio clock.
+- **Browser TTS:** Pass `createSpeechClock({ timeline: buildTimeline(project) })` as `clock` to speak each turn with `speechSynthesis` and use word `boundary` events for timing.
+- **Limits:** Seeking restarts the turn it lands in; playback rate changes apply from the next turn.
+- **Detail branches (`details.show.md`):** When a scene has a branch, `mountTourPanel` shows its `actionLabel`. Selecting it calls `player.enterBranch(branchId)`, plays the branch once, and pauses at the start of the next main scene (or stays at the end if the parent was the final scene). Pass per-branch clocks in `branchClocks` keyed by branch ID.
+- **Lead-in timing:** Cues start `leadMs` before their anchor word so gestures are under way when the word is spoken; a turn's setup cue delays its narration by `turn.leadInMs`. `createDomPresenter` draws focus frames and scrolls; navigation, clicks, and selections are delivered to `onEvent`.
+
+## Narrated Tours & Video Recording (`robla/player/recording`)
+
+`robla/player/recording` plays a recorded tour with the robot presenter: cues, captions, and mouth movement follow the narration audio clock, and gesture sounds are synthesized as the presenter acts. Do not record visuals first and add audio afterwards — mouth and sound sync require the live audio clock.
+
+```js
+import { createNarratedTour, recordNarratedTour } from 'robla/player/recording';
+
+const tour = createNarratedTour({
+  project,
+  recordings: { [turnId]: { url, alignment } },
+  anchor: document.querySelector('#dock'),
+  onClick: (target) => target.click(),
+});
+const video = await recordNarratedTour(tour);
+```
+
+- Word times are matched back to the authored text so captions never show recognizer spellings. Recordings matching under 80% of authored words are rejected.
+- `recordNarratedTour(tour)` captures the current tab with tab audio and returns a `Blob`.
+- **Limits:** `wait:yes` does not pause recorded narration, and `@go` navigation is left to the host. See [`examples/narrated-tour`](../examples/narrated-tour/README.md).
+
+### Robot + Avatar Duet Mode
+
+Pass an `avatarAdapter` (`createSkeletalAvatar` or any `{ setState, setSpeechClock, onCue, onCueEnd }` object) to have an avatar perform the tour:
+
+- **Solo avatar:** The robot's arm becomes a free wand, and the avatar receives the speech clock, state (`speaking` / `idle`), and cues (`scroll`, `focus`, `click`, `select`, `marker`), followed by `onCueEnd`. The host page owns the avatar, renders captions from `tour.player.subtitle()`, and disposes the avatar.
+- **Alternating or duet (`robotPerforms`, `together`):** `robotPerforms: (turnId) => boolean` alternates performers and notifies `onPerformer`. With `together: true`, both stay on stage: the active performer draws on the top layer while the waiting robot rests at its dock (counting wait time on its face, or showing a play icon when paused).
+- **Marks & wand color:** `wandInk` sets the wand's ink color. `marks: 'turn'` (default with `together`) fades earlier turns' marks at the next turn's first non-scroll gesture via `fadeAccumulatedAnnotations({ durationMs })` (default `PRESENTER_MARK_FADE_MS = 400`); `marks: 'keep'` retains them until scroll.
+- **Live + pre-recorded mix:** A recording with `live: true` (or `live: { voice }`) is spoken via `speechSynthesis` during playback using `alignment` for timing, falling back to `url` when browser speech is unavailable or during tab capture.
+- **Dialog scenes:** Set `setupWait: none` in frontmatter to run a scene's first command with its first word, and `persona` to name its performer for per-performer overlap checks. See [`examples/dialog-tour`](../examples/dialog-tour/README.md).
+
+## Presenter Visuals (`robla/player/visual`)
+
+`robla/player/visual` exports the presenter cursor overlay, kinematics, marker geometry, robot rig, hose arms, and Web Audio soundscape (`createShowSoundscape`). On-screen gesture sizes (focus ants, drag handles, marker strokes, symbols) scale uniformly with viewport width via `gestureScale(viewport)`.
+
+## Lessons & Voice (`robla/lesson`, `robla/voice`)
+
+- `robla/lesson` runs interactive lessons: `parseShowMd`, `parseCourseGraph`, `resolveSemanticTarget`, `createStrokeEngine`, and `createShowMdRuntime` (which re-exports `robla/voice`).
+- `robla/voice` provides `createSpeechEngine` (browser TTS with word timing and aligned audio), `prepareSpeech`, `createVoiceListener`, `matchVoiceIntent`, and `matchAnswer`.

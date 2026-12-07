@@ -42,6 +42,8 @@ All notable changes to `robla` are documented in this file.
 - `robla/player/visual`: the free wand's tip, collar and ripple take the colour of its marks (`--sn-presenter-marker`).
 - `robla/avatar`: each state poses the hands (`arm.l.wave`, `arm.r.wave`), and they move a little while it speaks. A scene's `mood` front matter reaches the compiled turn, and `createNarratedTour` shows it on the avatar during that line.
 - `robla/avatar`: `setView(view)` on a skeletal avatar changes the shown region later.
+- `robla rhythm --page <url>` plays the tour of a page in headless Chrome and reports scroll jumps and bounces (`src/rhythm-live.js`).
+- `robla/player/recording`: `createNarratedTour({ scrollAnchor })` names what a scroll brings into view for a target; marks, like frames, scroll to a clipped target before they are drawn. Fixed: the dialog tour page scrolled to a section on its own and jumped against the presenter's scroll.
 - `robla/avatar`: `createSkeletalAvatar({ view })` shows a chosen region of the avatar, so a pose that reaches past its canvas is not cut and the figure can sink into the page's bottom edge.
 - `robla/player/visual`: each part of a presenter's layer keeps a fixed level, bottom to top: frames, marks, the click halo, the hand (hose, wand or robot arms, now `.pc-hand`), the cursor, the robot's body, its speech. The hand used to be inserted under everything, so a wand drew beneath its own marks.
 - `robla/player/visual`: hand-drawn marks read better. The question mark is a hook and a stem with a separate dot the pen taps once the stroke is done, the check is a short stroke down and a long bowed one up, both larger beside a line of text, and the underline is one pass with a short flick instead of retracing itself.

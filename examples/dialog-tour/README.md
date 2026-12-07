@@ -28,11 +28,7 @@ node ../../bin/robla.js check scenes --require-audio
 node ../../bin/robla.js compile scenes --locale en --require-audio --out compiled.json
 ```
 
-The voices show both narration modes. The recorded lines are generated with `google/gemini-2.5-pro-tts` through
-OpenRouter and aligned with `robla align`: the host's as the lead (voice `Kore`, the scenes' own audio in `audio/rev2/`),
-her line as the guest (the same voice, `audio/host1/`) and all of the dinosaur's (voice `Puck`, `audio/dino1/`). Those
-two folders name the recording of each turn in `index.json`, and the page puts them in place of the scenes' audio; redo
-such a line after editing its scene. All lines of a character in such a folder are generated in one take and cut apart, so the voice stays the same from line to line. The robot's (voice `Charon`, directed to sound synthetic and made mechanical with a phase-vocoder filter, `audio/robot1/`) are made the same way (`node tmp/avatar-dino/voice/lines.mjs robot`); a robot turn without a recording is spoken live by the browser (`recordings[id].live`). The guest scene's recordings in `audio/rev2/` are placeholders synthesized with a system voice, and published builds leave them out.
+The voices show both narration modes. Recorded lines are generated with `google/gemini-2.5-pro-tts` through OpenRouter and aligned with `robla align`: the host's as the lead (voice `Kore`, in `audio/rev2/`), her line as the guest (`audio/host1/`), the dinosaur's (voice `Puck`, in `audio/dino1/`), and the robot's (in `audio/robot1/`). All lines of a character in a folder are generated in one take and cut apart so the voice stays consistent from line to line; a robot turn without a recording is spoken live by the browser (`recordings[id].live`).
 
 While the host speaks she looks at the viewer, a little to alternating sides, as her line begins and after each phrase, then at what her wand shows, and nods on every third word.
 

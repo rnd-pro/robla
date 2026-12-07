@@ -553,8 +553,8 @@ ${overlaySelector} .pc-marquee svg{
 }
 ${overlaySelector} .pc-ants{
   fill:none;
-  stroke-width:2;
-  stroke-dasharray:4 4;
+  stroke-width:calc(2px * var(--pc-gs, 1));
+  stroke-dasharray:calc(4px * var(--pc-gs, 1)) calc(4px * var(--pc-gs, 1));
   shape-rendering:crispEdges;
 }
 ${overlaySelector} .pc-ants-black{stroke:#000;animation:pc-ants-march-black 0.6s linear infinite;}
@@ -562,8 +562,8 @@ ${overlaySelector} .pc-ants-white{stroke:#fff;animation:pc-ants-march-white 0.6s
 /* The dashes keep circulating for as long as the frame is shown, including the
    post-action hold when the gesture clock has stopped. The white dashes sit half
    a period behind the black ones. */
-@keyframes pc-ants-march-black{from{stroke-dashoffset:0;}to{stroke-dashoffset:-8;}}
-@keyframes pc-ants-march-white{from{stroke-dashoffset:-4;}to{stroke-dashoffset:-12;}}
+@keyframes pc-ants-march-black{from{stroke-dashoffset:0;}to{stroke-dashoffset:calc(-8px * var(--pc-gs, 1));}}
+@keyframes pc-ants-march-white{from{stroke-dashoffset:calc(-4px * var(--pc-gs, 1));}to{stroke-dashoffset:calc(-12px * var(--pc-gs, 1));}}
 @media (prefers-reduced-motion:reduce){
   ${overlaySelector} .pc-ants-black,${overlaySelector} .pc-ants-white{animation:none;}
 }
@@ -572,8 +572,8 @@ ${overlaySelector} .pc-focus-handle{
   top:0;
   left:0;
   box-sizing:border-box;
-  width:8px;
-  height:8px;
+  width:calc(8px * var(--pc-gs, 1));
+  height:calc(8px * var(--pc-gs, 1));
   border:1px solid #fff;
   border-radius:2px;
   background:#111;
@@ -603,7 +603,7 @@ ${overlaySelector} .pc-ink path{
 ${overlaySelector} .pc-ink[data-render-mode="stroke"] path{
   fill:none;
   stroke:var(--robla-marker);
-  stroke-width:4.2;
+  stroke-width:calc(4.2px * var(--pc-gs, 1));
   stroke-opacity:0.96;
   stroke-linecap:round;
   stroke-linejoin:round;
@@ -1044,10 +1044,16 @@ function semanticGestureSeed(annotation) {
 
 // Marker path factories live in the Node-safe presenter-marker-geometry module.
 
-function symbolRect(rect, placement = 'after') {
+/** One scale for every on-screen gesture: 1 up to a 1280 px wide window, growing with the width (at most 3). */
+export function gestureScale(viewport = {}) {
+  let width = Number(viewport.width) || 0;
+  return Math.max(1, Math.min(3, width / 1280));
+}
+
+function symbolRect(rect, placement = 'after', scale = 1) {
   // A symbol is a hand-drawn glyph beside its target: a little taller than a line of text, so it reads at a glance.
-  let min = Math.max(34, Math.min(60, Math.min(rect.width || 24, rect.height || 24) * 1.5));
-  let size = Math.max(min, Math.min(64, Math.max(rect.width, rect.height) * 0.28));
+  let min = Math.max(34 * scale, Math.min(60 * scale, Math.min(rect.width || 24, rect.height || 24) * 1.5));
+  let size = Math.max(min, Math.min(64 * scale, Math.max(rect.width, rect.height) * 0.28));
   let gap = Math.max(8, size * 0.2);
   let cx = rect.left + rect.width / 2;
   let cy = rect.top + rect.height / 2;
@@ -1087,7 +1093,7 @@ function pointListPlan(points, rest = points[points.length - 1], loops = 0) {
 
 const SYMBOLS = {
   question(rect, seed, opts = {}) {
-    let r = symbolRect(rect, opts.placement);
+    let r = symbolRect(rect, opts.placement, opts.symbolScale);
     let s = r.height;
     let cx = r.left + r.width / 2;
     // The hook: an arc over the top from the lower left round to the right, then a curve in to the stem.
@@ -1115,7 +1121,7 @@ const SYMBOLS = {
   },
 
   cross(rect, seed, opts = {}) {
-    let r = symbolRect(rect, opts.placement);
+    let r = symbolRect(rect, opts.placement, opts.symbolScale);
     let pad = r.width * 0.2;
     let wobble = variation(seed, 73) * 2;
     return pointListPlan([
@@ -1128,7 +1134,7 @@ const SYMBOLS = {
   },
 
   check(rect, seed, opts = {}) {
-    let r = symbolRect(rect, opts.placement);
+    let r = symbolRect(rect, opts.placement, opts.symbolScale);
     let s = r.height;
     let lift = variation(seed, 79) * s * 0.03;
     // A short stroke down into the corner, then a long one up and out that bows a little, as a quick tick does.
@@ -1152,7 +1158,7 @@ const SYMBOLS = {
   },
 
   heart(rect, seed, opts = {}) {
-    let r = symbolRect(rect, opts.placement);
+    let r = symbolRect(rect, opts.placement, opts.symbolScale);
     let cx = r.left + r.width / 2;
     let cy = r.top + r.height * 0.56;
     let scale = r.width / 32;
@@ -1173,7 +1179,7 @@ const SYMBOLS = {
   },
 
   flourish(rect, seed, opts = {}) {
-    let r = symbolRect(rect, opts.placement || 'below');
+    let r = symbolRect(rect, opts.placement || 'below', opts.symbolScale);
     let left = r.left - r.width * 0.4;
     let right = r.left + r.width * 1.4;
     let y = r.top + r.height * 0.55;
@@ -1301,6 +1307,7 @@ function resolvePresenterAnnotationLayout(
   style = {},
 ) {
   let drawRect = presenterAnnotationRect(targetRect, viewport, annotation);
+  let symbolScale = gestureScale(viewport);
   let factory = annotation.kind === 'symbol'
     ? SYMBOLS[annotation.symbol]
     : (rect, geometrySeed, options) => createPresenterMarkerPlan(
@@ -1331,6 +1338,7 @@ function resolvePresenterAnnotationLayout(
       centerVector,
       reachScale,
       label: annotation.label,
+      symbolScale,
     });
     if (!plan) continue;
     let name = annotation.marker || annotation.symbol;
@@ -1359,7 +1367,7 @@ function resolvePresenterAnnotationLayout(
       || (fullSafety.safe && !best.fullSafety.safe)
       || (fullSafety.safe === best.fullSafety.safe && overflow < best.overflow)) {
       let rawGeometryRect = annotation.kind === 'symbol'
-        ? symbolRect(drawRect, placement)
+        ? symbolRect(drawRect, placement, symbolScale)
         : drawRect;
       best = {
         annotation: nextAnnotation,
@@ -2068,6 +2076,7 @@ export function createPresenterCursor(
       let elapsed = now - (animationStartMs ?? now);
 
       let viewport = resolveViewport(activeLayers.viewport);
+      overlay.style.setProperty('--pc-gs', String(gestureScale(viewport)));
       let projected = projectPresenterState(activeLayers, elapsed, moveIndex, viewport);
 
       if (projected.focus.visible) {
@@ -2076,8 +2085,8 @@ export function createPresenterCursor(
         marquee.style.width = `${projected.focus.width}px`;
         marquee.style.height = `${projected.focus.height}px`;
         sizeMarqueeSvg(svg, [rectBlack, rectWhite], projected.focus.width, projected.focus.height);
-        rectBlack.style.strokeDashoffset = `${projected.focus.antsDashOffset}`;
-        rectWhite.style.strokeDashoffset = `${projected.focus.antsDashOffset - 4}`;
+        rectBlack.style.strokeDashoffset = `${projected.focus.antsDashOffset * gestureScale(viewport)}`;
+        rectWhite.style.strokeDashoffset = `${(projected.focus.antsDashOffset - 4) * gestureScale(viewport)}`;
         if (projected.focus.dragHandle?.visible) {
           focusHandle.style.left = `${projected.focus.dragHandle.x}px`;
           focusHandle.style.top = `${projected.focus.dragHandle.y}px`;
@@ -2549,6 +2558,7 @@ export function createPresenterCursor(
       inkPath.setAttribute('d', '');
       ink.classList.remove('is-inking');
     }
+    overlay.style.setProperty('--pc-gs', String(gestureScale(viewport)));
     if (projected.focus.visible) {
       marquee.classList.remove('pc-marquee-faded');
       marquee.style.opacity = `${projected.focus.opacity}`;
@@ -2556,8 +2566,8 @@ export function createPresenterCursor(
       marquee.style.width = `${projected.focus.width}px`;
       marquee.style.height = `${projected.focus.height}px`;
       sizeMarqueeSvg(svg, [rectBlack, rectWhite], projected.focus.width, projected.focus.height);
-      rectBlack.style.strokeDashoffset = `${projected.focus.antsDashOffset}`;
-      rectWhite.style.strokeDashoffset = `${projected.focus.antsDashOffset - 4}`;
+      rectBlack.style.strokeDashoffset = `${projected.focus.antsDashOffset * gestureScale(viewport)}`;
+      rectWhite.style.strokeDashoffset = `${(projected.focus.antsDashOffset - 4) * gestureScale(viewport)}`;
     } else {
       hideMarqueeFrame();
     }

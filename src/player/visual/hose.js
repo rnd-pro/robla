@@ -118,7 +118,7 @@ export function resolvePresenterClawPaths(closure = 0) {
 // `side` picks which edge of the anchor the hose leaves from: a flying body
 // carries one hose on each side. `wandLength` turns the hose into a free-flying
 // wand of fixed length (px) that has no body tether and bends its tip with motion.
-export default function createPresenterHose(overlay, resolveAnchor, { side = 'left', rigid = false, sagScale, wandLength = 0, before = null } = {}) {
+export default function createPresenterHose(overlay, resolveAnchor, { side = 'left', rigid = false, sagScale, wandLength = 0, before = null, resolveScale = () => 1 } = {}) {
   let isWand = Number(wandLength) > 0;
   let rodLength = isWand ? Number(wandLength) : 0;
   let outward = side === 'right' ? 1 : -1;
@@ -292,6 +292,14 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
     && (rect.width > 0 || rect.height > 0 || (rect.width === 0 && rect.height === 0 && (rect.left !== 0 || rect.top !== 0)));
   let observedRect = null;
   let draw = (time) => {
+    const requestedScale = resolveScale();
+    const size = Number.isFinite(requestedScale) && requestedScale > 0 ? requestedScale : 1;
+    ripple.setAttribute('stroke-width', String(2 * size));
+    if (isWand) {
+      rodLength = Number(wandLength) * size;
+      wandTip.setAttribute('stroke-width', String(1.2 * size));
+      wandGrab?.setAttribute('stroke-width', String(26 * size));
+    }
     frame = 0;
     if (disposed || !position || !overlay.isConnected) return;
     let rect = isWand ? null : resolveAnchor()?.getBoundingClientRect();
@@ -425,7 +433,7 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
       let uy = -by;
       let nx = -uy;
       let ny = ux;
-      let pt = (distFromTip, sideOffset) => `${(tipX - ux * distFromTip + nx * sideOffset).toFixed(2)} ${(tipY - uy * distFromTip + ny * sideOffset).toFixed(2)}`;
+      let pt = (distFromTip, sideOffset) => `${(tipX - ux * distFromTip + nx * sideOffset * size).toFixed(2)} ${(tipY - uy * distFromTip + ny * sideOffset * size).toFixed(2)}`;
       // Soft shadow on the page under the hotspot grows and softens as the wand lifts.
       wandShadow.setAttribute('cx', renderX.toFixed(2));
       wandShadow.setAttribute('cy', (renderY + 2).toFixed(2));
@@ -433,16 +441,16 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
       wandShadow.setAttribute('ry', (1.2 + lift * 2.6).toFixed(2));
       wandShadow.setAttribute('opacity', (0.06 + lift * 0.24).toFixed(2));
       // Tapered pointer wand: thick rounded handle at butt, slender tip with accent collar.
-      let ferruleLen = Math.min(20, rodLength * 0.22);
-      wandShaft.setAttribute('d', `M${pt(ferruleLen, 2.2)} L${pt(rodLength, 4.6)} A4.6 4.6 0 1 1 ${pt(rodLength, -4.6)} L${pt(ferruleLen, -2.2)} Z`);
+      let ferruleLen = Math.min(20 * size, rodLength * 0.22);
+      wandShaft.setAttribute('d', `M${pt(ferruleLen, 2.2)} L${pt(rodLength, 4.6)} A${4.6 * size} ${4.6 * size} 0 1 1 ${pt(rodLength, -4.6)} L${pt(ferruleLen, -2.2)} Z`);
       wandFerrule.setAttribute('d', `M${pt(2, 1.4)} L${pt(ferruleLen, 2.5)} L${pt(ferruleLen, -2.5)} L${pt(2, -1.4)} Z`);
       wandGrab?.setAttribute('d', `M${tipX.toFixed(2)} ${tipY.toFixed(2)} L${pt(rodLength, 0)}`);
       wandTip.setAttribute('cx', tipX.toFixed(2));
       wandTip.setAttribute('cy', tipY.toFixed(2));
-      wandTip.setAttribute('r', (3.1 + grip * 1.1).toFixed(2));
+      wandTip.setAttribute('r', ((3.1 + grip * 1.1) * size).toFixed(2));
       if (clickPosition) {
         let age = clickElapsed ?? time - clickStarted;
-        let radius = 15 + age * 0.05;
+        let radius = (15 + age * 0.05) * size;
         ripple.setAttribute('d', age < 550
           ? `M${clickPosition.x - radius} ${clickPosition.y}
             a${radius} ${radius} 0 1 0 ${radius * 2} 0
@@ -528,15 +536,18 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
         : null,
     });
     hose.setAttribute('d', geometry.hosePath);
+    hose.setAttribute('stroke-width', String(7 * size));
+    hose.setAttribute('stroke-dasharray', `${3 * size} ${8 * size}`);
+    port.setAttribute('stroke-width', String(6 * size));
     port.setAttribute('d', isWand ? '' : geometry.portPath);
-    arrow.setAttribute('transform', `translate(${geometry.center.x} ${geometry.center.y}) scale(${mirror} 1) rotate(${angle * 180 / Math.PI})`);
+    arrow.setAttribute('transform', `translate(${geometry.center.x} ${geometry.center.y}) scale(${mirror} 1) rotate(${angle * 180 / Math.PI}) scale(${size})`);
     grip = media.matches || Math.abs(gripTarget - grip) < 0.004
       ? gripTarget
       : grip + (gripTarget - grip) * (1 - Math.exp(-dt * 22));
     resolvePresenterClawPaths(grip).forEach((d, index) => fingers[index].setAttribute('d', d));
     if (clickPosition) {
       let age = clickElapsed ?? time - clickStarted;
-      let radius = 15 + age * 0.05;
+      let radius = (15 + age * 0.05) * size;
       ripple.setAttribute('d', age < 550
         ? `M${clickPosition.x - radius} ${clickPosition.y}
           a${radius} ${radius} 0 1 0 ${radius * 2} 0

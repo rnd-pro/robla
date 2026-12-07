@@ -308,3 +308,10 @@ When wiring compiled `robla` output into a browser player:
   (`ru-RU`); normalize via primary subtag.
 - **Overwriting an accepted audio revision in place** — always publish a new
   content-addressed revision directory and update the release selector.
+
+## Building a skeletal tour character
+
+1. Choose the behaviors the character will perform. Map each one to the engine input, the rig parameter and the artwork that moves. For example, a spoken greeting raises `arm.r`, while mood-driven arm movement uses `arm.r.wave`. Declare and bind the channels needed for the chosen performance.
+2. Use the approved neutral portrait as the coordinate and color reference. For each moving joint, identify who owns the visible outline, which part continues underneath and where its pivot sits. Preserve the master's visible pixels, repaint the hidden area and register the parts against the master. Split independent limbs by connected alpha components. Keep speech expressions local to the jaw or mouth when the rest of the head should stay fixed.
+3. Pack a small rig containing the torso, head and both arms before producing the remaining expressions. In the real renderer, compare rest with the master, turn and tilt the head, raise each arm and combine a head turn with a raised arm. Inspect the shoulders and neck in motion on light and dark backgrounds. Fix gaps, doubled outlines and sliding color boundaries at their source. Use overlapping art and blend mesh weights across a continuous painted surface where a rigid pivot exposes the cut.
+4. Verify the finished character through the same inputs as a tour. Exercise its supported emotions with `setState`, a target with `onCue` and speech with `setSpeechClock`, including a greeting if supported. Watch the transition back to idle. Direct `setParameter` controls are useful for diagnosing an individual joint. Record which behaviors were observed through the tour inputs.

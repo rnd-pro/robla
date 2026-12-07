@@ -18,8 +18,9 @@ const WORD = 'robla';
 const DISC = 64;
 const X_HEIGHT = DISC * 0.4;
 const UNIT = X_HEIGHT / GLYPHS.xHeight;
-const CONNECTOR_EDGE = 37;
+const CONNECTOR_EDGE = 40;
 const CENTER_Y = -32;
+const WORD_LIFT = 3;
 const SAMPLE = 5;
 const RASTER_TOP = 2.2 * X_HEIGHT;
 const SIDE_DEPTH = X_HEIGHT * 0.2;
@@ -192,13 +193,23 @@ const letterPath = (glyph, x, y, angle, inkWidth, scale = 1) => {
   return `<path d="${glyph.d}" fill="var(--robla-logo-ink, #16181a)" transform="translate(${fixed(x)} ${fixed(y)})${rotate} scale(${fixed(UNIT * scale, 5)})"/>`;
 };
 
-const markSvg = (id, angle = 0) => {
+const PLAY_SHAPES = [[-4, -7, 0, -4.67, 0, 4.67, -4, 7], [0, -4.67, 8, 0, 8, 0, 0, 4.67]];
+const PAUSE_SHAPES = [[-7, -7, -2, -7, -2, 7, -7, 7], [2, -7, 7, -7, 7, 7, 2, 7]];
+
+const playbackIcon = (pause) => {
+  return PLAY_SHAPES.map((shape, index) => {
+    let points = shape.map((value, coordinate) => fixed(value + (PAUSE_SHAPES[index][coordinate] - value) * pause));
+    return `<polygon points="${points.join(' ')}" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>`;
+  }).join('');
+};
+
+const markSvg = (id, angle = 0, pause = 0) => {
   let turn = angle ? ` rotate(${fixed(angle)})` : '';
-  return `<defs><g id="${id}-port"><rect x="-37" y="-9" width="10" height="18" rx="5" fill="var(--robla-logo-paper, #fff)"/>`
-    + `<rect x="-35" y="-7" width="6" height="14" rx="3" fill="var(--robla-logo-ink, #16181a)"/></g></defs>`
-    + `<g transform="translate(0 ${CENTER_Y})"><circle r="31" fill="none" stroke="var(--robla-logo-ink, #16181a)" stroke-width="2"/>`
-    + `<circle r="28.5" fill="none" stroke="var(--robla-logo-paper, #fff)" stroke-opacity=".66" stroke-width="3"/><circle r="27" fill="#22251f"/>`
-    + `<path transform="translate(-12 -12)" d="M8.5 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L10 4.74a1 1 0 0 0-1.5.86Z" fill="#fff"/>`
+  return `<defs><g id="${id}-port"><rect x="-40" y="-10" width="12" height="20" rx="6" fill="var(--robla-logo-paper, #fff)"/>`
+    + `<rect x="-37" y="-7" width="6" height="14" rx="3" fill="var(--robla-logo-ink, #16181a)"/></g></defs>`
+    + `<g transform="translate(0 ${CENTER_Y})"><circle r="33" fill="none" stroke="var(--robla-logo-ink, #16181a)" stroke-width="4"/>`
+    + `<circle r="29" fill="none" stroke="var(--robla-logo-paper, #fff)" stroke-opacity=".66" stroke-width="4"/><circle r="27" fill="#22251f"/>`
+    + playbackIcon(pause)
     + `<g${turn ? ` transform="${turn.trim()}"` : ''}><use href="#${id}-port"/><use href="#${id}-port" transform="scale(-1 1)"/></g></g>`;
 };
 
@@ -252,14 +263,14 @@ export function buildRoblaLogo(design, options = {}, doc = globalThis.document) 
     return slotLetter;
   });
   let middle = (top + bottom) / 2;
-  let wordTransform = `translate(${fixed(start)} ${CENTER_Y}) scale(${fixed(scale, 4)}) translate(${fixed(-start)} ${fixed(-middle)})`;
+  let wordTransform = `translate(${fixed(start)} ${CENTER_Y - WORD_LIFT}) scale(${fixed(scale, 4)}) translate(${fixed(-start)} ${fixed(-middle)})`;
   let word = letters.map((letter) => letter.svg).join('');
   return {
     id,
     viewBox: ROBLA_LOGO_VIEWBOX,
     svg: `${markSvg(id)}<g transform="${wordTransform}">${word}</g>`,
     fonts: design.letters.map((letter) => letter.face.name),
-    frame: (angle, wordSvg) => `${markSvg(id, angle)}<g transform="${wordTransform}">${wordSvg}</g>`,
+    frame: (angle, wordSvg, pause) => `${markSvg(id, angle, pause)}<g transform="${wordTransform}">${wordSvg}</g>`,
     letters,
   };
 }
@@ -312,7 +323,9 @@ export function createRoblaLogo(host, options = {}) {
         }
         return state.svg;
       }).join('');
-      svg.innerHTML = layout.frame(360 * CONNECTOR_TURNS * ease(Math.min(1, t / end)), word);
+      const morphDuration = 140;
+      const pause = ease(Math.max(0, Math.min(1, t / morphDuration, (end - t) / morphDuration)));
+      svg.innerHTML = layout.frame(360 * CONNECTOR_TURNS * ease(Math.min(1, t / end)), word, pause);
       if (t < end) frameId = win.requestAnimationFrame(frame);
       else svg.innerHTML = layout.svg;
     };

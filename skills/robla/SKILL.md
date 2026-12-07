@@ -320,7 +320,7 @@ When wiring compiled `robla` output into a browser player:
 
 | Class | Examples | Default setup |
 |---|---|---|
-| `rigid` | eyewear, helmets, mugs, shoes | `rigid: true`, `bypassNodes` in `addMass`, no soft warp |
+| `rigid` | eyewear, helmets, mugs, shoes | `rigid: true`, `bypassNodes` in `addMass`, no soft warp; forehead accessories sit behind bushy brows and couple to `brows.y` + `head.pitch` via a 1-segment spring bone |
 | `limb` | arms, hands with props | `bypassNodes` in `addMass`, `{ past }` joint planes, alternating `+shoulder` / `-elbow` / `+wrist` |
 | `fur` / `hair` | fur tips, hair edges | `perimeterMask({ band: 52, bleed: 28 })` -> `addMass({ motion: { x: 22, y: 16, swell: 12 } })`, `depth` parallax |
 | `face` | cheeks, eyes, nose, lips | `0` in `mass`, `blendByMask` for mouth frames, `featherMask({ feather: 10 })` + `maskLayer` for overlaps (`snout`) |

@@ -238,6 +238,51 @@ for (const layerId of ['art.arm.r', 'art.arm.r.front']) {
   };
 }
 
+// Place all goggles layers behind `art.brow.r` / `art.brow.l` (above `art.eye.lids`) so fluffy brows sit in front,
+// and drive a subtle rigid spring bounce on the goggles from `brows.y` + `head.pitch` + `head.roll`.
+const browR = rig.layers.find((l) => l.id === 'art.brow.r');
+if (browR) {
+  const baseOrder = browR.order;
+  const goggleIds = ['art.eyewear.far', 'art.eyewear', 'art.eyewear.lens', 'art.eyewear.shine'];
+  goggleIds.forEach((id, idx) => {
+    const layer = rig.layers.find((l) => l.id === id);
+    if (layer) layer.order = baseOrder - 0.8 + idx * 0.1;
+  });
+  rig.layers.sort((a, b) => a.order - b.order);
+  rig.layers.forEach((l, idx) => { l.order = idx; });
+}
+rig.parameters.push({ id: 'eyewear.bump', min: -1, max: 1, default: 0, keys: [-1, 0, 1] });
+rig.nodes.push({
+  id: 'eyewear.physics',
+  type: 'bone',
+  parent: 'turn.eyewear',
+  pivot: [500, 390],
+  axes: ['brows.y', 'eyewear.bump'],
+  keyforms: [-1, 0, 1].flatMap((by) => [-1, 0, 1].map((bump) => [
+    1.5 * bump,
+    0,
+    -5 * Math.max(0, by) - 6 * bump,
+    1,
+    1,
+  ])),
+});
+rig.physics.push({
+  id: 'eyewear',
+  inputs: [
+    { parameter: 'brows.y', type: 'y', weight: 28 },
+    { parameter: 'head.pitch', type: 'y', weight: 14 },
+    { parameter: 'head.roll', type: 'x', weight: 10 },
+  ],
+  chain: { segments: 1, length: 45, direction: 90, gravity: 0, stiffness: 110, damping: 0.12 },
+  outputs: [{ parameter: 'eyewear.bump', type: 'angle', segment: 0, scale: 0.08 }],
+});
+for (const id of ['art.eyewear.far', 'art.eyewear', 'art.eyewear.lens']) {
+  const layer = rig.layers.find((l) => l.id === id);
+  if (layer) layer.parent = 'eyewear.physics';
+}
+const shineNode = rig.nodes.find((n) => n.id === 'shine');
+if (shineNode) shineNode.parent = 'eyewear.physics';
+
 // Depth-map inner fur parallax on all head mouth layers
 rig.parallax.push({
   id: 'head.depth',

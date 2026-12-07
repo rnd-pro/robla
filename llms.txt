@@ -45,6 +45,4 @@ Use `robla` when authoring, checking, aligning, exporting captions for, or compi
 ## Related Packages
 
 - symbiote-ui (browser presenter runtime and Web Components): https://github.com/rnd-pro/symbiote-ui
-- symbiote-workspace (presentation authoring schema and workspace orchestration): https://github.com/rnd-pro/symbiote-workspace
-- symbiote-engine (execution graphs and server handlers): https://github.com/rnd-pro/symbiote-engine
 - Symbiote.js (Web Components core): https://github.com/symbiotejs/symbiote.js

@@ -1,6 +1,6 @@
 # 2D Skeletal Avatars (`robla/avatar`)
 
-`robla/avatar` provides the built-in round robot presenter (`robotPortraitMarkup()`, `mouthOpenForClock`, `mouthFormForState`, `mouthTongueForClock`) and a dependency-free WebGL2 layered 2D skeletal avatar engine (`robla-avatar-v2`).
+`robla/avatar` provides the built-in round robot presenter (`robotPortraitMarkup()`, `mouthOpenForClock`, `mouthFormForState`, `mouthTongueForClock`) and a WebGL2 layered 2D skeletal avatar engine (`robla-avatar-v2`).
 
 ## AI Agent Workflow
 

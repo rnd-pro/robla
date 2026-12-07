@@ -14,9 +14,7 @@
 
 [Watch with sound (Host Guide)](https://youtu.be/no6lnpfJ_SY) · [Alternate guide (Dino Guide)](https://youtu.be/pLPgW1tuJn8)
 
-Write the narration as prose and put cues beside the words that trigger actions on the page. Robla checks the scenes and compiles them for a dependency-free browser player — starting from plain text, browser TTS, or word-aligned audio with a robot presenter or AI-rigged 2D skeletal avatars. Node.js 20+, zero runtime dependencies.
-
-> **Try it right now:** run `npx robla init ./my-tour` (creates a single-file zero-audio tour) or inspect [`examples/zero-audio-tour`](./examples/zero-audio-tour/scenes/en/010-quickstart/main.show.md) and [`examples/minimal-tour`](./examples/minimal-tour).
+Write narration as prose and place cues beside the words that trigger actions on the page. Robla checks and compiles scenes for the browser player, from plain text or browser TTS to word-aligned audio with a robot presenter or AI-rigged 2D avatars.
 
 ## Write the tour in Markdown
 
@@ -39,7 +37,7 @@ The <!-- @show media/home/diagram -->diagram shows where the gateway puts the re
 
 On the page, `data-tour="media/home/diagram"` identifies the target. See [`docs/showmd-v1.md`](./docs/showmd-v1.md) for the full grammar, frontmatter fields, intents, and timing budgets.
 
-## Scope & Architecture Boundary
+## How it works
 
 ```text
   .show.md scenes  (+ optional .mp3/.opus audio -> robla align -> robla manifest)
@@ -95,8 +93,6 @@ node ./examples/minimal-tour/run.mjs
 
 ## Programmatic API
 
-All public modules are pure ESM JavaScript with JSDoc:
-
 | Import | Key exports |
 |---|---|
 | `robla` | All core exports + `canonicalizeJson`, `sha256Hex`, `computePrefixedIntegrity` |
@@ -132,7 +128,7 @@ See [`docs/avatars.md`](./docs/avatars.md) for the format specification, framing
 
 ## Dynamic Logo
 
-`robla/logo` renders the animated `robla` wordmark (`createRoblaLogo(host)`) from 31 open-font outline families in `ROBLA_LOGO_VIEWBOX` (`244x84`) with zero font network requests (`examples/logo/`).
+`robla/logo` renders the animated `robla` wordmark (`createRoblaLogo(host)`) from bundled open-font outlines without loading external fonts (`examples/logo/`).
 
 ## Agent Skill
 
@@ -160,8 +156,6 @@ MIT © [RND-PRO.com](https://rnd-pro.com)
 ## Related Projects
 
 - [symbiote-ui](https://github.com/rnd-pro/symbiote-ui) — Web Components, presenter cursor, alignment runtime, and WebMCP descriptors.
-- [symbiote-workspace](https://github.com/rnd-pro/symbiote-workspace) — presentation authoring schema, timeline projection, and portable workspace configs.
-- [symbiote-engine](https://github.com/rnd-pro/symbiote-engine) — composable backend execution graphs and local media providers.
 - [jsda-kit](https://github.com/rnd-pro/jsda-kit) — ESM static generation and SSR toolkit.
 - [Symbiote.js](https://github.com/symbiotejs/symbiote.js) — standards-first reactive Web Components framework.
 

@@ -1,6 +1,6 @@
 # Browser Player & Media Runtime
 
-`robla` provides a dependency-free browser runtime for playing compiled ShowMD v1 tours, synchronizing gestures to recorded or synthesized speech, and recording or exporting video.
+`robla` plays compiled ShowMD v1 tours in the browser, synchronizes gestures to recorded or synthesized speech, and records or exports video.
 
 ## Core Player (`robla/player`)
 

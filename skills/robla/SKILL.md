@@ -5,10 +5,11 @@ description: >
   with robla. Covers ShowMD v1 scene syntax, directory catalogs, non-blocking
   speechWait choreography, deictic media cues, authored-vs-TTS separation,
   OpenRouter word-level ASR alignment, format-neutral content-addressed audio
-  manifests (.mp3 and .opus), static rhythm checks, and host player integration
+  manifests (.mp3 and .opus), static rhythm checks, host player integration
   (BCP-47 locale matching, playbackRate synchronization, and shared-page
-  routing). Use when building narrated web walkthroughs, interactive product
-  demos, or ShowMD audio pipelines.
+  routing), and building, packing, and checking 2D skeletal avatars
+  (`robla avatar-pack`, `robla avatar-check`). Use when building narrated web
+  walkthroughs, interactive product demos, ShowMD audio pipelines, or 2D avatars.
 license: MIT
 metadata:
   author: rnd-pro
@@ -17,17 +18,8 @@ metadata:
 
 # robla — Guided Tour Authoring Skill
 
-`robla` is a standalone, framework-independent toolchain that compiles **ShowMD v1**
-Markdown scenes into executable guided tours — from zero-audio (`text`) and browser
-TTS (`tts`) walkthroughs to word-aligned recorded audio (`audio`). It runs on Node.js
-20+ with zero runtime dependencies in pure ESM JavaScript + JSDoc.
-
-**Ownership boundary:** `robla` owns Markdown scene parsing, catalog discovery,
-zero-audio/TTS timing estimation, OpenRouter ASR word alignment, content-addressed
-audio manifests, WebVTT/SRT caption export, static validation,
-`workspace-presentation-authoring-project-v2` compilation, and static rhythm reporting.
-External audio recording/TTS synthesis and host DOM rendering stay outside build-time
-compilation.
+`robla` compiles **ShowMD v1** Markdown scenes into guided web tours (`text`, `tts`, or word-aligned `audio`), plays them in the browser, and packs/checks WebGL2 2D skeletal avatars.
+Audio synthesis and host DOM rendering stay outside build-time compilation.
 
 ## Catalog Layout
 
@@ -85,7 +77,7 @@ chat: Reviewing the service topology.
 | `mood` | no | The performer's emotion during the scene (`happy`, `hint`, `wrong`, `listening`); an avatar shows it on its face and hands |
 | `title`, `period`, `projectId` | no | Card metadata consumed by host UI |
 | `actionLabel` | if `details.show.md` exists | Button label to open the optional detail branch |
-| `act` | no | Dialogue act tag (`explain` by default); must be valid in the target workspace compiler |
+| `act` | no | Dialogue act tag (`explain` by default) |
 | `draft` | no | `true` excludes the scene from compilation |
 
 ### Inline Commands
@@ -191,6 +183,8 @@ npx robla rhythm ./scenes [--locale en] [--json] [--strict]
 npx robla compile ./scenes [--locale en] [--out ./project.json] [--require-audio]
 npx robla manifest ./audio/voice/rev1 --voice voice --locale en [--catalog ./scenes]
 npx robla export ./aligned/01-intro.json --format vtt --out ./01-intro.vtt
+npx robla avatar-pack ./rig.json ./skin --out ./avatar [--scale 2]
+npx robla avatar-check ./avatar/avatar.json [--json]
 OPENROUTER_API_KEY=... npx robla align ./clip.mp3 --out ./aligned/01-intro.json --lang en --speaker main
 ```
 
@@ -206,7 +200,10 @@ OPENROUTER_API_KEY=... npx robla align ./clip.mp3 --out ./aligned/01-intro.json 
 | `robla/manifest` | `buildAudioManifest`, `validateAudioManifest`, `resolveAudioProfile`, `SUPPORTED_AUDIO_PROFILES` |
 | `robla/check` | `checkShowCatalog`, `checkShowMdScene`, `localeFromLang` |
 | `robla/compile` | `compileShowCatalog`, `readSceneMedia`, `DEFAULT_COMPILE_TIMING` |
-| `robla/player/recording` (browser) | `createNarratedTour` (`avatarAdapter` for an external avatar; `robotPerforms` and `together` for a duet, where the speaker draws on top, the waiting robot flies back to its rest point and `marks: 'turn'` fades earlier turns' marks; a recording with `live` is spoken by the browser voice), `recordNarratedTour`, `createAvatarBridge` |
+| `robla/player` | `createTourPlayer`, `createDomPresenter`, `mountTourPanel`, `createMediaClock`, `createSpeechClock` |
+| `robla/player/recording` (browser) | `createNarratedTour` (`avatarAdapter`, `robotPerforms`, `together`, `wandInk`, `marks`, `live`), `recordNarratedTour`, `createAvatarBridge` |
+| `robla/avatar` | `createSkeletalAvatar`, `loadAvatar`, `fitAvatarHead`, `pickAtlas`, `validateAvatar`, `checkAvatar` |
+| `robla/avatar/pack` | `packAvatar`, `readSkin` |
 | `robla/rhythm` | `analyzeTourRhythm`, `formatRhythmReport`, `DEFAULT_RHYTHM_RULES` |
 
 Default compile budgets (`DEFAULT_COMPILE_TIMING`): `select` (`gestureDurationMs: 1000`, `leadMs: 1250`), `markerGestureMs` (`oval: 3200`, `parallel-route: 3200`, `underline: 2000`, `arrow: 2000`, `route: 2000`, `number: 1200`), and `scroll` (`gestureDurationMs: 1000`, `leadBeforeGestureMs: 1200`). Override via the `timing` option when a host presenter needs custom durations.
@@ -255,8 +252,7 @@ Run both gates before browser testing:
      `@go` transitions, `speechSha256` match against `manifest.json`, alignment
      coverage (`minAlignedShare`, default `0.75`), and gesture spacing
      (`minGestureWindowMs`, default `800`).
-   - Also validate frontmatter `act:` (`dialogueAct`) against the downstream
-     workspace compiler before compilation.
+   - Also validate frontmatter `act:` (`dialogueAct`) when the host requires specific act tags.
 2. **Rhythm audit (`analyzeTourRhythm`)**:
    - Reports `short`, `void`, `sparse`, `pauses`, `mid-phrase`, `weak-anchor`,
      `backtrack`, `off-topic`, `monotony`, and `repeat-target` (including nested
@@ -313,5 +309,5 @@ When wiring compiled `robla` output into a browser player:
 
 1. Choose the behaviors the character will perform. Map each one to the engine input, the rig parameter and the artwork that moves. For example, a spoken greeting raises `arm.r`, while mood-driven arm movement uses `arm.r.wave`. Declare and bind the channels needed for the chosen performance.
 2. Use the approved neutral portrait as the coordinate and color reference. For each moving joint, identify who owns the visible outline, which part continues underneath and where its pivot sits. Preserve the master's visible pixels, repaint the hidden area and register the parts against the master. Split independent limbs by connected alpha components. Keep speech expressions local to the jaw or mouth when the rest of the head should stay fixed.
-3. Pack a small rig containing the torso, head and both arms before producing the remaining expressions. In the real renderer, compare rest with the master, turn and tilt the head, raise each arm and combine a head turn with a raised arm. Inspect the shoulders and neck in motion on light and dark backgrounds. Fix gaps, doubled outlines and sliding color boundaries at their source. Use overlapping art and blend mesh weights across a continuous painted surface where a rigid pivot exposes the cut.
-4. Verify the finished character through the same inputs as a tour. Exercise its supported emotions with `setState`, a target with `onCue` and speech with `setSpeechClock`, including a greeting if supported. Watch the transition back to idle. Direct `setParameter` controls are useful for diagnosing an individual joint. Record which behaviors were observed through the tour inputs.
+3. Pack a small rig containing the torso, head and both arms with `robla avatar-pack` before producing the remaining expressions. In the real renderer, compare rest with the master, turn and tilt the head, raise each arm and combine a head turn with a raised arm. Inspect the shoulders and neck in motion on light and dark backgrounds. Fix gaps, doubled outlines and sliding color boundaries at their source. Use overlapping art and blend mesh weights across a continuous painted surface where a rigid pivot exposes the cut.
+4. Run `robla avatar-check <avatar.json>` and verify the finished character through the same inputs as a tour. Exercise its supported emotions with `setState`, a target with `onCue` and speech with `setSpeechClock`, including a greeting if supported. Watch the transition back to idle. Direct `setParameter` controls are useful for diagnosing an individual joint. Record which behaviors were observed through the tour inputs.

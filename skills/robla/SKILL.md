@@ -313,7 +313,7 @@ When wiring compiled `robla` output into a browser player:
 2. **Reference Lineage & Masks:**
    - Derive structural bases (`torso`, `head`, `arms`, `eyewear`) and maps (`depth.png`, `mass.png`) directly from `master.png`.
    - Derive mouth variants (`head-slight`, `head-a`, `head-ee`, `head-oh`) from the canonical `head.png` (never `master.png`) and blend them into `head.png` with an AI-generated `mouth-mask.png` via `blendByMask` so outer fur/hair/skin stays pixel-identical during speech.
-   - Separate accessories, far straps, foreground hands (`arm.r.front` / `arm.l.front`), clean brows, and effects via the image model — never fake layer separation with pixel boxes, polygons, or color-threshold cuts.
+   - Separate accessories, far temples/straps (`eyewear.far` behind `head` with root overlap so 3/4 head turns reveal/bridge the gap cleanly), foreground hands (`arm.r.front` / `arm.l.front`), clean brows, and effects via the image model — never fake layer separation with pixel boxes, polygons, or color-threshold cuts.
    - Use parametric contour masks in `avatars/tools/cut.mjs`: `featherMask` + `maskLayer` on a binary part mask for soft foreground overlaps (e.g. `snout` in front of an eye), and `perimeterMask(head, { band, bleed, channel: 3 })` on a layer's alpha for hair/fur-tip physics via `addMass(rig, mask, { bypassNodes, motion })`. Always bypass rigid/articulated subtrees (`turn.eyewear`, `arm.r`, `arm.l`) so secondary physics only affects soft edges.
    - For 3-joint arms (`shoulder -> elbow -> wrist`), place `shoulder` inside the torso socket, skin distal segments with `{ past }` joint planes (so fingers and held props past the wrist stay 100% rigid), and alternate joint rotation signs (`+shoulder`, `-elbow`, `+wrist`) so the limb unfolds naturally instead of swinging as one stiff piece.
    - **Part & Material Defaults:**
@@ -324,7 +324,7 @@ When wiring compiled `robla` output into a browser player:
 | `limb` | arms, hands with props | `bypassNodes` in `addMass`, `{ past }` joint planes, alternating `+shoulder` / `-elbow` / `+wrist` |
 | `fur` / `hair` | fur tips, hair edges | `perimeterMask({ band: 52, bleed: 28 })` -> `addMass({ motion: { x: 22, y: 16, swell: 12 } })`, `depth` parallax |
 | `face` | cheeks, eyes, nose, lips | `0` in `mass`, `blendByMask` for mouth frames, `featherMask({ feather: 10 })` + `maskLayer` for overlaps (`snout`) |
-| `atmosphere` / `dangle` | steam, piercings, ribbons | 2–3-segment spring chain (`gravity < 0` rising, `gravity > 0` hanging) |
+| `atmosphere` / `dangle` | steam, piercings, ribbons | WebGL2 procedural `effect` (e.g. `kind: 'steam'` with Lagrangian trail) for rising vapor; 2–3-segment spring chain (`gravity > 0`) for hanging dangles |
 3. **Character Breakdown (before generating layers):**
    - Identify the anatomy archetype & occlusion plan (humanoid vs ball-body creature without a neck: keep legs + lower fur core in `torso` trimmed inside `head`'s silhouette, full furry body-head in `head`, `behind: true` on shoulder stubs, and `arm.r.front` / `arm.l.front` for hands/forearms/held props that pass in front of the face).
    - List character-specific extra layers beyond `bipedRig`: piercings/dangles on physics, `eyewear.far` behind `head` with root overlap for wrap-around straps/temples, `eyewear.lens` + moving `eyewear.shine`, held props, and multi-wisp atmospheric effects (2+ out-of-phase translucent wisps on independent upward physics chains with gentle opposing opacity & rise/stretch).

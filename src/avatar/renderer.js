@@ -37,6 +37,84 @@ void main() {
   o = texture(u_atlas, v_uv) * (u_opacity * m);
 }`;
 
+const STEAM_FRAGMENT = `#version 300 es
+precision highp float;
+uniform float u_opacity;
+uniform float u_time;
+uniform vec4 u_uvRect;
+uniform vec3 u_color;
+uniform vec4 u_params; // [speed, curl, density, width]
+uniform float u_trail[16]; // historical (emitX - currentX) / width from rise=0 (now) to rise=1 (past)
+in vec2 v_uv;
+out vec4 o;
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < 4; i++) {
+    v += a * noise(p);
+    p = rot * p * 2.02 + vec2(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+
+void main() {
+  vec2 uv = clamp((v_uv - u_uvRect.xy) / max(u_uvRect.zw, vec2(1e-5)), 0.0, 1.0);
+  float rise = 1.0 - uv.y; // 0 at mug rim (bottom), 1 at top
+  float speed = u_params.x;
+  float curl = u_params.y;
+  float density = u_params.z;
+  float t = u_time * speed;
+
+  // Lagrangian emitter history: each height rise was emitted in the past and stays at its world X,
+  // completely detached from the mug's current movement.
+  float halfWidth = mix(0.20, 0.44, smoothstep(0.0, 1.0, rise));
+  float idx = clamp(rise, 0.0, 1.0) * 15.0;
+  int i0 = int(floor(idx));
+  int i1 = min(15, i0 + 1);
+  float t0 = 0.0;
+  float t1 = 0.0;
+  for (int i = 0; i < 16; i++) {
+    if (i == i0) t0 = u_trail[i];
+    if (i == i1) t1 = u_trail[i];
+  }
+  float trailOffset = mix(t0, t1, fract(idx));
+  float sway = sin(rise * 3.8 - t * 1.4) * 0.045 * rise + trailOffset;
+  float dx = abs((uv.x - 0.5) - sway) / halfWidth;
+  float horiz = 1.0 - smoothstep(0.2, 1.0, dx);
+  float vert = smoothstep(0.0, 0.16, rise) * (1.0 - smoothstep(0.45, 1.0, rise));
+
+  // Domain-warped FBM for organic curling wisps.
+  vec2 p = vec2((uv.x - 0.5) * 3.2, uv.y * 2.6 + t * 1.35);
+  vec2 q = vec2(
+    fbm(p + vec2(0.0, t * 0.45)),
+    fbm(p + vec2(5.2, 1.3 + t * 0.35))
+  );
+  float wispA = fbm(p + curl * (q - 0.5));
+  float wispB = fbm(p * 1.65 - vec2(0.4, -t * 0.55) + 0.7 * curl * (q - 0.5));
+  float wisps = smoothstep(0.34, 0.82, mix(wispA, wispB, 0.45));
+
+  float a = clamp(horiz * vert * wisps * density * u_opacity, 0.0, 1.0);
+  o = vec4(u_color * a, a);
+}`;
+
 /** Premultiplied-alpha blend factors per blend mode: [srcRGB, dstRGB, srcAlpha, dstAlpha] as GL names. */
 const BLEND = {
   normal: ['ONE', 'ONE_MINUS_SRC_ALPHA', 'ONE', 'ONE_MINUS_SRC_ALPHA'],
@@ -90,6 +168,7 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
   const layerInfo = rig.layers;
   let plain = null;
   let masked = null;
+  let steam = null;
   let atlasTexture = null;
   let maskTexture = null;
   let maskBuffer = null;
@@ -101,6 +180,7 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
   function build() {
     plain = link(gl, FRAGMENT);
     masked = link(gl, MASKED_FRAGMENT);
+    steam = link(gl, STEAM_FRAGMENT);
     atlasTexture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -195,7 +275,85 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
     gl.drawElements(gl.TRIANGLES, state.count, gl.UNSIGNED_SHORT, 0);
   }
 
-  function draw(outputs) {
+  const steamLag = new Map();
+
+  function drawSteam(out, time) {
+    const state = layers[out.index];
+    const pos = out.positions;
+    const uvs = out.uvs;
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    let minY = Infinity, maxY = -Infinity, minX = Infinity, maxX = -Infinity;
+    for (let j = 0; j < uvs.length; j += 2) {
+      if (uvs[j] < u0) u0 = uvs[j];
+      if (uvs[j] > u1) u1 = uvs[j];
+      if (uvs[j + 1] < v0) v0 = uvs[j + 1];
+      if (uvs[j + 1] > v1) v1 = uvs[j + 1];
+      if (pos[j] < minX) minX = pos[j];
+      if (pos[j] > maxX) maxX = pos[j];
+      if (pos[j + 1] < minY) minY = pos[j + 1];
+      if (pos[j + 1] > maxY) maxY = pos[j + 1];
+    }
+    // Anchor at the live bottom-center (mug rim), keep plume strictly upright in world space,
+    // and compute horizontal inertia trail from lagged emitter X.
+    let bx = 0, by = 0, bCount = 0;
+    for (let j = 0; j < uvs.length; j += 2) {
+      if (uvs[j + 1] >= v1 - (v1 - v0) * 0.05) {
+        bx += pos[j];
+        by += pos[j + 1];
+        bCount += 1;
+      }
+    }
+    const cx = bCount ? bx / bCount : (minX + maxX) * 0.5;
+    const cy = bCount ? by / bCount : maxY;
+    const pw = Math.max(1, maxX - minX);
+    const ph = Math.max(1, maxY - minY);
+    const cfg = out.effect;
+    const speed = cfg.speed ?? 0.42;
+    // Lagrangian trail history: 16 samples of past emitter X spanning ~1.3s of rise time.
+    let hist = steamLag.get(out.id);
+    if (!hist) {
+      hist = { xs: new Float32Array(16).fill(cx), lastT: time };
+      steamLag.set(out.id, hist);
+    }
+    const sampleDt = 0.08 / Math.max(0.2, speed / 0.42);
+    if (time - hist.lastT >= sampleDt) {
+      for (let k = 15; k > 0; k -= 1) hist.xs[k] = hist.xs[k - 1];
+      hist.xs[0] = cx;
+      hist.lastT = time;
+    } else {
+      hist.xs[0] = cx;
+    }
+    // Widen quad horizontally to cover historical trail without clipping.
+    const quadW = pw * 1.6;
+    const trail = new Float32Array(16);
+    for (let k = 0; k < 16; k += 1) {
+      trail[k] = Math.max(-0.45, Math.min(0.45, (hist.xs[k] - cx) / quadW));
+    }
+    const upright = new Float32Array(pos.length);
+    for (let j = 0; j < uvs.length; j += 2) {
+      const lu = (uvs[j] - u0) / Math.max(1e-5, u1 - u0);
+      const lv = (uvs[j + 1] - v0) / Math.max(1e-5, v1 - v0);
+      upright[j] = cx + (lu - 0.5) * quadW;
+      upright[j + 1] = cy - (1 - lv) * ph;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, state.position);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, upright);
+
+    const col = cfg.color ?? [0.68, 0.65, 0.63];
+    gl.useProgram(steam);
+    gl.uniform4fv(gl.getUniformLocation(steam, 'u_xform'), transform());
+    gl.uniform1f(gl.getUniformLocation(steam, 'u_opacity'), out.opacity);
+    gl.uniform1f(gl.getUniformLocation(steam, 'u_time'), time + (cfg.seed ?? 0));
+    gl.uniform4f(gl.getUniformLocation(steam, 'u_uvRect'), u0, v0, u1 - u0, v1 - v0);
+    gl.uniform3f(gl.getUniformLocation(steam, 'u_color'), col[0], col[1], col[2]);
+    gl.uniform4f(gl.getUniformLocation(steam, 'u_params'), speed, cfg.curl ?? 1.35, cfg.density ?? 0.72, 0);
+    gl.uniform1fv(gl.getUniformLocation(steam, 'u_trail'), trail);
+    setBlend(out.blend);
+    gl.bindVertexArray(state.vao);
+    gl.drawElements(gl.TRIANGLES, state.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  function draw(outputs, time = 0) {
     if (lost || !plain) return;
     // Upload first: a clipping layer may come after the layer it clips in draw order.
     outputs.forEach((out) => {
@@ -218,7 +376,9 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
     outputs.forEach((out) => {
       const i = out.index;
       if (out.opacity <= 0) return;
-      if (out.clip !== null && byId.has(out.clip)) {
+      if (out.effect?.kind === 'steam') {
+        drawSteam(out, time);
+      } else if (out.clip !== null && byId.has(out.clip)) {
         const maskIndex = byId.get(out.clip);
         gl.bindFramebuffer(gl.FRAMEBUFFER, maskBuffer);
         gl.viewport(0, 0, width, height);
@@ -272,9 +432,11 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
       gl.deleteTexture(atlasTexture);
       gl.deleteProgram(plain);
       gl.deleteProgram(masked);
+      gl.deleteProgram(steam);
       freeMask();
       plain = null;
       masked = null;
+      steam = null;
       layers = [];
     },
   };

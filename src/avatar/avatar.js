@@ -192,7 +192,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
     }
     values = Object.assign(next, overrides);
     if (!reducedMotion) physics.step(values, dt, held);
-    renderer.draw(rig.evaluate(values));
+    renderer.draw(rig.evaluate(values), timeMs * 0.001);
   };
   const loop = (timeMs) => {
     frame = 0;

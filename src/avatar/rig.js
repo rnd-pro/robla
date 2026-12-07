@@ -223,6 +223,7 @@ function compileLayer(layer, ctx) {
     opacity: 1,
     blend: layer.blend ?? 'normal',
     clip: layer.clip ?? null,
+    effect: layer.effect ?? null,
     positions: new Float32Array(2 * count),
     uvs: new Float32Array(2 * count),
   };

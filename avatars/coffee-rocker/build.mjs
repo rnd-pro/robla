@@ -137,8 +137,7 @@ const armRFist = columns(defringe(load('arm-r-fist'), 2, ([r, g, b]) => r > 60 |
 const armRPoint = columns(defringe(load('arm-r-point'), 2, ([r, g, b]) => r > 60 || g > 60 || b > 60), 0, 512);
 const armL = defringe(load('arm-l-mug'), 2, ([r, g, b]) => r > 60 || g > 60 || b > 60);
 const handLMugFront = defringe(load('hand-l-mug-front'), 2, ([r, g, b]) => r > 60 || g > 60 || b > 60);
-const steamA = load('steam-clean');
-const steamB = makeSecondarySteam(steamA);
+const makeQuad = (w = 8, h = 8) => ({ width: w, height: h, data: new Uint8Array(w * h * 4).fill(255) });
 
 const torso = load('torso');
 const head = load('head');
@@ -225,8 +224,9 @@ const { rig, skin } = bipedRig({
 });
 
 // 3 character-specific hand poses on `arm.r` & `arm.r.front`:
-// default = relaxed fist, `point` on moderate gesture (`arm.r.wave >= 0.22`), `horns` on excited wave (`arm.r.wave >= 0.55`).
-const armRFrameSwitch = { parameter: 'arm.r.wave', steps: [[0.22, 'point'], [0.55, 'horns']] };
+// driven by steady cue gesture `arm.r` (no rapid oscillation from `arm.r.wave`):
+// default = relaxed fist, `point` while raising (`>= 0.25`), `horns` at full gesture (`>= 0.75`).
+const armRFrameSwitch = { parameter: 'arm.r', steps: [[0.25, 'point'], [0.75, 'horns']] };
 for (const layerId of ['art.arm.r', 'art.arm.r.front']) {
   const layer = rig.layers.find((l) => l.id === layerId);
   layer.frames = { default: null, horns: null, point: null };
@@ -248,58 +248,18 @@ for (const layerId of ['art.head', 'art.head.ee', 'art.head.oh', 'art.snout']) {
   rig.layers.find((l) => l.id === layerId).parallax = { id: 'head.depth', source: 'depth', map: depthMap, root: [0, 0, 1] };
 }
 
-// Natural 2-wisp rising coffee steam (right before `art.arm.l.front` so wisps tuck behind the front mug rim)
-const addSteamChain = (id, { len, wind, gravity, stiffness, damping, scale, rise, stretch, op0, op1 }) => {
-  rig.parameters.push(
-    { id: `${id}.sway0`, min: -1, max: 1, default: 0, keys: [-1, 0, 1] },
-    { id: `${id}.sway1`, min: -1, max: 1, default: 0, keys: [-1, 0, 1] },
-    { id: `${id}.sway2`, min: -1, max: 1, default: 0, keys: [-1, 0, 1] },
-  );
-  rig.nodes.push(
-    { id: `${id}0`, type: 'bone', parent: 'hand.l', pivot: [845, 672], axes: [`${id}.sway0`, 'breath'],
-      keyforms: [-1, 0, 1].flatMap((s) => [0, 1].map((b) => [12 * s, 0, rise * b, 1 + (stretch[0] - 1) * b, 1 + (stretch[1] - 1) * b])) },
-    { id: `${id}1`, type: 'bone', parent: `${id}0`, pivot: [862, 595], axes: [`${id}.sway1`],
-      keyforms: [-1, 0, 1].map((s) => [18 * s, 0, 0, 1, 1]) },
-    { id: `${id}2`, type: 'bone', parent: `${id}1`, pivot: [855, 520], axes: [`${id}.sway2`],
-      keyforms: [-1, 0, 1].map((s) => [24 * s, 0, 0, 1, 1]) },
-  );
-  rig.physics.push({
-    id,
-    inputs: [
-      { parameter: 'arm.l.wave', type: 'x', weight: 38 },
-      { parameter: 'arm.l.swing', type: 'x', weight: 24 },
-      { parameter: 'body.yaw', type: 'x', weight: 20 },
-      { parameter: 'breath', type: 'y', weight: -12 },
-    ],
-    chain: { segments: 3, length: len, direction: 180, gravity, stiffness, damping, wind },
-    outputs: [0, 1, 2].map((segment) => ({ parameter: `${id}.sway${segment}`, type: 'angle', segment, scale })),
-  });
-  return { axes: ['breath'], keyforms: [[op0], [op1]] };
-};
-
-const steamOpA = addSteamChain('steam.a', { len: 55, wind: 115, gravity: -270, stiffness: 15, damping: 0.07, scale: 0.14, rise: -20, stretch: [0.98, 1.1], op0: 0.55, op1: 0.92 });
-const steamOpB = addSteamChain('steam.b', { len: 62, wind: 145, gravity: -250, stiffness: 11, damping: 0.06, scale: 0.15, rise: 16, stretch: [1.06, 0.94], op0: 0.85, op1: 0.35 });
-
+// Procedural WebGL2 vector/shader rising coffee steam (right before `art.arm.l.front` so wisps tuck behind the mug rim)
 const armLFrontOrder = rig.layers.find((l) => l.id === 'art.arm.l.front').order;
-for (const l of rig.layers) if (l.order >= armLFrontOrder) l.order += 2;
-for (const [offset, id, opacity, img] of [
-  [0, 'steam.a', steamOpA, steamA],
-  [1, 'steam.b', steamOpB, steamB],
-]) {
-  rig.layers.push({
-    id: `art.${id}`,
-    order: armLFrontOrder + offset,
-    parent: `${id}0`,
-    opacity,
-    bind: [
-      [`${id}2`, { near: [855, 510, 40, 130] }],
-      [`${id}1`, { near: [862, 590, 40, 120] }],
-      [`${id}0`, 'rest'],
-    ],
-    frames: { default: null },
-  });
-  skin[`art.${id}`] = { default: onCanvas(img, 1, 0, 0) };
-}
+for (const l of rig.layers) if (l.order >= armLFrontOrder) l.order += 1;
+rig.layers.push({
+  id: 'art.steam',
+  order: armLFrontOrder,
+  parent: 'hand.l',
+  effect: { kind: 'steam', color: [0.68, 0.65, 0.63], speed: 0.42, curl: 1.45, density: 0.85, seed: 1.7 },
+  frames: { default: null },
+});
+// 8x8 dummy atlas tile mapped to the exact [770, 440, 175, 255] plume rect above the mug rim
+skin['art.steam'] = { default: { ...makeQuad(8, 12), placement: { origin: [770, 440], scale: 8 / 175 } } };
 
 // Parametric fur-tip physics mask ONLY on the outer fur perimeter (face, eyes, mouth, goggles, arms stay 100% rigid)
 const furTipMask = perimeterMask(head, { band: 52, bleed: 28, channel: 3 });

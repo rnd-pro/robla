@@ -199,7 +199,7 @@ const PAUSE_SHAPES = [[-7, -7, -2, -7, -2, 7, -7, 7], [2, -7, 7, -7, 7, 7, 2, 7]
 const playbackIcon = (pause) => {
   return PLAY_SHAPES.map((shape, index) => {
     let points = shape.map((value, coordinate) => fixed(value + (PAUSE_SHAPES[index][coordinate] - value) * pause));
-    return `<polygon points="${points.join(' ')}" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>`;
+    return `<polygon points="${points.join(' ')}" fill="var(--robla-logo-paper, #fff)" stroke="var(--robla-logo-paper, #fff)" stroke-width="1" stroke-linejoin="round"/>`;
   }).join('');
 };
 
@@ -208,7 +208,7 @@ const markSvg = (id, angle = 0, pause = 0) => {
   return `<defs><g id="${id}-port"><rect x="-40" y="-10" width="12" height="20" rx="6" fill="var(--robla-logo-paper, #fff)"/>`
     + `<rect x="-37" y="-7" width="6" height="14" rx="3" fill="var(--robla-logo-ink, #16181a)"/></g></defs>`
     + `<g transform="translate(0 ${CENTER_Y})"><circle r="33" fill="none" stroke="var(--robla-logo-ink, #16181a)" stroke-width="4"/>`
-    + `<circle r="29" fill="none" stroke="var(--robla-logo-paper, #fff)" stroke-opacity=".66" stroke-width="4"/><circle r="27" fill="#22251f"/>`
+    + `<circle r="29" fill="none" stroke="var(--robla-logo-paper, #fff)" stroke-opacity=".66" stroke-width="4"/><circle r="27" fill="var(--robla-logo-ink, #22251f)"/>`
     + playbackIcon(pause)
     + `<g${turn ? ` transform="${turn.trim()}"` : ''}><use href="#${id}-port"/><use href="#${id}-port" transform="scale(-1 1)"/></g></g>`;
 };

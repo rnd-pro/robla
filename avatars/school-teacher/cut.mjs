@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { decodePng } from '../../src/avatar/png.js';
-import { blendByMask, connected, diffMask, featherMask } from '../tools/cut.mjs';
+import { blendByMask, changedRegionMask, connected, diffMask, featherMask } from '../tools/cut.mjs';
 import { registerLayer } from '../tools/register.mjs';
 
 /** Below this distance from pure white (max channel gap) a background-connected pixel is background. */
@@ -18,6 +18,8 @@ const NECK_OVERLAP = 60;
 const BEARD_FRINGE = 10;
 /** Below the fringe the clean-shaven neck fades into the bust's own neck over this many px. */
 const NECK_BLEND = 12;
+/** The run-on under the head fades in over this many px from its top, so a turned head uncovers no hard edge. */
+const NECK_FADE = 24;
 /** Torso slivers narrower than twice this (face-edge pixels below the jaw line) are dropped above `collarTop`. */
 const SLIVER = 4;
 
@@ -151,9 +153,10 @@ export function headAboveJaw(image, jaw, feather = 3) {
  * The torso: the bust below the head's beard fringe. Between the neck's outlines (`neckColumns`) it runs
  * `NECK_OVERLAP` px up under the head with the skin of `under`, a clean-shaven edit of the bust, so a turned or lifted
  * head uncovers neck instead of a second beard or a hole; `under` fades into the bust over `NECK_BLEND` px below the
- * fringe. Thin face-edge slivers above `collarTop` are dropped.
+ * fringe. The run-on never starts above `neckTop`, where `under` would show the shaved cheek beside the jaw instead of
+ * neck. Thin face-edge slivers above `collarTop` are dropped.
  */
-export function torsoBelowJaw(image, jaw, { under, neckColumns: [neckLeft, neckRight], collarTop }) {
+export function torsoBelowJaw(image, jaw, { under, neckColumns: [neckLeft, neckRight], neckTop = 0, collarTop }) {
   let { width, height } = image;
   let data = new Uint8Array(image.data);
   for (let y = 0; y < height; y += 1) {
@@ -161,7 +164,8 @@ export function torsoBelowJaw(image, jaw, { under, neckColumns: [neckLeft, neckR
       let i = (y * width + x) * 4;
       let fringe = jaw[x] + BEARD_FRINGE;
       let inNeck = x >= neckLeft && x <= neckRight;
-      if (y < (inNeck ? jaw[x] - NECK_OVERLAP : fringe)) {
+      let top = inNeck ? Math.min(fringe, Math.max(neckTop, jaw[x] - NECK_OVERLAP)) : fringe;
+      if (y < top) {
         data[i + 3] = 0;
         continue;
       }
@@ -169,6 +173,7 @@ export function torsoBelowJaw(image, jaw, { under, neckColumns: [neckLeft, neckR
       let t = Math.max(0, (y - fringe) / NECK_BLEND);
       let w = 1 - t * t * (3 - 2 * t);
       for (let c = 0; c < 4; c += 1) data[i + c] = Math.round(under.data[i + c] * w + image.data[i + c] * (1 - w));
+      if (y < fringe) data[i + 3] = Math.round(data[i + 3] * Math.min(1, (y - top + 1) / NECK_FADE));
     }
   }
   return dropSlivers({ width, height, data }, collarTop);
@@ -200,4 +205,50 @@ export function alignTo(master, edit) {
 export function compositeEdit(master, edit, { near, threshold = 26, grow = 6, feather = 14 }) {
   let mask = featherMask(diffMask(master, [edit], { threshold, near }), { offset: grow, feather });
   return blendByMask(master, edit, mask);
+}
+
+/** Lip colour: pinker than the skin and the beard around it (blue close to green, red well above it). */
+export const isLip = (rgba) => rgba[3] > 0 && rgba[2] - rgba[1] > -16 && rgba[0] - rgba[1] > 55;
+
+function meanLipColour(image, near) {
+  let sum = [0, 0, 0];
+  let count = 0;
+  for (let y = near[1] - near[3]; y < near[1] + near[3]; y += 1) {
+    for (let x = near[0] - near[2]; x < near[0] + near[2]; x += 1) {
+      let i = (y * image.width + x) * 4;
+      if (!isLip(image.data.subarray(i, i + 4)) || image.data[i] < 120) continue;
+      for (let c = 0; c < 3; c += 1) sum[c] += image.data[i + c];
+      count += 1;
+    }
+  }
+  return sum.map((value) => value / Math.max(1, count));
+}
+
+/**
+ * The master with a mouth edit composited over the mouth only: the lips of both images and the opening between them
+ * (`changedRegionMask` seeded on the lips' centre line), grown by `grow` px and feathered over `feather` px, so the
+ * beard and skin around the lips stay the master's in every frame. The edit's lip pixels are shifted to the master's
+ * mean lip colour first, so the lips do not change tone between frames.
+ */
+export function compositeMouth(master, edit, { near, centre: [cx, cy], threshold = 24, blur = 3, grow = 3, feather = 5 }) {
+  let seeds = [];
+  for (let y = cy - 15; y <= cy + 15; y += 2) seeds.push([cx, y]);
+  let mask = featherMask(changedRegionMask(master, edit, {
+    near,
+    seeds,
+    threshold,
+    blur,
+    feature: isLip,
+  }), {
+    offset: grow,
+    feather,
+  });
+  let target = meanLipColour(master, near);
+  let current = meanLipColour(edit, near);
+  let data = new Uint8Array(edit.data);
+  for (let i = 0; i < data.length; i += 4) {
+    if (!mask.data[i] || !isLip(edit.data.subarray(i, i + 4))) continue;
+    for (let c = 0; c < 3; c += 1) data[i + c] = Math.max(0, Math.min(255, Math.round(data[i + c] + target[c] - current[c])));
+  }
+  return blendByMask(master, { ...edit, data }, mask);
 }

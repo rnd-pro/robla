@@ -4,7 +4,10 @@ All notable changes to `robla` are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0]
+
 ### Added
+- `robla/player/frame-export` is exported from the package (`createFrameExport`).
 - `robla/logo`: dynamic `robla` logo (`createRoblaLogo(host)`) built from bundled open-font outlines (`src/logo/glyphs.js`, `scripts/build-logo-glyphs.py`), alternating weight with counter-aware letter spacing and an orbiting-connector intro (`examples/logo/`).
 - Dialog tour example: the viewer picks the guide (`?guide=host` or `?guide=dino`), a raster dinosaur built by `avatars/jade-dinosaur` from the tools in `avatars/tools`; the other character visits as a round portrait, and both speak recorded lines.
 - `robla avatar-check <avatar.json>` (and `checkAvatar` in `robla/avatar`) reports the engine inputs an avatar does not declare or does not show, a flat head turn, states without a face of their own, and missing mouth positions, physics or inner parallax; `AVATAR_INPUTS` and `AVATAR_MOODS` are exported. The sheet `examples/avatar/check.html` shows an avatar's poses, state faces and single layers; `examples/avatar/live.html` plays it through the tour inputs.

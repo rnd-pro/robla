@@ -222,9 +222,10 @@ const { rig, skin } = bipedRig({
     'brow.l': onCanvas(columns(brows.image, browSplit, CANVAS.width)),
   },
 });
-// Responsive head framing: the head silhouette (beanie and hair spikes included) with motion allowance, and the eye
-// line inside it.
-rig.head = [100, 60, 840, 820];
+// Responsive head framing: the face from the beanie's brim to the chin, and the eye line inside it. The whole paper
+// head (811 units wide with the hair spikes, the beanie on top) would frame the puppet small on the stage; with the
+// face fitted, the beanie still clears the page header.
+rig.head = [260, 250, 520, 600];
 rig.eyeLine = 570;
 
 const packed = packAvatar({

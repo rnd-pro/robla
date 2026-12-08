@@ -99,7 +99,20 @@ export function aimFor(rect, area, view) {
  * Plans the scroll by starting with native centering, then applying the readable-area
  * correction from the innermost scroll container outward.
  */
-function planRows(anchor, { document, area }) {
+function planRows(anchor, { document, area, scrollBoundary }) {
+  if (scrollBoundary) {
+    if (!scrollBoundary.contains(anchor)) return [];
+    const { current, aim } = aimFor(anchor.getBoundingClientRect(), area ?? scrollBoundary.getBoundingClientRect(), document?.defaultView);
+    const { scrollLeft, scrollTop } = scrollBoundary;
+    const maxTop = Math.max(0, scrollBoundary.scrollHeight - scrollBoundary.clientHeight);
+    return [{
+      element: scrollBoundary,
+      startLeft: scrollLeft,
+      endLeft: scrollLeft,
+      startTop: scrollTop,
+      endTop: Math.max(0, Math.min(maxTop, scrollTop + current - aim)),
+    }];
+  }
   const view = document?.defaultView || globalThis;
   const containers = scrollContainers(anchor, document);
   if (!containers.length) return [];
@@ -127,21 +140,17 @@ function planRows(anchor, { document, area }) {
 }
 
 /** A plain animated scroll: the target moves to the centre of the readable area. */
-export function animateScrollIntoView(target, { document, signal, durationMs = 300, area = null } = {}) {
+export function animateScrollIntoView(target, { document, signal, durationMs = 300, area = null, scrollBoundary = null } = {}) {
   if (!target?.scrollIntoView) return Promise.resolve();
   if (signal?.aborted) return Promise.reject(abortError(signal));
   const anchor = resolveScrollAnchor(target);
   const view = document?.defaultView || globalThis;
   const requestFrame = view?.requestAnimationFrame?.bind(view);
   const cancelFrame = view?.cancelAnimationFrame?.bind(view) || (() => {});
-  if (!requestFrame) {
-    anchor.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-    return Promise.resolve();
-  }
-  const rows = planRows(anchor, { document, area });
+  const rows = planRows(anchor, { document, area, scrollBoundary });
   const reducedMotion = view?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
   const duration = reducedMotion ? 0 : Math.max(0, Number(durationMs) || 0);
-  if (!duration || rows.every((row) => row.startLeft === row.endLeft && row.startTop === row.endTop)) {
+  if (!requestFrame || !duration || rows.every((row) => row.startLeft === row.endLeft && row.startTop === row.endTop)) {
     applyOffsets(rows, 1);
     return Promise.resolve();
   }
@@ -176,8 +185,8 @@ export function animateScrollIntoView(target, { document, signal, durationMs = 3
  * for the next push. Anything the hand cannot do (no presenter, reduced motion, a short distance) falls back to the
  * plain animated scroll.
  */
-export function animateScrollWithHand(target, { document, signal, durationMs = 1800, cursor = null, area = null } = {}) {
-  const plain = () => animateScrollIntoView(target, { document, signal, durationMs: Math.min(700, durationMs), area });
+export function animateScrollWithHand(target, { document, signal, durationMs = 1800, cursor = null, area = null, scrollBoundary = null } = {}) {
+  const plain = () => animateScrollIntoView(target, { document, signal, durationMs: Math.min(700, durationMs), area, scrollBoundary });
   if (!target?.scrollIntoView) return Promise.resolve();
   if (signal?.aborted) return Promise.reject(abortError(signal));
   const view = document?.defaultView || globalThis;
@@ -192,7 +201,7 @@ export function animateScrollWithHand(target, { document, signal, durationMs = 1
   ) return plain();
 
   const anchor = resolveScrollAnchor(target);
-  const rows = planRows(anchor, { document, area });
+  const rows = planRows(anchor, { document, area, scrollBoundary });
   const primary = rows.reduce((best, row) => (
     Math.abs(row.endTop - row.startTop) > Math.abs(best.endTop - best.startTop) ? row : best
   ), rows[0]);
@@ -290,10 +299,10 @@ export function animateScrollWithHand(target, { document, signal, durationMs = 1
  * The one way the show brings anything into view: the claw pushes the page when the slot allows it, otherwise the
  * plain animated scroll.
  */
-export function scrollSpaceIntoView(target, { document, signal, cursor = null, budgetMs = 0, durationMs = 300, area = null } = {}) {
+export function scrollSpaceIntoView(target, { document, signal, cursor = null, budgetMs = 0, durationMs = 300, area = null, scrollBoundary = null } = {}) {
   return Number(budgetMs) >= HAND_MIN_BUDGET_MS && cursor
-    ? animateScrollWithHand(target, { document, signal, cursor, durationMs: Math.max(360, budgetMs - 350), area })
-    : animateScrollIntoView(target, { document, signal, durationMs, area });
+    ? animateScrollWithHand(target, { document, signal, cursor, durationMs: Math.max(360, budgetMs - 350), area, scrollBoundary })
+    : animateScrollIntoView(target, { document, signal, durationMs, area, scrollBoundary });
 }
 
 export { HAND_MIN_BUDGET_MS };

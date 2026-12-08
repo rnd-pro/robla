@@ -34,7 +34,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   background: linear-gradient(var(--robla-glow, #f2c6bc), transparent 56%), var(--robla-bg, #f9f1ea);
   border: var(--robla-panel-border, 1px solid color-mix(in srgb, currentColor 12%, transparent));
   backdrop-filter: var(--robla-panel-backdrop, none);
-  border-radius: var(--robla-radius, 22px); padding: 12px 14px; gap: 9px;
+  border-radius: var(--robla-radius, 22px); padding: var(--robla-panel-padding-block, 12px) 14px; gap: var(--robla-panel-row-gap, 9px);
 }
 .lesson-actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
 .lesson-actions .speed { justify-self: start; min-width: 50px; min-height: 34px; }

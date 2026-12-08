@@ -109,7 +109,7 @@ const TRACE_SAMPLE_MS = 150;
 export default function createPresenterRig(overlay, resolvePlayer, {
   avatarSrc = '', onTrace = null, speechClock = null, mask: maskName = DEFAULT_MASK, onMaskChange = null,
   isPaused = null, subtitles = true, isWaiting = null, captionsFromClock = false, onPlay = null,
-  resolveBodyScale = () => 1,
+  resolveBodyScale = () => 1, localCoordinates = false,
 } = {}) {
   // While the lesson waits for the learner (the visor is up by then) a timer counts how long the robot has waited.
   // While the show is paused the face shows a play sign instead; with `onPlay` a click on the robot calls it.
@@ -260,7 +260,17 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   // Arm 0 leaves the left connector and reaches left; arm 1 mirrors it. Each
   // hose is anchored on its own connector, so a tilted, bobbing body still
   // has its hoses leave exactly from the connectors.
-  let arms = ['left', 'right'].map((side, index) => createPresenterHose(overlay, () => connectors[index], { side, rigid: true, before: body, resolveScale: resolveBodyScale }));
+  let arms = ['left', 'right'].map((side, index) => {
+    const connector = connectors[index];
+    const anchor = localCoordinates ? {
+      getBoundingClientRect() {
+        const rect = connector.getBoundingClientRect();
+        const layer = overlay.getBoundingClientRect();
+        return new DOMRect(rect.left - layer.left, rect.top - layer.top, rect.width, rect.height);
+      },
+    } : connector;
+    return createPresenterHose(overlay, () => anchor, { side, rigid: true, before: body, resolveScale: resolveBodyScale });
+  });
   let parked = [true, true];
   let retiring = new Map();
   let lastMoveAt = 0;

@@ -22,7 +22,7 @@ const blendedPath = (from, to, weight, count = 36) => {
   return a.map((point, index) => `${index ? 'L' : 'M'}${point.x + (b[index].x - point.x) * weight} ${point.y + (b[index].y - point.y) * weight}`).join(' ');
 };
 
-export function resolvePresenterHoseGeometry({ anchor, cursor, angle = 0, midpoints, reducedMotion = false, mirror = 1, sagScale = 1, hang = 0, sway = null }) {
+export function resolvePresenterHoseGeometry({ anchor, cursor, angle = 0, midpoints, reducedMotion = false, mirror = 1, wristScale = 1, sagScale = 1, hang = 0, sway = null }) {
   let radians = Number(angle) || 0;
   let cos = Math.cos(radians);
   let sin = Math.sin(radians);
@@ -30,8 +30,8 @@ export function resolvePresenterHoseGeometry({ anchor, cursor, angle = 0, midpoi
   // the drawn tail at (7.4,19.8), the same point used by the arrow outline.
   let attachment = { x: 7.4, y: 19.8 };
   let tail = {
-    x: cursor.x + mirror * (attachment.x * cos - attachment.y * sin),
-    y: cursor.y + attachment.x * sin + attachment.y * cos,
+    x: cursor.x + mirror * wristScale * (attachment.x * cos - attachment.y * sin),
+    y: cursor.y + wristScale * (attachment.x * sin + attachment.y * cos),
   };
   let dx = tail.x - anchor.x;
   let dy = tail.y - anchor.y;
@@ -490,7 +490,7 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
     angle += media.matches ? delta : delta * (1 - Math.exp(-dt * 12));
     let cos = Math.cos(angle);
     let sin = Math.sin(angle);
-    let desired = resolvePresenterHoseGeometry({ anchor, cursor: position, angle, reducedMotion: media.matches, mirror, sagScale: bendScale, hang: hangWeight });
+    let desired = resolvePresenterHoseGeometry({ anchor, cursor: position, angle, reducedMotion: media.matches, mirror, wristScale: size, sagScale: bendScale, hang: hangWeight });
     // A rigid (telescopic) hose has no springy bends: its length follows the
     // distance to the claw and it never trails behind like a tail.
     if (rigid) {
@@ -530,6 +530,7 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
       midpoints: { base: bends.base, tip: bends.tip },
       reducedMotion: media.matches,
       mirror,
+      wristScale: size,
       sagScale: bendScale, hang: hangWeight,
       sway: wave > 0 && !media.matches
         ? { base: wave * 0.1 * Math.sin(time / 520 + wavePhase), tip: wave * 1.3 * Math.sin(time / 380 + wavePhase + 1.3) }
@@ -537,7 +538,11 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
     });
     hose.setAttribute('d', geometry.hosePath);
     hose.setAttribute('stroke-width', String(7 * size));
-    hose.setAttribute('stroke-dasharray', `${3 * size} ${8 * size}`);
+    const dash = 3 * size;
+    const gap = 8 * size;
+    hose.setAttribute('stroke-dasharray', `${dash} ${gap}`);
+    const phase = hose.getTotalLength() % (dash + gap);
+    hose.setAttribute('stroke-dashoffset', String(dash * 0.5 - phase));
     port.setAttribute('stroke-width', String(6 * size));
     port.setAttribute('d', isWand ? '' : geometry.portPath);
     arrow.setAttribute('transform', `translate(${geometry.center.x} ${geometry.center.y}) scale(${mirror} 1) rotate(${angle * 180 / Math.PI}) scale(${size})`);

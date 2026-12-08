@@ -234,8 +234,9 @@ export function createTourPlayer(options) {
         const next = turns.find((turn) => turn.startMs - turn.leadInMs > position + 1);
         api.seek(next ? next.startMs - next.leadInMs : timeline.durationMs);
       } else {
-        const current = turns.filter((turn) => turn.startMs - turn.leadInMs < position - 1).pop();
-        api.seek(current ? current.startMs - current.leadInMs : 0);
+        const currentIndex = turns.findLastIndex((turn) => Math.max(0, turn.startMs - turn.leadInMs) <= position);
+        const previous = turns[Math.max(0, currentIndex - 1)];
+        api.seek(previous ? previous.startMs - previous.leadInMs : 0);
       }
     },
 

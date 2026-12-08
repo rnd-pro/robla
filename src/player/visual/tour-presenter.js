@@ -34,6 +34,7 @@ const ANCHOR_TOLERANCE_PX = 16;
  *   visibleArea?: () => ({ left: number, top: number, right: number, bottom: number } | null),
  *   cursorOptions?: object,
  *   animatedScroll?: boolean,
+ *   scrollBoundary?: Element,
  *   scrollAnchor?: ((target: Element) => Element | null) | null,
  *   onClick?: (target: Element, event: object) => void,
  *   onError?: (error: unknown, event: object) => void,
@@ -132,6 +133,7 @@ export function createTourPresenter(options = {}) {
     void scrollSpaceIntoView(anchor, {
       document: doc,
       cursor,
+      scrollBoundary: options.scrollBoundary,
       signal: controller.signal,
       // A tall anchor is a section with its own padding: it starts right at the top.
       area: anchor === target ? area : { ...area, headroom: 0 },
@@ -159,7 +161,7 @@ export function createTourPresenter(options = {}) {
       const cue = event.cue ?? {};
       switch (event.kind) {
         case 'interaction:scroll':
-          if (options.animatedScroll) {
+          if (options.animatedScroll || options.scrollBoundary) {
             scroll?.abort();
             const controller = new AbortController();
             scroll = controller;
@@ -169,6 +171,7 @@ export function createTourPresenter(options = {}) {
             void scrollSpaceIntoView(anchorOf(target), {
               document: doc,
               cursor,
+              scrollBoundary: options.scrollBoundary,
               signal: controller.signal,
               area: visibleArea(target),
               budgetMs: event.gestureDurationMs || 1_000,

@@ -7,6 +7,7 @@
 // the torso has no outline at its shoulder end), head (frames default, slight, a), head.ee, head.oh (all of one palette),
 // eye.whites, eye.irises (no glint), eye.glints (optional), eye.rim (optional: the lid line of the open eye, drawn
 // over iris and glint), eye.lids (closed), brow.r, brow.l, tail (optional),
+// torso.front (optional: the part of the body in front of the near arms and behind the head, as a scarf or a collar),
 // eyewear (optional) with eyewear.far (the far temple, drawn behind the head), eyewear.lens (the lens shapes) and
 // eyewear.shine (reflections reaching past the lenses),
 // snout (optional: the part of the head that stands in front of the eyewear).
@@ -320,6 +321,11 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
   let [farArms, nearArms] = [true, false].map((far) => ['r', 'l']
     .filter((side) => Boolean(anchors[`arm.${side}`].behind) === far)
     .map((side) => ({ id: `arm.${side}`, ...skinned(side) })));
+  let torsoSkin = {
+    parent: 'torso',
+    bind: [['neck', { near: [...head.pivot, 50 * unitX, 190 * unitX] }], ['torso', 'rest']],
+    parallax: { id: 'skin.body', root: [0, 1, 0.3] },
+  };
   let layers = [
     parts.tail && {
       id: 'tail',
@@ -334,11 +340,10 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     ...farArms,
     {
       id: 'torso',
-      parent: 'torso',
-      bind: [['neck', { near: [...head.pivot, 50 * unitX, 190 * unitX] }], ['torso', 'rest']],
-      parallax: { id: 'skin.body', root: [0, 1, 0.3] },
+      ...torsoSkin,
     },
     ...nearArms,
+    parts['torso.front'] && { id: 'torso.front', ...torsoSkin },
     // Behind the head and the eyes: the head hides where the far temple runs back, and shows it past its edge.
     parts['eyewear.far'] && { id: 'eyewear.far', parent: 'turn.eyewear' },
     {

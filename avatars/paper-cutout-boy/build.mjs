@@ -10,18 +10,14 @@
 // Sources are read from tmp/avatar-paper-boy (or BOY_SOURCES): master.png and layers/*.png. avatar.json and the
 // atlases go to tmp/avatar-paper-boy/out (or BOY_OUT).
 //   node avatars/paper-cutout-boy/build.mjs
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { packAvatar } from '../../src/avatar/pack.js';
-import { decodePng } from '../../src/avatar/png.js';
 import { writeAvatar } from '../tools/atlas.mjs';
 import { bipedRig } from '../tools/biped.mjs';
-import { connected } from '../tools/cut.mjs';
-import { blank, blit } from '../tools/palette-sheet.mjs';
-import { registerLayer } from '../tools/register.mjs';
+import { columns, composite, dropSpecks, generatedLayers, onCanvas, piecePlacer } from '../tools/layers.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SOURCES = process.env.BOY_SOURCES ?? join(ROOT, 'tmp/avatar-paper-boy');
@@ -41,107 +37,20 @@ const SHEET_CELLS = ['default', 'slight', 'a', 'ee', 'oh'];
 /** The gap between the two brows on their shared layer, in that layer's pixels. */
 const BROW_SPLIT = 517;
 
-const load = (file) => {
-  let image = decodePng(readFileSync(join(SOURCES, file)));
-  for (let i = 3; i < image.data.length; i += 4) {
-    if (image.data[i] < 8) image.data[i] = 0;
-    else if (image.data[i] >= 240) image.data[i] = 255;
-  }
-  return image;
-};
-const master = load('master.png');
-/** The columns `from` to `to` of `image` drawn on a blank canvas where `placement` (as `registerLayer` gives it) puts them. */
-const toCanvas = (image, { scale, x, y }, from = 0, to = image.width) => {
-  let canvas = blank(CANVAS.width, CANVAS.height);
-  blit(image, [from, 0, to - from, image.height], canvas, [x + from * scale, y, (to - from) * scale, image.height * scale]);
-  return canvas;
-};
-const placed = (name, placement) => {
-  let layer = load(`layers/${name}.png`);
-  let found = placement ?? registerLayer(layer, master);
-  process.stdout.write(`${name}: scale ${found.scale.toFixed(4)}, offset ${found.x.toFixed(1)},${found.y.toFixed(1)}${found.match ? `, match ${found.match.toFixed(3)}` : ''}\n`);
-  return {
-    image: toCanvas(layer, found),
-    placement: found,
-  };
-};
-const onCanvas = (image) => ({
-  ...image,
-  placement: {
-    origin: [0, 0],
-    scale: 1,
-  },
-});
+const { load, placed, toCanvas } = generatedLayers(SOURCES, CANVAS);
 
-/** The bounding box [x0, y0, x1, y1] of the opaque pixels of `image` between columns `from` and `to`. */
-function opaqueBox(image, from = 0, to = image.width) {
-  let box = [Infinity, Infinity, -1, -1];
-  for (let y = 0; y < image.height; y += 1) {
-    for (let x = from; x < to; x += 1) {
-      if (image.data[(y * image.width + x) * 4 + 3] < 128) continue;
-      box = [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)];
-    }
-  }
-  return box;
-}
-
-/** Paper dust on a generated sheet: alpha islands smaller than `size` pixels become transparent. */
-function dropSpecks(image, size = 50) {
-  let data = new Uint8Array(image.data);
-  let seen = new Set();
-  for (let p = 0; p < image.width * image.height; p += 1) {
-    if (seen.has(p) || !data[p * 4 + 3]) continue;
-    let island = connected(image, [[p % image.width, Math.floor(p / image.width)]], (rgba) => rgba[3] > 0);
-    for (let q of island) seen.add(q);
-    if (island.size < size) for (let q of island) data[q * 4 + 3] = 0;
-  }
-  return { ...image, data };
-}
-
-/**
- * Each mouth piece at the sheet's one scale (the closed mouth as wide as the master's), its centre on the mouth's
- * centre column and its top on the master mouth's top row, so a mouth opens downward from a still upper edge.
- */
+/** The five mouth pieces at the sheet's one scale (the closed mouth as wide as the master's). */
 function mouthPieces() {
   let sheet = dropSpecks(load('layers/mouths.png'));
   let cell = sheet.width / SHEET_CELLS.length;
-  let boxes = SHEET_CELLS.map((_, k) => opaqueBox(sheet, Math.round(k * cell), Math.round((k + 1) * cell)));
-  let scale = MOUTH.width / (boxes[0][2] - boxes[0][0]);
-  let piece = (image, [x0, y0, x1], from, to) => toCanvas(image, {
-    scale,
-    x: MOUTH.centre - ((x1 - x0) * scale) / 2 - x0 * scale,
-    y: MOUTH.top - y0 * scale,
-  }, from, to);
-  let pieces = Object.fromEntries(SHEET_CELLS.map((name, k) => [name, piece(sheet, boxes[k], Math.round(k * cell), Math.round((k + 1) * cell))]));
+  let rect = (k) => [Math.round(k * cell), 0, Math.round((k + 1) * cell) - Math.round(k * cell), sheet.height];
+  let place = piecePlacer({ image: sheet, rect: rect(0) }, MOUTH, toCanvas);
+  let pieces = Object.fromEntries(SHEET_CELLS.map((name, k) => [name, place(sheet, rect(k))]));
   // The sheet's own `slight` was barely open; a regenerated piece in the sheet's style replaces it.
   let slight = dropSpecks(load('layers/mouth-slight.png'));
-  pieces.slight = piece(slight, opaqueBox(slight), 0, slight.width);
+  pieces.slight = place(slight, [0, 0, slight.width, slight.height]);
   return pieces;
 }
-
-/** `over` drawn over `under` (both straight alpha, the same size). */
-function composite(under, over) {
-  let data = new Uint8Array(under.data.length);
-  for (let i = 0; i < data.length; i += 4) {
-    let a = over.data[i + 3] / 255;
-    let b = under.data[i + 3] / 255;
-    let alpha = a + b * (1 - a);
-    for (let c = 0; c < 3; c += 1) {
-      data[i + c] = alpha ? Math.round((over.data[i + c] * a + under.data[i + c] * b * (1 - a)) / alpha) : 0;
-    }
-    data[i + 3] = Math.round(alpha * 255);
-  }
-  return { ...under, data };
-}
-
-/** Only the columns from `from` to `to` of `image`. */
-const columns = (image, from, to) => ({
-  ...image,
-  data: image.data.map((value, i) => {
-    let x = (i >> 2) % image.width;
-    return x >= from && x < to ? value : 0;
-  }),
-});
 
 const torso = placed('torso');
 const armR = placed('arm-screen-left');

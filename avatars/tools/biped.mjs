@@ -12,7 +12,7 @@
 // snout (optional: the part of the head that stands in front of the eyewear).
 // "r" is the character's right: the left side of the screen.
 //
-// Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot }, mouthCorner, eyes { top, shut },
+// Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot }, mouthCorner (or null), eyes { top, shut },
 // brow.r / brow.l { rect, inner: 'right' | 'left' }, torso { center, half, chest, waist, feet }, arm.r / arm.l
 // { shoulder, elbow, hand, behind (optional: the far arm of a turned character, drawn behind the torso) },
 // tail { root, middle, tip, end } with a tail.
@@ -133,8 +133,9 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
       ];
     });
   };
+  // A `null` mouth corner keeps drawn mouth pieces (paper, flat cartoon) unwarped: their shapes are the vowels.
   let corner = warp('mouth.corner', 'turn.head', headRect, 14, 14, ['mouth.form'], (x, y, v) => {
-    let pull = (v['mouth.form'] - 0.2) * bell(x, y, mouthCorner, 75 * unitX);
+    let pull = mouthCorner ? (v['mouth.form'] - 0.2) * bell(x, y, mouthCorner, 75 * unitX) : 0;
     return [-9 * unitX * pull, -28 * unitX * pull];
   });
   let jaw = anchors.jawLift ? warp('mouth.jaw', 'mouth.corner', headRect, 10, 10, ['mouth.open'], (x, y, v) => {
@@ -231,11 +232,11 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
         y: unitX * (raiseY * (raised ? v['arm.r'] : 0) + waveY * wave(v)),
       })),
       bone(`forearm.${side}`, `arm.${side}`, elbow, forearmAxes, (v) => ({
-        angle: (raised ? forearmRaiseAngle * v['arm.r'] : 0) + forearmWaveAngle * wave(v) + 7 * v[`arm.${side}.swing`],
+        angle: (raised && forearmRaiseAngle ? forearmRaiseAngle * v['arm.r'] : 0) + forearmWaveAngle * wave(v) + 7 * v[`arm.${side}.swing`],
       })),
       ...(wrist ? [
         bone(`hand.${side}`, `forearm.${side}`, wrist, handAxes, (v) => ({
-          angle: (raised ? handRaiseAngle * v['arm.r'] : 0) + handWaveAngle * wave(v) + 5 * v[`arm.${side}.swing`],
+          angle: (raised && handRaiseAngle ? handRaiseAngle * v['arm.r'] : 0) + handWaveAngle * wave(v) + 5 * v[`arm.${side}.swing`],
         })),
       ] : []),
     ];

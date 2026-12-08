@@ -7,7 +7,7 @@
   "author": "RND-PRO",
   "repository": {
     "type": "git",
-    "url": "https://github.com/rnd-pro/robla.git"
+    "url": "git+https://github.com/rnd-pro/robla.git"
   },
   "homepage": "https://github.com/rnd-pro/robla",
   "bugs": {
@@ -48,7 +48,7 @@
     "./logo": "./src/logo/index.js"
   },
   "bin": {
-    "robla": "./bin/robla.js"
+    "robla": "bin/robla.js"
   },
   "files": [
     "bin/",

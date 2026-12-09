@@ -1,6 +1,6 @@
 import Symbiote, { html } from '@symbiotejs/symbiote';
 import { PLAYBACK_RATES, createTourPlayer } from '../player/player.js';
-import { createDomPresenter } from '../player/presenter.js';
+import { createDomPresenter, defaultResolveTarget } from '../player/presenter.js';
 import { NO_SUBTITLE } from './robla-captions.js';
 import { playerStyles } from './robla-player.css.js';
 
@@ -16,7 +16,7 @@ const turnStart = (turn) => Math.max(0, turn.startMs - turn.leadInMs);
 /**
  * `<robla-player>`: a tour with its control panel. The tour comes from `src` (a compiled project URL), the
  * `project` property (both build a player with the DOM presenter) or the `player` property (an engine player the
- * page built, which it keeps owning). Attributes: `appearance` (standard | lesson), `layout` (fixed | inline),
+ * page built, which it keeps owning); `narrate(options)` plays a narrated tour instead. Attributes: `appearance` (standard | lesson), `layout` (fixed | inline),
  * `hide` (space-separated controls: previous play next details cc progress time speed subtitles) and the
  * `label-<key>` texts. Every engine event is dispatched as `robla-<type>`; the subtitles toggle as
  * `robla-subtitles` with `{ on }`. Components sharing its `ctx` follow it: `<robla-captions>`, `<robla-avatar>`.
@@ -56,7 +56,8 @@ export class RoblaPlayer extends Symbiote {
   };
 
   #player = null;
-  #ownsPlayer = false;
+  #owner = null;
+  #tour = null;
   #unsubscribe = null;
   #branch = null;
 
@@ -66,15 +67,46 @@ export class RoblaPlayer extends Symbiote {
   }
 
   set player(player) {
-    this.#attach(player, false);
+    this.#attach(player, null);
   }
 
   /** @param {object} project a compiled project */
   set project(project) {
-    this.#attach(createTourPlayer({
+    let player = createTourPlayer({
       project,
       presenter: createDomPresenter(),
-    }), true);
+    });
+    this.#attach(player, player);
+  }
+
+  /** The narrated tour (`createNarratedTour`) the player plays, if any: its cursor, speech clock and export hooks. */
+  get tour() {
+    return this.#tour;
+  }
+
+  /**
+   * Plays a narrated tour: `createNarratedTour` of `robla/player/recording` (see `loadRecordings`), which the
+   * player owns from now on. By default the robot rests at the player, targets are `data-tour` names and a presented
+   * click clicks its target. `avatarAdapter` may be a `<robla-avatar>`.
+   * @param {object} options the options of `createNarratedTour`
+   */
+  async narrate(options) {
+    let { createNarratedTour } = await import('../player/recording.js');
+    let tour = createNarratedTour({
+      anchor: this,
+      resolveTarget: (id) => defaultResolveTarget(id),
+      onClick: (target) => target.click(),
+      ...options,
+    });
+    this.#attach(tour.player, tour);
+    this.#tour = tour;
+    return tour;
+  }
+
+  /** Records the narrated tour from the start into a video (`recordNarratedTour`). */
+  async record(options) {
+    let { recordNarratedTour } = await import('../player/recording.js');
+    return recordNarratedTour(this.#tour, options);
   }
 
   connectedCallback() {
@@ -123,15 +155,19 @@ export class RoblaPlayer extends Symbiote {
   }
 
   /**
-   * @param {object} player
-   * @param {boolean} owned
+   * @param {object | null} player
+   * @param {{ destroy: () => void } | null} owner what to destroy when the player is replaced or removed: the player
+   *   the component built, the narrated tour, or nothing for a player the page owns
    */
-  #attach(player, owned) {
+  #attach(player, owner) {
     this.#unsubscribe?.();
-    if (this.#ownsPlayer && this.#player !== player) this.#player.destroy();
-    this.#player = player;
-    this.#ownsPlayer = owned;
     this.#unsubscribe = null;
+    if (owner !== this.#owner) {
+      this.#owner?.destroy();
+      this.#owner = owner;
+      this.#tour = null;
+    }
+    this.#player = player;
     if (!this.ref?.steps) return;
     this.$['*player'] = player;
     if (!player) return;
@@ -203,11 +239,11 @@ export class RoblaPlayer extends Symbiote {
     this.sub('src', async (url) => {
       if (url) this.project = await (await fetch(url)).json();
     });
-    if (this.#player) this.#attach(this.#player, this.#ownsPlayer);
+    if (this.#player) this.#attach(this.#player, this.#owner);
   }
 
   destroyCallback() {
-    this.#attach(null, false);
+    this.#attach(null, null);
   }
 }
 

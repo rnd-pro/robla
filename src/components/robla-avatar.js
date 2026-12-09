@@ -28,7 +28,9 @@ function parseView(text) {
  * The `framing` property, `(avatar, { width, height }) => view`, frames it from its own size instead, again on every
  * resize. The atlas is loaded at the density the element shows it at. With a `ctx` shared with a `<robla-player>`
  * (or its `player` property set to an engine player) it speaks the tour's lines, takes its moods and turns to each
- * gesture's target. When drawn it gets the `ready` attribute and dispatches `robla-ready`.
+ * gesture's target. It is also an `avatarAdapter` for a narrated tour (`setState`, `setSpeechClock`, `onCue`,
+ * `onCueEnd`): once a tour performs with it, it stops following a player itself. When drawn it gets the `ready`
+ * attribute and dispatches `robla-ready`.
  */
 export class RoblaAvatar extends Symbiote {
   init$ = {
@@ -45,6 +47,7 @@ export class RoblaAvatar extends Symbiote {
   #stopGaze = null;
   #cueHeld = false;
   #resize = null;
+  #performance = null;
 
   /** The skeletal avatar (`createSkeletalAvatar`) once loaded: `lookAt`, `setState`, `setParameter`, ... */
   get adapter() {
@@ -68,6 +71,42 @@ export class RoblaAvatar extends Symbiote {
   set framing(framing) {
     this.#framing = framing;
     this.#reframe();
+  }
+
+  /** @param {string} state */
+  setState(state) {
+    this.#perform().state = state;
+    this.#adapter?.setState(state);
+  }
+
+  /** @param {(() => object | null) | null} clock */
+  setSpeechClock(clock) {
+    this.#perform().clock = clock;
+    this.#adapter?.setSpeechClock(clock);
+  }
+
+  /** @param {object} cue */
+  onCue(cue) {
+    this.#cueHeld = true;
+    this.#adapter?.onCue(cue);
+  }
+
+  onCueEnd() {
+    this.#cueHeld = false;
+    this.#adapter?.onCueEnd();
+  }
+
+  /** A tour drives the avatar from now on: what it set so far, to give an avatar that loads later. */
+  #perform() {
+    if (!this.#performance) {
+      this.#performance = {
+        state: 'idle',
+        clock: null,
+      };
+      this.#unfollow?.();
+      this.#unfollow = null;
+    }
+    return this.#performance;
   }
 
   #box() {
@@ -117,7 +156,8 @@ export class RoblaAvatar extends Symbiote {
       ...loaded,
       view: this.#view,
     });
-    this.#adapter.setState(this.$.mood || 'idle');
+    this.#adapter.setState(this.#performance?.state ?? (this.$.mood || 'idle'));
+    this.#adapter.setSpeechClock(this.#performance?.clock ?? null);
     this.#gaze();
     this.#follow();
     this.setAttribute('ready', '');
@@ -160,7 +200,7 @@ export class RoblaAvatar extends Symbiote {
     this.#unfollow = null;
     let player = this.#player;
     let adapter = this.#adapter;
-    if (!player || !adapter) return;
+    if (!player || !adapter || this.#performance) return;
     let bridge = createAvatarBridge({
       adapter: {
         setState: (state) => adapter.setState(state),
@@ -204,7 +244,7 @@ export class RoblaAvatar extends Symbiote {
     this.sub('view', () => this.#reframe(), false);
     this.sub('gaze', () => this.#gaze(), false);
     this.sub('mood', (mood) => {
-      if (!this.#player) this.#adapter?.setState(mood || 'idle');
+      if (!this.#player && !this.#performance) this.#adapter?.setState(mood || 'idle');
     }, false);
     this.#resize = new ResizeObserver(() => {
       if (this.#framing) this.#reframe();

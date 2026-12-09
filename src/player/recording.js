@@ -48,6 +48,26 @@ function readRecording({ id, text }, entry) {
 }
 
 /**
+ * Loads the recordings of a narration release for `createNarratedTour`: its manifest lists each clip's `id`,
+ * `deliveryFile` and `alignedSequenceFile`, relative to the manifest.
+ * @param {string} manifestUrl
+ * @returns {Promise<Record<string, { url: string, alignment: object }>>}
+ */
+export async function loadRecordings(manifestUrl) {
+  const response = await fetch(manifestUrl);
+  if (!response.ok) throw new Error(`narration ${manifestUrl}: HTTP ${response.status}`);
+  const manifest = await response.json();
+  return Object.fromEntries(await Promise.all(manifest.clips.map(async (clip) => {
+    const alignment = await fetch(new URL(clip.alignedSequenceFile, response.url));
+    if (!alignment.ok) throw new Error(`narration ${clip.id}: HTTP ${alignment.status}`);
+    return [clip.id, {
+      url: new URL(clip.deliveryFile, response.url).href,
+      alignment: await alignment.json(),
+    }];
+  })));
+}
+
+/**
  * Play a compiled ShowMD tour, using the same audio position for cues, captions and the robot.
  * Recordings are keyed by the narration turn ID in the compiled project.
  * @param {{

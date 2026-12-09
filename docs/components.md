@@ -93,4 +93,4 @@ A living skeletal avatar (`createSkeletalAvatar`) on a WebGL2 canvas, sized by p
 The dynamic robla logo with its intro.
 
 - **Attributes:** `mode` (`free` | `pair` | `one`), `tilt`, `jitter`, `air`, `gap` (see `ROBLA_LOGO_DEFAULTS`; a change redraws the current design), `no-intro` and `label-logo`.
-- **Methods:** `next()` shows a new random design, `show(design)` a given one; `design` is the one on show. A click to redraw belongs to the page, for example a button around the logo.
+- **Methods:** `next()` shows a new random design, `show(design)` a given one, each taking `{ intro }` to override `no-intro`; `design` is the one on show. A click to redraw belongs to the page, for example a button around the logo.

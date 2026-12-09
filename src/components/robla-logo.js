@@ -23,9 +23,12 @@ export class RoblaLogo extends Symbiote {
     return this.controller?.design ?? null;
   }
 
-  /** Picks and shows a new random design (with the intro unless `no-intro`). */
-  next() {
-    return this.controller.next();
+  /**
+   * Picks and shows a new random design (with the intro unless `no-intro`).
+   * @param {{ intro?: boolean }} [options]
+   */
+  next(options) {
+    return this.controller.next(options);
   }
 
   /**

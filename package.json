@@ -1,6 +1,6 @@
 {
   "name": "robla",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "ShowMD v1 parser, catalog compiler, rhythm analyzer, and audio-alignment CLI for interactive guided tours.",
   "type": "module",
   "license": "MIT",

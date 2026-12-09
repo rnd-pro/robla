@@ -14,6 +14,8 @@ See [skills/robla/SKILL.md](../skills/robla/SKILL.md) (*Building a skeletal tour
 
 ## Runtime & Framing
 
+On a page, `<robla-avatar>` ([components.md](./components.md#robla-avatar)) does the loading, density, framing, pointer gaze and tour following below; the engine API is for custom integrations.
+
 ```js
 import { createSkeletalAvatar, loadAvatar } from 'robla/avatar';
 

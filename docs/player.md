@@ -4,8 +4,16 @@
 
 ## Core Player (`robla/player`)
 
+The control panel is the `<robla-player>` web component ([components.md](./components.md)):
+
+```html
+<robla-player src="/tour/compiled.json"></robla-player>
+```
+
+Underneath, the engine is a headless player that a page can drive itself or hand to the component:
+
 ```js
-import { createTourPlayer, createDomPresenter, mountTourPanel } from 'robla/player';
+import { createTourPlayer, createDomPresenter } from 'robla/player';
 
 const project = await (await fetch('/tour/compiled.json')).json();
 const player = createTourPlayer({
@@ -13,14 +21,15 @@ const player = createTourPlayer({
   presenter: createDomPresenter(),
   onEvent: (type, detail) => {},
 });
-mountTourPanel(player);
+document.querySelector('robla-player').player = player;
 ```
 
 - **Timing modes:** By default, turns use the compiler's word-timing estimate so cue order matches `robla check`.
 - **Recorded audio:** Pass `timings` (from `timingFromAlignedSequence`) and a `createMediaClock` with one clip URL per turn to follow the real audio clock.
 - **Browser TTS:** Pass `createSpeechClock({ timeline: buildTimeline(project) })` as `clock` to speak each turn with `speechSynthesis` and use word `boundary` events for timing.
 - **Limits:** Seeking restarts the turn it lands in; playback rate changes apply from the next turn.
-- **Detail branches (`details.show.md`):** When a scene has a branch, `mountTourPanel` shows its `actionLabel`. Selecting it calls `player.enterBranch(branchId)`, plays the branch once, and pauses at the start of the next main scene (or stays at the end if the parent was the final scene). Pass per-branch clocks in `branchClocks` keyed by branch ID.
+- **Detail branches (`details.show.md`):** When a scene has a branch, `<robla-player>` shows its `actionLabel`. Selecting it calls `player.enterBranch(branchId)`, plays the branch once, and pauses at the start of the next main scene (or stays at the end if the parent was the final scene). Pass per-branch clocks in `branchClocks` keyed by branch ID.
+- **Speech clock:** `player.speech()` gives the line being spoken (turn, words, position), which drives an avatar's lip-sync (`setSpeechClock`).
 - **Lead-in timing:** Cues start `leadMs` before their anchor word so gestures are under way when the word is spoken; a turn's setup cue delays its narration by `turn.leadInMs`. `createDomPresenter` draws focus frames and scrolls; navigation, clicks, and selections are delivered to `onEvent`.
 
 ## Narrated Tours & Video Recording (`robla/player/recording`)
@@ -28,24 +37,27 @@ mountTourPanel(player);
 `robla/player/recording` plays a recorded tour with the robot presenter: cues, captions, and mouth movement follow the narration audio clock, and gesture sounds are synthesized as the presenter acts. Do not record visuals first and add audio afterwards — mouth and sound sync require the live audio clock.
 
 ```js
-import { createNarratedTour, recordNarratedTour } from 'robla/player/recording';
+import { createNarratedTour, loadRecordings, recordNarratedTour } from 'robla/player/recording';
 
 const tour = createNarratedTour({
   project,
-  recordings: { [turnId]: { url, alignment } },
+  recordings: await loadRecordings('/tour/audio/rev1/manifest.json'),
   anchor: document.querySelector('#dock'),
   onClick: (target) => target.click(),
 });
 const video = await recordNarratedTour(tour);
 ```
 
+`<robla-player>` runs the same with its panel: `narrate(options)` and `record()` ([components.md](./components.md#narrated-tours)).
+
+- `loadRecordings(manifestUrl)` reads a narration release: `{ [turnId]: { url, alignment } }` from its manifest's clips.
 - Word times are matched back to the authored text so captions never show recognizer spellings. Recordings matching under 80% of authored words are rejected.
 - `recordNarratedTour(tour)` captures the current tab with tab audio and returns a `Blob`.
 - **Limits:** `wait:yes` does not pause recorded narration, and `@go` navigation is left to the host. See [`examples/narrated-tour`](../examples/narrated-tour/README.md).
 
 ### Robot + Avatar Duet Mode
 
-Pass an `avatarAdapter` (`createSkeletalAvatar` or any `{ setState, setSpeechClock, onCue, onCueEnd }` object) to have an avatar perform the tour:
+Pass an `avatarAdapter` (a `<robla-avatar>`, `createSkeletalAvatar` or any `{ setState, setSpeechClock, onCue, onCueEnd }` object) to have an avatar perform the tour:
 
 - **Solo avatar:** The robot's arm becomes a free wand, and the avatar receives the speech clock, state (`speaking` / `idle`), and cues (`scroll`, `focus`, `click`, `select`, `marker`), followed by `onCueEnd`. The host page owns the avatar, renders captions from `tour.player.subtitle()`, and disposes the avatar.
 - **Alternating or duet (`robotPerforms`, `together`):** `robotPerforms: (turnId) => boolean` alternates performers and notifies `onPerformer`. With `together: true`, both stay on stage: the active performer draws on the top layer while the waiting robot rests at its dock (counting wait time on its face, or showing a play icon when paused).

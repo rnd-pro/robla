@@ -200,8 +200,9 @@ OPENROUTER_API_KEY=... npx robla align ./clip.mp3 --out ./aligned/01-intro.json 
 | `robla/manifest` | `buildAudioManifest`, `validateAudioManifest`, `resolveAudioProfile`, `SUPPORTED_AUDIO_PROFILES` |
 | `robla/check` | `checkShowCatalog`, `checkShowMdScene`, `localeFromLang` |
 | `robla/compile` | `compileShowCatalog`, `readSceneMedia`, `DEFAULT_COMPILE_TIMING` |
-| `robla/player` | `createTourPlayer`, `createDomPresenter`, `mountTourPanel`, `createMediaClock`, `createSpeechClock` |
-| `robla/player/recording` (browser) | `createNarratedTour` (`avatarAdapter`, `robotPerforms`, `together`, `wandInk`, `marks`, `live`), `recordNarratedTour`, `createAvatarBridge` |
+| `robla/player` | `createTourPlayer`, `createDomPresenter`, `createMediaClock`, `createSpeechClock` |
+| `robla/player/recording` (browser) | `createNarratedTour` (`avatarAdapter`, `robotPerforms`, `together`, `wandInk`, `marks`, `live`), `loadRecordings`, `recordNarratedTour`, `createAvatarBridge` |
+| `robla/components` (browser, peer `@symbiotejs/symbiote`) | `<robla-player>` (`src`, `player`, `narrate()`), `<robla-captions>`, `<robla-avatar>`, `<robla-logo>`; labels from `robla/components/labels` ([docs/components.md](../../docs/components.md)) |
 | `robla/avatar` | `createSkeletalAvatar`, `loadAvatar`, `fitAvatarHead`, `pickAtlas`, `validateAvatar`, `checkAvatar` |
 | `robla/avatar/pack` | `packAvatar`, `readSkin` |
 | `robla/rhythm` | `analyzeTourRhythm`, `formatRhythmReport`, `DEFAULT_RHYTHM_RULES` |
@@ -264,6 +265,14 @@ Run both gates before browser testing:
 
 When wiring compiled `robla` output into a browser player:
 
+- **Components first:** on a page, use `<robla-player>` (with `narrate()` for
+  recorded tours), `<robla-captions>`, `<robla-avatar>` and `<robla-logo>`
+  from `robla/components` ([docs/components.md](../../docs/components.md)),
+  linked by a shared `ctx`. Give their text through `label-<key>` attributes
+  (or `applyLabels` with `ROBLA_LABELS_EN`) and their look through
+  `--robla-*` custom properties. Reach for the engine (`createTourPlayer`,
+  `createNarratedTour`, `createSkeletalAvatar`) only for what the components
+  do not cover, and hand its objects to them (`player`, `avatarAdapter`).
 - **Narrated video:** record with `robla/player/recording` from a finished,
   word-aligned narration (see `examples/narrated-tour`). Never dub a silent
   screen recording: mouth, captions and gesture sounds follow only audio the

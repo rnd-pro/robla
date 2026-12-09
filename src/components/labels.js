@@ -4,7 +4,7 @@
  * shipped set in one call.
  */
 
-/** English labels of the player controls. */
+/** English labels of the components. */
 export const ROBLA_LABELS_EN = Object.freeze({
   controls: 'Tour controls',
   play: 'Play',
@@ -16,6 +16,7 @@ export const ROBLA_LABELS_EN = Object.freeze({
   speed: 'Speed',
   subtitles: 'Subtitles',
   step: 'Step',
+  logo: 'robla',
 });
 
 /**

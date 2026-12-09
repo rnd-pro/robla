@@ -32,7 +32,6 @@
     letter-spacing: .13em; }
   #logo { order: 1; width: 112px; padding: 0; border: 0; background: none; cursor: pointer;
     --robla-logo-ink: #111; --robla-logo-paper: #fafafa; }
-  #logo svg { width: 100%; height: auto; }
   /* Where the robot waits: set from the content window's top-left corner, just above it. */
   #dock { position: absolute; top: 110px; left: 0; width: 6px; height: 6px; }
   #note { position: absolute; top: 58px; left: 12px; z-index: 1; }
@@ -131,7 +130,6 @@
   body:not([data-ready]) #avatar { opacity: 0; }
   #chooser > div { display: flex; gap: 48px; }
   #chooser > #chooser-logo { display: block; width: min(360px, 44dvh); margin-bottom: 6px; --robla-logo-ink: #111; --robla-logo-paper: #fafafa; }
-  #chooser-logo svg { width: 100%; height: auto; }
   #chooser-title {
     padding: 8px 16px;
     border: var(--tour-outline) solid #000;
@@ -288,6 +286,7 @@
     #chooser i { width: 20dvh; height: 20dvh; }
   }
 </style>
+<script type="importmap">{"imports":{"@symbiotejs/symbiote":"../../node_modules/@symbiotejs/symbiote/core/index.js"}}</script>
 </head>
 <body>
 <main>
@@ -339,7 +338,7 @@
     }
   </script>
   <div id="chooser" role="dialog" aria-labelledby="chooser-title">
-    <div id="chooser-logo"></div>
+    <robla-logo id="chooser-logo" label-logo="robla"></robla-logo>
     <h2 id="chooser-title">Who will guide you?</h2>
     <div>
       <button type="button" data-lead="host"><i></i><b>The host</b></button>
@@ -382,13 +381,14 @@
   <script type="module">
     // The logo loads on its own, before the tour: large over the choice of guide, and small in the header once the
     // guide is picked, so the two never show together.
-    import { createRoblaLogo } from '../../src/logo/index.js';
+    import '../../src/components/robla-logo.js';
 
     let button = document.querySelector('#logo');
-    if (!document.querySelector('#chooser').hidden) createRoblaLogo(document.querySelector('#chooser-logo'));
     window.guideChoice.then(() => {
+      let logo = document.createElement('robla-logo');
+      logo.setAttribute('label-logo', 'robla');
+      button.append(logo);
       button.hidden = false;
-      let logo = createRoblaLogo(button);
       button.addEventListener('click', () => logo.next());
     });
   </script>

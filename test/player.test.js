@@ -188,6 +188,20 @@ describe('createTourPlayer', () => {
     assert.ok(Math.abs(player.state().position - 2000) < 40, `position ${player.state().position}`);
   });
 
+  it('gives the speech clock of the line being spoken for lip-sync', () => {
+    const driver = fakeDriver();
+    const player = createTourPlayer({ project: example, driver, rate: 1 });
+    const [turn] = player.timeline.turns;
+    assert.equal(player.speech(), null);
+    player.play();
+    driver.advance(turn.startMs + 500);
+    const speech = player.speech();
+    assert.equal(speech.turnId, turn.id);
+    assert.equal(speech.playing, true);
+    assert.equal(speech.words, turn.words);
+    assert.equal(speech.positionMs, player.state().position);
+  });
+
   it('refuses unsupported rates', () => {
     const player = createTourPlayer({ project: example, driver: fakeDriver() });
     assert.throws(() => player.setRate(3), RangeError);

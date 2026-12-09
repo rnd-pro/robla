@@ -19,7 +19,7 @@ const turnStart = (turn) => Math.max(0, turn.startMs - turn.leadInMs);
  * page built, which it keeps owning). Attributes: `appearance` (standard | lesson), `layout` (fixed | inline),
  * `hide` (space-separated controls: previous play next details cc progress time speed subtitles) and the
  * `label-<key>` texts. Every engine event is dispatched as `robla-<type>`; the subtitles toggle as
- * `robla-subtitles` with `{ on }`.
+ * `robla-subtitles` with `{ on }`. Components sharing its `ctx` follow it: `<robla-captions>`, `<robla-avatar>`.
  */
 export class RoblaPlayer extends Symbiote {
   init$ = {
@@ -36,6 +36,7 @@ export class RoblaPlayer extends Symbiote {
     '@label-details': '',
     '*subtitle': NO_SUBTITLE,
     '*subtitlesOn': true,
+    '*player': null,
     src: '',
     playing: false,
     rate: PLAYBACK_RATES[1],
@@ -131,7 +132,9 @@ export class RoblaPlayer extends Symbiote {
     this.#player = player;
     this.#ownsPlayer = owned;
     this.#unsubscribe = null;
-    if (!this.ref?.steps || !player) return;
+    if (!this.ref?.steps) return;
+    this.$['*player'] = player;
+    if (!player) return;
     this.#unsubscribe = player.subscribe((event) => {
       this.#sync();
       let { type, ...detail } = event;

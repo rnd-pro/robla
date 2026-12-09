@@ -2,7 +2,7 @@
 
 One scene with a finished narration and measured word times, played by the robot presenter and recorded as a video with sound.
 
-Serve the repository root over HTTP and open `/examples/narrated-tour/`. **Play** runs the tour; **Record** asks for the current tab (enable tab audio) and saves the video.
+Serve the repository root over HTTP and open `/examples/narrated-tour/`. The panel (`<robla-player>`, whose `narrate()` runs the tour) plays it; **Record** asks for the current tab (enable tab audio) and saves the video.
 
 After editing the scene or replacing the narration, from this folder:
 

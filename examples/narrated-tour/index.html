@@ -47,7 +47,6 @@
   pre { margin: 26px 0 0; display: inline-block; background: #111; color: #fff;
     padding: 14px 18px; font: 15px ui-monospace, monospace; }
   ::selection { background: #171717; color: #fff; }
-  body[data-recording] nav { visibility: hidden; }
   /* The avatar stands on the bottom edge of the frame: its cut-off bust meets the border. */
   #avatar { display: none; position: absolute; left: 20px; bottom: 0; width: 252px; height: 336px; }
   body[data-avatar] #avatar { display: block; }
@@ -56,17 +55,21 @@
   #caption span { background: #111; color: #fff; padding: 6px 12px; font-size: 18px; line-height: 1.6; }
   #caption b { color: #ffd84d; font-weight: 400; }
   body[data-avatar] #caption:not(:empty) { display: block; }
+  robla-player { margin-top: 18px; }
+  body[data-recording] :is(nav, robla-player) { visibility: hidden; }
 </style>
+<script type="importmap">{"imports":{"@symbiotejs/symbiote":"../../node_modules/@symbiotejs/symbiote/core/index.js"}}</script>
 </head>
 <body>
 <main>
   <header><b>robla</b><span>THE ROBOT PRESENTER</span></header>
   <aside>
     <h1>Robla<br>in motion.</h1>
-    <nav><button id="start">Play</button><button id="record">Record</button></nav>
+    <nav><button id="record">Record</button></nav>
+    <robla-player layout="inline" hide="subtitles cc"></robla-player>
     <p id="note" role="status"></p>
   </aside>
-  <canvas id="avatar" width="600" height="800" aria-label="Skeletal avatar"></canvas>
+  <robla-avatar id="avatar" label-avatar="Skeletal avatar"></robla-avatar>
   <div id="dock"></div>
   <article>
     <div class="appbar"><span>Guided workspace</span><span id="status">01 / Overview</span></div>
@@ -103,20 +106,18 @@
   <p id="caption" aria-live="off"></p>
 </main>
 <script type="module">
-  import { createNarratedTour, recordNarratedTour } from '../../src/player/recording.js';
+  import '../../src/components/robla-player.js';
+  import '../../src/components/robla-avatar.js';
+  import { ROBLA_LABELS_EN, applyLabels } from '../../src/components/labels.js';
+  import { loadRecordings } from '../../src/player/recording.js';
 
   let node = (id) => document.querySelector(`[data-tour="${id}"]`);
-  let loadJson = async (url) => (await fetch(url)).json();
-  let base = 'audio/rev1/';
-  let project = await loadJson('compiled.json');
-  let manifest = await loadJson(`${base}manifest.json`);
-  let recordings = {};
-  for (let clip of manifest.clips) {
-    recordings[clip.id] = {
-      url: base + clip.deliveryFile,
-      alignment: await loadJson(base + clip.alignedSequenceFile),
-    };
-  }
+  let tourPlayer = document.querySelector('robla-player');
+  applyLabels(tourPlayer, ROBLA_LABELS_EN);
+  let [project, recordings] = await Promise.all([
+    (await fetch('compiled.json')).json(),
+    loadRecordings('audio/rev1/manifest.json'),
+  ]);
 
   node('play').addEventListener('click', () => {
     node('play').dataset.active = '';
@@ -130,14 +131,13 @@
   });
 
   let note = document.querySelector('#note');
-  // `?avatar=skeletal` tells the tour an external avatar performs it instead of the robot.
+  // `?avatar=skeletal` tells the tour an external avatar performs it instead of the robot. It is shown first, so it
+  // loads the atlas for the size it is drawn at.
   let avatarAdapter = null;
   if (new URLSearchParams(location.search).get('avatar') === 'skeletal') {
-    const { createSkeletalAvatar, loadAvatar } = await import('../../src/avatar/index.js');
-    const loaded = await loadAvatar('../avatar/raster/avatar.json');
-    // Shown first, so the avatar sizes its drawing buffer from the displayed canvas.
     document.body.dataset.avatar = '';
-    avatarAdapter = createSkeletalAvatar({ canvas: document.querySelector('#avatar'), ...loaded });
+    avatarAdapter = document.querySelector('#avatar');
+    avatarAdapter.setAttribute('src', '../avatar/raster/avatar.json');
   }
   // Without the robot there is no speech cloud: the page shows the phrase being spoken, with the current word marked.
   // A phrase is a sentence, split into even parts of at most PHRASE_WORDS words; it stays up through the pauses
@@ -191,7 +191,7 @@
     }
     caption.append(line);
   };
-  tour = createNarratedTour({
+  tour = await tourPlayer.narrate({
     avatarAdapter,
     project,
     recordings,
@@ -199,16 +199,14 @@
     resolveTarget: node,
     resolveVisibleArea: () => document.querySelector('#sheet').getBoundingClientRect(),
     rig: { mask: 'astro' },
-    onClick: (target) => target.click(),
     onPresenterError: (error, event) => { note.textContent = `${event.cellId}: ${error.message}`; },
     onEvent: (type) => { if (avatarAdapter && ['time', 'state', 'end'].includes(type)) showCaption(); },
   });
 
-  document.querySelector('#start').addEventListener('click', () => tour.player.toggle());
   document.querySelector('#record').addEventListener('click', async () => {
     document.body.dataset.recording = '';
     try {
-      let video = await recordNarratedTour(tour);
+      let video = await tourPlayer.record();
       let link = document.createElement('a');
       link.href = URL.createObjectURL(video);
       link.download = `robla-in-motion.${video.type.includes('mp4') ? 'mp4' : 'webm'}`;

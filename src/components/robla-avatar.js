@@ -26,7 +26,8 @@ function parseView(text) {
  * the whole canvas), `mood` (its state while no tour drives it), `gaze` (follows the pointer, and the device's tilt),
  * `face` (height of the eyes as a share of the element, when the avatar has no `eyeLine`) and `label-avatar`.
  * The `framing` property, `(avatar, { width, height }) => view`, frames it from its own size instead, again on every
- * resize. The atlas is loaded at the density the element shows it at. With a `ctx` shared with a `<robla-player>`
+ * resize, or when `reframe()` is called. The atlas is loaded at the density the element shows it at, or the densest
+ * with `full-atlas` (for a recording). With a `ctx` shared with a `<robla-player>`
  * (or its `player` property set to an engine player) it speaks the tour's lines, takes its moods and turns to each
  * gesture's target. It is also an `avatarAdapter` for a narrated tour (`setState`, `setSpeechClock`, `onCue`,
  * `onCueEnd`): once a tour performs with it, it stops following a player itself. When drawn it gets the `ready`
@@ -70,7 +71,7 @@ export class RoblaAvatar extends Symbiote {
 
   set framing(framing) {
     this.#framing = framing;
-    this.#reframe();
+    this.reframe();
   }
 
   /** @param {string} state */
@@ -144,6 +145,7 @@ export class RoblaAvatar extends Symbiote {
     let loaded = await loadAvatar(url, {
       pixelsPerUnit: (avatar) => {
         view = this.#viewOf(avatar);
+        if (this.hasAttribute('full-atlas')) return undefined;
         let box = this.#box();
         return Math.min(box.width / view.width, box.height / view.height) * devicePixelRatio || undefined;
       },
@@ -177,7 +179,8 @@ export class RoblaAvatar extends Symbiote {
     this.removeAttribute('ready');
   }
 
-  #reframe() {
+  /** Frames the avatar again: for a `framing` that depends on more than the element's own size. */
+  reframe() {
     if (!this.#adapter) return;
     this.#view = this.#viewOf(this.#avatar);
     this.#adapter.setView(this.#view);
@@ -241,13 +244,13 @@ export class RoblaAvatar extends Symbiote {
       });
     }
     this.sub('src', (url) => this.#load(url));
-    this.sub('view', () => this.#reframe(), false);
+    this.sub('view', () => this.reframe(), false);
     this.sub('gaze', () => this.#gaze(), false);
     this.sub('mood', (mood) => {
       if (!this.#player && !this.#performance) this.#adapter?.setState(mood || 'idle');
     }, false);
     this.#resize = new ResizeObserver(() => {
-      if (this.#framing) this.#reframe();
+      if (this.#framing) this.reframe();
     });
     this.#resize.observe(this);
   }

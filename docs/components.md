@@ -82,8 +82,8 @@ The subtitle line of the player it shares `ctx` with: the current turn's words, 
 A living skeletal avatar (`createSkeletalAvatar`) on a WebGL2 canvas, sized by page CSS (2:3 by default).
 
 - **Attributes:** `src` (`avatar.json`), `view` (the region shown: `x y width height` in the avatar's canvas units; default its whole canvas), `mood` (`idle`, `listening`, `speaking`, `happy`, `hint`, `wrong`, while no tour drives it), `gaze` (follows the pointer, and the device's tilt at rest), `face` (height of the eyes as a share of the element, for avatars without `eyeLine`) and `label-avatar`.
-- **Density:** the atlas variant is picked for the size the element shows the avatar at.
-- **Framing:** the `framing` property, `(avatar, { width, height }) => view`, frames the avatar from the element's size instead of `view`, again on every resize; use `fitAvatarHead` there to fit the head into an area.
+- **Density:** the atlas variant is picked for the size the element shows the avatar at; `full-atlas` loads the densest (for a recording).
+- **Framing:** the `framing` property, `(avatar, { width, height }) => view`, frames the avatar from the element's size instead of `view`, again on every resize; use `fitAvatarHead` there to fit the head into an area. `reframe()` frames it again when the framing depends on other elements.
 - **Following a tour:** with a `ctx` shared with a `<robla-player>`, or its `player` property set to an engine player, it speaks the tour's lines (lip-sync from `player.speech()`), takes its moods, and turns to each gesture's target.
 - **Performing a narrated tour:** the element is an `avatarAdapter` itself (`setState`, `setSpeechClock`, `onCue`, `onCueEnd`). Once a tour performs with it, it no longer follows a player.
 - **Properties and events:** `adapter` (the skeletal avatar: `lookAt`, `setParameter`, `setView`, ...). Once drawn it has the `ready` attribute and dispatches `robla-ready`.

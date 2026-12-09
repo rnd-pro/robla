@@ -15,6 +15,7 @@ export const ROBLA_LABELS_EN = Object.freeze({
   position: 'Position',
   speed: 'Speed',
   subtitles: 'Subtitles',
+  cc: 'CC',
   step: 'Step',
   logo: 'robla',
 });

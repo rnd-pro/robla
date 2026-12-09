@@ -11,6 +11,7 @@
     .spacer { height: 900px; }
     #log { font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; background: #f6f6f6; padding: 10px; border-radius: 6px; }
   </style>
+  <script type="importmap">{"imports":{"@symbiotejs/symbiote":"../../../node_modules/@symbiotejs/symbiote/core/index.js"}}</script>
 </head>
 <body>
   <h1>Minimal tour, recorded audio</h1>
@@ -27,6 +28,7 @@
   <section data-tour="projects/pipeline"><h2>Pipeline project</h2></section>
 
   <h2>Cue log</h2>
+  <robla-player></robla-player>
   <pre id="log">Press Play. Each line: tour time when the cue fired, then the cue id.</pre>
 
   <script type="module">
@@ -35,9 +37,10 @@
       createDomPresenter,
       createMediaClock,
       createTourPlayer,
-      mountTourPanel,
       timingFromAlignedSequence,
     } from '../../../src/player/index.js';
+    import '../../../src/components/robla-player.js';
+    import { ROBLA_LABELS_EN, applyLabels } from '../../../src/components/labels.js';
 
     // ?audio=<folder> plays another release with the same manifest layout (for example, locally generated speech).
     const base = new URLSearchParams(location.search).get('audio') || '../audio/voice-demo/rev1/';
@@ -79,7 +82,9 @@
       },
     });
 
-    mountTourPanel(player);
+    const tour = document.querySelector('robla-player');
+    applyLabels(tour, ROBLA_LABELS_EN);
+    tour.player = player;
     window.robla = { player, clock, timeline, timings, sources };
     write(`timeline ${(timeline.durationMs / 1000).toFixed(2)}s, ${timeline.turns.length} turns, ${timeline.events.length} cues`);
   </script>

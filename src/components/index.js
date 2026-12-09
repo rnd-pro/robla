@@ -4,3 +4,5 @@
  */
 export { ROBLA_LABELS_EN, applyLabels } from './labels.js';
 export { RoblaLogo } from './robla-logo.js';
+export { RoblaCaptions } from './robla-captions.js';
+export { RoblaPlayer } from './robla-player.js';

@@ -36,6 +36,6 @@ The shared tour panel is mounted before playback. The script's skin cue updates 
 theme in place. The bundled avatar assets include the generated portrait, a view
 of the layers, and the rig and atlas used by the animated host.
 
-Give `mountTourPanel` a `targetId` to address it in ShowMD, for example
+Give `<robla-player>` a `data-robla-panel-target` id to address it in ShowMD, for example
 `<!-- @show tourPlayer -->`. The visual presenter also reserves the panel's
 visible area when placing gestures for content behind it.

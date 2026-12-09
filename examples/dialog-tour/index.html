@@ -111,6 +111,28 @@
   #player-dock { position: absolute; left: var(--side); right: 23px; bottom: 12px;
     display: flex; justify-content: center; z-index: 2147483001; }
   #player-dock > * { width: min(calc(100% - 32px), 548px); }
+  #player-dock robla-player {
+    --robla-bg: rgb(255 255 255 / 62%);
+    --robla-glow: rgb(226 228 232 / 55%);
+    --robla-panel-border: var(--tour-outline-width) solid #000;
+    --robla-button-border: var(--tour-outline-width) solid #000;
+    --robla-step-active-border: var(--tour-outline-width) solid currentColor;
+    --robla-panel-backdrop: blur(14px);
+    --robla-fg: #111;
+    --robla-accent: #111;
+    --robla-muted: #bdbdbd;
+
+    &.alternate {
+      --robla-bg: #000;
+      --robla-glow: transparent;
+      --robla-fg: #fff;
+      --robla-accent: #fff;
+      --robla-panel-border: var(--tour-outline-width) solid #fff;
+      --robla-button-border: var(--tour-outline-width) solid #fff;
+      --robla-muted: #777;
+      --robla-radius: 24px;
+    }
+  }
   #caption { position: absolute; left: 12px; right: calc(100% - var(--side) + 12px); bottom: 22px; z-index: 2147483644;
     text-align: center; pointer-events: none; }
   #guest-caption { margin: 0; display: grid; justify-items: start; }
@@ -455,11 +477,14 @@
     </div>
     <div id="sheet-scroll" aria-hidden="true"><div id="sheet-scroll-thumb"></div></div>
   </article>
-  <div id="player-dock"></div>
+  <div id="player-dock">
+    <robla-player data-robla-panel-target="tourPlayer" layout="inline" appearance="lesson" hide="subtitles"></robla-player>
+  </div>
   <p id="caption" aria-live="off"></p>
 </main>
 <script type="module">
-  import { mountTourPanel } from '../../src/player/index.js';
+  import '../../src/components/robla-player.js';
+  import { ROBLA_LABELS_EN, applyLabels } from '../../src/components/labels.js';
   import { createFrameExport } from '../../src/player/frame-export.js';
   import { createNarratedTour, recordNarratedTour } from '../../src/player/recording.js';
 
@@ -963,29 +988,14 @@
   };
   requestAnimationFrame(followGuest);
 
-  const playerSkin = {
-    '--robla-bg': 'rgb(255 255 255 / 62%)',
-    '--robla-glow': 'rgb(226 228 232 / 55%)',
-    '--robla-panel-border': 'var(--tour-outline-width) solid #000',
-    '--robla-button-border': 'var(--tour-outline-width) solid #000',
-    '--robla-step-active-border': 'var(--tour-outline-width) solid currentColor',
-    '--robla-panel-backdrop': 'blur(14px)',
-    '--robla-fg': '#111',
-    '--robla-accent': '#111',
-    '--robla-muted': '#bdbdbd',
-  };
-  const playerPanel = mountTourPanel(tour.player, {
-    host: document.querySelector('#player-dock'),
-    layout: 'inline',
-    appearance: 'lesson',
-    targetId: 'tourPlayer',
-    skin: playerSkin,
-    controls: { subtitles: false },
-    onSubtitlesChange: (enabled) => {
-      caption.hidden = !enabled;
-      guestCaption.style.visibility = enabled ? '' : 'hidden';
-      tour.cursor.setSubtitles(enabled);
-    },
+  // The tour draws its own captions (the panel's are hidden); the panel's CC toggle switches them.
+  const tourPlayer = document.querySelector('robla-player');
+  applyLabels(tourPlayer, ROBLA_LABELS_EN);
+  tourPlayer.player = tour.player;
+  tourPlayer.addEventListener('robla-subtitles', ({ detail }) => {
+    caption.hidden = !detail.on;
+    guestCaption.style.visibility = detail.on ? '' : 'hidden';
+    tour.cursor.setSubtitles(detail.on);
   });
   // The robot rests at the content window's top-left corner, above it; the screen's edge hides its outer arm.
   // The page itself never scrolls (focus or a scroll-into-view inside the frame must not shift it).
@@ -1008,21 +1018,10 @@
     document.querySelector('main').style.setProperty('--player-height', entry.target.getBoundingClientRect().height + 'px');
   });
   playerSize.observe(document.querySelector('#player-dock'));
-  const alternatePlayerSkin = {
-    ...playerSkin,
-    '--robla-bg': '#000',
-    '--robla-glow': 'transparent',
-    '--robla-fg': '#fff',
-    '--robla-accent': '#fff',
-    '--robla-panel-border': 'var(--tour-outline-width) solid #fff',
-    '--robla-button-border': 'var(--tour-outline-width) solid #fff',
-    '--robla-muted': '#777',
-    '--robla-radius': '24px',
-  };
   const skinToggle = node('playerSkin');
   const setPlayerSkin = (useAlternateSkin) => {
     skinToggle.setAttribute('aria-pressed', String(useAlternateSkin));
-    playerPanel.setSkin(useAlternateSkin ? alternatePlayerSkin : playerSkin);
+    tourPlayer.classList.toggle('alternate', useAlternateSkin);
   };
   skinToggle.addEventListener('click', () => {
     setPlayerSkin(skinToggle.getAttribute('aria-pressed') !== 'true');

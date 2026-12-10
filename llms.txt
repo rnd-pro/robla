@@ -42,7 +42,7 @@ Use `robla` when authoring, checking, aligning, exporting captions for, or compi
 - Avatar PNG (`robla/avatar/png`): https://github.com/rnd-pro/robla/blob/main/src/avatar/png.js
 - Dynamic logo (`robla/logo`): https://github.com/rnd-pro/robla/blob/main/src/logo/index.js
 - Web components (`robla/components`, `robla/components/labels`): https://github.com/rnd-pro/robla/blob/main/src/components/index.js
-- CLI (`init`, `inspect`, `check`, `rhythm`, `compile`, `align`, `manifest`, `export`, `avatar-pack`, `avatar-check`): https://github.com/rnd-pro/robla/blob/main/bin/robla.js
+- CLI (`init`, `inspect`, `check`, `rhythm`, `compile`, `align`, `manifest`, `export`, `avatar-pack`, `avatar-check`, `avatar-workspace`, `avatar-catalog`): https://github.com/rnd-pro/robla/blob/main/bin/robla.js
 
 ## Related Packages
 

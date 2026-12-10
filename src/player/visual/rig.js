@@ -1366,6 +1366,8 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     },
     presentClick(x, y, elapsedMs) { if (active !== null) arms[active].presentClick(x, y, elapsedMs); },
     click(x, y) { if (active !== null) arms[active].click(x, y); },
+    // Every arm: the one that clicked may be retiring by now.
+    endClick() { arms.forEach((arm) => arm.endClick()); },
     setGrip(closed) {
       let grabbed = closed === true && !gripClosed;
       gripClosed = closed === true;

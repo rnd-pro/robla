@@ -2226,6 +2226,7 @@ export function createPresenterCursor(
       renderLoopId = 0;
     }
     clickHalo.style.display = 'none';
+    hose?.endClick();
   }
 
   let gripHeld = false;

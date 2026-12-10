@@ -10,6 +10,7 @@ All notable changes to `robla` are documented in this file.
 - `robla/player/visual`: a way longer than 1.5 heights of the scrolled box is flicked: the hand pushes the page once, lets go at full speed, and the page glides to the target and stops softly (`planFlick`). Shorter ways are still pushed by hand. `robla rhythm --page` does not take such a glide for a jump.
 
 ### Fixed
+- `robla/player/visual`: the click ring on the presenter's arm no longer stays on screen after the click is over.
 - `robla/player/visual`: a mark still held while its target moves (a scrolling page) stays one drawing instead of leaving a copy at each position.
 - `robla/player/visual`: a click and a selection bring a clipped target into view first, as frames and marks do.
 - `robla/player/recording`: a focus frame on the target that the gesture before it framed, marked or selected is not drawn again.

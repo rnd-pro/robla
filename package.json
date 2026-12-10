@@ -71,7 +71,8 @@
   },
   "devDependencies": {
     "@symbiotejs/symbiote": "^3.11.5",
-    "linkedom": "^0.18.15"
+    "linkedom": "^0.18.15",
+    "symbiote-ui": "github:rnd-pro/symbiote-ui#8d98d375623c5a0f987096da849b7307de54aa91"
   },
   "peerDependencies": {
     "@symbiotejs/symbiote": "^3.11.5"

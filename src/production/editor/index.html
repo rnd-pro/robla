@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Robla avatar production</title>
+  <link rel="icon" href="data:,">
+  <script type="importmap">
+    {
+      "imports": {
+        "@symbiotejs/symbiote": "/modules/@symbiotejs/symbiote/core/index.js",
+        "@symbiotejs/symbiote/": "/modules/@symbiotejs/symbiote/",
+        "symbiote-ui/tree/TreeView": "/modules/symbiote-ui/tree/TreeView/TreeView.js",
+        "symbiote-ui/control/segmented-control": "/modules/symbiote-ui/control/SegmentedControl/SegmentedControl.js",
+        "symbiote-ui/": "/modules/symbiote-ui/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/modules/symbiote-ui/icons/material-symbols.css">
+  <style>
+    body {
+      margin: 0;
+    }
+  </style>
+  <script type="module">
+    import { applyTheme, DEFAULT_PROVIDER_THEME } from 'symbiote-ui/themes/Theme.js';
+    import '/robla/src/production/editor/avatar-editor.js';
+
+    applyTheme(document.documentElement, DEFAULT_PROVIDER_THEME);
+  </script>
+</head>
+<body>
+  <robla-avatar-editor></robla-avatar-editor>
+</body>
+</html>

@@ -28,6 +28,7 @@ import { formatScrollReport, watchTourScroll } from '../src/rhythm-live.js';
 const PACKAGE_JSON_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
 const VALUE_FLAGS = new Set([
   '--at',
+  '--port',
   '--sheets',
   '--preset',
   '--stage',
@@ -154,6 +155,8 @@ function printHelp() {
     '                                        Build or refresh avatar.workspace.json: passports for the master, candidates',
     '                                        and layers, stale variants and suggested next actions; --sheets names',
     '                                        sprite-sheet slots, which are not registered or held to the canvas',
+    '  avatar-editor <characterDir> [--port <n>]',
+    '                                        Serve the read-only production viewer of a character workspace on 127.0.0.1',
     '  avatar-catalog [words...] [--stage S1..S8] [--kind trait|preset|effect|check|recipe] [--json]',
     '                                        Search the production catalog of traits, presets, effects, checks and recipes',
     '',
@@ -685,6 +688,19 @@ async function main() {
       ...actions.slice(0, 8).map((action) => `  ${action.action} ${action.target}: ${action.reason}`),
     ];
     process.stdout.write(`${lines.join('\n')}\n`);
+    return;
+  }
+
+  if (command === 'avatar-editor') {
+    let [folder] = positionals;
+    if (!folder) {
+      process.stderr.write('robla avatar-editor requires <characterDir>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let { startEditorServer } = await import('../src/production/editor-server.js');
+    let { url } = await startEditorServer(resolve(folder), { port: Number(flags['--port'] ?? 0) });
+    process.stdout.write(`robla avatar-editor: ${url} (read-only, Ctrl+C to stop)\n`);
     return;
   }
 

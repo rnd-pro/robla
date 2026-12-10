@@ -4,6 +4,10 @@ All notable changes to `robla` are documented in this file.
 
 ## [Unreleased]
 
+
+### Fixed
+- `robla/player/visual`: a mark still held while its target moves (a scrolling page) stays one drawing instead of leaving a copy at each position.
+
 ## [0.2.0]
 
 ### Added

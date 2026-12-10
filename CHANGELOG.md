@@ -17,6 +17,7 @@ All notable changes to `robla` are documented in this file.
 - `robla/player`: gestures that one hand cannot perform at once are fitted instead of refused: the earlier one is cut short, down to 800 ms (a montage is never cut), and the next starts when it ends. Only a gesture that could not start within its own line is still reported as a collision. A narrated tour counts one hand for the robot and one wand for the avatar.
 
 ### Fixed
+- `robla check` of a tour with a `@cast` counts the page's two hands, the robot's and the members' one wand, instead of a hand per performer, so it no longer misses members' gestures that overlap.
 - `robla/player/visual`: the click ring on the presenter's arm no longer stays on screen after the click is over.
 - `robla/player/visual`: a mark still held while its target moves (a scrolling page) stays one drawing instead of leaving a copy at each position.
 - `robla/player/visual`: a click and a selection bring a clipped target into view first, as frames and marks do.

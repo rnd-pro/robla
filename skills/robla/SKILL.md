@@ -73,7 +73,7 @@ chat: Reviewing the service topology.
 | `narration` | no | `text` (default when no `@audio` is present), `tts` (browser/runtime TTS), or `audio` (requires `@audio` and `@align`) |
 | `speechWait` | no | `explicit` (default: cues run alongside speech unless `wait:yes`) or `all` (pause speech before cues unless `wait:no`) |
 | `setupWait` | no | `none`: the scene's first command plays with its first word instead of holding the narration until it is done (dialog scenes on one screen) |
-| `persona` | no | The scene's performer (for example `host` or `robot`); gesture overlaps are checked per performer, and the player can give each performer its own turns |
+| `persona` | no | The scene's performer (for example `host` or `robot`); gesture overlaps are checked per performer (with a `@cast`: the robot's hand and the members' one wand), and the player can give each performer its own turns |
 | `mood` | no | The performer's emotion during the scene (`happy`, `hint`, `wrong`, `listening`); an avatar shows it on its face and hands |
 | `title`, `period`, `projectId` | no | Card metadata consumed by host UI |
 | `actionLabel` | if `details.show.md` exists | Button label to open the optional detail branch |

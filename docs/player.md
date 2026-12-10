@@ -65,7 +65,7 @@ Pass an `avatarAdapter` (a `<robla-avatar>`, `createSkeletalAvatar` or any `{ se
 - **Marks & wand color:** `wandInk` sets the wand's ink color. `marks: 'turn'` (default with `together`) fades earlier turns' marks at the next turn's first non-scroll gesture via `fadeAccumulatedAnnotations({ durationMs })` (default `PRESENTER_MARK_FADE_MS = 400`); `marks: 'keep'` retains them until scroll.
 - **Live + pre-recorded mix:** A recording with `live: true` (or `live: { voice }`) is spoken via `speechSynthesis` during playback using `alignment` for timing, falling back to `url` when browser speech is unavailable or during tab capture.
 - **Gestures:** a hand performs one gesture at a time. Where two overlap, the earlier is cut short (down to 800 ms) and the next starts when it ends; `robla check` reports only a gesture that could not start within its line. A tour on a track (see [show.md](showmd-v1.md#showmd-shared-settings-and-a-track)) never delays its narration and needs no `recordings`: `createNarratedTour({ project, anchor })` plays the track whole.
-- **Dialog scenes:** Set `setupWait: none` in frontmatter to run a scene's first command with its first word, and `persona` to name its performer for per-performer overlap checks. See [`examples/dialog-tour`](../examples/dialog-tour/README.md).
+- **Dialog scenes:** Set `setupWait: none` in frontmatter to run a scene's first command with its first word, and `persona` to name its performer. `robla check` looks for overlapping gestures per performer, or, with a [`@cast`](showmd-v1.md#showmd-shared-settings-and-a-track), per hand: the robot's and the one wand of its members. See [`examples/dialog-tour`](../examples/dialog-tour/README.md).
 
 ## Presenter Visuals (`robla/player/visual`)
 

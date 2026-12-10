@@ -9,7 +9,7 @@ import {
 } from './align.js';
 import { compileShowCatalog } from './compile.js';
 import { buildTimeline } from './player/schedule.js';
-import { readShowCatalog, sharedFrontmatter } from './catalog.js';
+import { BUILT_IN_PERFORMERS, readShowCatalog, sharedFrontmatter } from './catalog.js';
 import { sha256Hex } from './hash.js';
 import { SHOWMD_V1_NARRATION_MODES, parseShowMdV1, readShowMdFrontmatter } from './parser.js';
 
@@ -272,8 +272,12 @@ function gestureCollisionErrors(root, locale) {
   let turns = result.project.cells.filter((cell) => cell.kind === 'narration').map((cell) => cell.turn.id);
   if (!turns.length || !turns.every((id) => result.timings[id])) return [];
   let timeline;
+  // The page of a `@cast` tour has two hands: the robot's, and the one wand every member draws with.
+  let handOf = result.project.cast
+    ? (turn) => (BUILT_IN_PERFORMERS.includes(turn.persona) ? 'robot' : 'wand')
+    : undefined;
   try {
-    timeline = buildTimeline(result.project, { timings: result.timings });
+    timeline = buildTimeline(result.project, { timings: result.timings, handOf });
   } catch (error) {
     return [{ file: locale, line: 1, message: `cue timing cannot be resolved against the recording: ${error.message}` }];
   }

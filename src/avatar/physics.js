@@ -8,28 +8,31 @@ const DEGREES = 180 / Math.PI;
 
 /**
  * The chain constants a finished avatar may be tuned with: the default the engine uses when a chain leaves one out,
- * and the bounds an override must stay within. Length and direction are geometry, fixed by production.
+ * and the bounds an override must stay within. Length and direction are geometry, fixed by production. The bounds
+ * come from the published avatars (planning/avatar-editor.md, "Tuning bounds"): every published value lies inside,
+ * with room to about double the largest one.
  */
 export const CHAIN_TUNING = Object.freeze({
   gravity: Object.freeze({
     default: 900,
     min: 0,
-    max: 3000,
+    max: 1800,
   }),
   stiffness: Object.freeze({
     default: 40,
     min: 0,
-    max: 400,
+    max: 600,
   }),
+  // Without damping a chain never settles.
   damping: Object.freeze({
     default: 0.08,
-    min: 0,
-    max: 0.6,
+    min: 0.01,
+    max: 0.3,
   }),
   wind: Object.freeze({
     default: 0,
     min: 0,
-    max: 300,
+    max: 80,
   }),
 });
 

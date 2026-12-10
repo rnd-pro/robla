@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { createOverrides } from '../src/avatar/overrides.js';
+import { CHAIN_TUNING } from '../src/avatar/physics.js';
 import { sha256Hex } from '../src/hash.js';
 import { startEditorServer } from '../src/production/editor-server.js';
 import { addLiveAvatar, makeCharacter } from './helpers/character.js';
@@ -104,8 +105,8 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     let chain = avatar.physics[0].id;
     let input = await inspector(`inspector.querySelector('sn-slider[name="physics/${chain}/stiffness"] input').value`);
     assert.equal(Number(input), avatar.physics[0].chain.stiffness);
-    assert.equal(await slide(`physics/${chain}/stiffness`, 999), '400');
-    assert.equal(await inspector(`inspector.overrides.physics['${chain}'].stiffness`), 400);
+    assert.equal(await slide(`physics/${chain}/stiffness`, 999), String(CHAIN_TUNING.stiffness.max));
+    assert.equal(await inspector(`inspector.overrides.physics['${chain}'].stiffness`), CHAIN_TUNING.stiffness.max);
     await waitFor(() => inspector('inspector.textContent.includes("No new findings") || inspector.textContent.includes("Findings the overrides add")'), 'the server check');
 
     await inspector(`inspector.querySelector('[value="moods"]').click()`);
@@ -130,7 +131,7 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     })`);
     let file = JSON.parse(exported);
     assert.equal(file.avatarSha256, sha256);
-    assert.equal(file.physics[chain].stiffness, 400);
+    assert.equal(file.physics[chain].stiffness, CHAIN_TUNING.stiffness.max);
     assert.equal(file.moods.wrong['brows.angle'], 0.5);
     assert.equal(file.effects[steam].speed, 0.6);
     assert.deepEqual(browser.errors, []);

@@ -137,7 +137,7 @@ test('values outside the declared bounds, untunable keys and unknown entries ref
   assert.equal(result.valid, false);
   assert.equal(result.avatar, null);
   let expected = [
-    `physics "${rocker.physics[0].id}": stiffness must be a number in 0..400`,
+    `physics "${rocker.physics[0].id}": stiffness must be a number in 0..${CHAIN_TUNING.stiffness.max}`,
     `physics "${rocker.physics[0].id}": length is not tunable here`,
     'physics "nothing": the avatar has no such entry',
     `parallax "${rocker.parallax[0].id}": gain must be a number in 0..2`,
@@ -198,6 +198,18 @@ test('the inspector model keeps only the values a person changed', () => {
   assert.equal(curl.base, rocker.layers.find((layer) => layer.id === steamLayer).effect.curl);
   assert.equal(curl.value, 2);
   assert.deepEqual(described.moods.map(({ group }) => group), Object.keys(AVATAR_MOODS));
+});
+
+test('overrides that change nothing give every shipped avatar back as published, and its values lie within the bounds', async () => {
+  for (let file of shippedAvatars()) {
+    let bytes = readFileSync(file);
+    let avatar = JSON.parse(bytes.toString('utf8'));
+    let sha256 = await avatarSha256(bytes);
+    assert.deepEqual(applyOverrides(avatar, createOverrides(avatar, sha256), { sha256 }).avatar, avatar, file);
+    for (let field of Object.values(describeOverrides(avatar)).flat().flatMap((group) => group.fields)) {
+      assert.ok(field.min <= field.base && field.base <= field.max, `${file} ${field.path} ${field.base} in ${field.min}..${field.max}`);
+    }
+  }
 });
 
 test('every shipped avatar takes overrides at the middle of every bound and stays valid', async () => {

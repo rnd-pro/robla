@@ -1,0 +1,56 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/material-fur-hair",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "trial",
+  "title": "Fur or hair edges",
+  "summary": "Soft fur tips and hair edges: a perimeter band mask feeds soft-tissue mass, with depth inner parallax. The mass map is still an unjudged experiment in the rigging skill (contradiction C6), so this trait is a trial.",
+  "stages": [
+    "S3",
+    "S4"
+  ],
+  "defaults": {
+    "perimeterMask": {
+      "band": 52,
+      "bleed": 28,
+      "libraryDefault": {
+        "band": 42,
+        "bleed": 0
+      }
+    },
+    "addMass": {
+      "motion": {
+        "x": 22,
+        "y": 16,
+        "swell": 12
+      },
+      "libraryDefault": {
+        "x": 11,
+        "y": 9,
+        "swell": 14
+      }
+    },
+    "parallax": {
+      "source": "depth"
+    }
+  },
+  "checkSeverity": {
+    "check/parallax.none": "gate"
+  },
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    },
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "MASK_DEFAULTS"
+    }
+  ],
+  "code": [
+    "avatars/tools/cut.mjs#perimeterMask",
+    "avatars/tools/mass.mjs#addMass"
+  ]
+}

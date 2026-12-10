@@ -1,0 +1,281 @@
+// Passports of a character's image files: for every master, candidate and layer, its hash, size, alpha state,
+// framing, its parent and where it registers on that parent. The inventory groups the files of a character folder
+// into slots and variants and merges them into its workspace without losing what people decided there.
+
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+
+import { decodePng } from '../avatar/png.js';
+import { registerLayer } from './register.js';
+import { MASTER_SLOT, createWorkspace } from './workspace.js';
+
+/** Alpha under this is noise an edit leaves behind; the skill cleans it to zero (alpha < 8 -> 0). */
+export const ALPHA_NOISE = 8;
+/** Alpha at or over this counts as solid. */
+export const ALPHA_SOLID = 240;
+/** A layer with more noisy pixels than this share of its opaque ones fails `layer.alpha-noise`. */
+export const ALPHA_NOISE_SHARE = 0.01;
+/** The owner's colour match floor for a registered layer (2026-12-08); a catalog check may set another. */
+export const COLOUR_MATCH_FLOOR = 0.8;
+
+/** A copy with the alpha the build tools load (generatedLayers): noise to 0, near-opaque to 255. */
+function cleaned(image) {
+  let data = Uint8Array.from(image.data);
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < ALPHA_NOISE) data[i] = 0;
+    else if (data[i] >= ALPHA_SOLID) data[i] = 255;
+  }
+  return {
+    width: image.width,
+    height: image.height,
+    data,
+  };
+}
+
+const round = (value, places = 4) => Math.round(value * 10 ** places) / 10 ** places;
+
+/** Opaque pixel counts along the left, right and top canvas edges: framing allows only the bottom edge to cut. */
+function edgeCuts({ width, height, data }) {
+  let alpha = (x, y) => data[(y * width + x) * 4 + 3];
+  let left = 0;
+  let right = 0;
+  let top = 0;
+  for (let y = 0; y < height; y += 1) {
+    if (alpha(0, y) >= ALPHA_NOISE) left += 1;
+    if (alpha(width - 1, y) >= ALPHA_NOISE) right += 1;
+  }
+  for (let x = 0; x < width; x += 1) {
+    if (alpha(x, 0) >= ALPHA_NOISE) top += 1;
+  }
+  return {
+    left,
+    right,
+    top,
+  };
+}
+
+/** The opaque bounding box, [x, y, width, height], or null for an empty image. */
+function opaqueBounds({ width, height, data }) {
+  let [x0, y0, x1, y1] = [width, height, -1, -1];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (data[(y * width + x) * 4 + 3] < ALPHA_NOISE) continue;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+  }
+  return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+}
+
+/**
+ * Measures one image. Alpha noise is counted on the file as it is; everything else is measured on the alpha the
+ * build loads. `parent` registers it on its parent image (the colour match is a share of its opaque pixels, not a
+ * distance), unless `register` is false (a sprite sheet is not on its parent's canvas); `canvas` is the size it
+ * must have.
+ *
+ * @param {{ width: number, height: number, data: Uint8Array }} image
+ * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, colourMatchFloor?: number }} options
+ */
+export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, colourMatchFloor = COLOUR_MATCH_FLOOR }) {
+  let pixels = image.width * image.height;
+  let solid = 0;
+  let noise = 0;
+  let partial = 0;
+  for (let i = 3; i < image.data.length; i += 4) {
+    let alpha = image.data[i];
+    if (alpha >= ALPHA_SOLID) solid += 1;
+    else if (alpha > 0 && alpha < ALPHA_NOISE) noise += 1;
+    else if (alpha > 0) partial += 1;
+  }
+  let findings = [];
+  if (canvas && (image.width !== canvas.width || image.height !== canvas.height)) {
+    findings.push({
+      check: 'layer.canvas',
+      subject: file,
+      message: `${file}: ${image.width}x${image.height}, the canvas is ${canvas.width}x${canvas.height}`,
+    });
+  }
+  if (noise > Math.max(16, (solid + partial) * ALPHA_NOISE_SHARE)) {
+    findings.push({
+      check: 'layer.alpha-noise',
+      subject: file,
+      message: `${file}: ${noise} pixels of faint alpha noise (1..${ALPHA_NOISE - 1}) left uncleaned`,
+    });
+  }
+  let clean = cleaned(image);
+  let edges = edgeCuts(clean);
+  if (framing && (edges.left || edges.right || edges.top)) {
+    findings.push({
+      check: 'framing.edges',
+      subject: file,
+      message: `${file}: the figure touches the canvas edge (left ${edges.left}, right ${edges.right}, top ${edges.top} px)`,
+    });
+  }
+  let passport = {
+    file,
+    sha256,
+    width: image.width,
+    height: image.height,
+    bounds: opaqueBounds(clean),
+    alpha: {
+      solid: round(solid / pixels),
+      partial: round(partial / pixels),
+      noise,
+    },
+    edges,
+    parent: null,
+    registration: null,
+    status: 'candidate',
+    note: '',
+    findings,
+  };
+  if (parent) {
+    passport.parent = {
+      slot: parent.slot,
+      sha256: parent.sha256,
+    };
+  }
+  if (parent && register) {
+    let found = registerLayer(clean, cleaned(parent.image), [1, 0, 0]);
+    passport.registration = {
+      scale: round(found.scale),
+      x: round(found.x, 2),
+      y: round(found.y, 2),
+      colourMatch: round(found.match),
+      colourMatchAtGuess: round(found.atGuess),
+      landmarkResidualPx: null,
+    };
+    if (found.match < colourMatchFloor) {
+      findings.push({
+        check: 'registration.colour-match',
+        subject: file,
+        message: `${file}: ${Math.round(found.match * 100)}% of its opaque pixels match the ${parent.slot} colour, under ${Math.round(colourMatchFloor * 100)}%`,
+      });
+    }
+  }
+  return passport;
+}
+
+const sha256Of = (buffer) => createHash('sha256').update(buffer).digest('hex');
+const pngs = (folder) => (existsSync(folder) ? readdirSync(folder).filter((name) => name.toLowerCase().endsWith('.png')).sort() : []);
+
+/**
+ * The image files of a character folder, grouped into slots. The layout follows the skill's character folder:
+ *   master.png or masters/master.png   the selected master
+ *   candidates/master-<n>.png          other master candidates
+ *   layers/<slot>.png                  the selected variant of a layer slot
+ *   layers/<slot>/<variant>.png        further variants of that slot
+ *
+ * @param {string} folder
+ * @returns {Record<string, { selected: string, files: Record<string, string> }>} slot -> variant id -> relative path
+ */
+export function characterFiles(folder) {
+  let slots = {};
+  let add = (slot, variant, path, selected = false) => {
+    slots[slot] ??= {
+      selected: null,
+      files: {},
+    };
+    slots[slot].files[variant] = path;
+    if (selected) slots[slot].selected = variant;
+  };
+  let master = ['master.png', 'masters/master.png'].find((path) => existsSync(join(folder, path)));
+  if (master) add(MASTER_SLOT, 'master', master, true);
+  for (let name of pngs(join(folder, 'candidates'))) {
+    let match = /^(.+?)-(\d+)\.png$/i.exec(name);
+    add(match ? match[1] : basename(name, '.png'), match ? `candidate-${match[2]}` : basename(name, '.png'), `candidates/${name}`);
+  }
+  for (let name of pngs(join(folder, 'layers'))) add(basename(name, '.png'), 'v1', `layers/${name}`, true);
+  for (let entry of existsSync(join(folder, 'layers')) ? readdirSync(join(folder, 'layers'), { withFileTypes: true }) : []) {
+    if (!entry.isDirectory()) continue;
+    for (let name of pngs(join(folder, 'layers', entry.name))) add(entry.name, basename(name, '.png'), `layers/${entry.name}/${name}`);
+  }
+  return slots;
+}
+
+/**
+ * Builds or refreshes the workspace of a character folder. Files keep their passports when their hash is unchanged;
+ * a changed file gets a new passport; selections, statuses, notes, snapshots and decisions are kept. Candidates that
+ * are byte-identical to another variant of their slot are folded into it.
+ *
+ * @param {string} folder
+ * @param {{ id: string, name?: string, previous?: any, lock?: Record<string, string>, parents?: Record<string, string> }} options
+ *   `parents` maps a layer slot to its parent slot (default: the master); null keeps the master as parent without
+ *   registering on it (a sprite sheet)
+ * @returns {{ workspace: any, findings: any[] }}
+ */
+export function inventoryCharacter(folder, { id, name, previous = null, lock = {}, parents = {} }) {
+  let files = characterFiles(folder);
+  if (!files[MASTER_SLOT]) throw new Error(`inventory: ${folder} has no master.png`);
+  let images = new Map();
+  let read = (path) => {
+    if (!images.has(path)) {
+      let buffer = readFileSync(join(folder, path));
+      images.set(path, {
+        sha256: sha256Of(buffer),
+        image: decodePng(buffer),
+      });
+    }
+    return images.get(path);
+  };
+  let masterFile = files[MASTER_SLOT].files.master;
+  let { image: masterImage } = read(masterFile);
+  let canvas = {
+    width: masterImage.width,
+    height: masterImage.height,
+  };
+  let workspace = previous ? structuredClone(previous) : createWorkspace({ id, name, canvas, lock });
+  let findings = [];
+  let order = Object.keys(files).sort((a, b) => (a === MASTER_SLOT ? -1 : b === MASTER_SLOT ? 1 : a.localeCompare(b)));
+  for (let slotId of order) {
+    let { files: variants, selected } = files[slotId];
+    let parentSlot = slotId === MASTER_SLOT ? null : parents[slotId] ?? MASTER_SLOT;
+    let register = !(Object.hasOwn(parents, slotId) && parents[slotId] === null);
+    let known = workspace.slots[slotId];
+    let slot = {
+      role: known?.role ?? slotId,
+      parent: parentSlot,
+      selected: known?.selected ?? selected,
+      variants: {},
+    };
+    let seen = new Map();
+    for (let [variantId, path] of Object.entries(variants)) {
+      let { sha256, image } = read(path);
+      if (seen.has(sha256)) continue;
+      seen.set(sha256, variantId);
+      let old = Object.values(known?.variants ?? {}).find((passport) => passport.sha256 === sha256);
+      let parent = null;
+      if (parentSlot) {
+        let parentPath = files[parentSlot]?.files[files[parentSlot].selected];
+        if (parentPath) parent = { slot: parentSlot, ...read(parentPath) };
+      }
+      // An unchanged file keeps its passport, parent included: a layer made from an older master stays stale until it is
+      // remade or judged, even though it could be registered on the new one.
+      let passport = old ?? {
+        ...passportFor(image, {
+          file: path,
+          sha256,
+          canvas,
+          parent,
+          register,
+          framing: slotId === MASTER_SLOT,
+        }),
+        status: slotId === MASTER_SLOT && variantId === 'master' ? 'accepted' : 'candidate',
+      };
+      slot.variants[variantId] = passport;
+      findings.push(...passport.findings);
+    }
+    if (!slot.variants[slot.selected]) slot.selected = selected && slot.variants[selected] ? selected : Object.keys(slot.variants)[0] ?? null;
+    workspace.slots[slotId] = slot;
+  }
+  for (let slotId of Object.keys(workspace.slots)) {
+    if (!files[slotId]) workspace.slots[slotId].missing = true;
+  }
+  return {
+    workspace,
+    findings,
+  };
+}

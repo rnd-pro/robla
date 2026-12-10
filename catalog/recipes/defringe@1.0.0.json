@@ -1,0 +1,22 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/defringe",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "approved",
+  "title": "defringe",
+  "summary": "Remove the light or dark fringe along limb edges.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    }
+  ],
+  "code": [
+    "avatars/tools/cut.mjs#defringe"
+  ]
+}

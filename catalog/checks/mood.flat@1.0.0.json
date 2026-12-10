@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/mood.flat",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "mood.flat",
+  "summary": "A state shows the same face as idle.",
+  "severity": "gate",
+  "stages": [
+    "S5"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "ACCEPTANCE_TOOLS"
+    }
+  ],
+  "code": [
+    "src/avatar/check.js#checkAvatar"
+  ]
+}

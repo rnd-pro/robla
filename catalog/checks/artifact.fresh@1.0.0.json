@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/artifact.fresh",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "artifact.fresh",
+  "summary": "An artifact was made from a parent that has since changed or was rejected.",
+  "severity": "hard",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "MASTER"
+    }
+  ],
+  "code": [
+    "src/production/workspace.js#staleVariants"
+  ]
+}

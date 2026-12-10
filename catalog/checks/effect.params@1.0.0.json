@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/effect.params",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "effect.params",
+  "summary": "An effect has an unknown kind or a parameter outside its schema.",
+  "severity": "hard",
+  "stages": [
+    "S4"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    }
+  ],
+  "code": [
+    "src/avatar/effects.js#validateEffect"
+  ]
+}

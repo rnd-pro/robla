@@ -1,0 +1,24 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/anatomy-ball-body",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "trial",
+  "title": "Ball-body creature",
+  "summary": "A creature without a neck: legs and the lower fur core stay in the torso trimmed inside the head silhouette, the furry body-head is the head layer, shoulder stubs go behind.",
+  "stages": [
+    "S2",
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Character Breakdown"
+    },
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "NON_HUMAN"
+    }
+  ]
+}

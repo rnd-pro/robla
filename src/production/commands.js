@@ -1,0 +1,275 @@
+// One command module for every way into production: the editor UI, the local endpoint and agent tools (WebMCP)
+// call the same functions with the same arguments, so an agent and a person produce the same files. Each command
+// names the stage it serves, so a stage lens can rank them; none of them is locked behind another stage.
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { checkAvatar } from '../avatar/check.js';
+import { AVATAR_EFFECTS } from '../avatar/effects.js';
+import { validateAvatar } from '../avatar/format.js';
+import { checkSeverities, diffCatalogItem, loadCatalog, searchCatalog } from './catalog.js';
+import { inventoryCharacter } from './passport.js';
+import * as ws from './workspace.js';
+
+export const DEFAULT_CATALOG = fileURLToPath(new URL('../../catalog/', import.meta.url));
+
+/**
+ * @param {{ catalogFolder?: string }} [options]
+ */
+export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {}) {
+  let catalog = loadCatalog(catalogFolder);
+  let readWorkspace = (folder) => {
+    let file = join(folder, ws.WORKSPACE_FILE);
+    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  };
+  let writeWorkspace = (folder, workspace) => {
+    let checked = ws.validateWorkspace(workspace);
+    if (!checked.valid) throw new Error(`workspace invalid: ${checked.errors.join('; ')}`);
+    writeFileSync(join(folder, ws.WORKSPACE_FILE), `${JSON.stringify(workspace, null, 2)}\n`);
+    return workspace;
+  };
+  let change = (folder, update) => {
+    let workspace = readWorkspace(folder);
+    if (!workspace) throw new Error(`no ${ws.WORKSPACE_FILE} in ${folder}; run workspace.inventory first`);
+    let result = update(workspace);
+    let next = result.workspace ?? result;
+    writeWorkspace(folder, next);
+    return result.workspace ? result : { workspace: next };
+  };
+  let checkResults = (avatar, workspace) => {
+    let format = validateAvatar(avatar);
+    let findings = format.errors.map((message) => ({
+      check: /effect/.test(message) ? 'effect.params' : 'format.valid',
+      subject: null,
+      message,
+    }));
+    if (format.valid) findings.push(...checkAvatar(avatar).findings);
+    let lock = workspace?.catalog.lock ?? {};
+    let severities = checkSeverities(catalog, lock);
+    let results = ws.judgeFindings(workspace ?? ws.createWorkspace({ id: avatar.id ?? 'avatar', canvas: avatar.canvas }), findings, severities);
+    return {
+      results,
+      warnings: format.warnings,
+      blocking: results.filter((result) => result.blocking).length,
+    };
+  };
+
+  /** @type {Record<string, { stage: string | null, description: string, run: (args: any) => any }>} */
+  let commands = {
+    'catalog.search': {
+      stage: null,
+      description: 'Find catalog items by stage, kind, traits or words.',
+      run: (query = {}) => searchCatalog(catalog, query).map(({ id, itemVersion, kind, status, title, summary, stages }) => ({
+        id,
+        itemVersion,
+        kind,
+        status,
+        title,
+        summary,
+        stages,
+      })),
+    },
+    'catalog.get': {
+      stage: null,
+      description: 'One catalog item, its newest version unless a version is given.',
+      run: ({ id, version }) => catalog.get(id, version),
+    },
+    'catalog.diff': {
+      stage: null,
+      description: 'What changes between two versions of a catalog item.',
+      run: ({ id, from, to }) => diffCatalogItem(catalog, id, from, to),
+    },
+    'effect.list': {
+      stage: 'S4',
+      description: 'The effect kinds the engine draws.',
+      run: () => Object.values(AVATAR_EFFECTS).map(({ kind, description }) => ({
+        kind,
+        description,
+      })),
+    },
+    'effect.describe': {
+      stage: 'S4',
+      description: 'An effect kind with its parameters, bounds, defaults and tuning.',
+      run: ({ kind }) => AVATAR_EFFECTS[kind] ?? null,
+    },
+    'workspace.inventory': {
+      stage: 'S3',
+      description: 'Build or refresh the workspace of a character folder: passports for every master, candidate and layer.',
+      run: ({ folder, id, preset, parents = {} }) => {
+        let previous = readWorkspace(folder);
+        let lock = preset && !previous ? ws.lockFromPreset(catalog, preset) : {};
+        let { workspace, findings } = inventoryCharacter(folder, {
+          id: id ?? previous?.id ?? folder.split(/[\\/]/).filter(Boolean).at(-1),
+          previous,
+          lock,
+          parents,
+        });
+        writeWorkspace(folder, workspace);
+        let severities = checkSeverities(catalog, workspace.catalog.lock);
+        return {
+          slots: Object.keys(workspace.slots).length,
+          variants: Object.values(workspace.slots).reduce((sum, slot) => sum + Object.keys(slot.variants).length, 0),
+          results: ws.judgeFindings(workspace, findings, severities),
+          stale: ws.staleVariants(workspace),
+        };
+      },
+    },
+    'workspace.get': {
+      stage: null,
+      description: 'Read the workspace of a character folder.',
+      run: ({ folder }) => readWorkspace(folder),
+    },
+    'variant.select': {
+      stage: 'S3',
+      description: 'Pick the variant a slot draws with.',
+      run: ({ folder, slot, variant }) => change(folder, (workspace) => ws.selectVariant(workspace, slot, variant)).workspace.slots[slot],
+    },
+    'variant.judge': {
+      stage: 'S3',
+      description: 'Accept or reject a variant, with a note.',
+      run: ({ folder, slot, variant, status, note }) => change(folder, (workspace) => ws.judgeVariant(workspace, slot, variant, status, note)).workspace.slots[slot].variants[variant],
+    },
+    'snapshot.take': {
+      stage: null,
+      description: 'Record the current selection of every slot.',
+      run: ({ folder, label, by, pinned }) => change(folder, (workspace) => ws.takeSnapshot(workspace, { label, by, pinned })).id,
+    },
+    'snapshot.restore': {
+      stage: null,
+      description: 'Select every variant a snapshot names.',
+      run: ({ folder, id }) => {
+        change(folder, (workspace) => ws.restoreSnapshot(workspace, id));
+        return id;
+      },
+    },
+    'snapshot.compare': {
+      stage: null,
+      description: 'The slots two snapshots select differently.',
+      run: ({ folder, a, b }) => ws.compareSnapshots(readWorkspace(folder), a, b),
+    },
+    'stage.set': {
+      stage: null,
+      description: 'Set the status of a stage.',
+      run: ({ folder, stage, status, note }) => change(folder, (workspace) => ws.setStage(workspace, stage, status, note)).workspace.stages[stage],
+    },
+    'stage.suggest': {
+      stage: null,
+      description: 'Ranked next actions: stale artifacts first, then blocking findings, then stages in progress. Suggestions only.',
+      run: ({ folder }) => {
+        let workspace = readWorkspace(folder);
+        return suggest(workspace, checkSeverities(catalog, workspace?.catalog.lock ?? {}));
+      },
+    },
+    'check.run': {
+      stage: 'S5',
+      description: 'Validate and check a packed avatar, with the project\'s severities and waivers.',
+      run: ({ avatarFile, folder }) => checkResults(JSON.parse(readFileSync(avatarFile, 'utf8')), folder ? readWorkspace(folder) : null),
+    },
+    'decision.waive': {
+      stage: null,
+      description: 'Record a waiver of a check with a reason. A waiver an agent records stays proposed until a person grants it.',
+      run: ({ folder, ...waiver }) => change(folder, (workspace) => ws.recordWaiver(workspace, waiver)).id,
+    },
+    'decision.grant': {
+      stage: null,
+      description: 'Grant a proposed waiver (people only).',
+      run: ({ folder, id, by, role }) => {
+        change(folder, (workspace) => ws.grantWaiver(workspace, id, { by, role }));
+        return id;
+      },
+    },
+    'lesson.propose': {
+      stage: null,
+      description: 'File a lesson from production and queue it as a catalog proposal; the catalog itself is not changed.',
+      run: ({ folder, observation, evidence, proposal, by }) => {
+        let { id, workspace } = change(folder, (current) => ws.recordLesson(current, { observation, evidence, proposal, by }));
+        let queue = join(catalogFolder, 'proposals');
+        mkdirSync(queue, { recursive: true });
+        let file = join(queue, `${workspace.id}-${id}.json`);
+        writeFileSync(file, `${JSON.stringify({ workspace: workspace.id, ...workspace.lessons.find((lesson) => lesson.id === id) }, null, 2)}\n`);
+        return {
+          id,
+          file: `proposals/${workspace.id}-${id}.json`,
+        };
+      },
+    },
+    'project.upgradeItem': {
+      stage: null,
+      description: 'Move a pinned catalog item to another version; returns the diff, and writes only with confirm: true.',
+      run: ({ folder, id, version, by, confirm = false }) => {
+        let workspace = readWorkspace(folder);
+        let result = ws.upgradeItem(workspace, catalog, id, version, { by });
+        if (confirm) writeWorkspace(folder, result.workspace);
+        return {
+          diff: result.diff,
+          written: confirm,
+        };
+      },
+    },
+  };
+  return {
+    catalog,
+    commands,
+    run: (name, args) => {
+      let command = commands[name];
+      if (!command) throw new Error(`unknown production command ${name}`);
+      return command.run(args);
+    },
+  };
+}
+
+const SEVERITY_WEIGHT = {
+  hard: 4,
+  gate: 2,
+  advisory: 0.5,
+};
+
+/**
+ * Next actions for a workspace, most urgent first; each has a reason. Never a lock: any action may be done.
+ *
+ * @param {any} workspace
+ * @param {Map<string, { severity: string }>} [severities] from `checkSeverities`
+ */
+export function suggest(workspace, severities = new Map()) {
+  if (!workspace) return [];
+  let actions = ws.staleVariants(workspace).map((entry) => ({
+    action: 'variant.judge',
+    target: `${entry.slot}/${entry.variant}`,
+    reason: `stale: ${entry.reason}`,
+    weight: 3,
+  }));
+  for (let [slotId, slot] of Object.entries(workspace.slots)) {
+    let selected = slot.variants[slot.selected];
+    for (let finding of selected?.findings ?? []) {
+      let severity = severities.get(`check/${finding.check}`)?.severity ?? 'gate';
+      actions.push({
+        action: 'variant.judge',
+        target: `${slotId}/${slot.selected}`,
+        reason: `${severity}: ${finding.message}`,
+        weight: SEVERITY_WEIGHT[severity],
+      });
+    }
+    if (selected?.status === 'candidate') {
+      actions.push({
+        action: 'variant.judge',
+        target: `${slotId}/${slot.selected}`,
+        reason: 'selected but not judged yet',
+        weight: 1,
+      });
+    }
+  }
+  for (let [stage, entry] of Object.entries(workspace.stages)) {
+    if (['IN_PROGRESS', 'FAILED', 'AWAITING_OWNER'].includes(entry.status)) {
+      actions.push({
+        action: 'stage.set',
+        target: stage,
+        reason: `stage is ${entry.status}`,
+        weight: 1,
+      });
+    }
+  }
+  return actions.sort((a, b) => b.weight - a.weight);
+}
+

@@ -1,0 +1,31 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/material-rigid",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "approved",
+  "title": "Rigid part",
+  "summary": "Eyewear, helmets, mugs, shoes: no soft warp, bypassed by soft-tissue mass; forehead accessories couple to brows and head pitch with a one-segment spring bone.",
+  "stages": [
+    "S2",
+    "S3",
+    "S4"
+  ],
+  "defaults": {
+    "addMass": {
+      "bypass": true
+    },
+    "rigid": true
+  },
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    }
+  ],
+  "code": [
+    "avatars/tools/mass.mjs#addMass",
+    "avatars/tools/biped.mjs#bipedRig"
+  ]
+}

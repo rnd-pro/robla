@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/format.valid",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "format.valid",
+  "summary": "The avatar fails validateAvatar.",
+  "severity": "hard",
+  "stages": [
+    "S4"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "robla avatar-check"
+    }
+  ],
+  "code": [
+    "src/avatar/format.js#validateAvatar"
+  ]
+}

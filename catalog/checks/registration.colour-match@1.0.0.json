@@ -1,0 +1,24 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/registration.colour-match",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "registration.colour-match",
+  "summary": "Under the threshold share of a layer's opaque pixels match the parent colour where it was registered.",
+  "severity": "gate",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "REGISTRATION"
+    }
+  ],
+  "code": [
+    "src/production/register.js#registerLayer"
+  ],
+  "threshold": 0.8
+}

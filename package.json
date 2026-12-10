@@ -47,13 +47,15 @@
     "./avatar/png": "./src/avatar/png.js",
     "./logo": "./src/logo/index.js",
     "./components": "./src/components/index.js",
-    "./components/*": "./src/components/*.js"
+    "./components/*": "./src/components/*.js",
+    "./production": "./src/production/index.js"
   },
   "bin": {
     "robla": "bin/robla.js"
   },
   "files": [
     "bin/",
+    "catalog/",
     "docs/",
     "examples/minimal-tour/",
     "examples/zero-audio-tour/",

@@ -1,7 +1,10 @@
 // The `robla-avatar-v2` format: a layered 2D avatar as a tree of nodes (bones, warp deformers and turn nodes),
 // keyform grids over parameters, textured layers attached to nodes, and physics chains that turn the motion of
 // some parameters into others (hair sway), and inner parallax: an offset driven by the motion parameters that moves
-// each vertex of a layer by its own weight, so strands and folds shift further than flat areas. Pure functions: no DOM.
+// each vertex of a layer by its own weight, so strands and folds shift further than flat areas. A layer may carry a
+// procedural `effect` (see effects.js) that the renderer draws in place of its atlas frame. Pure functions: no DOM.
+
+import { validateEffect } from './effects.js';
 
 export const AVATAR_SCHEMA_VERSION = 'robla-avatar-v2';
 export const BONE_CHANNELS = Object.freeze(['angle', 'x', 'y', 'scaleX', 'scaleY']);
@@ -23,7 +26,7 @@ const NODE_KEYS = {
   warp: ['id', 'type', 'parent', 'rect', 'grid', 'axes', 'keyforms'],
   turn: ['id', 'type', 'parent', 'center', 'radius', 'depth', 'yaw', 'pitch', 'angle'],
 };
-const LAYER_KEYS = ['id', 'parent', 'order', 'orderSwitch', 'blend', 'mesh', 'rect', 'frames', 'frameSwitch', 'opacity', 'bind', 'clip', 'parallax'];
+const LAYER_KEYS = ['id', 'parent', 'order', 'orderSwitch', 'blend', 'mesh', 'rect', 'frames', 'frameSwitch', 'opacity', 'bind', 'clip', 'parallax', 'effect'];
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const isPositiveInt = (value) => Number.isInteger(value) && value > 0;
@@ -322,6 +325,11 @@ export function validateAvatar(avatar) {
           if (!covered(i)) { errors.push(`${label}: bind leaves vertex ${i} with no weight`); break; }
         }
       }
+    }
+    if (layer.effect !== undefined) {
+      const checked = validateEffect(layer.effect, `${label} effect`);
+      errors.push(...checked.errors);
+      warnings.push(...checked.warnings);
     }
     if (layer.clip != null) {
       const mask = layers.get(layer.clip);

@@ -1,0 +1,26 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "preset/clay-stop-motion",
+  "itemVersion": "0.1.0",
+  "kind": "preset",
+  "status": "experimental",
+  "title": "Clay stop-motion bust",
+  "summary": "A plasticine character on the upright rig with every part its own generated layer; built once (Clay Crow), not yet judged as a preset.",
+  "traits": [
+    "trait/anatomy-upright-biped@1.0.0",
+    "trait/material-limb@1.0.0",
+    "trait/material-face@1.0.0",
+    "trait/framing-bust@1.0.0"
+  ],
+  "rigTemplate": "bipedRig",
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "LAYERS_BY_OVERLAP"
+    }
+  ],
+  "evidence": [
+    "avatars/clay-crow/build.mjs"
+  ]
+}

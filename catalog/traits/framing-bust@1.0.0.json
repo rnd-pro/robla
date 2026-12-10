@@ -1,0 +1,26 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/framing-bust",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "approved",
+  "title": "Bust framing",
+  "summary": "Only the bottom canvas edge may cut the figure: the first and last columns and the top rows stay transparent.",
+  "stages": [
+    "S1"
+  ],
+  "checkSeverity": {
+    "check/framing.edges": "hard"
+  },
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Master framing"
+    },
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "MASTER"
+    }
+  ]
+}

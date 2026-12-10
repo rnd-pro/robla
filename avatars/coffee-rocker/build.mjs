@@ -1,5 +1,5 @@
 // Coffee Rocker: mouthless static head base + separate mouth layers (zero fur flicker, zero background mouth),
-// arm bases between torso & head + foreground hands/mug, rigid goggles + far strap, 2-wisp physics steam,
+// arm bases between torso & head + foreground hands/mug, rigid goggles + far strap, procedural steam effect,
 // upward-gaze eyelid lift (`gazeLift`), depth-map inner fur parallax, and soft-tissue mobility map (`mass.png`).
 //   node avatars/coffee-rocker/build.mjs
 import { readFileSync } from 'node:fs';
@@ -106,26 +106,6 @@ const makeGoggleShine = (width, height) => {
         const i = (y * width + x) * 4;
         data[i] = 255; data[i + 1] = 250; data[i + 2] = 240; data[i + 3] = alpha;
       }
-    }
-  }
-  return { width, height, data };
-};
-
-const makeSecondarySteam = (primary, pivotX = 865, dx = -8, dy = -6, alphaScale = 0.58) => {
-  const { width, height } = primary;
-  const data = new Uint8Array(primary.data.length);
-  for (let y = 0; y < height; y += 1) {
-    const sy = y - dy;
-    if (sy < 0 || sy >= height) continue;
-    for (let x = 512; x < width; x += 1) {
-      const sx = Math.round(2 * pivotX - (x - dx));
-      if (sx < 512 || sx >= width) continue;
-      const si = (sy * width + sx) * 4;
-      const di = (y * width + x) * 4;
-      data[di] = primary.data[si];
-      data[di + 1] = primary.data[si + 1];
-      data[di + 2] = primary.data[si + 2];
-      data[di + 3] = Math.round(primary.data[si + 3] * alphaScale);
     }
   }
   return { width, height, data };

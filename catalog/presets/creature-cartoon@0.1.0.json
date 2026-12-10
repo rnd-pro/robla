@@ -1,0 +1,29 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "preset/creature-cartoon",
+  "itemVersion": "0.1.0",
+  "kind": "preset",
+  "status": "trial",
+  "title": "Cartoon creature bust",
+  "summary": "A stylised creature on the upright rig with fur edges, rigid accessories and limbs; the shape of the shipped dino and rocker.",
+  "traits": [
+    "trait/anatomy-upright-biped@1.0.0",
+    "trait/material-fur-hair@1.0.0",
+    "trait/material-rigid@1.0.0",
+    "trait/material-limb@1.0.0",
+    "trait/material-face@1.0.0",
+    "trait/framing-bust@1.0.0"
+  ],
+  "rigTemplate": "bipedRig",
+  "knowledge": [
+    {
+      "doc": "robla:docs/avatars-example.md",
+      "anchor": "Example 1: Jade dinosaur"
+    }
+  ],
+  "evidence": [
+    "avatars/jade-dinosaur/build.mjs",
+    "avatars/coffee-rocker/build.mjs"
+  ]
+}

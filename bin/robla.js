@@ -14,6 +14,7 @@ import {
 import { formatSrt, formatWebVtt } from '../src/captions.js';
 import { checkAvatar } from '../src/avatar/check.js';
 import { packAvatar, readSkin } from '../src/avatar/pack.js';
+import { createProductionCommands } from '../src/production/commands.js';
 import { encodePng } from '../src/avatar/png.js';
 import { readShowCatalog } from '../src/catalog.js';
 import { checkShowCatalog } from '../src/check.js';
@@ -26,6 +27,9 @@ import { formatScrollReport, watchTourScroll } from '../src/rhythm-live.js';
 
 const PACKAGE_JSON_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
 const VALUE_FLAGS = new Set([
+  '--preset',
+  '--stage',
+  '--kind',
   '--page',
   '--viewport',
   '--chrome',
@@ -144,6 +148,11 @@ function printHelp() {
     '                                        writes avatar.json and atlas.png with silhouette meshes',
     '  avatar-check <avatar.json> [--json]   Report engine inputs the avatar drops, flat head turns and states',
     '                                        without a face of their own (exit 1 while any remain)',
+    '  avatar-workspace <characterDir> [--id <id>] [--preset <id>] [--json]',
+    '                                        Build or refresh avatar.workspace.json: passports for the master, candidates',
+    '                                        and layers, stale variants and suggested next actions',
+    '  avatar-catalog [words...] [--stage S1..S8] [--kind trait|preset|effect|check|recipe] [--json]',
+    '                                        Search the production catalog of traits, presets, effects, checks and recipes',
     '',
     'Global options:',
     '  -h, --help                            Show this help message',
@@ -645,6 +654,44 @@ async function main() {
     let report = checkAvatar(JSON.parse(readFileSync(resolve(avatarPath), 'utf8')));
     process.stdout.write(flags['--json'] ? `${JSON.stringify(report, null, 2)}\n` : formatAvatarReport(report));
     if (report.problems.length) process.exitCode = 1;
+    return;
+  }
+
+  if (command === 'avatar-workspace') {
+    let [folder] = positionals;
+    if (!folder) {
+      process.stderr.write('robla avatar-workspace requires <characterDir>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let production = createProductionCommands();
+    let summary = production.run('workspace.inventory', { folder: resolve(folder), id: flags['--id'], preset: flags['--preset'] });
+    let actions = production.run('stage.suggest', { folder: resolve(folder) });
+    if (flags['--json']) {
+      process.stdout.write(`${JSON.stringify({ ...summary, actions }, null, 2)}\n`);
+      return;
+    }
+    let lines = [
+      `robla avatar-workspace: ${summary.slots} slot(s), ${summary.variants} variant(s), ${summary.stale.length} stale`,
+      ...summary.stale.map((entry) => `  stale ${entry.slot}/${entry.variant}: ${entry.reason}`),
+      ...summary.results.filter((result) => result.severity !== 'advisory').map((result) => `  ${result.severity}${result.waivedBy ? ` (waived ${result.waivedBy})` : ''}: ${result.message}`),
+      `  advisory: ${summary.results.filter((result) => result.severity === 'advisory').length} finding(s), see --json`,
+      'next:',
+      ...actions.slice(0, 8).map((action) => `  ${action.action} ${action.target}: ${action.reason}`),
+    ];
+    process.stdout.write(`${lines.join('\n')}\n`);
+    return;
+  }
+
+  if (command === 'avatar-catalog') {
+    let production = createProductionCommands();
+    let items = production.run('catalog.search', { text: positionals.join(' '), stage: flags['--stage'], kind: flags['--kind'] });
+    if (flags['--json']) {
+      process.stdout.write(`${JSON.stringify(items, null, 2)}\n`);
+      return;
+    }
+    let lines = items.map((item) => `${item.id}@${item.itemVersion} [${item.status}] ${item.title}: ${item.summary}`);
+    process.stdout.write(`${lines.join('\n') || 'robla avatar-catalog: nothing found'}\n`);
     return;
   }
 

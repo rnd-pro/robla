@@ -1,0 +1,37 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/material-limb",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "approved",
+  "title": "Limb",
+  "summary": "Arms and hands with props: bypassed by mass, skinned with { past } joint planes, joint rotation signs alternate +shoulder / -elbow / +wrist.",
+  "stages": [
+    "S3",
+    "S4"
+  ],
+  "defaults": {
+    "addMass": {
+      "bypass": true
+    },
+    "jointSigns": [
+      "+shoulder",
+      "-elbow",
+      "+wrist"
+    ]
+  },
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    },
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "3-joint arms"
+    }
+  ],
+  "code": [
+    "avatars/tools/biped.mjs#bipedRig"
+  ]
+}

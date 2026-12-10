@@ -1,0 +1,27 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/style-paper-cutout",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "trial",
+  "title": "Paper cutout",
+  "summary": "Flat paper parts: inner parallax and many head-turn depths are not expected, so those checks are advisory.",
+  "stages": [
+    "S4",
+    "S5"
+  ],
+  "checkSeverity": {
+    "check/parallax.none": "advisory",
+    "check/head.depths": "advisory"
+  },
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "NON_HUMAN"
+    }
+  ],
+  "evidence": [
+    "avatars/paper-cutout-boy"
+  ]
+}

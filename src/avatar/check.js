@@ -21,6 +21,20 @@ const MOUTH_OPENINGS = [0, 0.3, 0.6, 1];
 const MOUTH_FORMS = [-0.35, 0.2, 0.65];
 const FACE_INPUTS = ['eyes.smile', 'brows.y', 'brows.angle', 'mouth.form'];
 
+/**
+ * Stable ids of the problems `checkAvatar` reports, so tools can attach a severity or a recorded waiver to a check
+ * without parsing its message.
+ */
+export const AVATAR_CHECKS = Object.freeze({
+  'input.missing': 'An engine input is not declared, so the engine\'s motion is dropped.',
+  'input.unseen': 'An input is declared but moving it changes nothing visible.',
+  'head.depths': 'A head turn separates the layers into too few depths and reads flat.',
+  'mood.flat': 'A state shows the same face as idle.',
+  'mouth.shapes': 'Speech has fewer distinct mouth positions than it needs.',
+  'physics.none': 'No physics chain: nothing swings after a movement.',
+  'parallax.none': 'No inner parallax: parts move as flat cut-outs.',
+});
+
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 /** Copies what `evaluate` returns, which it reuses between calls. */
@@ -75,7 +89,8 @@ function countSteps(values, step) {
  *   moods: Array<{ state: string, motion: number, swapped: number }>,
  *   features: { mouthShapes: number, physics: number, parallax: number, clipped: number },
  *   problems: string[],
- * }} `motion` is the farthest visible vertex as a share of the canvas height; `depths` counts the clearly different
+ *   findings: Array<{ check: string, subject: string | null, message: string }>,
+ * }} `findings` repeats `problems` with the id of each check (see `AVATAR_CHECKS`) and what it is about; `motion` is the farthest visible vertex as a share of the canvas height; `depths` counts the clearly different
  *   motions of the layers a head turn moves (by each layer's median vertex); `moods` compares the face of each state
  *   with the idle face, without the arms and the head tilt.
  */
@@ -84,6 +99,11 @@ export function checkAvatar(avatar) {
   let declared = new Map(rig.parameters.map((parameter) => [parameter.id, parameter]));
   let size = avatar.canvas.height;
   let problems = [];
+  let findings = [];
+  let report = (check, subject, message) => {
+    problems.push(message);
+    findings.push({ check, subject, message });
+  };
   let seen = (change) => change.motion / size >= VISIBLE_MOTION || change.swapped.length > 0;
   let swing = (id) => {
     let { min, max, default: rest } = declared.get(id);
@@ -96,12 +116,12 @@ export function checkAvatar(avatar) {
 
   let inputs = AVATAR_INPUTS.map((id) => {
     if (!declared.has(id)) {
-      problems.push(`${id}: not declared, the engine's motion is dropped`);
+      report('input.missing', id, `${id}: not declared, the engine's motion is dropped`);
       return { id, status: 'missing', motion: 0, swapped: 0 };
     }
     let change = swing(id);
     let status = seen(change) ? 'ok' : 'unseen';
-    if (status === 'unseen') problems.push(`${id}: declared but nothing visible changes`);
+    if (status === 'unseen') report('input.unseen', id, `${id}: declared but nothing visible changes`);
     return { id, status, motion: change.motion / size, swapped: change.swapped.length };
   });
 
@@ -112,7 +132,7 @@ export function checkAvatar(avatar) {
     let axis = id === 'head.yaw' ? 'dx' : 'dy';
     let count = countSteps(moving.map((layer) => layer[axis]), size * DEPTH_STEP);
     if (count < MIN_HEAD_DEPTHS) {
-      problems.push(`${id}: the turn moves layers at ${count} depth(s), under ${MIN_HEAD_DEPTHS} it reads flat`);
+      report('head.depths', id, `${id}: the turn moves layers at ${count} depth(s), under ${MIN_HEAD_DEPTHS} it reads flat`);
     }
     return { id, layers: moving.length, depths: count };
   });
@@ -122,7 +142,7 @@ export function checkAvatar(avatar) {
   let idle = snapshot(rig, face('idle'));
   let moods = Object.keys(AVATAR_MOODS).filter((state) => state !== 'idle').map((state) => {
     let change = difference(idle, snapshot(rig, face(state)));
-    if (!seen(change) && !QUIET_STATES.includes(state)) problems.push(`state ${state}: the face looks the same as idle`);
+    if (!seen(change) && !QUIET_STATES.includes(state)) report('mood.flat', state, `state ${state}: the face looks the same as idle`);
     return { state, motion: change.motion / size, swapped: change.swapped.length };
   });
 
@@ -130,7 +150,7 @@ export function checkAvatar(avatar) {
     let drawn = rig.evaluate({ 'mouth.open': open, 'mouth.form': form });
     return drawn.filter((layer) => layer.opacity >= 0.5).map((layer) => `${layer.id}@${layer.frame}`).sort().join();
   }))).size;
-  if (shapes < MIN_MOUTH_SHAPES) problems.push(`mouth: ${shapes} drawn position(s), speech needs ${MIN_MOUTH_SHAPES}`);
+  if (shapes < MIN_MOUTH_SHAPES) report('mouth.shapes', 'mouth', `mouth: ${shapes} drawn position(s), speech needs ${MIN_MOUTH_SHAPES}`);
 
   let features = {
     mouthShapes: shapes,
@@ -138,8 +158,8 @@ export function checkAvatar(avatar) {
     parallax: avatar.layers.filter((layer) => layer.parallax).length,
     clipped: avatar.layers.filter((layer) => layer.clip).length,
   };
-  if (!features.physics) problems.push('no physics chain: nothing swings after a movement');
-  if (!features.parallax) problems.push('no inner parallax: parts move as flat cut-outs');
+  if (!features.physics) report('physics.none', null, 'no physics chain: nothing swings after a movement');
+  if (!features.parallax) report('parallax.none', null, 'no inner parallax: parts move as flat cut-outs');
 
-  return { inputs, depths, moods, features, problems };
+  return { inputs, depths, moods, features, problems, findings };
 }

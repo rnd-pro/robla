@@ -1,0 +1,38 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/anatomy-upright-biped",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "approved",
+  "title": "Upright biped",
+  "summary": "Torso, two arms and a head on the standard upright rig; the required layer roles are those of bipedRig.",
+  "stages": [
+    "S2",
+    "S4"
+  ],
+  "rigTemplate": "bipedRig",
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Layer roles & coordinates"
+    },
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "ACCEPTANCE_TOOLS"
+    }
+  ],
+  "code": [
+    "avatars/tools/biped.mjs#bipedRig"
+  ],
+  "evidence": [
+    "avatars/clay-crow",
+    "avatars/coffee-rocker",
+    "avatars/cyberpunk-woman",
+    "avatars/hand-puppet",
+    "avatars/jade-dinosaur",
+    "avatars/paper-cutout-boy",
+    "avatars/plush-mechanic",
+    "avatars/school-teacher"
+  ]
+}

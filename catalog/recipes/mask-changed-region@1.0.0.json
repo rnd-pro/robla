@@ -1,0 +1,22 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/mask-changed-region",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "approved",
+  "title": "changedRegionMask",
+  "summary": "Grow the changed region of an edit around seeds near a feature.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "MASK_DEFAULTS"
+    }
+  ],
+  "code": [
+    "avatars/tools/cut.mjs#changedRegionMask"
+  ]
+}

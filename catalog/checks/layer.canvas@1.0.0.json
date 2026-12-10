@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/layer.canvas",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "layer.canvas",
+  "summary": "A layer is not on its parent canvas size.",
+  "severity": "hard",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Use a normalized transparent-alpha master"
+    }
+  ],
+  "code": [
+    "src/production/passport.js#passportFor"
+  ]
+}

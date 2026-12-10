@@ -1,0 +1,15 @@
+{
+  "workspace": "clay-crow",
+  "id": "L-001",
+  "observation": "On the shipped Clay Crow, base layers whose hidden areas the image model painted in (head 58%, torso 51%, scarf 73%, eye whites 72%, closed eyes 70%) fall under the 80% colour match floor, while parts with no hidden area pass (beak 99%, brows 97%, arms 90-92%). The floor measures how much of a layer is visible in the master, not how well it is registered.",
+  "evidence": [
+    "tmp/avatar-clay-crow/avatar.workspace.json",
+    "avatars/clay-crow/build.mjs"
+  ],
+  "proposal": {
+    "target": "check/registration.colour-match",
+    "change": "Apply the 80% floor to parts without painted hidden areas; for base layers measure the match only over pixels that are on top in the master (needs the layer plan order), or record landmarkResidualPx instead."
+  },
+  "by": "alex-super-claude",
+  "state": "proposed"
+}

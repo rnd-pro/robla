@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/mask-feather",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "approved",
+  "title": "featherMask + maskLayer",
+  "summary": "Soften a binary part mask by a feather so an overlapping part (a snout over an eye) blends.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "MASK_DEFAULTS"
+    }
+  ],
+  "code": [
+    "avatars/tools/cut.mjs#featherMask",
+    "avatars/tools/cut.mjs#maskLayer"
+  ]
+}

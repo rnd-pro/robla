@@ -4,6 +4,8 @@
 // transparent pixels, so raster parts get no dark or light fringes) and mipmapped (a large atlas drawn small stays
 // smooth). Pure GL: no timers, no DOM beyond the canvas it is given.
 
+import { effectParams } from './effects.js';
+
 const VERTEX = `#version 300 es
 layout(location = 0) in vec2 a_position;
 layout(location = 1) in vec2 a_uv;
@@ -307,8 +309,8 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
     const cy = bCount ? by / bCount : maxY;
     const pw = Math.max(1, maxX - minX);
     const ph = Math.max(1, maxY - minY);
-    const cfg = out.effect;
-    const speed = cfg.speed ?? 0.42;
+    const cfg = effectParams(out.effect);
+    const { speed } = cfg;
     // Lagrangian trail history: 16 samples of past emitter X spanning ~1.3s of rise time.
     let hist = steamLag.get(out.id);
     if (!hist) {
@@ -339,14 +341,14 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
     gl.bindBuffer(gl.ARRAY_BUFFER, state.position);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, upright);
 
-    const col = cfg.color ?? [0.68, 0.65, 0.63];
+    const col = cfg.color;
     gl.useProgram(steam);
     gl.uniform4fv(gl.getUniformLocation(steam, 'u_xform'), transform());
     gl.uniform1f(gl.getUniformLocation(steam, 'u_opacity'), out.opacity);
-    gl.uniform1f(gl.getUniformLocation(steam, 'u_time'), time + (cfg.seed ?? 0));
+    gl.uniform1f(gl.getUniformLocation(steam, 'u_time'), time + cfg.seed);
     gl.uniform4f(gl.getUniformLocation(steam, 'u_uvRect'), u0, v0, u1 - u0, v1 - v0);
     gl.uniform3f(gl.getUniformLocation(steam, 'u_color'), col[0], col[1], col[2]);
-    gl.uniform4f(gl.getUniformLocation(steam, 'u_params'), speed, cfg.curl ?? 1.35, cfg.density ?? 0.72, 0);
+    gl.uniform4f(gl.getUniformLocation(steam, 'u_params'), speed, cfg.curl, cfg.density, 0);
     gl.uniform1fv(gl.getUniformLocation(steam, 'u_trail'), trail);
     setBlend(out.blend);
     gl.bindVertexArray(state.vao);
@@ -378,6 +380,8 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
       if (out.opacity <= 0) return;
       if (out.effect?.kind === 'steam') {
         drawSteam(out, time);
+      } else if (out.effect) {
+        // An effect this renderer does not know is not drawn: its layer only holds a placeholder frame.
       } else if (out.clip !== null && byId.has(out.clip)) {
         const maskIndex = byId.get(out.clip);
         gl.bindFramebuffer(gl.FRAMEBUFFER, maskBuffer);

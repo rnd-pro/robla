@@ -192,7 +192,8 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
     }
     values = Object.assign(next, overrides);
     if (!reducedMotion) physics.step(values, dt, held);
-    renderer.draw(rig.evaluate(values), timeMs * 0.001);
+    // Reduced motion holds effect time still too, so a steam plume shows as a still wisp.
+    renderer.draw(rig.evaluate(values), reducedMotion ? 0 : timeMs * 0.001);
   };
   const loop = (timeMs) => {
     frame = 0;

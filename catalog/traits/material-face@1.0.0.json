@@ -1,0 +1,37 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/material-face",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "approved",
+  "title": "Face parts",
+  "summary": "Cheeks, eyes, nose, lips: zero soft-tissue mass, mouth frames blended into the head by a mouth mask, soft overlaps (a snout over an eye) feathered.",
+  "stages": [
+    "S3"
+  ],
+  "defaults": {
+    "mass": 0,
+    "featherMask": {
+      "feather": 10,
+      "libraryDefault": {
+        "feather": 16
+      }
+    }
+  },
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    },
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Mouth frame images"
+    }
+  ],
+  "code": [
+    "avatars/tools/cut.mjs#blendByMask",
+    "avatars/tools/cut.mjs#featherMask",
+    "avatars/tools/cut.mjs#diffMask"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/head.depths",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "head.depths",
+  "summary": "A head turn separates the layers into too few depths and reads flat.",
+  "severity": "gate",
+  "stages": [
+    "S5"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "ACCEPTANCE_TOOLS"
+    }
+  ],
+  "code": [
+    "src/avatar/check.js#checkAvatar"
+  ]
+}

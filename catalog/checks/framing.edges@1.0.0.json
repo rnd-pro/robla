@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/framing.edges",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "framing.edges",
+  "summary": "The left, right or top canvas edge cuts the figure.",
+  "severity": "gate",
+  "stages": [
+    "S1"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Master framing"
+    }
+  ],
+  "code": [
+    "src/production/passport.js#passportFor"
+  ]
+}

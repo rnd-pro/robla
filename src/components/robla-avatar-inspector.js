@@ -40,6 +40,45 @@ function inspectorRows(described, section, state) {
   })));
 }
 
+// The list items are named components rather than inline itemize templates: an inline template registers an
+// automatic `sym-<n>` tag, and another Symbiote copy on the page (a separately bundled entry) may hold that name.
+
+class InspectorRow extends Symbiote {
+  init$ = {
+    groupLabel: '',
+    path: '',
+    key: '',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    value: 0,
+    valueText: '',
+    changed: false,
+  };
+}
+
+InspectorRow.template = html`
+  <h4 ${{'@hidden': '!groupLabel'}}>{{groupLabel}}</h4>
+  <label>
+    <span>{{key}}</span>
+    <sn-slider ${{'@name': 'path', '@min': 'min', '@max': 'max', '@step': 'step', '@value': 'value', '@aria-label': 'key'}}></sn-slider>
+    <output ${{'@data-changed': 'changed'}}>{{valueText}}</output>
+  </label>
+`;
+
+InspectorRow.reg('robla-avatar-inspector-row');
+
+class InspectorNote extends Symbiote {
+  init$ = {
+    check: '',
+    message: '',
+  };
+}
+
+InspectorNote.template = html`<code ${{'@hidden': '!check'}}>{{check}}</code> {{message}}`;
+
+InspectorNote.reg('robla-avatar-inspector-note');
+
 /**
  * `<robla-avatar-inspector>`: tunes a loaded `<robla-avatar>` live with overrides (physics, parallax, effects and
  * moods), within the engine's bounds, and exports them as overrides.json. It knows only the public avatar runtime,
@@ -225,27 +264,10 @@ RoblaAvatarInspector.template = html`
   </sn-segmented-control>
   <sn-segmented-control ref="mood" hidden></sn-segmented-control>
   <p ${{'@hidden': '!emptyText'}}>{{emptyText}}</p>
-  <div itemize="rows">
-    <template>
-      <h4 ${{'@hidden': '!groupLabel'}}>{{groupLabel}}</h4>
-      <label>
-        <span>{{key}}</span>
-        <sn-slider ${{'@name': 'path', '@min': 'min', '@max': 'max', '@step': 'step', '@value': 'value', '@aria-label': 'key'}}></sn-slider>
-        <output ${{'@data-changed': 'changed'}}>{{valueText}}</output>
-      </label>
-    </template>
-  </div>
-  <ul itemize="errors">
-    <template>
-      <li>{{message}}</li>
-    </template>
-  </ul>
+  <div itemize="rows" item-tag="robla-avatar-inspector-row"></div>
+  <ul itemize="errors" item-tag="robla-avatar-inspector-note"></ul>
   <h4 ${{'@hidden': '!findingsText'}}>{{findingsText}}</h4>
-  <ul itemize="findings">
-    <template>
-      <li><code>{{check}}</code> {{message}}</li>
-    </template>
-  </ul>
+  <ul itemize="findings" item-tag="robla-avatar-inspector-note"></ul>
   <footer>
     <sn-button process-inner-html="false" ${{onclick: 'onExport', '@disabled': 'noTarget'}}><span ${{textContent: '@label-export'}}></span></sn-button>
     <sn-button process-inner-html="false" ${{onclick: 'onSave', '@hidden': '!savable', '@disabled': 'noTarget'}}><span ${{textContent: '@label-save'}}></span></sn-button>
@@ -292,7 +314,15 @@ RoblaAvatarInspector.rootStyles = css`
       }
     }
 
-    & ul[itemize='errors'] li {
+    & robla-avatar-inspector-row {
+      display: block;
+    }
+
+    & robla-avatar-inspector-note {
+      display: list-item;
+    }
+
+    & ul[itemize='errors'] robla-avatar-inspector-note {
       color: var(--sn-sys-danger, var(--sn-sys-accent));
     }
 

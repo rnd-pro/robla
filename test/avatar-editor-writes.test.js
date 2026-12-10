@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -10,6 +12,7 @@ import { startEditorServer } from '../src/production/editor-server.js';
 import { acquireWriter, assertWriter, LOCK_FILE, readLock } from '../src/production/lock.js';
 import { createProductionCommands } from '../src/production/commands.js';
 import { addLiveAvatar, makeCharacter } from './helpers/character.js';
+import { waitFor } from './helpers/chrome.js';
 
 let folder;
 let server;
@@ -240,4 +243,33 @@ test('one writer per folder: a second editor is read-only, other writers are ref
   assert.equal(readLock(folder).owner, 'test');
   taken.release();
   assert.equal(readLock(folder), null);
+});
+
+test('robla avatar-editor serves a folder as its writer until Ctrl+C, which frees it', async () => {
+  let own = makeCharacter();
+  let editor = spawn(process.execPath, [join(import.meta.dirname, '..', 'bin', 'robla.js'), 'avatar-editor', own]);
+  let output = '';
+  editor.stdout.on('data', (chunk) => {
+    output += chunk;
+  });
+  editor.stderr.on('data', (chunk) => {
+    output += chunk;
+  });
+  try {
+    let address = await waitFor(() => output.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0] ?? (editor.exitCode !== null && 'exited'), 'the editor URL');
+    assert.notEqual(address, 'exited', output);
+    assert.match(output, /writes to the folder/);
+    assert.equal((await (await fetch(`${address}editor.json`)).json()).writable, true);
+    assert.ok(existsSync(join(own, LOCK_FILE)));
+    let exited = once(editor, 'exit');
+    editor.kill('SIGINT');
+    await exited;
+    assert.equal(existsSync(join(own, LOCK_FILE)), false);
+  } finally {
+    editor.kill();
+    rmSync(own, {
+      recursive: true,
+      force: true,
+    });
+  }
 });

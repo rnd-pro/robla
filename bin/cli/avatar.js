@@ -130,7 +130,7 @@ export const AVATAR_COMMANDS = {
       process.exitCode = 1;
       return;
     }
-    let { startEditorServer } = await import('../src/production/editor-server.js');
+    let { startEditorServer } = await import('../../src/production/editor-server.js');
     let { server, url } = await startEditorServer(resolve(folder), { port: Number(flags['--port'] ?? 0) });
     let { writable, holder } = await (await fetch(`${url}editor.json`)).json();
     process.stdout.write(`robla avatar-editor: ${url} (${writable ? 'writes to the folder' : `read-only, held by ${holder.owner} pid ${holder.pid}`}; Ctrl+C to stop)\n`);

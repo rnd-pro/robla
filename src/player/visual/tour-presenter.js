@@ -194,17 +194,19 @@ export function createTourPresenter(options = {}) {
           inView(target, event, () => request(event, { mode: 'frame', target, frame: frame(target) }));
           return;
         case 'interaction:click': {
-          const press = { target, event };
-          pressed = press;
-          request(event, { mode: 'click', target, frame: frame(target) });
-          void attention.whenSettled().then((terminal) => {
-            if (terminal?.status === 'completed') land(press);
+          inView(target, event, () => {
+            const press = { target, event };
+            pressed = press;
+            request(event, { mode: 'click', target, frame: frame(target) });
+            void attention.whenSettled().then((terminal) => {
+              if (terminal?.status === 'completed') land(press);
+            });
           });
           return;
         }
         case 'interaction:select': {
           const quote = cue.quote ?? event.refinements?.quote;
-          request(event, { mode: 'native-selection', target, ...(quote ? { quote } : {}) });
+          inView(target, event, () => request(event, { mode: 'native-selection', target, ...(quote ? { quote } : {}) }));
           return;
         }
         case 'annotation': {

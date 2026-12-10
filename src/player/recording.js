@@ -172,6 +172,7 @@ export function createNarratedTour({
     if (together) presenter.cursor.setResting?.(!visible);
     else if (overlay) overlay.style.visibility = visible ? '' : 'hidden';
   };
+  const held = createHeldTarget();
   let performer = null;
   let returnTimer = null;
   /** In a duet, brings the performer of a turn on stage and takes the other one off. */
@@ -180,7 +181,10 @@ export function createNarratedTour({
     const next = robotPerforms(turnId) ? 'robot' : 'avatar';
     if (next === performer) return;
     performer = next;
-    if (!together) onStage.clear();
+    if (!together) {
+      held.release();
+      onStage.clear();
+    }
     onStage = next === 'robot' ? robotPresenter : wandPresenter;
     // Together, the robot stays in view and the wand shows only in the avatar's hand. The performer on stage draws
     // on the top layer, over the other's marks.
@@ -215,10 +219,12 @@ export function createNarratedTour({
   const presenter = {
     perform(event, context) {
       enter(event.turnId);
+      if (held.repeats(event)) return;
       retireMarks(event);
       onStage.perform(event, context);
     },
     clear() {
+      held.release();
       for (const each of presenters) each.clear();
     },
     destroy() {
@@ -272,6 +278,7 @@ export function createNarratedTour({
   }
   doc.addEventListener('scroll', () => {
     if ((view.performance?.now?.() ?? Date.now()) - viewerInputAt > 800) return;
+    held.release();
     for (const each of presenters) each.cursor.clearAccumulatedAnnotations?.();
   }, { capture: true, passive: true, signal: lifetime.signal });
   if (liveVoice) liveVoices.set(player, { audio: liveVoice, silent: [...liveLines.values()].some((line) => !line.recording) });
@@ -297,6 +304,28 @@ export function createNarratedTour({
       presenter.destroy();
       sound.dispose();
       bridge.dispose();
+    },
+  };
+}
+
+/** Gestures that lead the viewer's eyes to their target and leave them there. */
+const HOLDING = new Set(['focus:frame', 'interaction:select', 'annotation']);
+
+/**
+ * Remembers where the last gesture led the viewer, so that a focus frame is not drawn on the same target again: the
+ * viewer is already looking at it.
+ */
+export function createHeldTarget() {
+  let held = null;
+  return {
+    /** @param {{ kind: string, targetId?: string | null }} event */
+    repeats(event) {
+      if (event.kind === 'focus:frame' && held !== null && held === event.targetId) return true;
+      held = HOLDING.has(event.kind) ? event.targetId ?? null : null;
+      return false;
+    },
+    release() {
+      held = null;
     },
   };
 }

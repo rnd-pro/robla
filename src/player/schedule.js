@@ -13,9 +13,11 @@
  *   (`dependsOn: [{ barrier: 'settled', cellId }]`).
  * A cue that has to start before its turn's narration (the scene setup) delays
  * that narration by the turn's `leadInMs`.
+ * Gestures that one hand cannot perform at once are then fitted one after another (`fitGestures`).
  */
 import { estimateNarrationTimings, DEFAULT_WORDS_PER_MINUTE } from '../timing.js';
 import { COMPILED_PROJECT_SCHEMA } from '../project-schema.js';
+import { fitGestures } from './fit.js';
 
 /**
  * @typedef {{ text: string, startMs: number, endMs: number, charStart: number }} TimelineWord
@@ -83,13 +85,20 @@ function withCharStarts(words) {
  * @param {{
  *   wordsPerMinute?: number,
  *   timings?: Record<string, { durationMs: number, words: TimelineWord[] }>,
- * }} [options] `timings` is keyed by turn id and replaces the estimate for that turn
+ *   branchId?: string,
+ *   handOf?: (turn: TimelineTurn) => string,
+ *   leadIn?: boolean,
+ * }} [options] `timings` is keyed by turn id and replaces the estimate for that turn. `handOf` names who draws a
+ *   turn's gestures (its persona by default). With `leadIn: false` the narration is never delayed, as for a continuous
+ *   track: a gesture starts with its turn at the earliest.
  * @returns {Timeline}
  */
 export function buildTimeline(project, {
   wordsPerMinute = DEFAULT_WORDS_PER_MINUTE,
   timings = {},
   branchId = '',
+  handOf = (turn) => turn.persona ?? '',
+  leadIn = true,
 } = {}) {
   if (!project || (Object.hasOwn(project, 'schemaVersion') && project.schemaVersion !== COMPILED_PROJECT_SCHEMA)) {
     throw new TypeError(`Unsupported tour project schema "${project?.schemaVersion ?? ''}"`);
@@ -123,7 +132,7 @@ export function buildTimeline(project, {
     const timed = measured
       ? { durationMs: measured.durationMs, words: withCharStarts(measured.words) }
       : timeNarrationText(text, wordsPerMinute);
-    const leadInMs = leadInFor(cells, { id: turnId, startMs: 0, ...timed });
+    const leadInMs = leadIn ? leadInFor(cells, { id: turnId, startMs: 0, ...timed }) : 0;
     const startMs = cursor + leadInMs;
     const turn = {
       id: turnId,
@@ -152,7 +161,7 @@ export function buildTimeline(project, {
     const turn = cell.turnId ? turnById.get(cell.turnId) ?? null : null;
     const anchorMs = anchorTime(cell.timing?.at, turn, turns);
     const gestureDurationMs = Math.max(0, Number(cell.timing?.gestureDurationMs) || 0);
-    let startMs = Math.max(0, anchorMs - leadOf(cell));
+    let startMs = Math.max(leadIn || !turn ? 0 : turn.startMs, anchorMs - leadOf(cell));
     for (const dependency of cell.dependsOn ?? []) {
       if (dependency.barrier !== 'settled') continue;
       const beforeCell = cueById.get(String(dependency.cellId));
@@ -173,16 +182,25 @@ export function buildTimeline(project, {
       refinements: refinementsOf.get(String(cell.id)) ?? {},
       collisionDomainId: domainOfLayer.get(cell.layerId) ?? null,
       persona: turn?.persona ?? null,
+      hand: turn ? handOf(turn) : '',
     };
     eventById.set(event.cellId, event);
     resolving.delete(id);
     return event;
   };
   for (const cell of cueCells) events.push(resolveEvent(cell));
+  let collisionDomains = project?.policy?.collisionDomains ?? [];
+  fitGestures(events, {
+    collisionDomains,
+    turnEndOf: (turnId) => {
+      let turn = turnById.get(turnId);
+      return turn ? turn.startMs + turn.durationMs : Infinity;
+    },
+  });
 
   events.sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
   const lastEnd = Math.max(cursor, ...events.map((event) => event.endMs), 0);
-  const collisions = findExclusiveCollisions(events, project?.policy?.collisionDomains ?? []);
+  const collisions = findExclusiveCollisions(events, collisionDomains);
   return {
     turns,
     events,
@@ -195,8 +213,8 @@ export function buildTimeline(project, {
 }
 
 /**
- * Gestures of one exclusive collision domain (the presenter's hand) that overlap in time; the turns of each persona
- * (performer) are checked apart.
+ * Gestures of one exclusive collision domain (the presenter's hand) that overlap in time; each hand (`hand`, or the
+ * performer's persona) is checked apart.
  * Each result names the earlier and later event and the overlap in ms.
  * @param {Array<{ cellId: string, startMs: number, endMs: number, collisionDomainId: string | null }>} events
  * @param {Array<{ id: string, exclusive?: boolean }>} collisionDomains
@@ -206,8 +224,8 @@ export function findExclusiveCollisions(events, collisionDomains) {
   const byDomain = new Map();
   for (const event of events) {
     if (!exclusive.has(event.collisionDomainId)) continue;
-    // Each performer of a turn has hands of its own: two hosts may gesture at the same time.
-    const key = `${event.collisionDomainId}\u0000${event.persona ?? ''}`;
+    // Each performer has a hand of its own: two hosts may gesture at the same time.
+    const key = `${event.collisionDomainId}\u0000${event.hand ?? event.persona ?? ''}`;
     const list = byDomain.get(key) ?? [];
     list.push(event);
     byDomain.set(key, list);

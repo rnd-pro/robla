@@ -5,9 +5,13 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/player`: `buildTimeline` takes `handOf` (who draws a turn's gestures) and `leadIn: false` (the narration is never delayed, for a continuous track); `createNarratedTour` takes `leadIn`.
 - `robla/music`: `analyzeMusic` finds the tempo, the bars and the low, mid and high hits of a track; `robla beats <track.wav> --out <file>` writes them to a file.
 - `robla/avatar`: `setMusicClock` lets an avatar dance to those beats in the `groove` of its `avatar.json` (`nod`, `bounce`, `sway`, `hands`, `lift`), on top of its speech, gaze and mood. `<robla-avatar>` takes the clock too.
 - `robla/player/visual`: a way longer than 1.5 heights of the scrolled box is flicked: the hand pushes the page once, lets go at full speed, and the page glides to the target and stops softly (`planFlick`). Shorter ways are still pushed by hand. `robla rhythm --page` does not take such a glide for a jump.
+
+### Changed
+- `robla/player`: gestures that one hand cannot perform at once are fitted instead of refused: the earlier one is cut short, down to 800 ms, and the next starts when it ends. Only a gesture that could not start within its own line is still reported as a collision. A narrated tour counts one hand for the robot and one wand for the avatar.
 
 ### Fixed
 - `robla/player/visual`: the click ring on the presenter's arm no longer stays on screen after the click is over.

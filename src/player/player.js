@@ -28,6 +28,8 @@ export const PLAYBACK_RATES = Object.freeze([1, 1.3, 1.5, 2]);
  *   clock?: MediaClock | null,
  *   branchClocks?: Record<string, MediaClock>,
  *   timings?: Record<string, object>,
+ *   handOf?: (turn: object) => string,
+ *   leadIn?: boolean,
  * }} TourPlayerOptions
  *
  * @typedef {{
@@ -62,6 +64,8 @@ export function createTourPlayer(options) {
   let timeline = buildTimeline(options.project, {
     wordsPerMinute: options.wordsPerMinute,
     timings: options.timings,
+    handOf: options.handOf,
+    leadIn: options.leadIn,
   });
   // With a media clock, the position comes from the recorded audio; the frame loop only reads it.
   let clock = options.clock ?? null;
@@ -199,6 +203,8 @@ export function createTourPlayer(options) {
       const branchTimeline = buildTimeline(options.project, {
         wordsPerMinute: options.wordsPerMinute,
         timings: options.timings,
+        handOf: options.handOf,
+        leadIn: options.leadIn,
         branchId,
       });
       if (playing) api.pause();

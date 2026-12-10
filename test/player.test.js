@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { estimateNarrationTimings } from '../src/align.js';
 import { buildTimeline, createTourPlayer, timeNarrationText } from '../src/player/index.js';
+import { findExclusiveCollisions } from '../src/player/schedule.js';
 import { assertNoCollisions } from '../src/player/schedule.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -124,16 +125,46 @@ describe('buildTimeline', () => {
   });
 
   it('reports every gesture that a long gesture overlaps, not only the next one', () => {
-    const cue = (id, fromMs, toMs) => ({
+    const event = (cellId, startMs, endMs) => ({
+      cellId, startMs, endMs, collisionDomainId: 'presenter', hand: 'robot',
+    });
+    const collisions = findExclusiveCollisions(
+      [event('long', 0, 5000), event('short', 1000, 1500), event('later', 2000, 2500)],
+      [{ id: 'presenter', exclusive: true }],
+    );
+    let pairs = collisions.map(({ before, after }) => `${before.cellId}>${after.cellId}`);
+    assert.deepEqual(pairs, ['long>short', 'long>later']);
+  });
+
+  const handProject = (...cues) => ({
+    layers: [{ id: 'hand', collisionDomainId: 'presenter' }],
+    policy: { collisionDomains: [{ id: 'presenter', exclusive: true }] },
+    cells: cues.map(([id, fromMs, toMs]) => ({
       kind: 'cue', id, layerId: 'hand', turnId: null,
       timing: { at: { anchor: 'turn-start', offsetMs: fromMs }, gestureDurationMs: toMs - fromMs },
-    });
-    const { collisions } = buildTimeline({
-      layers: [{ id: 'hand', collisionDomainId: 'presenter' }],
-      policy: { collisionDomains: [{ id: 'presenter', exclusive: true }] },
-      cells: [cue('long', 0, 5000), cue('short', 1000, 1500), cue('later', 2000, 2500)],
-    });
-    assert.deepEqual(collisions.map(({ before, after }) => `${before.cellId}>${after.cellId}`), ['long>short', 'long>later']);
+    })),
+  });
+  const times = (timeline) => timeline.events.map(({ cellId, startMs, endMs }) => [cellId, startMs, endMs]);
+
+  it('fits overlapping gestures: cuts the earlier one short, then delays the next', () => {
+    const timeline = buildTimeline(handProject(['first', 0, 2000], ['second', 1200, 2200], ['third', 1300, 2300]));
+    assert.deepEqual(times(timeline), [['first', 0, 1200], ['second', 1200, 2000], ['third', 2000, 3000]]);
+    assert.deepEqual(timeline.collisions, []);
+  });
+
+  it('keeps the times of gestures that do not overlap', () => {
+    const timeline = buildTimeline(handProject(['first', 0, 2000], ['second', 2500, 3000]));
+    assert.deepEqual(times(timeline), [['first', 0, 2000], ['second', 2500, 3000]]);
+  });
+
+  it('never delays the narration with leadIn: false', () => {
+    const early = structuredClone(example);
+    const cell = early.cells.find((item) => item.kind === 'cue' && item.timing.leadMs > 0);
+    assert.ok(buildTimeline(early).turns.some((turn) => turn.leadInMs > 0));
+    const timeline = buildTimeline(early, { leadIn: false });
+    const turn = timeline.turns.find((item) => item.id === cell.turnId);
+    assert.ok(timeline.turns.every((item) => item.leadInMs === 0));
+    assert.ok(timeline.events.find((event) => event.cellId === cell.id).startMs >= turn.startMs);
   });
 });
 

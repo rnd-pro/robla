@@ -89,6 +89,7 @@ export async function loadRecordings(manifestUrl) {
  *   resolveWandScale?: () => number,
  *   marks?: 'turn' | 'keep',
  *   scrollAnchor?: ((target: Element) => Element | null) | null,
+ *   leadIn?: boolean,
  * }} options A recording with `live` is spoken by the browser voice as the tour plays (`live.voice` names one of
  *   `speechSynthesis.getVoices()`), timed by its `alignment`; its `url`, if given, plays when the browser cannot
  *   speak and while the tour is recorded. `avatarAdapter` replaces the robot: the presenter's hand becomes a free wand, and the avatar is told
@@ -102,6 +103,7 @@ export async function loadRecordings(manifestUrl) {
  *   while the avatar has the stage, off the page it marks. The layer of the performer on stage lies
  *   over the other's, so a new mark is never drawn under an older one.
  *   `scrollAnchor` names what to bring into view for a target (see `createTourPresenter`).
+ *   `leadIn: false` keeps the narration on its recorded times (see `buildTimeline`).
  *   `wandInk` is a CSS colour for the marks the wand draws, so they read as the avatar's and not the robot's.
  *   `marks` is how long a mark stays: `turn` (the default with `together`) fades the marks of earlier turns out
  *   once the next turn makes its first gesture other than a scroll, so a question stays up until the answer
@@ -110,7 +112,7 @@ export async function loadRecordings(manifestUrl) {
 export function createNarratedTour({
   project, recordings, anchor, resolveTarget, resolveVisibleArea, rig = {}, soundOptions = {},
   onClick, onEvent, onPresenterError, avatarAdapter = null, robotPerforms = null, onPerformer, together = false,
-  wandInk, resolveWandScale, marks = together ? 'turn' : 'keep', scrollAnchor, frameExport = false,
+  wandInk, resolveWandScale, marks = together ? 'turn' : 'keep', scrollAnchor, frameExport = false, leadIn = true,
 }) {
   const doc = anchor?.ownerDocument;
   if (!doc?.body || !anchor.isConnected) throw new TypeError('Connect a presenter anchor to the page first');
@@ -125,7 +127,9 @@ export function createNarratedTour({
     voice: recordings[id].live.voice,
     recording: recordings[id].url ?? null,
   }]));
-  const timeline = buildTimeline(project, { timings });
+  // The robot has one hand and the avatar, however many performers it stands for, one wand.
+  const handOf = (turn) => (!avatarAdapter || robotPerforms?.(turn.id) ? 'robot' : 'wand');
+  const timeline = buildTimeline(project, { timings, handOf, leadIn });
   assertNoCollisions(timeline);
   const view = doc.defaultView;
   const liveVoice = !frameExport && liveLines.size ? createLiveVoiceAudio({
@@ -270,6 +274,8 @@ export function createNarratedTour({
   player = createTourPlayer({
     project,
     timings,
+    handOf,
+    leadIn,
     clock,
     presenter,
     rate: 1,

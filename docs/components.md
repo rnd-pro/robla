@@ -95,3 +95,21 @@ The dynamic robla logo with its intro.
 
 - **Attributes:** `mode` (`free` | `pair` | `one`), `tilt`, `jitter`, `air`, `gap` (see `ROBLA_LOGO_DEFAULTS`; a change redraws the current design), `no-intro` and `label-logo`.
 - **Methods:** `next()` shows a new random design, `show(design)` a given one, each taking `{ intro }` to override `no-intro`; `design` is the one on show. A click to redraw belongs to the page, for example a button around the logo.
+
+## Cast
+
+`createCast` of `robla/components/cast` shares a narrated tour among several performers, each a `<robla-avatar>`.
+
+```js
+let cast = createCast({
+  project,
+  members: {
+    host: { avatar: hostAvatar, place: stand, captions: hostCaption },
+    crow: { avatar: crowAvatar, captions: crowCaption },
+  },
+});
+let tour = createNarratedTour({ project, anchor, ...cast.tourOptions });
+cast.attach(tour);
+```
+
+The names are the `persona`s of the scenes; the lead is the one in the project's [`@cast`](showmd-v1.md#showmd-shared-settings-and-a-track), or `lead`. `place` is where a performer stands, when its element covers more than that. A line shows in its performer's `captions` box as a `.caption-line` of `.caption-word` spans, the current one with `data-current`; the robot's lines show in its speech cloud. `cast.setSubtitles(on)` switches both.

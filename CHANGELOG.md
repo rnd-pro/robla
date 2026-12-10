@@ -6,6 +6,7 @@ All notable changes to `robla` are documented in this file.
 
 ### Added
 - `robla/player`: `buildTimeline` takes `handOf` (who draws a turn's gestures).
+- **Cast:** `@cast` lines in `show.md` name a tour's performers, and `createCast` of `robla/components/cast` shares a narrated tour's speech, moods, music, captions and gaze among their `<robla-avatar>`s. `<robla-avatar>` has `eyeLevel()`.
 - ShowMD v1: a locale's `show.md` holds what its scenes share and, with `@track`, `@align` and `@beats`, one continuous track the whole tour plays on, as a song. The compiler shares the track's words among the lines (`track` in the compiled project); `createNarratedTour` plays it with `createTrackClock`, without `recordings`.
 - `robla/music`: `analyzeMusic` finds the tempo, the bars and the low, mid and high hits of a track; `robla beats <track.wav> --out <file>` writes them to a file.
 - `robla/avatar`: `setMusicClock` lets an avatar dance to those beats in the `groove` of its `avatar.json` (`nod`, `bounce`, `sway`, `hands`, `lift`), on top of its speech, gaze and mood. `<robla-avatar>` takes the clock too.

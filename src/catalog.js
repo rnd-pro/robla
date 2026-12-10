@@ -10,6 +10,9 @@ export const SHOW_FILE = 'show.md';
 /** What a `show.md` may set for every scene of its locale. */
 const SHARED_FIELDS = ['lang', 'narration', 'speechWait', 'setupWait', 'chat'];
 const SHOW_COMMANDS = ['track', 'align', 'beats'];
+/** Performers every tour has: the tour's own presenter, and the whole cast at once. */
+export const BUILT_IN_PERFORMERS = Object.freeze(['robot', 'all']);
+const CAST_RE = /^@cast\s+([a-z][a-z0-9-]*)\s+(\S+)(\s+lead)?$/u;
 const SCENE_DIR_RE = /^(\d{3})-([a-z0-9][a-z0-9-]*)$/u;
 
 /**
@@ -32,6 +35,7 @@ const SCENE_DIR_RE = /^(\d{3})-([a-z0-9][a-z0-9-]*)$/u;
  *   track: string | null,
  *   align: string | null,
  *   beats: string | null,
+ *   cast: { id: string, avatar: string, lead: boolean }[],
  * }} CatalogShow
  */
 
@@ -126,7 +130,7 @@ export function sharedFrontmatter(show) {
   return Object.fromEntries(Object.entries(show?.frontmatter ?? {}).filter(([field]) => SHARED_FIELDS.includes(field)));
 }
 
-/** Reads `show.md`: front matter with the shared fields, then `@track`, `@align` and `@beats` lines. */
+/** Reads `show.md`: front matter with the shared fields, then `@track`, `@align`, `@beats` and `@cast` lines. */
 function readShowFile(localeDir, label, errors) {
   let path = join(localeDir, SHOW_FILE);
   if (!existsSync(path)) return null;
@@ -135,13 +139,24 @@ function readShowFile(localeDir, label, errors) {
   let fail = (line, message) => errors.push({ file: label, line, message });
   for (let error of headErrors) fail(error.line, error.message);
   if (frontmatter.showmd !== SHOWMD_V1_VERSION) fail(1, `frontmatter must declare showmd: ${SHOWMD_V1_VERSION}`);
-  let show = { file: label, frontmatter, track: null, align: null, beats: null };
+  let show = { file: label, frontmatter, track: null, align: null, beats: null, cast: [] };
   source.split('\n').slice(bodyStartLine).forEach((text, index) => {
     if (!text.trim()) return;
+    let line = bodyStartLine + index + 1;
+    let [, id, avatar, lead] = CAST_RE.exec(text.trim()) ?? [];
+    if (id) {
+      if (BUILT_IN_PERFORMERS.includes(id)) fail(line, `"${id}" is built in and is not a @cast member`);
+      else if (show.cast.some((member) => member.id === id)) fail(line, `"${id}" is already in the @cast`);
+      else show.cast.push({ id, avatar, lead: Boolean(lead) });
+      return;
+    }
     let [, command, value] = /^@([a-z]+)\s+(\S+)$/u.exec(text.trim()) ?? [];
     if (SHOW_COMMANDS.includes(command)) show[command] = value;
-    else fail(bodyStartLine + index + 1, `expected one of ${SHOW_COMMANDS.map((name) => `@${name}`).join(', ')}`);
+    else fail(line, `expected one of ${[...SHOW_COMMANDS, 'cast'].map((name) => `@${name}`).join(', ')}`);
   });
+  if (show.cast.length && show.cast.filter((member) => member.lead).length !== 1) {
+    fail(1, 'one @cast member is the lead');
+  }
   if (Boolean(show.track) !== Boolean(show.align)) fail(1, '@track and @align go together');
   return show;
 }

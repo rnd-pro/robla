@@ -136,14 +136,25 @@ export class RoblaAvatar extends Symbiote {
     };
   }
 
-  #face() {
-    if (this.$.face) return Number(this.$.face);
+  /**
+   * Height of its eyes in the viewport, from the avatar's `eyeLine`; `null` before it is drawn or without one.
+   * @returns {number | null}
+   */
+  eyeLevel() {
     let eyeLine = this.#avatar?.eyeLine;
     let view = this.#view;
-    let box = this.#box();
-    if (eyeLine == null || !box.height) return DEFAULT_FACE;
+    let box = this.ref.canvas.getBoundingClientRect();
+    if (eyeLine == null || !box.height) return null;
     let scale = Math.min(box.width / view.width, box.height / view.height);
-    return ((box.height - view.height * scale) / 2 + (eyeLine - view.y) * scale) / box.height;
+    return box.top + (box.height - view.height * scale) / 2 + (eyeLine - view.y) * scale;
+  }
+
+  #face() {
+    if (this.$.face) return Number(this.$.face);
+    let eyes = this.eyeLevel();
+    if (eyes === null) return DEFAULT_FACE;
+    let box = this.ref.canvas.getBoundingClientRect();
+    return (eyes - box.top) / box.height;
   }
 
   /** @param {string} url */

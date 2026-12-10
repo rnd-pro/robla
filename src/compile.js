@@ -6,7 +6,7 @@ import {
   alignNarrationWords,
   estimateNarrationTimings,
 } from './align.js';
-import { readShowCatalog } from './catalog.js';
+import { BUILT_IN_PERFORMERS, readShowCatalog } from './catalog.js';
 import { fitNarrationTimings } from './word-align.js';
 import { canonicalizeJson, sha256Hex } from './hash.js';
 import { SUPPORTED_AUDIO_PROFILES } from './manifest.js';
@@ -307,6 +307,16 @@ export function compileShowCatalog({
       title: showConfig.title,
     },
   };
+
+  if (shared?.cast.length) {
+    let known = new Set([...BUILT_IN_PERFORMERS, ...shared.cast.map((member) => member.id)]);
+    let unknown = narrations.findIndex((cell) => !known.has(cell.turn.persona));
+    if (unknown >= 0) {
+      let message = `the persona "${narrations[unknown].turn.persona}" is not in the @cast of show.md`;
+      return { project: null, errors: [{ file: scenes[unknown].file, line: 1, message }] };
+    }
+    input.cast = shared.cast;
+  }
 
   if (shared?.track) {
     let unfit = scenes.find((item) => item.parent || entries[item.scene.id].narrationMode !== 'text');

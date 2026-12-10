@@ -69,6 +69,8 @@ chat: A song tour.
 
 `@track` is the URL of one continuous track the whole tour plays on, and `@align` its aligned sequence (`robla align`); `@beats` (`robla beats`) is optional. Paths are relative to `show.md`. The compiler shares the measured words among the lines in scene order, parts two lines in the middle of the pause between them, and writes the result as `track` in the compiled project. At least 80% of the script, and half of every line, has to be heard in the track. Such a tour has no detail branches and no scene audio.
 
+`@cast <name> <avatar.json URL> [lead]` names a performer of the tour; one line is the lead's. A scene's `persona` is then one of these names, `robot` (the tour's presenter) or `all`. The compiler writes the list as `cast` in the compiled project; the page gives each member a place (see [components.md](components.md#cast)).
+
 ## Detail Branches (`details.show.md`)
 
 An optional `details.show.md` file placed inside the same scene folder defines an on-demand branch:

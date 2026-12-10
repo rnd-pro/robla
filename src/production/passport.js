@@ -16,6 +16,8 @@ export const ALPHA_NOISE = 8;
 export const ALPHA_SOLID = 240;
 /** A layer with more noisy pixels than this share of its opaque ones fails `layer.alpha-noise`. */
 export const ALPHA_NOISE_SHARE = 0.01;
+/** How `registration` was measured: a search of scale and offset maximising the colour match (register.js). */
+export const REGISTRATION_METHOD = 'colour-match-search';
 /** The owner's colour match floor for a registered layer (2026-12-08); a catalog check may set another. */
 export const COLOUR_MATCH_FLOOR = 0.8;
 
@@ -74,12 +76,12 @@ function opaqueBounds({ width, height, data }) {
  * Measures one image. Alpha noise is counted on the file as it is; everything else is measured on the alpha the
  * build loads. `parent` registers it on its parent image (the colour match is a share of its opaque pixels, not a
  * distance), unless `register` is false (a sprite sheet is not on its parent's canvas); `canvas` is the size it
- * must have.
+ * must have; `at` is when it was measured (pass a fixed time for a reproducible passport).
  *
  * @param {{ width: number, height: number, data: Uint8Array }} image
- * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, colourMatchFloor?: number }} options
+ * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, colourMatchFloor?: number, at?: string }} options
  */
-export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, colourMatchFloor = COLOUR_MATCH_FLOOR }) {
+export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, colourMatchFloor = COLOUR_MATCH_FLOOR, at = new Date().toISOString() }) {
   let pixels = image.width * image.height;
   let solid = 0;
   let noise = 0;
@@ -130,6 +132,7 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
     registration: null,
     status: 'candidate',
     note: '',
+    measuredAt: at,
     findings,
   };
   if (parent) {
@@ -141,6 +144,7 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
   if (parent && register) {
     let found = registerLayer(clean, cleaned(parent.image), [1, 0, 0]);
     passport.registration = {
+      method: REGISTRATION_METHOD,
       scale: round(found.scale),
       x: round(found.x, 2),
       y: round(found.y, 2),
@@ -202,12 +206,12 @@ export function characterFiles(folder) {
  * are byte-identical to another variant of their slot are folded into it.
  *
  * @param {string} folder
- * @param {{ id: string, name?: string, previous?: any, lock?: Record<string, string>, parents?: Record<string, string> }} options
- *   `parents` maps a layer slot to its parent slot (default: the master); null keeps the master as parent without
+ * @param {{ id: string, name?: string, previous?: any, lock?: Record<string, string>, parents?: Record<string, string>, at?: string }} options
+ *   `at` stamps new passports (a fixed value makes the output reproducible); `parents` maps a layer slot to its parent slot (default: the master); null keeps the master as parent without
  *   registering on it (a sprite sheet)
  * @returns {{ workspace: any, findings: any[] }}
  */
-export function inventoryCharacter(folder, { id, name, previous = null, lock = {}, parents = {} }) {
+export function inventoryCharacter(folder, { id, name, previous = null, lock = {}, parents = {}, at = new Date().toISOString() }) {
   let files = characterFiles(folder);
   if (!files[MASTER_SLOT]) throw new Error(`inventory: ${folder} has no master.png`);
   let images = new Map();
@@ -262,6 +266,7 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
           parent,
           register,
           framing: slotId === MASTER_SLOT,
+          at,
         }),
         status: slotId === MASTER_SLOT && variantId === 'master' ? 'accepted' : 'candidate',
       };

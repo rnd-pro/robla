@@ -97,7 +97,7 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
     'workspace.inventory': {
       stage: 'S3',
       description: 'Build or refresh the workspace of a character folder: passports for every master, candidate and layer.',
-      run: ({ folder, id, preset, parents = {} }) => {
+      run: ({ folder, id, preset, parents = {}, at }) => {
         let previous = readWorkspace(folder);
         let lock = preset && !previous ? ws.lockFromPreset(catalog, preset) : {};
         let { workspace, findings } = inventoryCharacter(folder, {
@@ -105,6 +105,7 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
           previous,
           lock,
           parents,
+          at,
         });
         writeWorkspace(folder, workspace);
         let severities = checkSeverities(catalog, workspace.catalog.lock);

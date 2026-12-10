@@ -16,6 +16,7 @@ export const MASTER_SLOT = 'master';
 const clone = (value) => structuredClone(value);
 const isText = (value) => typeof value === 'string' && value.length > 0;
 const SHA256 = /^[0-9a-f]{64}$/;
+const isShare = (value) => typeof value === 'number' && value >= 0 && value <= 1;
 
 /**
  * @param {{ id: string, name?: string, canvas: { width: number, height: number }, lock?: Record<string, string> }} options
@@ -71,6 +72,10 @@ export function validateWorkspace(workspace) {
       if (!isText(passport.file) || !SHA256.test(passport.sha256 ?? '')) errors.push(`${where}: needs a file and a sha256`);
       if (!VARIANT_STATUSES.includes(passport.status)) errors.push(`${where}: status must be one of ${VARIANT_STATUSES.join(', ')}`);
       if (passport.parent && !SHA256.test(passport.parent.sha256 ?? '')) errors.push(`${where}: parent needs the sha256 it was made from`);
+      let found = passport.registration;
+      if (found && !(isShare(found.colourMatch) && (found.landmarkResidualPx === null || found.landmarkResidualPx >= 0))) {
+        errors.push(`${where}: registration needs a colourMatch in 0..1 and a landmarkResidualPx that is null or >= 0`);
+      }
     }
   }
   for (let snapshot of workspace.snapshots ?? []) {

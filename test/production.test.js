@@ -158,6 +158,33 @@ test('the inventory of a character folder keeps decisions and marks layers of a 
   }
 });
 
+test('the inventory is reproducible for a fixed time, and a passport keeps the colour match apart from landmarks', () => {
+  let folder = mkdtempSync(join(tmpdir(), 'robla-character-'));
+  try {
+    mkdirSync(join(folder, 'layers'));
+    writeFileSync(join(folder, 'master.png'), encodePng(card(40, 60, [5, 5, 35, 60], [200, 10, 10, 255])));
+    writeFileSync(join(folder, 'layers', 'head.png'), encodePng(card(40, 60, [10, 10, 30, 30], [200, 10, 10, 255])));
+    let at = '2026-12-10T00:00:00.000Z';
+    let run = () => {
+      rmSync(join(folder, 'avatar.workspace.json'), { force: true });
+      createProductionCommands().run('workspace.inventory', { folder, id: 'same', at });
+      return readFileSync(join(folder, 'avatar.workspace.json'), 'utf8');
+    };
+    let first = run();
+    assert.equal(run(), first);
+    let head = JSON.parse(first).slots.head.variants.v1;
+    assert.equal(head.measuredAt, at);
+    assert.equal(head.registration.method, 'colour-match-search');
+    assert.equal(head.registration.colourMatch, 1);
+    assert.equal(head.registration.landmarkResidualPx, null, 'no landmark metric yet: never filled from the colour match');
+    let mixed = JSON.parse(first);
+    mixed.slots.head.variants.v1.registration.landmarkResidualPx = -1;
+    assert.match(validateWorkspace(mixed).errors[0], /landmarkResidualPx/);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test('snapshots restore and compare selections in memory', () => {
   let workspace = createWorkspace({ id: 'w', canvas: { width: 1, height: 1 } });
   let passport = (sha) => ({ file: `${sha}.png`, sha256: sha.repeat(64), status: 'candidate' });

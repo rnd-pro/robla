@@ -27,6 +27,7 @@ import { formatScrollReport, watchTourScroll } from '../src/rhythm-live.js';
 
 const PACKAGE_JSON_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
 const VALUE_FLAGS = new Set([
+  '--at',
   '--preset',
   '--stage',
   '--kind',
@@ -148,7 +149,7 @@ function printHelp() {
     '                                        writes avatar.json and atlas.png with silhouette meshes',
     '  avatar-check <avatar.json> [--json]   Report engine inputs the avatar drops, flat head turns and states',
     '                                        without a face of their own (exit 1 while any remain)',
-    '  avatar-workspace <characterDir> [--id <id>] [--preset <id>] [--json]',
+    '  avatar-workspace <characterDir> [--id <id>] [--preset <id>] [--at <iso>] [--json]',
     '                                        Build or refresh avatar.workspace.json: passports for the master, candidates',
     '                                        and layers, stale variants and suggested next actions',
     '  avatar-catalog [words...] [--stage S1..S8] [--kind trait|preset|effect|check|recipe] [--json]',
@@ -665,7 +666,7 @@ async function main() {
       return;
     }
     let production = createProductionCommands();
-    let summary = production.run('workspace.inventory', { folder: resolve(folder), id: flags['--id'], preset: flags['--preset'] });
+    let summary = production.run('workspace.inventory', { folder: resolve(folder), id: flags['--id'], preset: flags['--preset'], at: flags['--at'] });
     let actions = production.run('stage.suggest', { folder: resolve(folder) });
     if (flags['--json']) {
       process.stdout.write(`${JSON.stringify({ ...summary, actions }, null, 2)}\n`);

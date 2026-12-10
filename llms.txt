@@ -2,7 +2,7 @@
 
 > ShowMD v1 parser, catalog compiler, static rhythm analyzer, OpenRouter word-alignment CLI, browser tour player, and WebGL2 2D skeletal avatar engine.
 
-Use `robla` when authoring, checking, aligning, exporting captions for, or compiling `.show.md` guided tour catalogs in Node.js, or playing them in the browser: with the dependency-free engine, or with the `robla/components` web components (`<robla-player>`, `<robla-captions>`, `<robla-avatar>`, `<robla-logo>`), which need the optional `@symbiotejs/symbiote` peer.
+Use `robla` when authoring, checking, aligning, exporting captions for, or compiling `.show.md` guided tour catalogs in Node.js, or playing them in the browser: with the dependency-free engine, or with the `robla/components` web components (`<robla-player>`, `<robla-captions>`, `<robla-avatar>`, `<robla-logo>`), which need the optional `@symbiotejs/symbiote` peer; `<robla-avatar-inspector>` (`robla/components/robla-avatar-inspector`) tunes a finished avatar with overrides and also needs the optional `symbiote-ui` peer.
 
 ## Core Resources
 

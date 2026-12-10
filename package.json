@@ -76,10 +76,14 @@
     "symbiote-ui": "github:rnd-pro/symbiote-ui#8d98d375623c5a0f987096da849b7307de54aa91"
   },
   "peerDependencies": {
-    "@symbiotejs/symbiote": "^3.11.5"
+    "@symbiotejs/symbiote": "^3.11.5",
+    "symbiote-ui": ">=0.3.0-alpha.71"
   },
   "peerDependenciesMeta": {
     "@symbiotejs/symbiote": {
+      "optional": true
+    },
+    "symbiote-ui": {
       "optional": true
     }
   }

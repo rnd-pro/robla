@@ -44,26 +44,7 @@ export const EDITOR_TEXT = {
     dark: 'Dark',
   },
   inspectorTitle: 'Inspector',
-  inspector: {
-    sections: {
-      physics: 'Physics',
-      parallax: 'Parallax',
-      effects: 'Effects',
-      moods: 'Moods',
-    },
-    empty: {
-      physics: 'No physics chains',
-      parallax: 'No inner parallax',
-      effects: 'No effects',
-    },
-    export: 'Export overrides.json',
-    save: 'Save to the folder',
-    reset: 'Reset',
-    refused: 'Overrides refused',
-    added: 'Findings the overrides add',
-    noneAdded: 'No new findings',
-    notLoaded: 'Open the live avatar to tune it',
-  },
+  inspectorSave: 'Save to the folder',
   passportRows: {
     file: 'File',
     status: 'Status',

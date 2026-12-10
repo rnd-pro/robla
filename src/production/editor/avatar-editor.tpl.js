@@ -1,6 +1,12 @@
 import { html } from '@symbiotejs/symbiote';
+import { ROBLA_INSPECTOR_LABELS_EN } from '../../components/labels.js';
 import { EDITOR_TEXT } from './editor-text.js';
 import { segmentButtons } from './editor-model.js';
+
+const INSPECTOR_LABELS = Object.entries({
+  ...ROBLA_INSPECTOR_LABELS_EN,
+  save: EDITOR_TEXT.inspectorSave,
+}).map(([key, text]) => `label-${key}="${text}"`).join(' ');
 
 export default html`
   <header>
@@ -22,7 +28,7 @@ export default html`
   <aside>
     <section ${{'@hidden': '!liveMode'}}>
       <h2>${EDITOR_TEXT.inspectorTitle}</h2>
-      <robla-avatar-inspector ref="inspector"></robla-avatar-inspector>
+      <robla-avatar-inspector ref="inspector" ${INSPECTOR_LABELS}></robla-avatar-inspector>
     </section>
     <section ${{'@hidden': 'liveMode'}}>
       <h2>${EDITOR_TEXT.passport} {{focusLabel}}</h2>

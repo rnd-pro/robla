@@ -2,24 +2,70 @@ import Symbiote, { html, css } from '@symbiotejs/symbiote';
 import 'symbiote-ui/control/segmented-control';
 import 'symbiote-ui/control/Slider/Slider.js';
 import 'symbiote-ui/control/Button/Button.js';
-import { createOverrides, describeOverrides, setOverride } from '../../avatar/overrides.js';
-import { EDITOR_TEXT } from './editor-text.js';
-import { formatTuned, inspectorRows, segmentButtons } from './editor-model.js';
+import { createOverrides, describeOverrides, setOverride } from '../avatar/overrides.js';
 
-const TEXT = EDITOR_TEXT.inspector;
 const FIRST_MOOD = 'happy';
 
 /**
+ * A value shown with as many decimals as its slider step has.
+ *
+ * @param {number} value
+ * @param {number} step
+ */
+function formatTuned(value, step) {
+  let decimals = Math.max(0, -Math.floor(Math.log10(step)));
+  return Number(value).toFixed(decimals);
+}
+
+/**
+ * The rows of one section (from `describeOverrides`): one per tunable value, the group named on its first row. In
+ * the moods section only the chosen state is listed.
+ *
+ * @param {ReturnType<typeof describeOverrides>} described
+ * @param {'physics' | 'parallax' | 'effects' | 'moods'} section
+ * @param {string} [state] the mood shown in the moods section
+ */
+function inspectorRows(described, section, state) {
+  let groups = described[section].filter((entry) => section !== 'moods' || entry.group === state);
+  return groups.flatMap(({ group, fields }) => fields.map((field, index) => ({
+    groupLabel: index === 0 && section !== 'moods' ? group : '',
+    path: field.path,
+    key: field.key,
+    min: field.min,
+    max: field.max,
+    step: field.step,
+    value: field.value,
+    valueText: formatTuned(field.value, field.step),
+    changed: field.value !== field.base,
+  })));
+}
+
+/**
  * `<robla-avatar-inspector>`: tunes a loaded `<robla-avatar>` live with overrides (physics, parallax, effects and
- * moods), within the engine's bounds, and exports them as overrides.json. It knows only the public avatar runtime;
- * the page around it may check each change (the `robla-overrides-change` event, `detail: { overrides }`) and show
- * the result through `showCheck`. With `savable` set it offers to save them (the `robla-overrides-save` event).
+ * moods), within the engine's bounds, and exports them as overrides.json. It knows only the public avatar runtime,
+ * and builds on symbiote-ui controls (an optional peer dependency) and their `--sn-*` theme tokens. The page around
+ * it may check each change (the `robla-overrides-change` event, `detail: { overrides }`) and show the result through
+ * `showCheck`; with `savable` set it offers to save them (the `robla-overrides-save` event). Its text comes from
+ * `label-<key>` attributes (`ROBLA_INSPECTOR_LABELS_EN`).
  */
 export class RoblaAvatarInspector extends Symbiote {
   init$ = {
+    '@label-physics': '',
+    '@label-parallax': '',
+    '@label-effects': '',
+    '@label-moods': '',
+    '@label-no-physics': '',
+    '@label-no-parallax': '',
+    '@label-no-effects': '',
+    '@label-export': '',
+    '@label-save': '',
+    '@label-reset': '',
+    '@label-added': '',
+    '@label-none-added': '',
+    '@label-not-loaded': '',
     section: 'physics',
     rows: [],
-    emptyText: TEXT.notLoaded,
+    emptyText: '',
     errors: [],
     findings: [],
     findingsText: '',
@@ -85,7 +131,7 @@ export class RoblaAvatarInspector extends Symbiote {
       check,
       message,
     }));
-    this.$.findingsText = added.length ? TEXT.added : TEXT.noneAdded;
+    this.$.findingsText = this.$[added.length ? '@label-added' : '@label-none-added'];
   }
 
   #fillMoods() {
@@ -107,7 +153,7 @@ export class RoblaAvatarInspector extends Symbiote {
     // sn-slider gives its native input the value before min, max and step, so a value outside 0..100 or finer than
     // a whole step is clamped when a row is created; giving it again once they are set keeps it.
     for (let slider of this.querySelectorAll('sn-slider')) slider.value = slider.getAttribute('value');
-    this.$.emptyText = this.$.rows.length ? '' : TEXT.empty[section] ?? '';
+    this.$.emptyText = this.$.rows.length ? '' : this.$[`@label-no-${section}`] ?? '';
   }
 
   /**
@@ -155,6 +201,16 @@ export class RoblaAvatarInspector extends Symbiote {
   }
 
   renderCallback() {
+    // Bindings inside symbiote-ui controls belong to the controls (their slots process them), so labels are written
+    // to those elements here.
+    for (let element of this.querySelectorAll('[data-label]')) {
+      this.sub(`@label-${element.dataset.label}`, (text) => {
+        element.textContent = text;
+      });
+    }
+    this.sub('@label-not-loaded', (text) => {
+      if (!this.#target) this.$.emptyText = text;
+    });
     this.addEventListener('sn-slider-input', (event) => this.#onSlide(/** @type {CustomEvent} */ (event)));
     this.ref.section.addEventListener('sn-segmented-change', () => {
       this.$.section = this.ref.section.value;
@@ -168,7 +224,12 @@ export class RoblaAvatarInspector extends Symbiote {
 }
 
 RoblaAvatarInspector.template = html`
-  <sn-segmented-control ref="section" value="physics">${segmentButtons(TEXT.sections)}</sn-segmented-control>
+  <sn-segmented-control ref="section" value="physics">
+    <button type="button" value="physics" data-label="physics"></button>
+    <button type="button" value="parallax" data-label="parallax"></button>
+    <button type="button" value="effects" data-label="effects"></button>
+    <button type="button" value="moods" data-label="moods"></button>
+  </sn-segmented-control>
   <sn-segmented-control ref="mood" hidden></sn-segmented-control>
   <p ${{'@hidden': '!emptyText'}}>{{emptyText}}</p>
   <div itemize="rows">
@@ -193,9 +254,9 @@ RoblaAvatarInspector.template = html`
     </template>
   </ul>
   <footer>
-    <sn-button ${{onclick: 'onExport', '@disabled': 'noTarget'}}>${TEXT.export}</sn-button>
-    <sn-button ${{onclick: 'onSave', '@hidden': '!savable', '@disabled': 'noTarget'}}>${TEXT.save}</sn-button>
-    <sn-button ${{onclick: 'onReset', '@disabled': 'noTarget'}}>${TEXT.reset}</sn-button>
+    <sn-button ${{onclick: 'onExport', '@disabled': 'noTarget'}}><span data-label="export"></span></sn-button>
+    <sn-button ${{onclick: 'onSave', '@hidden': '!savable', '@disabled': 'noTarget'}}><span data-label="save"></span></sn-button>
+    <sn-button ${{onclick: 'onReset', '@disabled': 'noTarget'}}><span data-label="reset"></span></sn-button>
   </footer>
 `;
 

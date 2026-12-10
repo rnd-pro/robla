@@ -5,7 +5,7 @@ import 'symbiote-ui/control/Button/Button.js';
 import 'symbiote-ui/control/Field/Field.js';
 import '../../components/robla-avatar.js';
 import './layer-viewport.js';
-import './avatar-inspector.js';
+import '../../components/robla-avatar-inspector.js';
 import styles from './avatar-editor.css.js';
 import template from './avatar-editor.tpl.js';
 import { createEditorClient } from './editor-client.js';

@@ -336,7 +336,7 @@ function importGraph(entry, seen = new Set()) {
 }
 
 test('the public avatar and component entries import nothing from production or Node', () => {
-  for (let entry of ['src/avatar/index.js', 'src/components/index.js']) {
+  for (let entry of ['src/avatar/index.js', 'src/components/index.js', 'src/components/robla-avatar-inspector.js']) {
     let graph = [...importGraph(join(ROOT, entry))];
     assert.deepEqual(graph.filter((path) => path.includes('/production/') || path.startsWith('node:')), [], entry);
     assert.ok(graph.some((path) => path.endsWith('src/avatar/overrides.js')), entry);

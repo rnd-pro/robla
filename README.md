@@ -117,7 +117,8 @@ node ./examples/minimal-tour/run.mjs
 | `robla/avatar/png` | PNG encoder / decoder |
 | `robla/logo` | `createRoblaLogoController`, `randomRoblaLogoDesign`, `buildRoblaLogo`, `ROBLA_LOGO_VIEWBOX`, `ROBLA_LOGO_DEFAULTS` |
 | `robla/components` | `<robla-player>`, `<robla-captions>`, `<robla-avatar>`, `<robla-logo>` (needs `@symbiotejs/symbiote`) |
-| `robla/components/labels` | `ROBLA_LABELS_EN`, `applyLabels` |
+| `robla/components/labels` | `ROBLA_LABELS_EN`, `ROBLA_INSPECTOR_LABELS_EN`, `applyLabels` |
+| `robla/components/robla-avatar-inspector` | `<robla-avatar-inspector>`, the configuration editor of a finished avatar (needs `symbiote-ui` too) |
 
 ## Browser Player & Recorded Tours
 

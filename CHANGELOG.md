@@ -11,6 +11,7 @@ All notable changes to `robla` are documented in this file.
 - CLI: `robla avatar-overrides <avatar.json> [overrides.json] [--out <merged.json>]`.
 - `robla/production`: `checkOverrides` and the `overrides.check` command; the avatar editor's live mode has an inspector that exports `overrides.json`.
 - `robla/production`: the `snapshot.pin` and `overrides.save` commands, a workspace writer lock (`avatar.workspace.lock`) and atomic writes; `decision.waive` takes catalog check ids only.
+- `<robla-avatar-inspector>` (`robla/components/robla-avatar-inspector`): the configuration editor of a finished avatar, tuning it live with overrides and exporting `overrides.json`; labels in `ROBLA_INSPECTOR_LABELS_EN`. It needs `symbiote-ui`, now an optional peer dependency. The production editor uses the same component.
 - Avatar editor: allowlisted write commands with revision checks (`if-match`), the matching actions (use a variant, snapshots, save overrides, waive and confirm) and a WebMCP tool per command; an agent's waiver stays proposed until a person confirms it.
 - `robla/player`: `buildTimeline` takes `handOf` (who draws a turn's gestures).
 - **Cast:** `@cast` lines in `show.md` name a tour's performers, and `createCast` of `robla/components/cast` shares a narrated tour's speech, moods, music, captions and gaze among their `<robla-avatar>`s. `<robla-avatar>` has `eyeLevel()`.

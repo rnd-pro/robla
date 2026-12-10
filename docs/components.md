@@ -29,7 +29,7 @@ import { ROBLA_LABELS_EN, applyLabels } from 'robla/components/labels';
 applyLabels(document.querySelector('robla-player'), ROBLA_LABELS_EN);
 ```
 
-Keys: `controls`, `play`, `pause`, `previous`, `next`, `details`, `position`, `speed`, `subtitles`, `cc`, `step` (the player), `logo` (the logo) and `avatar` (the avatar's accessible name, which has no shipped default).
+Keys: `controls`, `play`, `pause`, `previous`, `next`, `details`, `position`, `speed`, `subtitles`, `cc`, `step` (the player), `logo` (the logo) and `avatar` (the avatar's accessible name, which has no shipped default). The inspector has its own set (see below).
 
 ## Linking
 
@@ -89,6 +89,22 @@ A living skeletal avatar (`createSkeletalAvatar`) on a WebGL2 canvas, sized by p
 - **Overrides:** physics chain constants, inner parallax gain, runtime effect parameters and mood values within the bounds of `robla/avatar` (`describeOverrides`), pinned to the avatar by its `id` and the SHA-256 of its avatar.json. `applyOverrides(overrides)` tunes the avatar live and returns `{ valid, errors }`; `null` returns to the packed avatar. Overrides for another hash or out of bounds are refused and change nothing. The `overrides` attribute dispatches `robla-overrides` with that result.
 - **Dancing:** `setMusicClock(clock)` gives it the beats of a track (see [Music](avatars.md#music)), whether a tour drives its speech or a player.
 - **Properties and events:** `adapter` (the skeletal avatar: `lookAt`, `setParameter`, `setView`, `applyOverrides`, `states()`, ...), `avatar` (the packed avatar as loaded) and `avatarSha256`. Once drawn it has the `ready` attribute and dispatches `robla-ready`.
+
+## `<robla-avatar-inspector>`
+
+A panel that tunes a loaded `<robla-avatar>` with overrides: physics chains, inner parallax, runtime effect parameters and moods, each a slider within the engine's bounds. It is the configuration editor of a finished avatar: it needs only the avatar in the page, never a server or the production tools. It builds on [symbiote-ui](https://github.com/rnd-pro/symbiote-ui) controls, a second optional peer dependency, so it has its own entry and is not registered by `robla/components`:
+
+```js
+import 'robla/components/robla-avatar-inspector';
+import { applyTheme, DEFAULT_PROVIDER_THEME } from 'symbiote-ui/themes/Theme.js';
+
+applyTheme(panel, DEFAULT_PROVIDER_THEME); // the --sn-* tokens of its controls, on the panel or the page
+inspector.attach(document.querySelector('robla-avatar'), overrides); // overrides: optional, null for none
+```
+
+- **Labels:** `ROBLA_INSPECTOR_LABELS_EN` (`physics`, `parallax`, `effects`, `moods`, `no-physics`, `no-parallax`, `no-effects`, `export`, `save`, `reset`, `added`, `none-added`, `not-loaded`).
+- **Use:** each change applies at once; `overrides` holds the current overrides, and Export downloads them as `overrides.json` for the avatar's folder (`out/overrides.json` next to its avatar.json).
+- **Events and methods:** `robla-overrides-change` (`detail: { overrides }`) after each change, so a page may check them and show the result with `showCheck({ errors, added })`. With `savable` set it shows Save and dispatches `robla-overrides-save`.
 
 ## `<robla-logo>`
 

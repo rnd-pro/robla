@@ -43,7 +43,8 @@ const SPRING = { stiffness: 11, damping: 4.6 };
 const DRAG_SPRING = { stiffness: 70, damping: 13 };
 const DRAG_MAX_SPEED = 1600;
 
-// Subtitles become a cartoon speech cloud that grows out of the avatar.
+// Subtitles become a cartoon speech cloud that grows out of the avatar; with no narration clock to read, it follows
+// the caption highlight on this poll.
 const SPEECH_POLL_MS = 90;
 // Comic-style lines: a few words per balloon, broken at punctuation.
 const PHRASE_WORDS = 4;
@@ -590,7 +591,9 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   };
 
   let readSpeech = (time) => {
-    if (time - speech.lastPollAt < SPEECH_POLL_MS) return;
+    // A narration clock is read every frame, like the mouth; the poll only paces the fallback that follows the
+    // caption highlight.
+    if (!speechNow?.words?.length && time - speech.lastPollAt < SPEECH_POLL_MS) return;
     speech.lastPollAt = time;
     let clock = speechNow;
     let nodes = captionsFromClock ? [] : [...doc.querySelectorAll('.chat-show-caption-word')];

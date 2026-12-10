@@ -468,6 +468,12 @@ describe('live tour rhythm', () => {
     assert.deepEqual(faults, []);
   });
 
+  it('accepts a flicked page that glides to a stop', () => {
+    let speeds = [60, 300, 420, 340, 260, 180, 110, 60, 20];
+    let flick = speeds.map((d, i) => ({ ...frames(0, 1, d, 'a')[0], t: i * 16 }));
+    assert.deepEqual(findScrollFaults(flick).faults, []);
+  });
+
   it('reports a jump and the scroll that pulls straight back', () => {
     let { faults } = findScrollFaults([...frames(0, 1, 441, 'anyone'), ...frames(40, 10, -29, 'anyone')]);
     assert.deepEqual(faults.map(({ kind, turn }) => [kind, turn]), [['jump', 'anyone'], ['bounce', 'anyone']]);

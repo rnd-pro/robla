@@ -14,9 +14,11 @@ import process from 'node:process';
 import { setTimeout as wait } from 'node:timers/promises';
 
 export const SCROLL_RULES = Object.freeze({
-  /** A single frame that moves a box further than this share of its height, and `minPx`, is a jump. */
+  /** A frame that moves a box further than this share of its height, and `minPx`, is a jump if the motion stops there. */
   jumpShare: 0.25,
   minPx: 64,
+  /** A flicked page slows down gradually: its next frame keeps at least this share of the speed. */
+  glideShare: 0.5,
   /** A longer frame is a stalled page, which says nothing about how the page moves. */
   frameMs: 100,
   /** Frames closer than this belong to one movement. */
@@ -35,8 +37,13 @@ export function findScrollFaults(frames, rules = SCROLL_RULES) {
   let faults = [];
   let movements = [];
   let open = new Map();
-  for (let frame of frames) {
-    if (frame.dt <= rules.frameMs && Math.abs(frame.d) > Math.max(rules.minPx, frame.view * rules.jumpShare)) {
+  let carriesOn = (frame, index) => {
+    let next = frames.slice(index + 1).find(({ box }) => box === frame.box);
+    return next && next.t - frame.t <= rules.gapMs && next.d / next.dt / (frame.d / frame.dt) >= rules.glideShare;
+  };
+  for (let [index, frame] of frames.entries()) {
+    let fast = frame.dt <= rules.frameMs && Math.abs(frame.d) > Math.max(rules.minPx, frame.view * rules.jumpShare);
+    if (fast && !carriesOn(frame, index)) {
       faults.push({ kind: 'jump', box: frame.box, turn: frame.turn, px: Math.round(frame.d) });
     }
     let movement = open.get(frame.box);

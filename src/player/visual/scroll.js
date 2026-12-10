@@ -1,12 +1,24 @@
 /**
  * The show brings a target into view the way a hand would: the claw lands on the page, closes and pushes the content,
- * so the page moves exactly as far as the hand does. A long way is covered in several pushes. Every scrollable box
+ * so the page moves exactly as far as the hand does, in a few pushes if need be. Over a long way it flicks the page
+ * once and lets it glide to the target. Every scrollable box
  * that holds the target moves with it (article, panel, the window), and the readable area of the lesson (below a
  * sticky header, above a dock) decides where the target is centred. Ported from the CV tour player
  * (src/static-pages/js/tour-player/targetResolution.js).
  */
 
 const HAND_MIN_BUDGET_MS = 600;
+/** A way longer than this many heights of the scrolled box is flicked instead of pushed. */
+const FLICK_FROM_HEIGHTS = 1.5;
+/** How far the hand holds the page in a flick and how far it flies on after letting go, in heights of the box. */
+const FLICK_REACH = 0.6;
+const FLICK_FOLLOW = 0.12;
+const FLICK_FOLLOW_MS = 260;
+/** A flick quicker than this is not seen as one; a slower one is a push. */
+const FLICK_PUSH_MS = Object.freeze([80, 200]);
+/** How the speed builds up under the hand and dies away after it. */
+const FLICK_RISE = 3;
+const FLICK_FADE = 2.5;
 
 function abortError(signal) {
   if (signal?.reason instanceof Error) return signal.reason;
@@ -139,6 +151,41 @@ function planRows(anchor, { document, area, scrollBoundary }) {
   return rows;
 }
 
+/**
+ * One flick of the page: the hand speeds up, lets go at full speed, and the page glides on, ever slower, until it
+ * stops on the target. The page leaves the hand at the hand's own speed, unless the way is too long for the time.
+ *
+ * @param {{ distance: number, height: number, durationMs: number }} options `height` is the scrolled box's
+ * @returns {{ stroke: number, pushMs: number, durationMs: number, at: (ms: number) => { page: number, hand: number } }}
+ *   `at` gives how far the page and the hand have moved; a short glide ends before the time given
+ */
+export function planFlick({ distance, height, durationMs }) {
+  const stroke = Math.min(distance / 2, height * FLICK_REACH);
+  const rest = distance - stroke;
+  // Equal speeds at release: FLICK_RISE * stroke / pushMs = FLICK_FADE * rest / glideMs.
+  const glidePerPush = (FLICK_FADE * rest) / (FLICK_RISE * stroke);
+  const [shortest, longest] = FLICK_PUSH_MS;
+  const pushMs = Math.max(shortest, Math.min(longest, durationMs / (1 + glidePerPush)));
+  const glideMs = Math.max(1, Math.min(durationMs - pushMs, pushMs * glidePerPush));
+  return {
+    stroke,
+    pushMs,
+    durationMs: pushMs + glideMs,
+    at(ms) {
+      if (ms < pushMs) {
+        const moved = stroke * Math.max(0, ms / pushMs) ** FLICK_RISE;
+        return { page: moved, hand: moved };
+      }
+      const glided = Math.min(1, (ms - pushMs) / glideMs);
+      const followed = Math.min(1, (ms - pushMs) / FLICK_FOLLOW_MS);
+      return {
+        page: stroke + rest * (1 - (1 - glided) ** FLICK_FADE),
+        hand: stroke + height * FLICK_FOLLOW * (1 - (1 - followed) ** 2),
+      };
+    },
+  };
+}
+
 /** A plain animated scroll: the target moves to the centre of the readable area. */
 export function animateScrollIntoView(target, { document, signal, durationMs = 300, area = null, scrollBoundary = null } = {}) {
   if (!target?.scrollIntoView) return Promise.resolve();
@@ -182,7 +229,7 @@ export function animateScrollIntoView(target, { document, signal, durationMs = 3
 
 /**
  * The claw pushes the page: it lands on the page, grips, pushes the content by its own stroke, lets go and lifts back
- * for the next push. Anything the hand cannot do (no presenter, reduced motion, a short distance) falls back to the
+ * for the next push. A long way takes one flick instead (see `planFlick`). Anything the hand cannot do (no presenter, reduced motion, a short distance) falls back to the
  * plain animated scroll.
  */
 export function animateScrollWithHand(target, { document, signal, durationMs = 1800, cursor = null, area = null, scrollBoundary = null } = {}) {
@@ -224,7 +271,8 @@ export function animateScrollWithHand(target, { document, signal, durationMs = 1
   const comfortable = Math.ceil(total / (box.height * 0.58));
   const byTime = Math.max(1, Math.floor((durationMs * 0.66) / 240));
   const pushes = Math.max(byReach, Math.min(comfortable, byTime));
-  const stroke = total / pushes;
+  const flicks = total > box.height * FLICK_FROM_HEIGHTS;
+  const stroke = flicks ? box.height * FLICK_REACH : total / pushes;
   const handFrom = direction > 0
     ? Math.min(box.top + box.height * 0.96, box.top + box.height * 0.06 + stroke)
     : Math.max(box.top + box.height * 0.04, box.bottom - box.height * 0.06 - stroke);
@@ -251,6 +299,7 @@ export function animateScrollWithHand(target, { document, signal, durationMs = 1
     const approachMs = Math.min(naturalApproachMs, durationMs * 0.34);
     const approachSpeed = approachMs > 0 ? naturalApproachMs / approachMs : 1;
     const room = Math.max(160, durationMs - approachMs);
+    const flick = flicks ? planFlick({ distance: total, height: box.height, durationMs: room }) : null;
     const liftMs = Math.min(160, durationMs * 0.1);
     const pushBudget = Math.max(150, room - (pushes - 1) * liftMs);
     const pushMs = Math.max(120, pushBudget / pushes);
@@ -267,7 +316,13 @@ export function animateScrollWithHand(target, { document, signal, durationMs = 1
       const elapsed = timestamp - phaseStart;
       if (phase === 'approach') {
         approach?.render?.(Math.min(elapsed, approachMs) * approachSpeed);
-        if (elapsed >= approachMs) { phase = 'push'; phaseStart = timestamp; cursor.setGrip(true); }
+        if (elapsed >= approachMs) { phase = flick ? 'flick' : 'push'; phaseStart = timestamp; cursor.setGrip(true); }
+      } else if (phase === 'flick') {
+        const { page, hand } = flick.at(elapsed);
+        if (elapsed >= flick.pushMs) cursor.setGrip(false);
+        applyOffsets(rows, page / total);
+        point(handFrom - direction * hand);
+        if (elapsed >= flick.durationMs) return done(resolve);
       } else if (phase === 'push') {
         const progress = Math.min(1, elapsed / pushMs);
         const moved = stroke * easeInOutSine(progress);

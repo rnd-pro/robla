@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, test } from 'node:test';
+
+import { createOverrides } from '../src/avatar/overrides.js';
+import { sha256Hex } from '../src/hash.js';
+import { startEditorServer } from '../src/production/editor-server.js';
+import { acquireWriter, assertWriter, LOCK_FILE, readLock } from '../src/production/lock.js';
+import { createProductionCommands } from '../src/production/commands.js';
+import { addLiveAvatar, makeCharacter } from './helpers/character.js';
+
+let folder;
+let server;
+let url;
+
+beforeEach(async () => {
+  folder = makeCharacter();
+  ({ server, url } = await startEditorServer(folder, { person: 'owner' }));
+});
+
+afterEach(() => {
+  server.close();
+  rmSync(folder, {
+    recursive: true,
+    force: true,
+  });
+});
+
+const workspaceFile = () => join(folder, 'avatar.workspace.json');
+const readWorkspace = () => JSON.parse(readFileSync(workspaceFile(), 'utf8'));
+
+/**
+ * @param {string} name
+ * @param {unknown} [input]
+ * @param {{ actor?: string, revision?: string | null, base?: string }} [options]
+ */
+async function post(name, input = {}, { actor = 'person', revision = null, base = url } = {}) {
+  let response = await fetch(`${base}api/${name}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-robla-actor': actor,
+      ...(revision ? { 'if-match': revision } : {}),
+    },
+    body: JSON.stringify(input),
+  });
+  return {
+    status: response.status,
+    body: await response.json(),
+  };
+}
+
+const revisionNow = () => sha256Hex(readFileSync(workspaceFile()));
+
+test('a write needs the revision it was based on, and is refused when the file changed on disk since', async () => {
+  let other = Object.keys(readWorkspace().slots.head.variants).find((id) => id !== readWorkspace().slots.head.selected);
+  let input = {
+    slot: 'head',
+    variant: other,
+  };
+  assert.equal((await post('variant.select', input)).status, 428);
+  let read = await post('workspace.get');
+  let written = await post('variant.select', input, { revision: read.body.revision });
+  assert.equal(written.status, 200);
+  assert.equal(written.body.revision, revisionNow());
+  assert.equal(readWorkspace().slots.head.selected, other);
+
+  let stale = await post('snapshot.take', {}, { revision: read.body.revision });
+  assert.equal(stale.status, 412);
+  assert.equal(stale.body.revision, written.body.revision);
+
+  let workspace = readWorkspace();
+  workspace.name = 'edited by hand';
+  writeFileSync(workspaceFile(), JSON.stringify(workspace));
+  let underneath = await post('snapshot.take', {}, { revision: written.body.revision });
+  assert.equal(underneath.status, 412);
+  assert.match(underneath.body.error, /changed on disk/);
+  assert.equal(readWorkspace().snapshots.length, 1);
+});
+
+test('the endpoint validates write input and records who acted', async () => {
+  let { revision } = (await post('workspace.get')).body;
+  let bad = await post('snapshot.pin', {
+    id: 'snap-001',
+    pinned: 'yes',
+  }, { revision });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.error, /pinned must be of type boolean/);
+  let missing = await post('variant.select', { slot: 'head' }, { revision });
+  assert.equal(missing.status, 400);
+  assert.match(missing.body.error, /variant is required/);
+  let unknown = await post('variant.select', {
+    slot: 'head',
+    variant: 'nope',
+  }, { revision });
+  assert.equal(unknown.status, 400);
+  assert.equal((await post('decision.waive', {
+    check: 'not.a.check',
+    reason: 'because',
+  }, { revision })).status, 400);
+
+  let snapshot = await post('snapshot.take', { label: 'agent pick' }, {
+    actor: 'agent',
+    revision,
+  });
+  assert.equal(snapshot.status, 200);
+  let pinned = await post('snapshot.pin', {
+    id: snapshot.body.result,
+    pinned: true,
+  }, { revision: snapshot.body.revision });
+  assert.equal(pinned.status, 200);
+  let saved = readWorkspace().snapshots.find((entry) => entry.id === snapshot.body.result);
+  assert.equal(saved.by, 'agent');
+  assert.equal(saved.pinned, true);
+});
+
+test('an agent\'s waiver stays proposed until a person confirms it; an agent cannot confirm', async () => {
+  let { revision } = (await post('workspace.get')).body;
+  let proposed = await post('decision.waive', {
+    check: 'layer.alpha-noise',
+    scope: 'layers/head.png',
+    reason: 'noise under the hair line, invisible at 1x',
+    role: 'owner',
+  }, {
+    actor: 'agent',
+    revision,
+  });
+  assert.equal(proposed.status, 400, 'a role in the input is refused, the server decides it');
+  proposed = await post('decision.waive', {
+    check: 'layer.alpha-noise',
+    scope: 'layers/head.png',
+    reason: 'noise under the hair line, invisible at 1x',
+  }, {
+    actor: 'agent',
+    revision,
+  });
+  assert.equal(proposed.status, 200);
+  let id = proposed.body.result;
+  let decision = readWorkspace().decisions.find((entry) => entry.id === id);
+  assert.equal(decision.state, 'proposed');
+  assert.equal(decision.role, 'agent');
+  assert.equal(decision.check, 'check/layer.alpha-noise');
+
+  let byAgent = await post('decision.grant', { id }, {
+    actor: 'agent',
+    revision: proposed.body.revision,
+  });
+  assert.equal(byAgent.status, 403);
+  let byNobody = await post('decision.grant', { id }, {
+    actor: 'admin',
+    revision: proposed.body.revision,
+  });
+  assert.equal(byNobody.status, 403, 'an unknown actor is an agent');
+  let byPerson = await post('decision.grant', { id }, { revision: proposed.body.revision });
+  assert.equal(byPerson.status, 200);
+  decision = readWorkspace().decisions.find((entry) => entry.id === id);
+  assert.equal(decision.state, 'granted');
+  assert.equal(decision.grantedBy, 'owner');
+
+  let own = await post('decision.waive', {
+    check: 'check/layer.alpha-noise',
+    reason: 'a person waives it at once',
+  }, { revision: byPerson.body.revision });
+  assert.equal(readWorkspace().decisions.find((entry) => entry.id === own.body.result).state, 'granted');
+});
+
+test('overrides are saved to out/overrides.json only when they fit the packed avatar', async () => {
+  let avatar = addLiveAvatar(folder);
+  let sha256 = sha256Hex(readFileSync(join(folder, 'out', 'avatar.json')));
+  let { revision } = (await post('workspace.get')).body;
+  let overrides = {
+    ...createOverrides(avatar, sha256),
+    physics: {
+      [avatar.physics[0].id]: {
+        stiffness: 50,
+      },
+    },
+  };
+  let refused = await post('overrides.save', {
+    overrides: {
+      ...overrides,
+      avatarSha256: 'a'.repeat(64),
+    },
+  }, { revision });
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /overrides refused: avatar hash mismatch/);
+  assert.throws(() => readFileSync(join(folder, 'out', 'overrides.json')));
+  let saved = await post('overrides.save', { overrides }, {
+    actor: 'agent',
+    revision,
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.result.file, 'out/overrides.json');
+  assert.deepEqual(JSON.parse(readFileSync(join(folder, 'out', 'overrides.json'), 'utf8')), overrides);
+  assert.equal((await (await fetch(`${url}editor.json`)).json()).liveOverrides, '/character/out/overrides.json');
+});
+
+test('one writer per folder: a second editor is read-only, other writers are refused, a dead holder is replaced', async () => {
+  let lock = readLock(folder);
+  assert.equal(lock.pid, process.pid);
+  let second = await startEditorServer(folder);
+  try {
+    let info = await (await fetch(`${second.url}editor.json`)).json();
+    assert.equal(info.writable, false);
+    assert.equal(info.holder.owner, 'robla avatar-editor');
+    let { revision } = (await post('workspace.get', {}, { base: second.url })).body;
+    let refused = await post('snapshot.take', {}, {
+      revision,
+      base: second.url,
+    });
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.error, /read-only/);
+  } finally {
+    second.server.close();
+  }
+  assert.equal(readLock(folder)?.pid, process.pid, 'closing the read-only editor keeps the writer\'s lock');
+
+  writeFileSync(join(folder, LOCK_FILE), JSON.stringify({
+    pid: process.pid + 100000,
+    host: `${hostname()}-elsewhere`,
+    owner: 'another machine',
+    since: '2026-12-10T00:00:00.000Z',
+  }));
+  assert.throws(() => assertWriter(folder), /held by another machine/);
+  assert.throws(() => createProductionCommands().run('snapshot.take', {
+    folder,
+    by: 'cli',
+  }), /held by another machine/);
+
+  writeFileSync(join(folder, LOCK_FILE), JSON.stringify({
+    pid: 2 ** 22 + 7,
+    host: hostname(),
+    owner: 'a crashed editor',
+    since: '2026-12-10T00:00:00.000Z',
+  }));
+  assert.equal(readLock(folder), null);
+  let taken = acquireWriter(folder, 'test');
+  assert.equal(readLock(folder).owner, 'test');
+  taken.release();
+  assert.equal(readLock(folder), null);
+});

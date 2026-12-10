@@ -147,3 +147,89 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     });
   }
 });
+
+test('the editor writes through its buttons and its WebMCP tools; an agent\'s waiver waits for a person', { skip: !CHROME || typeof WebSocket === 'undefined' }, async () => {
+  let folder = makeCharacter();
+  let file = join(folder, 'avatar.workspace.json');
+  let disk = () => JSON.parse(readFileSync(file, 'utf8'));
+  let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
+  let { server, url } = await startEditorServer(folder, { person: 'owner' });
+  let browser = await launchChrome(profile);
+  let tool = (name, input) => browser.evaluate(`navigator.modelContext.tools.get('${name}').execute(${JSON.stringify(input)})
+    .then((result) => ({ result }), (error) => ({ error: error.message }))`);
+  try {
+    // A model context that records the tools the page registers, as a browser with WebMCP would hold them.
+    await browser.send('Page.enable');
+    await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `Object.defineProperty(navigator, 'modelContext', {
+        configurable: true,
+        value: {
+          tools: new Map(),
+          registerTool(descriptor) {
+            this.tools.set(descriptor.name, descriptor);
+          },
+        },
+      });
+      window.confirm = () => true;`,
+    });
+    await browser.send('Page.navigate', { url });
+    let names = await waitFor(async () => {
+      let list = await browser.evaluate('[...navigator.modelContext.tools.keys()]');
+      return list?.includes('robla_snapshot_take') && list;
+    }, 'the registered tools');
+    assert.ok(names.includes('robla_variant_select'));
+    assert.ok(names.includes('robla_workspace_get'));
+    assert.ok(!names.includes('robla_decision_grant'));
+    assert.equal(await browser.evaluate(`typeof navigator.modelContext.tools.get('robla_variant_select').inputSchema.properties.slot`), 'object');
+
+    let workspace = disk();
+    let other = Object.keys(workspace.slots.head.variants).find((id) => id !== workspace.slots.head.selected);
+    await waitFor(() => browser.evaluate(`document.querySelector('robla-avatar-editor aside section:not([hidden]) h2')?.textContent.includes('head /')`), 'the head passport');
+    await browser.evaluate(`(() => {
+      let tree = document.querySelector('sn-tree-view');
+      tree.expandAncestors('head/${other}');
+      [...tree.querySelectorAll('.sn-tree-row')].find((row) => row.textContent.includes('${other}')).click();
+    })()`);
+    await waitFor(() => browser.evaluate(`!document.querySelector('robla-avatar-editor aside section:not([hidden]) sn-button').hasAttribute('disabled')`), 'the use button');
+    await browser.evaluate(`document.querySelector('robla-avatar-editor aside section:not([hidden]) sn-button').click()`);
+    await waitFor(() => disk().slots.head.selected === other, 'the selection on disk');
+
+    let snapshot = await tool('robla_snapshot_take', { label: 'from an agent' });
+    assert.equal(snapshot.error, undefined);
+    assert.equal(disk().snapshots.find((entry) => entry.id === snapshot.result).by, 'agent');
+    await waitFor(() => browser.evaluate(`document.querySelector('robla-avatar-editor > footer').textContent.includes('from an agent')`), 'the snapshot in the page');
+    let pin = `[...document.querySelectorAll('robla-avatar-editor > footer li')].find((row) => row.textContent.includes('from an agent')).querySelector('sn-button:not([hidden])')`;
+    await browser.evaluate(`${pin}.click()`);
+    await waitFor(() => disk().snapshots.find((entry) => entry.id === snapshot.result).pinned, 'the pinned snapshot');
+
+    let waiver = await tool('robla_decision_waive', {
+      check: 'layer.alpha-noise',
+      reason: 'faint noise, invisible on the stage',
+    });
+    assert.equal(disk().decisions.find((entry) => entry.id === waiver.result).state, 'proposed');
+    let confirm = `[...document.querySelectorAll('robla-avatar-editor aside sn-button')].find((button) => button.textContent.trim() === 'Confirm' && !button.hidden)`;
+    await waitFor(() => browser.evaluate(`Boolean(${confirm})`), 'the confirm button');
+    await browser.evaluate(`${confirm}.click()`);
+    await waitFor(() => disk().decisions.find((entry) => entry.id === waiver.result).state === 'granted', 'the granted waiver');
+    assert.equal(disk().decisions.find((entry) => entry.id === waiver.result).grantedBy, 'owner');
+
+    let changed = disk();
+    changed.name = 'changed by hand';
+    writeFileSync(file, JSON.stringify(changed));
+    let refused = await tool('robla_snapshot_take', {});
+    assert.match(refused.error, /changed on disk/);
+    assert.match(await browser.evaluate(`document.querySelector('robla-avatar-editor > header small').textContent`), /changed on disk/);
+    assert.deepEqual(browser.errors.filter((error) => !error.includes('412 (Precondition Failed)')), []);
+  } finally {
+    await browser.close();
+    server.close();
+    rmSync(folder, {
+      recursive: true,
+      force: true,
+    });
+    rmSync(profile, {
+      recursive: true,
+      force: true,
+    });
+  }
+});

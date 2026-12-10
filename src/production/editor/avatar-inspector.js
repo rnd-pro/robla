@@ -4,23 +4,16 @@ import 'symbiote-ui/control/Slider/Slider.js';
 import 'symbiote-ui/control/Button/Button.js';
 import { createOverrides, describeOverrides, setOverride } from '../../avatar/overrides.js';
 import { EDITOR_TEXT } from './editor-text.js';
-import { formatTuned, inspectorRows } from './editor-model.js';
+import { formatTuned, inspectorRows, segmentButtons } from './editor-model.js';
 
 const TEXT = EDITOR_TEXT.inspector;
 const FIRST_MOOD = 'happy';
 
 /**
- * @param {Record<string, string>} labels value -> label
- */
-function segments(labels) {
-  return Object.entries(labels).map(([value, label]) => `<button type="button" value="${value}">${label}</button>`).join('');
-}
-
-/**
  * `<robla-avatar-inspector>`: tunes a loaded `<robla-avatar>` live with overrides (physics, parallax, effects and
  * moods), within the engine's bounds, and exports them as overrides.json. It knows only the public avatar runtime;
  * the page around it may check each change (the `robla-overrides-change` event, `detail: { overrides }`) and show
- * the result through `findings` and `errors`.
+ * the result through `showCheck`. With `savable` set it offers to save them (the `robla-overrides-save` event).
  */
 export class RoblaAvatarInspector extends Symbiote {
   init$ = {
@@ -31,7 +24,14 @@ export class RoblaAvatarInspector extends Symbiote {
     findings: [],
     findingsText: '',
     noTarget: true,
+    savable: false,
     onExport: () => this.#export(),
+    onSave: () => this.dispatchEvent(new CustomEvent('robla-overrides-save', {
+      bubbles: true,
+      detail: {
+        overrides: this.#overrides,
+      },
+    })),
     onReset: () => this.#change(null),
   };
 
@@ -60,6 +60,11 @@ export class RoblaAvatarInspector extends Symbiote {
       if (result.valid) this.#overrides = overrides;
     }
     this.#renderRows();
+  }
+
+  /** Whether the page can save the overrides (it handles `robla-overrides-save`). */
+  set savable(value) {
+    this.$.savable = Boolean(value);
   }
 
   /** The overrides as tuned so far. */
@@ -163,7 +168,7 @@ export class RoblaAvatarInspector extends Symbiote {
 }
 
 RoblaAvatarInspector.template = html`
-  <sn-segmented-control ref="section" value="physics">${segments(TEXT.sections)}</sn-segmented-control>
+  <sn-segmented-control ref="section" value="physics">${segmentButtons(TEXT.sections)}</sn-segmented-control>
   <sn-segmented-control ref="mood" hidden></sn-segmented-control>
   <p ${{'@hidden': '!emptyText'}}>{{emptyText}}</p>
   <div itemize="rows">
@@ -189,6 +194,7 @@ RoblaAvatarInspector.template = html`
   </ul>
   <footer>
     <sn-button ${{onclick: 'onExport', '@disabled': 'noTarget'}}>${TEXT.export}</sn-button>
+    <sn-button ${{onclick: 'onSave', '@hidden': '!savable', '@disabled': 'noTarget'}}>${TEXT.save}</sn-button>
     <sn-button ${{onclick: 'onReset', '@disabled': 'noTarget'}}>${TEXT.reset}</sn-button>
   </footer>
 `;
@@ -238,6 +244,7 @@ RoblaAvatarInspector.rootStyles = css`
 
     & footer {
       display: flex;
+      flex-wrap: wrap;
       gap: var(--sn-space-sm);
     }
 

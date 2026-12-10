@@ -26,10 +26,16 @@ after(() => {
 /**
  * @param {string} name
  * @param {unknown} [args]
+ * @param {Record<string, string>} [headers]
+ * @param {string} [base]
  */
-async function post(name, args = {}) {
-  let response = await fetch(`${url}api/${name}`, {
+async function post(name, args = {}, headers = {}, base = url) {
+  let response = await fetch(`${base}api/${name}`, {
     method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...headers,
+    },
     body: JSON.stringify(args),
   });
   return {
@@ -73,26 +79,36 @@ test('the editor server serves the page, modules and character files, and nothin
   assert.equal(await status('robla/package.json'), 404);
   assert.equal(await status('modules/linkedom/package.json'), 404);
   assert.equal(await status('character/%2e%2e/%2e%2e/etc/hosts'), 404);
-  assert.deepEqual(await (await fetch(`${url}editor.json`)).json(), {
-    liveAvatar: null,
-    liveOverrides: null,
-  });
+  let info = await (await fetch(`${url}editor.json`)).json();
+  assert.equal(info.liveAvatar, null);
+  assert.equal(info.liveOverrides, null);
+  assert.equal(info.writable, true);
+  let select = info.commands.find((command) => command.name === 'variant.select');
+  assert.equal(select.write, true);
+  assert.deepEqual(select.input.required, ['slot', 'variant']);
+  assert.equal(info.commands.find((command) => command.name === 'decision.grant').person, true);
 });
 
-test('the viewer runs read commands only, always on its own character folder', async () => {
-  let workspace = await post('workspace.get', { folder: '/elsewhere' });
+test('the endpoint runs allowlisted commands on its own folder, from its own page, with checked input', async () => {
+  let workspace = await post('workspace.get');
   assert.equal(workspace.status, 200);
   assert.equal(workspace.body.result.id, 'fixture');
-  assert.equal((await post('variant.select', {
-    slot: 'head',
-    variant: 'v1',
+  assert.match(workspace.body.revision, /^[0-9a-f]{64}$/);
+  let elsewhere = await post('workspace.get', { folder: '/elsewhere' });
+  assert.equal(elsewhere.status, 400);
+  assert.match(elsewhere.body.error, /unknown input "folder"/);
+  assert.equal((await post('overrides.check', { avatarFile: '/etc/hosts' })).status, 400);
+  assert.equal((await post('stage.set', {
+    stage: 'S1',
+    status: 'PASSED',
   })).status, 403);
+  assert.equal((await post('lesson.propose', { observation: 'x' })).status, 403);
   assert.equal((await post('decision.grant', { id: 'x' })).status, 403);
-  let check = await post('overrides.check', {
-    folder: '/elsewhere',
-    avatarFile: '/etc/hosts',
+  assert.equal((await post('workspace.get', {}, { origin: 'https://example.com' })).status, 403);
+  let plain = await fetch(`${url}api/workspace.get`, {
+    method: 'POST',
+    body: '{}',
   });
-  assert.equal(check.status, 400);
-  assert.match(check.body.error, /out\/avatar\.json/);
+  assert.equal(plain.status, 403);
   assert.equal((await fetch(`${url}api/workspace.get`)).status, 405);
 });

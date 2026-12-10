@@ -103,6 +103,19 @@ export default css`
         align-items: center;
       }
 
+      & sn-field {
+        margin-block-end: var(--editor-gap);
+      }
+
+      & li sn-button,
+      & h2 + sn-button {
+        margin-inline-start: var(--sn-space-xs);
+      }
+
+      & h2 + sn-button {
+        margin: 0 0 var(--editor-gap);
+      }
+
       & button[aria-pressed='true'] {
         background: var(--sn-sys-accent-container);
         color: var(--sn-sys-on-accent);

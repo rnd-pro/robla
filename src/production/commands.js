@@ -10,6 +10,7 @@ import { checkAvatar } from '../avatar/check.js';
 import { AVATAR_EFFECTS } from '../avatar/effects.js';
 import { validateAvatar } from '../avatar/format.js';
 import { checkSeverities, diffCatalogItem, loadCatalog, searchCatalog } from './catalog.js';
+import { assertWriter, writeAtomic } from './lock.js';
 import { checkOverrides, OVERRIDES_FILE } from './overrides.js';
 import { inventoryCharacter } from './passport.js';
 import * as ws from './workspace.js';
@@ -31,8 +32,15 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
   let writeWorkspace = (folder, workspace) => {
     let checked = ws.validateWorkspace(workspace);
     if (!checked.valid) throw new Error(`workspace invalid: ${checked.errors.join('; ')}`);
-    writeFileSync(join(folder, ws.WORKSPACE_FILE), `${JSON.stringify(workspace, null, 2)}\n`);
+    assertWriter(folder);
+    writeAtomic(join(folder, ws.WORKSPACE_FILE), `${JSON.stringify(workspace, null, 2)}\n`);
     return workspace;
+  };
+  /** A check id of the catalog, with its `check/` prefix. */
+  let catalogCheck = (check) => {
+    let id = String(check).startsWith('check/') ? check : `check/${check}`;
+    if (!catalog.get(id)) throw new Error(`no catalog check ${id}`);
+    return id;
   };
   let change = (folder, update) => {
     let workspace = readWorkspace(folder);
@@ -123,6 +131,24 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
         };
       },
     },
+    'overrides.save': {
+      stage: 'S4',
+      description: 'Save overrides to out/overrides.json after the same checks as overrides.check; refused overrides write nothing.',
+      run: ({ folder, overrides }) => {
+        let checked = checkOverrides({
+          avatarFile: join(folder, LIVE_AVATAR),
+          overrides,
+        });
+        if (!checked.valid) throw new Error(`overrides refused: ${checked.errors.join('; ')}`);
+        assertWriter(folder);
+        writeAtomic(join(folder, LIVE_OVERRIDES), `${JSON.stringify(overrides, null, 2)}\n`);
+        return {
+          file: LIVE_OVERRIDES,
+          sha256: checked.sha256,
+          added: checked.added,
+        };
+      },
+    },
     'workspace.inventory': {
       stage: 'S3',
       description: 'Build or refresh the workspace of a character folder: passports for every master, candidate and layer.',
@@ -166,6 +192,11 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       description: 'Record the current selection of every slot.',
       run: ({ folder, label, by, pinned }) => change(folder, (workspace) => ws.takeSnapshot(workspace, { label, by, pinned })).id,
     },
+    'snapshot.pin': {
+      stage: null,
+      description: 'Pin a snapshot (a selection to keep) or unpin it.',
+      run: ({ folder, id, pinned }) => change(folder, (workspace) => ws.pinSnapshot(workspace, id, pinned)).workspace.snapshots.find((entry) => entry.id === id),
+    },
     'snapshot.restore': {
       stage: null,
       description: 'Select every variant a snapshot names.',
@@ -200,7 +231,10 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
     'decision.waive': {
       stage: null,
       description: 'Record a waiver of a check with a reason. A waiver an agent records stays proposed until a person grants it.',
-      run: ({ folder, ...waiver }) => change(folder, (workspace) => ws.recordWaiver(workspace, waiver)).id,
+      run: ({ folder, check, ...waiver }) => change(folder, (workspace) => ws.recordWaiver(workspace, {
+        ...waiver,
+        check: catalogCheck(check),
+      })).id,
     },
     'decision.grant': {
       stage: null,

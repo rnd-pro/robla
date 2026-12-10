@@ -221,3 +221,28 @@ export function inspectorRows(described, section, state) {
     changed: field.value !== field.base,
   })));
 }
+
+/**
+ * The buttons of a segmented control.
+ *
+ * @param {Record<string, string>} labels value -> label
+ */
+export function segmentButtons(labels) {
+  return Object.entries(labels).map(([value, label]) => `<button type="button" value="${value}">${label}</button>`).join('');
+}
+
+/**
+ * The decisions of a workspace as list rows: what each covers, who made it and its state.
+ *
+ * @param {any} workspace
+ */
+export function decisionRows(workspace) {
+  return workspace.decisions.map((decision) => ({
+    id: decision.id,
+    summary: decision.type === 'waiver'
+      ? `${decision.check} (${decision.scope}): ${decision.reason}`
+      : `${decision.item} ${decision.from ?? ''} -> ${decision.to}`,
+    meta: [decision.state, decision.by, decision.grantedBy ? `granted by ${decision.grantedBy}` : ''].filter(Boolean).join(', '),
+    proposed: decision.state === 'proposed',
+  }));
+}

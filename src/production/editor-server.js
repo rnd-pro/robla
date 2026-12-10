@@ -1,7 +1,8 @@
 // Local server of the production editor: the editor page, the robla and Symbiote modules it imports, the files of
 // one character folder and the production commands. It listens on the loopback interface only, and the browser never
-// names a path: the character folder is fixed when the server starts. It runs read commands only; the inspector
-// exports overrides as a download, and writes come with M3.
+// names a path: the character folder is fixed when the server starts. Commands go through the command endpoint
+// (editor-endpoint.js); they are POST requests with a JSON body from the editor's own origin, so another site the
+// browser has open cannot send them.
 
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -9,7 +10,8 @@ import { createRequire } from 'node:module';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createProductionCommands, LIVE_AVATAR, LIVE_OVERRIDES } from './commands.js';
+import { LIVE_AVATAR, LIVE_OVERRIDES } from './commands.js';
+import { ACTOR_HEADER, createCommandEndpoint } from './editor-endpoint.js';
 
 const ROBLA_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const EDITOR_DIR = fileURLToPath(new URL('./editor/', import.meta.url));
@@ -19,18 +21,6 @@ const BROWSER_PACKAGES = [
   '@symbiotejs/symbiote',
   'symbiote-ui',
 ];
-
-/** Commands the viewer may run; each gets the character folder from the server, never from the page. */
-export const READ_COMMANDS = new Set([
-  'workspace.get',
-  'stage.suggest',
-  'snapshot.compare',
-  'catalog.search',
-  'catalog.get',
-  'effect.list',
-  'effect.describe',
-  'overrides.check',
-]);
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -73,9 +63,12 @@ function packageRoot(name) {
  * @param {string} folder the character folder
  * @param {Object} [options]
  * @param {string} [options.catalogFolder]
+ * @param {string} [options.person] the name a person's decisions are recorded with
+ * @returns {((request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>)
+ *   & { release: () => void }} `release` gives up the folder's writer lock
  */
 export function createEditorHandler(folder, options = {}) {
-  let production = createProductionCommands(options);
+  let endpoint = createCommandEndpoint(resolve(folder), options);
   let packages = Object.fromEntries(BROWSER_PACKAGES.map((name) => [name, packageRoot(name)]));
   let roots = {
     '/robla/': ROBLA_ROOT,
@@ -104,11 +97,11 @@ export function createEditorHandler(folder, options = {}) {
    * @param {import('node:http').IncomingMessage} request
    * @param {import('node:http').ServerResponse} response
    */
-  return async (request, response) => {
+  let handler = async (request, response) => {
     let url = new URL(request.url ?? '/', 'http://127.0.0.1');
     let pathname = decodeURIComponent(url.pathname);
     if (pathname.startsWith('/api/')) {
-      await runCommand(production, pathname.slice('/api/'.length), request, response, resolve(folder));
+      await runCommand(endpoint, pathname.slice('/api/'.length), request, response);
       return;
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -119,6 +112,8 @@ export function createEditorHandler(folder, options = {}) {
       send(response, 200, {
         liveAvatar: resolveInside(roots['/character/'], LIVE_AVATAR) ? `/character/${LIVE_AVATAR}` : null,
         liveOverrides: resolveInside(roots['/character/'], LIVE_OVERRIDES) ? `/character/${LIVE_OVERRIDES}` : null,
+        ...endpoint.writer(),
+        commands: endpoint.commands(),
       });
       return;
     }
@@ -137,35 +132,54 @@ export function createEditorHandler(folder, options = {}) {
     }
     createReadStream(file).pipe(response);
   };
+  return Object.assign(handler, {
+    release: endpoint.release,
+  });
 }
 
 /**
- * @param {ReturnType<typeof createProductionCommands>} production
+ * Whether a command request comes from the editor page itself: a JSON body, sent to the loopback host the server
+ * listens on, from that origin when the browser names one.
+ *
+ * @param {import('node:http').IncomingMessage} request
+ */
+function sameOrigin(request) {
+  let host = request.headers.host ?? '';
+  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host)) return false;
+  let origin = request.headers.origin;
+  if (origin && origin !== `http://${host}`) return false;
+  return String(request.headers['content-type'] ?? '').startsWith('application/json');
+}
+
+/**
+ * @param {ReturnType<typeof createCommandEndpoint>} endpoint
  * @param {string} name
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
- * @param {string} folder
  */
-async function runCommand(production, name, request, response, folder) {
+async function runCommand(endpoint, name, request, response) {
   if (request.method !== 'POST') {
     send(response, 405, { error: 'commands are POST requests' });
     return;
   }
-  if (!READ_COMMANDS.has(name)) {
-    send(response, 403, { error: `${name} is not available in the viewer` });
+  if (!sameOrigin(request)) {
+    send(response, 403, { error: 'commands come from the editor page: a JSON POST from its own origin' });
     return;
   }
+  let body = '';
+  for await (let chunk of request) body += chunk;
+  let input;
   try {
-    let body = '';
-    for await (let chunk of request) body += chunk;
-    let args = body ? JSON.parse(body) : {};
-    send(response, 200, { result: production.run(name, {
-      ...args,
-      folder,
-    }) ?? null });
+    input = body ? JSON.parse(body) : {};
   } catch (error) {
-    send(response, 400, { error: error.message });
+    send(response, 400, { error: `the body is not JSON: ${error.message}` });
+    return;
   }
+  let { status, body: result } = endpoint.run(name, input, {
+    actor: request.headers[ACTOR_HEADER] === 'person' ? 'person' : 'agent',
+    revision: request.headers['if-match'] ?? null,
+  });
+  send(response, status, result);
 }
 
 /**
@@ -188,12 +202,18 @@ function send(response, status, body) {
  * @param {Object} [options]
  * @param {number} [options.port] 0 picks a free port
  * @param {string} [options.catalogFolder]
- * @returns {Promise<{ server: import('node:http').Server, url: string }>}
+ * @param {string} [options.person]
+ * @returns {Promise<{ server: import('node:http').Server, url: string }>} closing the server releases the writer lock
  */
 export function startEditorServer(folder, { port = 0, ...options } = {}) {
-  let server = createServer(createEditorHandler(folder, options));
+  let handler = createEditorHandler(folder, options);
+  let server = createServer(handler);
+  server.on('close', handler.release);
   return new Promise((done, fail) => {
-    server.once('error', fail);
+    server.once('error', (error) => {
+      handler.release();
+      fail(error);
+    });
     server.listen(port, '127.0.0.1', () => {
       let address = server.address();
       let actualPort = typeof address === 'object' && address ? address.port : port;

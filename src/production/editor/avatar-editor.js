@@ -1,48 +1,29 @@
-import Symbiote, { html } from '@symbiotejs/symbiote';
+import Symbiote from '@symbiotejs/symbiote';
 import 'symbiote-ui/tree/TreeView';
 import 'symbiote-ui/control/segmented-control';
+import 'symbiote-ui/control/Button/Button.js';
+import 'symbiote-ui/control/Field/Field.js';
 import '../../components/robla-avatar.js';
 import './layer-viewport.js';
 import './avatar-inspector.js';
 import styles from './avatar-editor.css.js';
+import template from './avatar-editor.tpl.js';
+import { createEditorClient } from './editor-client.js';
 import { EDITOR_TEXT } from './editor-text.js';
-import { parseTreeId, passportRows, slotTreeItems, snapshotSelection, variantView } from './editor-model.js';
+import { registerEditorTools } from './editor-tools.js';
+import { decisionRows, parseTreeId, passportRows, slotTreeItems, snapshotSelection, variantView } from './editor-model.js';
 
 const STAGE_DONE = 'DONE';
 /** The inspector's changes are checked on the server once the sliders rest this long. */
 const CHECK_DELAY_MS = 300;
 
 /**
- * Run a production command on the editor server; the server adds the character folder.
- *
- * @param {string} name
- * @param {Record<string, unknown>} [args]
- */
-export async function runCommand(name, args = {}) {
-  let response = await fetch(`/api/${name}`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(args),
-  });
-  let body = await response.json();
-  if (!response.ok) throw new Error(body.error ?? `${name} failed`);
-  return body.result;
-}
-
-/**
- * @param {Record<string, string>} labels value -> label
- */
-function segments(labels) {
-  return Object.entries(labels).map(([value, label]) => `<button type="button" value="${value}">${label}</button>`).join('');
-}
-
-/**
- * `<robla-avatar-editor>`: the read-only production viewer of one character workspace. Slot tree with passports,
- * the layer on its parent (layer, onion, A/B flip) or the packed avatar live, the stage lens with suggested actions
- * and catalog items, and snapshots. Choosing a variant or a snapshot changes only what is shown. In the live mode
- * the inspector tunes the packed avatar with overrides, checks them on the server and exports them as a download.
+ * `<robla-avatar-editor>`: the production editor of one character workspace. Slot tree with passports, the layer on
+ * its parent (layer, onion, A/B flip) or the packed avatar live, the stage lens with suggested actions and catalog
+ * items, and snapshots. Choosing in the tree or a snapshot only previews; the buttons write through the server: use
+ * a variant, take or pin a snapshot, waive a finding, confirm an agent's waiver, save overrides. In the live mode the
+ * inspector tunes the packed avatar. The same commands are WebMCP tools for an agent (see editor-tools.js); an
+ * agent's waiver stays proposed until a person confirms it here.
  */
 export class RoblaAvatarEditor extends Symbiote {
   init$ = {
@@ -57,7 +38,16 @@ export class RoblaAvatarEditor extends Symbiote {
     snapshots: [],
     lensStage: '',
     liveMode: false,
+    notice: '',
+    writable: false,
+    canUse: false,
+    decisions: [],
     onCompare: () => this.#updateCompare(),
+    onUse: () => this.#write('variant.select', {
+      slot: this.#focus.slot,
+      variant: this.#focus.variant,
+    }).catch(() => {}),
+    onSnapshot: () => this.#write('snapshot.take', {}).catch(() => {}),
   };
 
   #workspace = null;
@@ -66,16 +56,51 @@ export class RoblaAvatarEditor extends Symbiote {
   #liveAvatar = null;
   #liveOverrides = null;
   #checkTimer = null;
+  #client = createEditorClient();
+  #tools = [];
+
+  /**
+   * Run a write command and show the workspace it leaves. An agent's call goes through here too, so the page never
+   * shows a stale workspace after a write.
+   *
+   * @param {string} name
+   * @param {Record<string, unknown>} input
+   * @param {'person' | 'agent'} [actor]
+   */
+  async #write(name, input, actor = 'person') {
+    try {
+      let result = await this.#client.call(name, input, {
+        actor,
+        write: true,
+      });
+      this.$.notice = `${EDITOR_TEXT.done} ${name}`;
+      await this.#loadWorkspace();
+      return result;
+    } catch (error) {
+      this.$.notice = error.message;
+      throw error;
+    }
+  }
+
+  async #init() {
+    let info = await fetch('/editor.json').then((response) => response.json());
+    this.#liveAvatar = info.liveAvatar;
+    this.#liveOverrides = info.liveOverrides;
+    this.$.writable = info.writable;
+    this.$.notice = info.writable ? EDITOR_TEXT.writable : `${EDITOR_TEXT.readOnly} ${info.holder?.owner} (pid ${info.holder?.pid})`;
+    this.ref.inspector.savable = info.writable;
+    if (!this.#liveAvatar) this.ref.mode.querySelector('[value="live"]').remove();
+    this.#tools = await registerEditorTools(this, info.commands, (name, input, write) => (write
+      ? this.#write(name, input, 'agent')
+      : this.#client.call(name, input, { actor: 'agent' })));
+    await this.#loadWorkspace();
+  }
 
   async #loadWorkspace() {
     try {
       let [workspace, suggestions] = await Promise.all([
-        runCommand('workspace.get'),
-        runCommand('stage.suggest'),
-        fetch('/editor.json').then((response) => response.json()).then(({ liveAvatar, liveOverrides }) => {
-          this.#liveAvatar = liveAvatar;
-          this.#liveOverrides = liveOverrides;
-        }),
+        this.#client.call('workspace.get'),
+        this.#client.call('stage.suggest'),
       ]);
       if (!workspace) {
         this.$.statusText = EDITOR_TEXT.noWorkspace;
@@ -89,12 +114,13 @@ export class RoblaAvatarEditor extends Symbiote {
         target,
         reason,
       }));
-      if (!this.#liveAvatar) this.ref.mode.querySelector('[value="live"]').remove();
       this.#renderStages();
       this.#renderSnapshots();
+      this.#renderDecisions();
       this.#renderTree();
       let firstLayer = Object.keys(workspace.slots).find((slotId) => workspace.slots[slotId].parent) ?? Object.keys(workspace.slots)[0];
-      if (firstLayer) this.#focusOn(firstLayer, null);
+      if (this.#focus && workspace.slots[this.#focus.slot]) this.#focusOn(this.#focus.slot, this.#focus.variant);
+      else if (firstLayer) this.#focusOn(firstLayer, null);
     } catch (error) {
       this.$.statusText = error.message;
     }
@@ -119,7 +145,7 @@ export class RoblaAvatarEditor extends Symbiote {
         this.#renderStages();
       },
     }));
-    runCommand('catalog.search', { stage: this.$.lensStage }).then((items) => {
+    this.#client.call('catalog.search', { stage: this.$.lensStage }).then((items) => {
       this.$.catalogItems = items.map(({ id, itemVersion, title, summary }) => ({
         id: `${id}@${itemVersion}`,
         title,
@@ -140,14 +166,58 @@ export class RoblaAvatarEditor extends Symbiote {
       {
         label: EDITOR_TEXT.current,
         meta: '',
+        hidePin: true,
+        hideUnpin: true,
+        writable: this.$.writable,
         onSelect: preview({}),
+        onPin: () => {},
       },
       ...this.#workspace.snapshots.map((snapshot) => ({
         label: snapshot.label || snapshot.id,
         meta: [snapshot.pinned ? 'pinned' : '', snapshot.by, snapshot.at].filter(Boolean).join(' '),
+        hidePin: snapshot.pinned,
+        hideUnpin: !snapshot.pinned,
+        writable: this.$.writable,
         onSelect: preview(snapshotSelection(this.#workspace, snapshot.id)),
+        onPin: () => this.#write('snapshot.pin', {
+          id: snapshot.id,
+          pinned: !snapshot.pinned,
+        }).catch(() => {}),
       })),
     ];
+  }
+
+  #renderDecisions() {
+    this.$.decisions = decisionRows(this.#workspace).map((row) => ({
+      ...row,
+      onConfirm: () => {
+        if (!globalThis.confirm(`${EDITOR_TEXT.confirmGrant} ${row.id}: ${row.summary}`)) return;
+        this.#write('decision.grant', {
+          id: row.id,
+        }).catch(() => {});
+      },
+    }));
+  }
+
+  /**
+   * A person waives a finding of the variant in view, for its subject, with the reason typed above the findings.
+   *
+   * @param {{ check: string, subject?: string }} finding
+   */
+  #waive(finding) {
+    let reason = this.ref.reason.value.trim();
+    if (!reason) {
+      this.$.notice = EDITOR_TEXT.reasonNeeded;
+      this.ref.reason.focus();
+      return;
+    }
+    this.#write('decision.waive', {
+      check: finding.check,
+      scope: finding.subject ?? 'avatar',
+      reason,
+    }).then(() => {
+      this.ref.reason.value = '';
+    }).catch(() => {});
   }
 
   /**
@@ -170,9 +240,12 @@ export class RoblaAvatarEditor extends Symbiote {
       label: EDITOR_TEXT.passportRows[key] ?? key,
       value,
     }));
-    this.$.findings = (view.passport.findings ?? []).map(({ check, message }) => ({
-      check,
-      message,
+    this.$.canUse = this.$.writable && this.#workspace.slots[view.slot].selected !== view.variant;
+    this.$.findings = (view.passport.findings ?? []).map((finding) => ({
+      check: finding.check,
+      message: finding.message,
+      writable: this.$.writable,
+      onWaive: () => this.#waive(finding),
     }));
     this.ref.viewport.view = view;
     this.#fillCompare(view);
@@ -220,7 +293,7 @@ export class RoblaAvatarEditor extends Symbiote {
   #checkOverrides(overrides) {
     clearTimeout(this.#checkTimer);
     this.#checkTimer = setTimeout(() => {
-      runCommand('overrides.check', {
+      this.#client.call('overrides.check', {
         overrides,
       }).then((result) => this.ref.inspector.showCheck(result)).catch((error) => {
         this.ref.inspector.showCheck({
@@ -235,6 +308,16 @@ export class RoblaAvatarEditor extends Symbiote {
     this.ref.inspector.addEventListener('robla-overrides-change', (event) => {
       this.#checkOverrides(/** @type {CustomEvent} */ (event).detail.overrides);
     });
+    this.ref.inspector.addEventListener('robla-overrides-save', (event) => {
+      this.#write('overrides.save', {
+        overrides: /** @type {CustomEvent} */ (event).detail.overrides,
+      }).then((saved) => {
+        this.#liveOverrides = `/character/${saved.file}`;
+        this.ref.inspector.showCheck(saved);
+      }).catch((error) => this.ref.inspector.showCheck({
+        errors: [error.message],
+      }));
+    });
     this.ref.tree.storageKey = 'robla-avatar-editor-tree';
     this.ref.tree.addEventListener('sn-tree-select', (event) => {
       let { slot, variant } = parseTreeId(event.detail.item.id);
@@ -244,85 +327,17 @@ export class RoblaAvatarEditor extends Symbiote {
     this.ref.background.addEventListener('sn-segmented-change', () => {
       this.ref.viewport.setAttribute('background', this.ref.background.value);
     });
-    this.#loadWorkspace();
+    this.#init().catch((error) => {
+      this.$.statusText = error.message;
+    });
+  }
+
+  destroyCallback() {
+    for (let tool of this.#tools) tool.unregister();
   }
 }
 
-RoblaAvatarEditor.template = html`
-  <header>
-    <h1>{{name}}</h1>
-    <sn-segmented-control ref="mode" value="onion">${segments(EDITOR_TEXT.modes)}</sn-segmented-control>
-    <sn-segmented-control ref="background" value="checker">${segments(EDITOR_TEXT.backgrounds)}</sn-segmented-control>
-    <label>${EDITOR_TEXT.compareWith} <select ref="compare" ${{onchange: 'onCompare'}}></select></label>
-    <small>${EDITOR_TEXT.readOnly}</small>
-  </header>
-  <nav>
-    <h2>${EDITOR_TEXT.slots}</h2>
-    <sn-tree-view ref="tree"></sn-tree-view>
-  </nav>
-  <main>
-    <robla-layer-viewport ref="viewport" mode="onion" background="checker"></robla-layer-viewport>
-    <robla-avatar ref="live" hidden></robla-avatar>
-    <p ${{'@hidden': '!statusText'}}>{{statusText}}</p>
-  </main>
-  <aside>
-    <section ${{'@hidden': '!liveMode'}}>
-      <h2>${EDITOR_TEXT.inspectorTitle}</h2>
-      <robla-avatar-inspector ref="inspector"></robla-avatar-inspector>
-    </section>
-    <section ${{'@hidden': 'liveMode'}}>
-      <h2>${EDITOR_TEXT.passport} {{focusLabel}}</h2>
-      <dl itemize="passportRows">
-        <template>
-          <div>
-            <dt>{{label}}</dt>
-            <dd>{{value}}</dd>
-          </div>
-        </template>
-      </dl>
-    </section>
-    <section ${{'@hidden': 'liveMode'}}>
-      <h2>${EDITOR_TEXT.findings}</h2>
-      <ul itemize="findings">
-        <template>
-          <li><code>{{check}}</code> {{message}}</li>
-        </template>
-      </ul>
-    </section>
-    <section ${{'@hidden': 'liveMode'}}>
-      <h2>${EDITOR_TEXT.stages}</h2>
-      <ol itemize="stages">
-        <template>
-          <li>
-            <button type="button" ${{onclick: 'onSelect', '@aria-pressed': 'lens'}}>{{stage}}</button>
-            <span>{{status}}</span>
-          </li>
-        </template>
-      </ol>
-      <h3>${EDITOR_TEXT.catalog} {{lensStage}}</h3>
-      <ul itemize="catalogItems">
-        <template>
-          <li><code>{{id}}</code> <strong>{{title}}</strong> {{summary}}</li>
-        </template>
-      </ul>
-      <h3>${EDITOR_TEXT.next}</h3>
-      <ul itemize="suggestions">
-        <template>
-          <li><code>{{action}}</code> {{target}}: {{reason}}</li>
-        </template>
-      </ul>
-    </section>
-  </aside>
-  <footer>
-    <h2>${EDITOR_TEXT.snapshots}</h2>
-    <ul itemize="snapshots">
-      <template>
-        <li><button type="button" ${{onclick: 'onSelect'}}>{{label}}</button> <small>{{meta}}</small></li>
-      </template>
-    </ul>
-  </footer>
-`;
-
+RoblaAvatarEditor.template = template;
 RoblaAvatarEditor.rootStyles = styles;
 
 RoblaAvatarEditor.reg('robla-avatar-editor');

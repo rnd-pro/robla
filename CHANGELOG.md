@@ -10,6 +10,8 @@ All notable changes to `robla` are documented in this file.
 - `<robla-avatar>`: the `overrides` attribute, `applyOverrides()`, `avatar`, `avatarSha256` and the `robla-overrides` event.
 - CLI: `robla avatar-overrides <avatar.json> [overrides.json] [--out <merged.json>]`.
 - `robla/production`: `checkOverrides` and the `overrides.check` command; the avatar editor's live mode has an inspector that exports `overrides.json`.
+- `robla/production`: the `snapshot.pin` and `overrides.save` commands, a workspace writer lock (`avatar.workspace.lock`) and atomic writes; `decision.waive` takes catalog check ids only.
+- Avatar editor: allowlisted write commands with revision checks (`if-match`), the matching actions (use a variant, snapshots, save overrides, waive and confirm) and a WebMCP tool per command; an agent's waiver stays proposed until a person confirms it.
 
 ## [0.3.0]
 

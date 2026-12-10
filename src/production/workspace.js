@@ -159,6 +159,15 @@ export function takeSnapshot(workspace, { label = '', by, at = new Date().toISOS
   };
 }
 
+/** Pins a snapshot (a selection to keep) or unpins it. */
+export function pinSnapshot(workspace, snapshotId, pinned = true) {
+  let next = clone(workspace);
+  let snapshot = next.snapshots.find((entry) => entry.id === snapshotId);
+  if (!snapshot) throw new Error(`workspace: no snapshot ${snapshotId}`);
+  snapshot.pinned = Boolean(pinned);
+  return next;
+}
+
 /** Selects every variant a snapshot names; slots added after it keep their selection. */
 export function restoreSnapshot(workspace, snapshotId) {
   let snapshot = workspace.snapshots.find((entry) => entry.id === snapshotId);

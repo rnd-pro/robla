@@ -161,7 +161,8 @@ function printHelp() {
     '                                        and layers, stale variants and suggested next actions; --sheets names',
     '                                        sprite-sheet slots, which are not registered or held to the canvas',
     '  avatar-editor <characterDir> [--port <n>]',
-    '                                        Serve the read-only production viewer of a character workspace on 127.0.0.1',
+    '                                        Serve the production editor of a character workspace on 127.0.0.1: one',
+    '                                        writer per folder, with WebMCP tools for agents',
     '  avatar-catalog [words...] [--stage S1..S8] [--kind trait|preset|effect|check|recipe] [--json]',
     '                                        Search the production catalog of traits, presets, effects, checks and recipes',
     '',
@@ -729,8 +730,11 @@ async function main() {
       return;
     }
     let { startEditorServer } = await import('../src/production/editor-server.js');
-    let { url } = await startEditorServer(resolve(folder), { port: Number(flags['--port'] ?? 0) });
-    process.stdout.write(`robla avatar-editor: ${url} (read-only, Ctrl+C to stop)\n`);
+    let { server, url } = await startEditorServer(resolve(folder), { port: Number(flags['--port'] ?? 0) });
+    let { writable, holder } = await (await fetch(`${url}editor.json`)).json();
+    process.stdout.write(`robla avatar-editor: ${url} (${writable ? 'writes to the folder' : `read-only, held by ${holder.owner} pid ${holder.pid}`}; Ctrl+C to stop)\n`);
+    // Closing the server gives up the folder's writer lock.
+    for (let signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close(() => process.exit(0)));
     return;
   }
 

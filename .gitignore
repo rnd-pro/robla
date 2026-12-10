@@ -5,3 +5,12 @@ TMP/
 *.log
 output/
 .claude/
+
+# Character production stays local (tmp/ or any character folder): candidates, montages, comparison images and the
+# workspace with its passports. Only finished character assets are committed.
+**/candidates/
+**/*montage*.png
+**/*contact-sheet*.png
+**/*-compare*.png
+**/*-diff*.png
+avatar.workspace.json

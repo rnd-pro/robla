@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { decodePng } from '../avatar/png.js';
-import { registerLayer } from './register.js';
+import { landmarkResidual, registerLayer } from './register.js';
 import { MASTER_SLOT, createWorkspace } from './workspace.js';
 
 /** Alpha under this is noise an edit leaves behind; the skill cleans it to zero (alpha < 8 -> 0). */
@@ -20,9 +20,56 @@ export const ALPHA_NOISE_SHARE = 0.01;
 export const REGISTRATION_METHOD = 'colour-match-search';
 /** The owner's colour match floor for a registered layer (2026-12-08); a catalog check may set another. */
 export const COLOUR_MATCH_FLOOR = 0.8;
+/** How `landmarkResidualPx` is measured: interior edges placed on the parent's edges (register.js). */
+export const LANDMARK_METHOD = 'edge-chamfer-median';
 
-/** A copy with the alpha the build tools load (generatedLayers): noise to 0, near-opaque to 255. */
+/**
+ * Registration limits per layer class, chosen on the four source characters (2026-12-10, planning/avatar-editor.md).
+ * base: large parts with painted hidden areas; the colour match only says how much shows in the master, so the
+ *   landmark residual is the gate and the colour floor drops to 0.5.
+ * feature: small parts (eyes, brows, mouth); few edges, so a looser residual. Eye whites and brows are repainted under
+ *   lids and irises like base layers, so the same 0.5 colour floor.
+ * alternate: states the master does not show (closed eyes, other shapes): lids drawn over white eyes match nothing in
+ *   the master, so neither limit applies and a person judges them.
+ * Without a measurable residual (under 20 edge points) the colour floor is COLOUR_MATCH_FLOOR, except for alternates.
+ */
+export const LAYER_CLASSES = {
+  base: {
+    colourMatchFloor: 0.5,
+    landmarkResidualPx: 2,
+  },
+  feature: {
+    colourMatchFloor: 0.5,
+    landmarkResidualPx: 3,
+  },
+  alternate: {
+    colourMatchFloor: null,
+    landmarkResidualPx: null,
+  },
+};
+
+const ALTERNATE_SLOT = /(^|-)(closed|blink|shut|open|smile|frown|alt|round)(-|$)/i;
+const FEATURE_SLOT = /^(eye|eyes|brow|brows|mouth|mouths|pupil|pupils|lid|lids|lash|lashes|beak|glint|glints|teeth|tongue)(-|$)/i;
+
+/**
+ * The class of a layer slot by its name; a workspace may set `layerClass` on a slot instead.
+ * @param {string} slotId
+ * @returns {'base' | 'feature' | 'alternate'}
+ */
+export function layerClass(slotId) {
+  if (ALTERNATE_SLOT.test(slotId)) return 'alternate';
+  return FEATURE_SLOT.test(slotId) ? 'feature' : 'base';
+}
+
+const cleanedImages = new WeakMap();
+
+/** A copy with the alpha the build tools load (generatedLayers): noise to 0, near-opaque to 255; cached per image. */
 function cleaned(image) {
+  if (!cleanedImages.has(image)) cleanedImages.set(image, cleanCopy(image));
+  return cleanedImages.get(image);
+}
+
+function cleanCopy(image) {
   let data = Uint8Array.from(image.data);
   for (let i = 3; i < data.length; i += 4) {
     if (data[i] < ALPHA_NOISE) data[i] = 0;
@@ -79,9 +126,12 @@ function opaqueBounds({ width, height, data }) {
  * must have; `at` is when it was measured (pass a fixed time for a reproducible passport).
  *
  * @param {{ width: number, height: number, data: Uint8Array }} image
- * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, colourMatchFloor?: number, at?: string }} options
+ * `layerClass` picks the registration limits (LAYER_CLASSES).
+ *
+ * @param {{ width: number, height: number, data: Uint8Array }} image
+ * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, layerClass?: 'base' | 'feature' | 'alternate', at?: string }} options
  */
-export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, colourMatchFloor = COLOUR_MATCH_FLOOR, at = new Date().toISOString() }) {
+export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, layerClass = 'feature', at = new Date().toISOString() }) {
   let pixels = image.width * image.height;
   let solid = 0;
   let noise = 0;
@@ -142,7 +192,9 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
     };
   }
   if (parent && register) {
-    let found = registerLayer(clean, cleaned(parent.image), [1, 0, 0]);
+    let target = cleaned(parent.image);
+    let found = registerLayer(clean, target, [1, 0, 0]);
+    let landmarks = landmarkResidual(clean, target, found);
     passport.registration = {
       method: REGISTRATION_METHOD,
       scale: round(found.scale),
@@ -150,24 +202,66 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
       y: round(found.y, 2),
       colourMatch: round(found.match),
       colourMatchAtGuess: round(found.atGuess),
-      landmarkResidualPx: null,
+      landmarkMethod: LANDMARK_METHOD,
+      landmarkResidualPx: landmarks.residualPx,
+      landmarkP90Px: landmarks.p90Px,
+      landmarkInliers: landmarks.inliers,
+      landmarkPoints: landmarks.points,
+      layerClass,
     };
-    if (found.match < colourMatchFloor) {
-      findings.push({
-        check: 'registration.colour-match',
-        subject: file,
-        message: `${file}: ${Math.round(found.match * 100)}% of its opaque pixels match the ${parent.slot} colour, under ${Math.round(colourMatchFloor * 100)}%`,
-      });
-    }
+    findings.push(...registrationFindings(passport));
   }
   return passport;
+}
+
+/**
+ * The registration findings of a passport, from its recorded measures and the current LAYER_CLASSES limits, so a
+ * kept passport is judged by today's limits without measuring it again.
+ *
+ * @param {any} passport
+ * @returns {{ check: string, subject: string, message: string }[]}
+ */
+export function registrationFindings({ file, parent, registration }) {
+  if (!registration) return [];
+  let { colourMatch, landmarkResidualPx, layerClass = 'feature' } = registration;
+  let limits = LAYER_CLASSES[layerClass] ?? LAYER_CLASSES.feature;
+  let measured = landmarkResidualPx !== null && landmarkResidualPx !== undefined;
+  let floor = measured || layerClass === 'alternate' ? limits.colourMatchFloor : COLOUR_MATCH_FLOOR;
+  let findings = [];
+  if (measured && limits.landmarkResidualPx !== null && landmarkResidualPx > limits.landmarkResidualPx) {
+    findings.push({
+      check: 'registration.landmark-residual',
+      subject: file,
+      message: `${file}: its edges sit ${landmarkResidualPx} px (median) from the ${parent.slot} edges, over ${limits.landmarkResidualPx} px for a ${layerClass} layer`,
+    });
+  }
+  if (floor !== null && colourMatch < floor) {
+    findings.push({
+      check: 'registration.colour-match',
+      subject: file,
+      message: `${file}: ${Math.round(colourMatch * 100)}% of its opaque pixels match the ${parent.slot} colour, under ${Math.round(floor * 100)}%`,
+    });
+  }
+  return findings;
 }
 
 const sha256Of = (buffer) => createHash('sha256').update(buffer).digest('hex');
 const pngs = (folder) => (existsSync(folder) ? readdirSync(folder).filter((name) => name.toLowerCase().endsWith('.png')).sort() : []);
 
+/** Contact sheets, montages, comparisons and diffs made while choosing: kept in the folder, never a layer or variant. */
+const AUXILIARY_IMAGE = /(^|[-_.])(montage|contact|contact-sheet|compare|comparison|diff|onion|preview)([-_.]|$)/i;
+
 /**
- * The image files of a character folder, grouped into slots. The layout follows the skill's character folder:
+ * @param {string} path
+ * @returns {'auxiliary' | 'image'}
+ */
+export function classifyImage(path) {
+  return AUXILIARY_IMAGE.test(basename(path, '.png')) ? 'auxiliary' : 'image';
+}
+
+/**
+ * The image files of a character folder, grouped into slots; auxiliary images (see `classifyImage`) are skipped.
+ * The layout follows the skill's character folder:
  *   master.png or masters/master.png   the selected master
  *   candidates/master-<n>.png          other master candidates
  *   layers/<slot>.png                  the selected variant of a layer slot
@@ -179,6 +273,7 @@ const pngs = (folder) => (existsSync(folder) ? readdirSync(folder).filter((name)
 export function characterFiles(folder) {
   let slots = {};
   let add = (slot, variant, path, selected = false) => {
+    if (classifyImage(path) === 'auxiliary') return;
     slots[slot] ??= {
       selected: null,
       files: {},
@@ -239,8 +334,10 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
     let parentSlot = slotId === MASTER_SLOT ? null : parents[slotId] ?? MASTER_SLOT;
     let register = !(Object.hasOwn(parents, slotId) && parents[slotId] === null);
     let known = workspace.slots[slotId];
+    let slotClass = known?.layerClass ?? layerClass(slotId);
     let slot = {
       role: known?.role ?? slotId,
+      layerClass: slotClass,
       parent: parentSlot,
       selected: known?.selected ?? selected,
       variants: {},
@@ -257,8 +354,10 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
         if (parentPath) parent = { slot: parentSlot, ...read(parentPath) };
       }
       // An unchanged file keeps its passport, parent included: a layer made from an older master stays stale until it is
-      // remade or judged, even though it could be registered on the new one.
-      let passport = old ?? {
+      // remade or judged, even though it could be registered on the new one. A passport from before the landmark
+      // residual is measured again on the same parent, keeping what people decided.
+      let remeasure = Boolean(old?.registration && !old.registration.landmarkMethod && parent && old.parent?.sha256 === parent.sha256);
+      let passport = old && !remeasure ? old : {
         ...passportFor(image, {
           file: path,
           sha256,
@@ -266,18 +365,37 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
           parent,
           register,
           framing: slotId === MASTER_SLOT,
+          layerClass: slotClass,
           at,
         }),
-        status: slotId === MASTER_SLOT && variantId === 'master' ? 'accepted' : 'candidate',
+        status: old?.status ?? (slotId === MASTER_SLOT && variantId === 'master' ? 'accepted' : 'candidate'),
+        note: old?.note ?? '',
       };
+      if (passport === old) {
+        passport = {
+          ...old,
+          findings: [
+            ...old.findings.filter((finding) => !finding.check.startsWith('registration.')),
+            ...registrationFindings(old),
+          ],
+        };
+      }
       slot.variants[variantId] = passport;
       findings.push(...passport.findings);
     }
     if (!slot.variants[slot.selected]) slot.selected = selected && slot.variants[selected] ? selected : Object.keys(slot.variants)[0] ?? null;
     workspace.slots[slotId] = slot;
   }
-  for (let slotId of Object.keys(workspace.slots)) {
-    if (!files[slotId]) workspace.slots[slotId].missing = true;
+  for (let [slotId, slot] of Object.entries(workspace.slots)) {
+    if (files[slotId]) continue;
+    let paths = Object.values(slot.variants).map((passport) => passport.file);
+    // A slot an older inventory made from a montage or comparison image is dropped, not reported missing.
+    if (paths.length && paths.every((path) => classifyImage(path) === 'auxiliary')) {
+      delete workspace.slots[slotId];
+      for (let snapshot of workspace.snapshots ?? []) delete snapshot.selection?.[slotId];
+    } else {
+      slot.missing = true;
+    }
   }
   return {
     workspace,

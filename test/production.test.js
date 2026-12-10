@@ -25,6 +25,8 @@ import {
   restoreSnapshot,
   validateCatalogItem,
   validateWorkspace,
+  landmarkResidual,
+  layerClass,
 } from '../src/production/index.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -127,9 +129,11 @@ test('the inventory of a character folder keeps decisions and marks layers of a 
     writeFileSync(join(folder, 'candidates', 'master-2.png'), encodePng(card(40, 60, [6, 6, 34, 60], [190, 10, 10, 255])));
     writeFileSync(join(folder, 'layers', 'head.png'), encodePng(card(40, 60, [10, 10, 30, 30], [200, 10, 10, 255])));
     writeFileSync(join(folder, 'layers', 'head', 'wide.png'), encodePng(card(40, 60, [8, 10, 32, 30], [200, 10, 10, 255])));
+    writeFileSync(join(folder, 'candidates', 'montage.png'), encodePng(card(120, 60, [0, 0, 120, 60], [9, 9, 9, 255])));
+    writeFileSync(join(folder, 'layers', 'head', 'head-compare.png'), encodePng(card(80, 60, [0, 0, 80, 60], [9, 9, 9, 255])));
     let production = createProductionCommands();
     let first = production.run('workspace.inventory', { folder, id: 'test', preset: 'preset/creature-cartoon' });
-    assert.equal(first.slots, 2);
+    assert.equal(first.slots, 2, 'a montage or comparison image is neither a slot nor a variant');
     assert.equal(first.variants, 4, 'master-1 is the master itself and folds into it');
     let workspace = production.run('workspace.get', { folder });
     assert.ok(validateWorkspace(workspace).valid);
@@ -228,4 +232,21 @@ test('check.run validates a packed avatar with the project severities', () => {
   let report = production.run('check.run', { avatarFile: new URL('../examples/dialog-tour/assets/rocker/avatar.json', import.meta.url) });
   assert.equal(report.results.filter((result) => result.severity === 'hard').length, 0);
   assert.deepEqual(report.warnings.filter((warning) => warning.includes('effect')), []);
+});
+
+test('the landmark residual measures a placement in pixels on interior edges, and slot names pick the layer class', () => {
+  let striped = card(80, 80, [0, 0, 80, 80], [240, 240, 240, 255]);
+  for (let y = 0; y < 80; y += 1) {
+    for (let x = 20; x < 80; x += 20) striped.data.set([10, 10, 10, 255], 4 * (y * 80 + x));
+  }
+  let layer = {
+    width: 60,
+    height: 60,
+    data: new Uint8Array(60 * 60 * 4),
+  };
+  for (let y = 0; y < 60; y += 1) layer.data.set(striped.data.subarray(4 * ((y + 10) * 80 + 10), 4 * ((y + 10) * 80 + 70)), 4 * y * 60);
+  assert.equal(landmarkResidual(layer, striped, { scale: 1, x: 10, y: 10 }).residualPx, 0);
+  assert.equal(landmarkResidual(layer, striped, { scale: 1, x: 14, y: 10 }).residualPx, 4, 'a placement 4 px off');
+  assert.equal(landmarkResidual(card(40, 40, [0, 0, 40, 40], [1, 2, 3, 255]), striped, { scale: 1, x: 0, y: 0 }).residualPx, null, 'no edges, no residual');
+  assert.deepEqual(['head', 'torso', 'arm-screen-left', 'eye-whites', 'brows', 'mouth', 'eyes-closed', 'eye-irises-round'].map(layerClass), ['base', 'base', 'base', 'feature', 'feature', 'feature', 'alternate', 'alternate']);
 });

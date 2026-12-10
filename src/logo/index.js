@@ -1,9 +1,10 @@
 /**
  * `robla/logo`: the dynamic robla logo (browser only: it measures letters on a canvas).
- *   createRoblaLogo(host, options)       mounts the logo into `host`, plays the intro, returns a controller
+ *   createRoblaLogoController(svg, opts) draws designs into a given <svg>, plays the intro (used by <robla-logo>)
  *   randomRoblaLogoDesign(options)       picks one font per letter
  *   buildRoblaLogo(design, options)      lays a design out and returns { viewBox, svg }
  *   ROBLA_LOGO_VIEWBOX                   the fixed outer box every design fits in
+ *   ROBLA_LOGO_DEFAULTS                  the design settings (mode, tilt, jitter, air, gap) and intro
  *
  * The mark is the presenter robot (dark disc with a play sign, glass ring and two connectors). The word
  * "robla" is set letter by letter from an open font pool shipped as outlines (glyphs.js). Weight
@@ -13,7 +14,6 @@
  */
 import GLYPHS from './glyphs.js';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const WORD = 'robla';
 const DISC = 64;
 const X_HEIGHT = DISC * 0.4;
@@ -41,7 +41,7 @@ const FACES = GLYPHS.fonts.map((face, id) => ({ ...face, id }));
 const LIGHT = FACES.filter((face) => face.cat !== 'heavy' && face.weight === 400);
 const STRONG = FACES.filter((face) => face.cat === 'heavy' || face.weight === 700);
 
-const DEFAULTS = {
+export const ROBLA_LOGO_DEFAULTS = Object.freeze({
   mode: 'free', // free: every letter its own font; pair: one light and one bold font; one: one family
   tilt: 7, // degrees: how far a bold letter may lean (light letters lean about a third of it)
   jitter: 10, // % of the x-height a bold letter may rise or drop
@@ -49,7 +49,7 @@ const DEFAULTS = {
   gap: 30, // % of the x-height between the mark and the word
   intro: true,
   random: Math.random,
-};
+});
 
 const pickFrom = (list, random, notName = null) => {
   let pool = list.filter((face) => face.name !== notName);
@@ -59,7 +59,7 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const fixed = (value, digits = 2) => Number(value.toFixed(digits));
 
 export function randomRoblaLogoDesign(options = {}) {
-  let { mode, random } = { ...DEFAULTS, ...options };
+  let { mode, random } = { ...ROBLA_LOGO_DEFAULTS, ...options };
   let light = pickFrom(LIGHT, random);
   let bold = pickFrom(STRONG, random, light.name);
   let lightBold = FACES.find((face) => face.name === light.name && face.weight === 700) || light;
@@ -220,7 +220,7 @@ let nextId = 0;
  * `doc` is the document whose canvas measures the letters.
  */
 export function buildRoblaLogo(design, options = {}, doc = globalThis.document) {
-  let { tilt, jitter, air, gap } = { ...DEFAULTS, ...options };
+  let { tilt, jitter, air, gap } = { ...ROBLA_LOGO_DEFAULTS, ...options };
   let id = options.id || `robla-logo-${++nextId}`;
   let placed = design.letters.map((letter) => measureLetter(doc, letter, tilt, jitter));
   let ascent = Math.max(...design.letters.map((letter) => -letter.face.glyphs[letter.char].top * UNIT));
@@ -286,20 +286,16 @@ function spinningLetter(letter, random) {
 }
 
 /**
- * Mounts the logo into `host` (its own <svg>, sized by CSS; it keeps the fixed aspect ratio).
+ * Draws logo designs into `svg` (the caller owns the element, its viewBox and its accessible name).
  * With `intro` the letters flip through random fonts and stop one by one, left to right, while the
- * two connectors orbit the disc and land back in place. Returns { svg, next, show, destroy }.
+ * two connectors orbit the disc and land back in place. Returns { next, show, update, destroy, design }.
+ * @param {SVGSVGElement} svg
+ * @param {Partial<typeof ROBLA_LOGO_DEFAULTS>} [options]
  */
-export function createRoblaLogo(host, options = {}) {
-  let settings = { ...DEFAULTS, ...options };
-  let doc = host.ownerDocument;
+export function createRoblaLogoController(svg, options = {}) {
+  let settings = { ...ROBLA_LOGO_DEFAULTS, ...options };
+  let doc = svg.ownerDocument;
   let win = doc.defaultView;
-  let svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', ROBLA_LOGO_VIEWBOX);
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'robla');
-  svg.style.display = 'block';
-  host.appendChild(svg);
   let frameId = 0;
   let current = null;
   let reduceMotion = () => Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -345,10 +341,7 @@ export function createRoblaLogo(host, options = {}) {
     Object.assign(settings, changes);
     return current ? show(current, { intro: false }) : next();
   };
-  let destroy = () => {
-    win.cancelAnimationFrame(frameId);
-    svg.remove();
-  };
+  let destroy = () => win.cancelAnimationFrame(frameId);
   next();
-  return { svg, next, show, update, destroy, get design() { return current; } };
+  return { next, show, update, destroy, get design() { return current; } };
 }

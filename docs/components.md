@@ -1,0 +1,97 @@
+# Web Components (`robla/components`)
+
+Robla's browser UI is a set of [Symbiote.js](https://github.com/symbiotejs/symbiote.js) web components: `<robla-player>`, `<robla-captions>`, `<robla-avatar>` and `<robla-logo>`. They wrap the dependency-free engine (`robla/player`, `robla/player/recording`, `robla/avatar`, `robla/logo`), which stays available for headless and custom use.
+
+`@symbiotejs/symbiote` is an optional peer dependency: install it to use the components.
+
+```sh
+npm install @symbiotejs/symbiote
+```
+
+```js
+import 'robla/components'; // registers every component
+import 'robla/components/robla-logo'; // or one component
+```
+
+A page that serves modules without a bundler maps the bare import:
+
+```html
+<script type="importmap">{"imports":{"@symbiotejs/symbiote":"/node_modules/@symbiotejs/symbiote/core/index.js"}}</script>
+```
+
+## Labels
+
+The components hold no user-facing text. Every text is a `label-<key>` attribute, written by the page in its own language or applied from the shipped English set:
+
+```js
+import { ROBLA_LABELS_EN, applyLabels } from 'robla/components/labels';
+
+applyLabels(document.querySelector('robla-player'), ROBLA_LABELS_EN);
+```
+
+Keys: `controls`, `play`, `pause`, `previous`, `next`, `details`, `position`, `speed`, `subtitles`, `cc`, `step` (the player), `logo` (the logo) and `avatar` (the avatar's accessible name, which has no shipped default).
+
+## Linking
+
+Components that follow a player share its state through the `ctx` attribute, so a page places them anywhere without wiring code:
+
+```html
+<robla-player ctx="tour" src="/tour/compiled.json"></robla-player>
+<robla-captions ctx="tour"></robla-captions>
+<robla-avatar ctx="tour" src="/avatar/avatar.json" gaze></robla-avatar>
+```
+
+A player without `ctx` names a context itself; the captions inside its panel join it.
+
+## `<robla-player>`
+
+A tour with its control panel (Shadow DOM).
+
+- **The tour:** `src` (a compiled project URL) or the `project` property builds a player with the DOM presenter, which the component owns. The `player` property takes an engine player the page built (`createTourPlayer`, for example with a media clock), which the page keeps owning. `narrate(options)` plays a narrated tour (below).
+- **Attributes:** `appearance` (`standard` | `lesson`: the lesson panel shows steps instead of the progress bar), `layout` (`fixed` at the bottom of the viewport | `inline` in the page flow), `hide` (space-separated controls: `previous`, `play`, `next`, `details`, `cc`, `progress`, `time`, `speed`, `subtitles`) and the labels.
+- **Detail branches:** when the current scene has a `details.show.md` branch, the details button shows its `actionLabel` (or `label-details`) and enters it.
+- **Events:** every engine event is dispatched as `robla-<type>` with the event's fields as `detail`: `robla-cue`, `robla-state`, `robla-time`, `robla-end`, `robla-branch-enter`, `robla-branch-return`, `robla-blocked`, `robla-error`. The CC toggle dispatches `robla-subtitles` with `{ on }`.
+- **Properties:** `player` (the engine player), `tour` (the narrated tour, if any).
+- **Skin:** inherited custom properties, set by page CSS on the element: `--robla-bg`, `--robla-fg`, `--robla-accent`, `--robla-muted`, `--robla-radius`, `--robla-glow`, `--robla-panel-border`, `--robla-panel-backdrop`, `--robla-panel-padding-block`, `--robla-panel-row-gap`, `--robla-button-border`, `--robla-step-bg`, `--robla-step-done`, `--robla-step-active-border`.
+- **ShowMD target:** with `data-robla-panel-target="<id>"`, a scene addresses the panel as `<id>` (`<!-- @show tourPlayer -->`), and the visual presenter keeps gestures clear of it.
+
+### Narrated tours
+
+`narrate(options)` runs `createNarratedTour` (see [player.md](./player.md#narrated-tours--video-recording-robla-playerrecording)) and returns the tour. The player owns it: replacing it or removing the player destroys it. Defaults: the robot rests at the player (`anchor`), targets are `data-tour` names (`resolveTarget`), and a presented click clicks its target (`onClick`). `record()` records the tour into a video (`recordNarratedTour`).
+
+```js
+import { loadRecordings } from 'robla/player/recording';
+
+let tourPlayer = document.querySelector('robla-player');
+await tourPlayer.narrate({
+  project,
+  recordings: await loadRecordings('/tour/audio/rev1/manifest.json'),
+  anchor: document.querySelector('#dock'),
+  avatarAdapter: document.querySelector('robla-avatar'),
+});
+```
+
+Duet options (`robotPerforms`, `together`, `marks`, `wandInk`, ...) pass through.
+
+## `<robla-captions>`
+
+The subtitle line of the player it shares `ctx` with: the current turn's words, the spoken one in a `<mark>`. It hides while the player's subtitles are off. Style it with page CSS.
+
+## `<robla-avatar>`
+
+A living skeletal avatar (`createSkeletalAvatar`) on a WebGL2 canvas, sized by page CSS (2:3 by default).
+
+- **Attributes:** `src` (`avatar.json`), `view` (the region shown: `x y width height` in the avatar's canvas units; default its whole canvas), `mood` (`idle`, `listening`, `speaking`, `happy`, `hint`, `wrong`, while no tour drives it), `gaze` (follows the pointer, and the device's tilt at rest), `face` (height of the eyes as a share of the element, for avatars without `eyeLine`) and `label-avatar`.
+- **Density:** the atlas variant is picked for the size the element shows the avatar at; `full-atlas` loads the densest (for a recording).
+- **Framing:** the `framing` property, `(avatar, { width, height }) => view`, frames the avatar from the element's size instead of `view`, again on every resize; use `fitAvatarHead` there to fit the head into an area. `reframe()` frames it again when the framing depends on other elements.
+- **Following a tour:** with a `ctx` shared with a `<robla-player>`, or its `player` property set to an engine player, it speaks the tour's lines (lip-sync from `player.speech()`), takes its moods, and turns to each gesture's target.
+- **Performing a narrated tour:** the element is an `avatarAdapter` itself (`setState`, `setSpeechClock`, `onCue`, `onCueEnd`). Once a tour performs with it, it no longer follows a player.
+- **Dancing:** `setMusicClock(clock)` gives it the beats of a track (see [Music](avatars.md#music)), whether a tour drives its speech or a player.
+- **Properties and events:** `adapter` (the skeletal avatar: `lookAt`, `setParameter`, `setView`, ...). Once drawn it has the `ready` attribute and dispatches `robla-ready`.
+
+## `<robla-logo>`
+
+The dynamic robla logo with its intro.
+
+- **Attributes:** `mode` (`free` | `pair` | `one`), `tilt`, `jitter`, `air`, `gap` (see `ROBLA_LOGO_DEFAULTS`; a change redraws the current design), `no-intro` and `label-logo`.
+- **Methods:** `next()` shows a new random design, `show(design)` a given one, each taking `{ intro }` to override `no-intro`; `design` is the one on show. A click to redraw belongs to the page, for example a button around the logo.

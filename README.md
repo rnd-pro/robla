@@ -104,21 +104,27 @@ node ./examples/minimal-tour/run.mjs
 | `robla/check` | `checkShowCatalog`, `checkShowMdScene`, `localeFromLang` |
 | `robla/compile` | `compileShowCatalog`, `readSceneMedia`, `DEFAULT_COMPILE_TIMING`, `COMPILED_PROJECT_SCHEMA` |
 | `robla/rhythm` | `analyzeTourRhythm`, `formatRhythmReport`, `DEFAULT_RHYTHM_RULES` |
-| `robla/player` | `createTourPlayer`, `createDomPresenter`, `mountTourPanel`, `createMediaClock`, `createSpeechClock`, `buildTimeline` |
-| `robla/player/recording` | `createNarratedTour`, `recordNarratedTour`, `createAvatarBridge` |
+| `robla/player` | `createTourPlayer`, `createDomPresenter`, `createMediaClock`, `createSpeechClock`, `buildTimeline` |
+| `robla/player/recording` | `createNarratedTour`, `loadRecordings`, `recordNarratedTour`, `createAvatarBridge` |
 | `robla/player/visual` | Presenter cursor overlay, kinematics, robot rig, hose arms, Web Audio soundscape |
 | `robla/lesson` | `parseShowMd`, `parseCourseGraph`, `resolveSemanticTarget`, `createStrokeEngine`, `createShowMdRuntime` |
 | `robla/voice` | `createSpeechEngine`, `prepareSpeech`, `createVoiceListener`, `matchVoiceIntent`, `matchAnswer` |
 | `robla/avatar` | `createSkeletalAvatar`, `loadAvatar`, `fitAvatarHead`, `pickAtlas`, `validateAvatar`, `checkAvatar`, `robotPortraitMarkup` |
 | `robla/avatar/pack` | `packAvatar`, `readSkin` |
 | `robla/avatar/png` | PNG encoder / decoder |
-| `robla/logo` | `createRoblaLogo`, `randomRoblaLogoDesign`, `buildRoblaLogo`, `ROBLA_LOGO_VIEWBOX` |
+| `robla/logo` | `createRoblaLogoController`, `randomRoblaLogoDesign`, `buildRoblaLogo`, `ROBLA_LOGO_VIEWBOX`, `ROBLA_LOGO_DEFAULTS` |
+| `robla/components` | `<robla-player>`, `<robla-captions>`, `<robla-avatar>`, `<robla-logo>` (needs `@symbiotejs/symbiote`) |
+| `robla/components/labels` | `ROBLA_LABELS_EN`, `applyLabels` |
 
 ## Browser Player & Recorded Tours
 
 `robla/player` plays compiled projects directly in the browser using text estimates, `speechSynthesis`, or word-aligned audio. `robla/player/recording` adds the robot presenter, synthesized Web Audio gesture sounds, tab video capture, and robot + avatar duet mode (`examples/dialog-tour/`).
 
 See [`docs/player.md`](./docs/player.md) for the full player, recording, duet, lesson, and voice reference.
+
+## Web Components
+
+A page uses Robla as markup: `<robla-player>` (the tour and its control panel, narrated tours included), `<robla-captions>`, `<robla-avatar>` and `<robla-logo>`, built on [Symbiote.js](https://github.com/symbiotejs/symbiote.js) (an optional peer dependency) and linked by a shared `ctx`. They hold no text of their own: labels come from attributes, with an English set shipped. See [`docs/components.md`](./docs/components.md).
 
 ## AI-Rigged 2D Avatars
 
@@ -128,7 +134,7 @@ See [`docs/avatars.md`](./docs/avatars.md) for the format specification, framing
 
 ## Dynamic Logo
 
-`robla/logo` renders the animated `robla` wordmark (`createRoblaLogo(host)`) from bundled open-font outlines without loading external fonts (`examples/logo/`).
+`<robla-logo>` renders the animated `robla` wordmark from bundled open-font outlines without loading external fonts (`examples/logo/`).
 
 ## Agent Skill
 
@@ -142,6 +148,7 @@ npx skills add rnd-pro/robla
 
 - [ShowMD v1 Format](./docs/showmd-v1.md) — directory layout, frontmatter fields, intents, and timing budgets.
 - [Browser Player & Media Runtime](./docs/player.md) — `robla/player`, `robla/player/recording`, duet mode, lessons, and voice.
+- [Web Components](./docs/components.md) — `<robla-player>`, `<robla-captions>`, `<robla-avatar>`, `<robla-logo>`, labels, linking, and skins.
 - [2D Skeletal Avatars](./docs/avatars.md) — `robla/avatar`, `robla-avatar-v2` format, `avatar-pack`, and `avatar-check`.
 - [Dialog Tour Example](./examples/dialog-tour/README.md) — host + dino + robot duet demo.
 - [Minimal Tour Example](./examples/minimal-tour/README.md) — offline 2-scene example with detail branch.

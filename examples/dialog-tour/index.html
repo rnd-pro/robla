@@ -32,7 +32,6 @@
     letter-spacing: .13em; }
   #logo { order: 1; width: 112px; padding: 0; border: 0; background: none; cursor: pointer;
     --robla-logo-ink: #111; --robla-logo-paper: #fafafa; }
-  #logo svg { width: 100%; height: auto; }
   /* Where the robot waits: set from the content window's top-left corner, just above it. */
   #dock { position: absolute; top: 110px; left: 0; width: 6px; height: 6px; }
   #note { position: absolute; top: 58px; left: 12px; z-index: 1; }
@@ -88,8 +87,8 @@
     align-items: center;
     border: var(--tour-outline) solid; border-radius: 16px; background: #eef6f3; padding: 8px 20px; overflow: hidden; }
   /* The guest is a portrait in a black ring. */
-  .guest-stage canvas { width: min(250px, 36vh, 20vw); aspect-ratio: 1; border: var(--tour-outline) solid #000; border-radius: 50%;
-    background: #fff; }
+  .guest-stage robla-avatar { width: min(250px, 36vh, 20vw); aspect-ratio: 1; border: var(--tour-outline) solid #000; border-radius: 50%;
+    background: #fff; overflow: hidden; }
   .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   .badge { border: var(--tour-outline) solid; border-radius: 10px; padding: 6px 10px; font: 11px ui-monospace, monospace;
     letter-spacing: .08em; }
@@ -112,6 +111,28 @@
   #player-dock { position: absolute; left: var(--side); right: 23px; bottom: 12px;
     display: flex; justify-content: center; z-index: 2147483001; }
   #player-dock > * { width: min(calc(100% - 32px), 548px); }
+  #player-dock robla-player {
+    --robla-bg: rgb(255 255 255 / 62%);
+    --robla-glow: rgb(226 228 232 / 55%);
+    --robla-panel-border: var(--tour-outline-width) solid #000;
+    --robla-button-border: var(--tour-outline-width) solid #000;
+    --robla-step-active-border: var(--tour-outline-width) solid currentColor;
+    --robla-panel-backdrop: blur(14px);
+    --robla-fg: #111;
+    --robla-accent: #111;
+    --robla-muted: #bdbdbd;
+
+    &.alternate {
+      --robla-bg: #000;
+      --robla-glow: transparent;
+      --robla-fg: #fff;
+      --robla-accent: #fff;
+      --robla-panel-border: var(--tour-outline-width) solid #fff;
+      --robla-button-border: var(--tour-outline-width) solid #fff;
+      --robla-muted: #777;
+      --robla-radius: 24px;
+    }
+  }
   #caption { position: absolute; left: 12px; right: calc(100% - var(--side) + 12px); bottom: 22px; z-index: 2147483644;
     text-align: center; pointer-events: none; }
   #guest-caption { margin: 0; display: grid; justify-items: start; }
@@ -131,7 +152,6 @@
   body:not([data-ready]) #avatar { opacity: 0; }
   #chooser > div { display: flex; gap: 48px; }
   #chooser > #chooser-logo { display: block; width: min(360px, 44dvh); margin-bottom: 6px; --robla-logo-ink: #111; --robla-logo-paper: #fafafa; }
-  #chooser-logo svg { width: 100%; height: auto; }
   #chooser-title {
     padding: 8px 16px;
     border: var(--tour-outline) solid #000;
@@ -201,7 +221,7 @@
     .character-art figure { padding: 8px; }
     .character-art figcaption { font-size: 12px; }
     .guest-stage { gap: 10px; padding: 10px; }
-    .guest-stage canvas { width: min(30vw, 140px); }
+    .guest-stage robla-avatar { width: min(30vw, 140px); }
     #anyone { height: auto; min-height: 100%; }
     #player-dock > * { width: 100%; }
     #player-dock { left: 24px; right: 24px; bottom: max(8px, env(safe-area-inset-bottom)); }
@@ -288,6 +308,7 @@
     #chooser i { width: 20dvh; height: 20dvh; }
   }
 </style>
+<script type="importmap">{"imports":{"@symbiotejs/symbiote":"../../node_modules/@symbiotejs/symbiote/core/index.js"}}</script>
 </head>
 <body>
 <main>
@@ -339,7 +360,7 @@
     }
   </script>
   <div id="chooser" role="dialog" aria-labelledby="chooser-title">
-    <div id="chooser-logo"></div>
+    <robla-logo id="chooser-logo" label-logo="robla"></robla-logo>
     <h2 id="chooser-title">Who will guide you?</h2>
     <div>
       <button type="button" data-lead="host"><i></i><b>The host</b></button>
@@ -382,19 +403,20 @@
   <script type="module">
     // The logo loads on its own, before the tour: large over the choice of guide, and small in the header once the
     // guide is picked, so the two never show together.
-    import { createRoblaLogo } from '../../src/logo/index.js';
+    import '../../src/components/robla-logo.js';
 
     let button = document.querySelector('#logo');
-    if (!document.querySelector('#chooser').hidden) createRoblaLogo(document.querySelector('#chooser-logo'));
     window.guideChoice.then(() => {
+      let logo = document.createElement('robla-logo');
+      logo.setAttribute('label-logo', 'robla');
+      button.append(logo);
       button.hidden = false;
-      let logo = createRoblaLogo(button);
       button.addEventListener('click', () => logo.next());
     });
   </script>
   <p id="note" role="status"></p>
   <div id="stand"></div>
-  <canvas id="avatar" aria-label="Skeletal avatar"></canvas>
+  <robla-avatar id="avatar"></robla-avatar>
   <div id="dock"></div>
   <article>
     <div class="appbar"><span>Guided workspace</span><span id="status">01 / Overview</span></div>
@@ -443,7 +465,7 @@
         <small>04 / ANY CHARACTER</small>
         <h2 data-tour="anyone">A guide of any kind</h2>
         <div class="guest-stage">
-          <canvas id="guest" width="400" height="690"></canvas>
+          <robla-avatar id="guest"></robla-avatar>
           <p id="guest-caption" aria-live="off"></p>
         </div>
       </section>
@@ -455,22 +477,24 @@
     </div>
     <div id="sheet-scroll" aria-hidden="true"><div id="sheet-scroll-thumb"></div></div>
   </article>
-  <div id="player-dock"></div>
+  <div id="player-dock">
+    <robla-player data-robla-panel-target="tourPlayer" layout="inline" appearance="lesson" hide="subtitles"></robla-player>
+  </div>
   <p id="caption" aria-live="off"></p>
 </main>
 <script type="module">
-  import { mountTourPanel } from '../../src/player/index.js';
+  import '../../src/components/robla-player.js';
+  import '../../src/components/robla-avatar.js';
+  import { ROBLA_LABELS_EN, applyLabels } from '../../src/components/labels.js';
   import { createFrameExport } from '../../src/player/frame-export.js';
-  import { createNarratedTour, recordNarratedTour } from '../../src/player/recording.js';
+  import { loadRecordings } from '../../src/player/recording.js';
 
   let node = (id) => document.querySelector(`[data-tour="${id}"]`);
   let loadJson = async (url) => (await fetch(url)).json();
-  let base = 'audio/rev2/';
-  let [project, manifest] = await Promise.all([loadJson('compiled.json'), loadJson(`${base}manifest.json`)]);
-  let recordings = Object.fromEntries(await Promise.all(manifest.clips.map(async (clip) => [clip.id, {
-    url: base + clip.deliveryFile,
-    alignment: await loadJson(base + clip.alignedSequenceFile),
-  }])));
+  // The panel plays the tour: it owns the narrated tour and its controls.
+  const tourPlayer = document.querySelector('robla-player');
+  applyLabels(tourPlayer, ROBLA_LABELS_EN);
+  let [project, recordings] = await Promise.all([loadJson('compiled.json'), loadRecordings('audio/rev2/manifest.json')]);
 
   // Either character can lead the tour: the lead takes the stage and speaks the host's lines, the other is the guest
   // inside the page as a portrait. `view` is the region of a character's canvas that stands on the stage, where
@@ -577,37 +601,23 @@
   });
 
   let note = document.querySelector('#note');
-  const { createSkeletalAvatar, loadAvatar } = await import('../../src/avatar/index.js');
   const { fitAvatarHead } = await import('../../src/avatar/layout.js');
-  let hostCanvas = document.querySelector('#avatar');
-  let guestCanvas = document.querySelector('#guest');
-  guestCanvas.setAttribute('aria-label', guest.label);
-  // The lead's stand takes the proportions of its character's shown region; each canvas's device pixels per canvas
-  // unit pick the atlas. A recording takes the full atlas, whatever the window size.
+  // Each character is a <robla-avatar>: it loads the atlas for the size it is drawn at (the full atlas for a
+  // recording) and frames itself with the region given below.
+  let hostAvatar = document.querySelector('#avatar');
+  let guestAvatar = document.querySelector('#guest');
   let stand = document.querySelector('#stand');
+  // The lead's stand takes the proportions of its character's shown region.
   let hostShown = null;
-  const densityOf = (canvas, region) => (canvas.getBoundingClientRect().height * devicePixelRatio) / region.height;
-  const fitHost = ({ canvas: size }) => {
-    let region = lead.view(size);
+  const showLead = (avatar) => {
+    let region = lead.view(avatar.canvas);
     hostShown = { ...region, y: region.y - lead.headroom, height: region.height + lead.headroom };
     document.documentElement.style.setProperty('--host-ratio', String(hostShown.width / hostShown.height));
-    return recordable ? Infinity : densityOf(stand, hostShown);
   };
-  let guestShown = null;
-  const fitGuest = ({ canvas: size }) => {
-    guestShown = guest.portraitView(size);
-    return recordable ? Infinity : densityOf(guestCanvas, guestShown);
-  };
-  let [hostAvatar, guestAvatar] = await Promise.all([
-    loadAvatar(lead.avatar, { pixelsPerUnit: fitHost }),
-    loadAvatar(guest.avatar, { pixelsPerUnit: fitGuest }),
-  ]);
-  if (!hostShown) fitHost(hostAvatar.avatar);
-  if (!guestShown) fitGuest(guestAvatar.avatar);
   // The region of the lead's canvas units that the whole stage canvas shows, with the shown region on the stand.
-  const stageView = () => {
+  const stageView = (avatar) => {
     let at = stand.getBoundingClientRect();
-    let all = hostCanvas.getBoundingClientRect();
+    let all = hostAvatar.getBoundingClientRect();
     let scale = at.height / hostShown.height;
     const header = document.querySelector('header').getBoundingClientRect();
     const events = document.querySelector('article').getBoundingClientRect();
@@ -621,7 +631,7 @@
       : Math.min(all.height * .38, 280 * desktopScale);
     const headWidth = portrait ? all.width * .62 : at.width * .76;
     const headOffset = parseFloat(getComputedStyle(stand).getPropertyValue('--avatar-head-offset')) || 0;
-    const fitted = fitAvatarHead(hostAvatar.avatar, {
+    const fitted = fitAvatarHead(avatar, {
       width: all.width, height: all.height,
       area: {
         x: (portrait ? all.width / 2 : at.left - all.left + at.width / 2) - headWidth / 2,
@@ -632,7 +642,7 @@
     if (fitted && lead.anchor === 'bottom') {
       const bottom = at.bottom - all.top;
       const avatarBottom = hostShown.y + hostShown.height;
-      const headTop = hostAvatar.avatar.head[1];
+      const headTop = avatar.head[1];
       const fittedScale = all.width / fitted.width;
       const anchoredScale = Math.min(fittedScale, (bottom - top) / (avatarBottom - headTop));
       if (anchoredScale > 0) {
@@ -651,16 +661,23 @@
       width: all.width / scale, height: all.height / scale,
     };
   };
-  let avatarAdapter = createSkeletalAvatar({ canvas: hostCanvas, ...hostAvatar, view: stageView() });
-  let restage = new ResizeObserver(() => avatarAdapter.setView(stageView()));
+  hostAvatar.framing = (avatar) => {
+    if (!hostShown) showLead(avatar);
+    return stageView(avatar);
+  };
+  guestAvatar.framing = (avatar) => guest.portraitView(avatar.canvas);
+  for (let [element, character] of [[hostAvatar, lead], [guestAvatar, guest]]) {
+    element.setAttribute('label-avatar', character.label);
+    element.toggleAttribute('full-atlas', recordable);
+    element.setAttribute('src', character.avatar);
+  }
+  await Promise.all([hostAvatar, guestAvatar].map((element) => new Promise((resolve) => {
+    element.addEventListener('robla-ready', resolve, { once: true });
+  })));
+  // The stand and the events window move the head's area too.
+  let restage = new ResizeObserver(() => hostAvatar.reframe());
   restage.observe(stand);
-  restage.observe(hostCanvas);
   restage.observe(document.querySelector('article'));
-  let guestScale = recordable ? 1 : Math.max(0.4, densityOf(guestCanvas, guestShown));
-  Object.assign(guestCanvas, {
-    width: Math.round(guestShown.width * guestScale), height: Math.round(guestShown.height * guestScale),
-  });
-  let visitor = createSkeletalAvatar({ canvas: guestCanvas, ...guestAvatar, view: guestShown });
   // The host asks and marks with her wand, the robot answers and demonstrates: both stay on stage.
   // Each scene names its performer (`persona` in its front matter); the compiled turns carry it.
   const turnsOf = (persona) => new Set(project.cells.filter((cell) => cell.turn?.persona === persona).map((cell) => cell.turn.id));
@@ -674,15 +691,14 @@
     return speech && own(speech.turnId) ? speech : null;
   };
   const cast = {
-    ...avatarAdapter,
     setSpeechClock(read) {
-      avatarAdapter.setSpeechClock(heardBy((turn) => !GUEST_TURNS.has(turn))(read));
-      visitor.setSpeechClock(heardBy((turn) => GUEST_TURNS.has(turn))(read));
+      hostAvatar.setSpeechClock(heardBy((turn) => !GUEST_TURNS.has(turn))(read));
+      guestAvatar.setSpeechClock(heardBy((turn) => GUEST_TURNS.has(turn))(read));
     },
     setState(state) {
       let guests = GUEST_TURNS.has(tour?.getSpeechClock()?.turnId);
-      avatarAdapter.setState(guests && state !== 'idle' ? 'listening' : state);
-      visitor.setState(guests || state === 'idle' ? state : 'listening');
+      hostAvatar.setState(guests && state !== 'idle' ? 'listening' : state);
+      guestAvatar.setState(guests || state === 'idle' ? state : 'listening');
     },
     // The page steers her gaze (below), so the tour's cues do not turn her head: two sources of gaze fight each
     // other for a frame on every gesture, and the head twitches.
@@ -784,14 +800,14 @@
     return Math.min(innerWidth / 1152, innerHeight / 648, 1.5);
   };
   let lastPageTurn = null;
-  tour = createNarratedTour({
+  tour = await tourPlayer.narrate({
     frameExport: exportFrames,
     avatarAdapter: cast,
     robotPerforms,
     together: true,
     // Her wand draws in her own colour, so her questions read apart from the robot's answers.
     resolveWandScale: presenterScale,
-    wandInk: getComputedStyle(hostCanvas).getPropertyValue('--host-accent').trim(),
+    wandInk: getComputedStyle(hostAvatar).getPropertyValue('--host-accent').trim(),
     project,
     recordings,
     anchor: document.querySelector('#dock'),
@@ -836,7 +852,7 @@
   };
   const watched = () => {
     if (!tour.player.state().playing) return pointer;
-    if (GUEST_TURNS.has(tour.getSpeechClock()?.turnId)) return centreOf(guestCanvas);
+    if (GUEST_TURNS.has(tour.getSpeechClock()?.turnId)) return centreOf(guestAvatar);
     return centreOf(document.querySelector('[data-wand-tip]')) ?? centreOf(document.querySelector('.pc-rig-body'));
   };
   // The look eases to its target on a critically damped spring, so a target that jumps (the wand flying home, the
@@ -934,9 +950,9 @@
     listenTilt(!tour.player.state().playing);
     tilt.x += (tilt.goalX - tilt.x) * Math.min(1, dt * 6);
     tilt.y += (tilt.goalY - tilt.y) * Math.min(1, dt * 6);
-    if (settled && tilt.live) avatarAdapter.lookAt(tilt.x, tilt.y);
-    else if (settled) avatarAdapter.lookAt(null);
-    else avatarAdapter.lookAt(look.x, look.y, [seen.x, seen.y]);
+    if (settled && tilt.live) hostAvatar.adapter.lookAt(tilt.x, tilt.y);
+    else if (settled) hostAvatar.adapter.lookAt(null);
+    else hostAvatar.adapter.lookAt(look.x, look.y, [seen.x, seen.y]);
     requestAnimationFrame(follow);
   };
   requestAnimationFrame(follow);
@@ -944,7 +960,7 @@
   // The guest talks to the viewer and nods along; otherwise it turns to whoever has the floor, and at rest to the
   // pointer.
   const followGuest = () => {
-    const box = guestCanvas.getBoundingClientRect();
+    const box = guestAvatar.getBoundingClientRect();
     const clock = tour.player.state().playing ? tour.getSpeechClock() : null;
     const speaking = GUEST_TURNS.has(clock?.turnId);
     const clamp = (value) => Math.max(-1, Math.min(1, value));
@@ -952,40 +968,22 @@
     if (clock) point = speaking ? null : centreOf(robotPerforms(clock.turnId) ? document.querySelector('.pc-rig-body') : stand);
     if (speaking) {
       const phrase = gazePlan(clock);
-      visitor.lookAt(phrase.toViewer ? phrase.side * 0.5 : -phrase.side, phrase.nod);
+      guestAvatar.adapter.lookAt(phrase.toViewer ? phrase.side * 0.5 : -phrase.side, phrase.nod);
     } else if (point) {
-      visitor.lookAt(clamp((point.x - (box.left + box.width / 2)) / (box.width * 1.5)),
+      guestAvatar.adapter.lookAt(clamp((point.x - (box.left + box.width / 2)) / (box.width * 1.5)),
         clamp((point.y - (box.top + box.height / 2)) / box.height));
     } else {
-      visitor.lookAt(null);
+      guestAvatar.adapter.lookAt(null);
     }
     requestAnimationFrame(followGuest);
   };
   requestAnimationFrame(followGuest);
 
-  const playerSkin = {
-    '--robla-bg': 'rgb(255 255 255 / 62%)',
-    '--robla-glow': 'rgb(226 228 232 / 55%)',
-    '--robla-panel-border': 'var(--tour-outline-width) solid #000',
-    '--robla-button-border': 'var(--tour-outline-width) solid #000',
-    '--robla-step-active-border': 'var(--tour-outline-width) solid currentColor',
-    '--robla-panel-backdrop': 'blur(14px)',
-    '--robla-fg': '#111',
-    '--robla-accent': '#111',
-    '--robla-muted': '#bdbdbd',
-  };
-  const playerPanel = mountTourPanel(tour.player, {
-    host: document.querySelector('#player-dock'),
-    layout: 'inline',
-    appearance: 'lesson',
-    targetId: 'tourPlayer',
-    skin: playerSkin,
-    controls: { subtitles: false },
-    onSubtitlesChange: (enabled) => {
-      caption.hidden = !enabled;
-      guestCaption.style.visibility = enabled ? '' : 'hidden';
-      tour.cursor.setSubtitles(enabled);
-    },
+  // The tour draws its own captions (the panel's are hidden); the panel's CC toggle switches them.
+  tourPlayer.addEventListener('robla-subtitles', ({ detail }) => {
+    caption.hidden = !detail.on;
+    guestCaption.style.visibility = detail.on ? '' : 'hidden';
+    tour.cursor.setSubtitles(detail.on);
   });
   // The robot rests at the content window's top-left corner, above it; the screen's edge hides its outer arm.
   // The page itself never scrolls (focus or a scroll-into-view inside the frame must not shift it).
@@ -1008,21 +1006,10 @@
     document.querySelector('main').style.setProperty('--player-height', entry.target.getBoundingClientRect().height + 'px');
   });
   playerSize.observe(document.querySelector('#player-dock'));
-  const alternatePlayerSkin = {
-    ...playerSkin,
-    '--robla-bg': '#000',
-    '--robla-glow': 'transparent',
-    '--robla-fg': '#fff',
-    '--robla-accent': '#fff',
-    '--robla-panel-border': 'var(--tour-outline-width) solid #fff',
-    '--robla-button-border': 'var(--tour-outline-width) solid #fff',
-    '--robla-muted': '#777',
-    '--robla-radius': '24px',
-  };
   const skinToggle = node('playerSkin');
   const setPlayerSkin = (useAlternateSkin) => {
     skinToggle.setAttribute('aria-pressed', String(useAlternateSkin));
-    playerPanel.setSkin(useAlternateSkin ? alternatePlayerSkin : playerSkin);
+    tourPlayer.classList.toggle('alternate', useAlternateSkin);
   };
   skinToggle.addEventListener('click', () => {
     setPlayerSkin(skinToggle.getAttribute('aria-pressed') !== 'true');
@@ -1032,7 +1019,7 @@
   recordButton.addEventListener('click', async () => {
     document.body.dataset.recording = '';
     try {
-      let video = await recordNarratedTour(tour);
+      let video = await tourPlayer.record();
       let link = document.createElement('a');
       link.href = URL.createObjectURL(video);
       link.download = `robla-dialog.${video.type.includes('mp4') ? 'mp4' : 'webm'}`;

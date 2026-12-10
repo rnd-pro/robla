@@ -6,13 +6,37 @@ All notable changes to `robla` are documented in this file.
 
 ### Added
 - `robla/music`: `analyzeMusic` finds the tempo, the bars and the low, mid and high hits of a track; `robla beats <track.wav> --out <file>` writes them to a file.
-- `robla/avatar`: `setMusicClock` lets an avatar dance to those beats in the `groove` of its `avatar.json` (`nod`, `bounce`, `sway`, `hands`, `lift`), on top of its speech, gaze and mood.
+- `robla/avatar`: `setMusicClock` lets an avatar dance to those beats in the `groove` of its `avatar.json` (`nod`, `bounce`, `sway`, `hands`, `lift`), on top of its speech, gaze and mood. `<robla-avatar>` takes the clock too.
 - `robla/player/visual`: a way longer than 1.5 heights of the scrolled box is flicked: the hand pushes the page once, lets go at full speed, and the page glides to the target and stops softly (`planFlick`). Shorter ways are still pushed by hand. `robla rhythm --page` does not take such a glide for a jump.
 
 ### Fixed
 - `robla/player/visual`: a mark still held while its target moves (a scrolling page) stays one drawing instead of leaving a copy at each position.
 - `robla/player/visual`: a click and a selection bring a clipped target into view first, as frames and marks do.
 - `robla/player/recording`: a focus frame on the target that the gesture before it framed, marked or selected is not drawn again.
+
+## [0.3.0]
+
+### Added
+- `robla/components`: the browser UI as Symbiote.js web components, with `@symbiotejs/symbiote` as an optional peer dependency (the engine entries stay dependency-free); `robla/components/*` registers one component. See `docs/components.md`.
+  - `<robla-player>`: the tour and its control panel (`src`, `project` or `player`; `appearance`, `layout`, `hide`; `--robla-*` skins), engine events as `robla-<type>` DOM events, and `narrate(options)` / `record()` for narrated tours.
+  - `<robla-captions>`: the subtitle line of the player sharing its `ctx`.
+  - `<robla-avatar>`: a skeletal avatar sized by CSS, with atlas density from its size (or `full-atlas`), `view` or `framing` (`reframe()`), `mood`, pointer and tilt `gaze`, and tour following (lip-sync, moods, gestures) through a shared `ctx`; it is also an `avatarAdapter` for narrated tours.
+  - `<robla-logo>`: the dynamic logo with design attributes and `next()`.
+  - `robla/components/labels`: the components hold no text; `ROBLA_LABELS_EN` and `applyLabels` give the `label-<key>` attributes.
+- `robla/player`: `player.speech()`, the speech clock of the line being spoken, for avatar lip-sync from any tour.
+- `robla/player/recording`: `loadRecordings(manifestUrl)` reads a narration release for `createNarratedTour`.
+- `robla/logo`: `createRoblaLogoController(svg, options)` draws designs into a given `<svg>`; `ROBLA_LOGO_DEFAULTS`.
+
+### Changed
+- `createAvatarBridge` lives in its own module (still exported by `robla/player/recording`).
+- The standard panel uses icon transport buttons named by labels and the cycling speed button of the lesson panel; its CC button shows by default (`hide="cc"`).
+- The examples use the components: `<robla-player>` in the zero-audio, recorded-audio, narrated and dialog tours (`narrate()` in the last two), `<robla-avatar>` in the avatar demo, the narrated tour and both dialog characters, `<robla-logo>` in the logo and dialog examples. The avatar authoring pages (`examples/avatar/check.html`, `live.html`) stay on the engine inputs.
+
+### Fixed
+- `avatars/tools/serve.mjs` serves `.svg` as `image/svg+xml`, so the vector avatar's atlas decodes.
+
+### Removed
+- **Breaking:** `mountTourPanel` (use `<robla-player>`; `setSkin` becomes page CSS on the element, `targetId` the `data-robla-panel-target` attribute, `onSubtitlesChange` the `robla-subtitles` event) and `createRoblaLogo` (use `<robla-logo>` or `createRoblaLogoController`).
 
 ## [0.2.0]
 

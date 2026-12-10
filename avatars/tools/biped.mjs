@@ -7,12 +7,13 @@
 // the torso has no outline at its shoulder end), head (frames default, slight, a), head.ee, head.oh (all of one palette),
 // eye.whites, eye.irises (no glint), eye.glints (optional), eye.rim (optional: the lid line of the open eye, drawn
 // over iris and glint), eye.lids (closed), brow.r, brow.l, tail (optional),
+// torso.front (optional: the part of the body in front of the near arms and behind the head, as a scarf or a collar),
 // eyewear (optional) with eyewear.far (the far temple, drawn behind the head), eyewear.lens (the lens shapes) and
 // eyewear.shine (reflections reaching past the lenses),
 // snout (optional: the part of the head that stands in front of the eyewear).
 // "r" is the character's right: the left side of the screen.
 //
-// Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot }, mouthCorner, eyes { top, shut },
+// Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot }, mouthCorner (or null), eyes { top, shut },
 // brow.r / brow.l { rect, inner: 'right' | 'left' }, torso { center, half, chest, waist, feet }, arm.r / arm.l
 // { shoulder, elbow, hand, behind (optional: the far arm of a turned character, drawn behind the torso) },
 // tail { root, middle, tip, end } with a tail.
@@ -133,8 +134,9 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
       ];
     });
   };
+  // A `null` mouth corner keeps drawn mouth pieces (paper, flat cartoon) unwarped: their shapes are the vowels.
   let corner = warp('mouth.corner', 'turn.head', headRect, 14, 14, ['mouth.form'], (x, y, v) => {
-    let pull = (v['mouth.form'] - 0.2) * bell(x, y, mouthCorner, 75 * unitX);
+    let pull = mouthCorner ? (v['mouth.form'] - 0.2) * bell(x, y, mouthCorner, 75 * unitX) : 0;
     return [-9 * unitX * pull, -28 * unitX * pull];
   });
   let jaw = anchors.jawLift ? warp('mouth.jaw', 'mouth.corner', headRect, 10, 10, ['mouth.open'], (x, y, v) => {
@@ -231,11 +233,11 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
         y: unitX * (raiseY * (raised ? v['arm.r'] : 0) + waveY * wave(v)),
       })),
       bone(`forearm.${side}`, `arm.${side}`, elbow, forearmAxes, (v) => ({
-        angle: (raised ? forearmRaiseAngle * v['arm.r'] : 0) + forearmWaveAngle * wave(v) + 7 * v[`arm.${side}.swing`],
+        angle: (raised && forearmRaiseAngle ? forearmRaiseAngle * v['arm.r'] : 0) + forearmWaveAngle * wave(v) + 7 * v[`arm.${side}.swing`],
       })),
       ...(wrist ? [
         bone(`hand.${side}`, `forearm.${side}`, wrist, handAxes, (v) => ({
-          angle: (raised ? handRaiseAngle * v['arm.r'] : 0) + handWaveAngle * wave(v) + 5 * v[`arm.${side}.swing`],
+          angle: (raised && handRaiseAngle ? handRaiseAngle * v['arm.r'] : 0) + handWaveAngle * wave(v) + 5 * v[`arm.${side}.swing`],
         })),
       ] : []),
     ];
@@ -319,6 +321,11 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
   let [farArms, nearArms] = [true, false].map((far) => ['r', 'l']
     .filter((side) => Boolean(anchors[`arm.${side}`].behind) === far)
     .map((side) => ({ id: `arm.${side}`, ...skinned(side) })));
+  let torsoSkin = {
+    parent: 'torso',
+    bind: [['neck', { near: [...head.pivot, 50 * unitX, 190 * unitX] }], ['torso', 'rest']],
+    parallax: { id: 'skin.body', root: [0, 1, 0.3] },
+  };
   let layers = [
     parts.tail && {
       id: 'tail',
@@ -333,11 +340,10 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     ...farArms,
     {
       id: 'torso',
-      parent: 'torso',
-      bind: [['neck', { near: [...head.pivot, 50 * unitX, 190 * unitX] }], ['torso', 'rest']],
-      parallax: { id: 'skin.body', root: [0, 1, 0.3] },
+      ...torsoSkin,
     },
     ...nearArms,
+    parts['torso.front'] && { id: 'torso.front', ...torsoSkin },
     // Behind the head and the eyes: the head hides where the far temple runs back, and shows it past its edge.
     parts['eyewear.far'] && { id: 'eyewear.far', parent: 'turn.eyewear' },
     {

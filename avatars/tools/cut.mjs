@@ -116,6 +116,98 @@ export function diffMask(base, variants, { threshold = 28, near = null } = {}) {
   return { width, height, data: out };
 }
 
+/** The mean of each RGB channel over a (2 * radius + 1) square, inside `box` [x, y, width, height] only. */
+function boxBlur({ width, data }, [bx, by, bw, bh], radius) {
+  let sums = new Float64Array((bw + 1) * (bh + 1) * 3);
+  for (let y = 0; y < bh; y += 1) {
+    for (let x = 0; x < bw; x += 1) {
+      let i = ((by + y) * width + bx + x) * 4;
+      for (let c = 0; c < 3; c += 1) {
+        let at = ((y + 1) * (bw + 1) + x + 1) * 3 + c;
+        sums[at] = data[i + c] + sums[at - 3] + sums[at - (bw + 1) * 3] - sums[at - (bw + 2) * 3];
+      }
+    }
+  }
+  let out = new Float32Array(bw * bh * 3);
+  for (let y = 0; y < bh; y += 1) {
+    for (let x = 0; x < bw; x += 1) {
+      let x0 = Math.max(0, x - radius);
+      let y0 = Math.max(0, y - radius);
+      let x1 = Math.min(bw, x + radius + 1);
+      let y1 = Math.min(bh, y + radius + 1);
+      let area = (x1 - x0) * (y1 - y0);
+      for (let c = 0; c < 3; c += 1) {
+        let sum = sums[(y1 * (bw + 1) + x1) * 3 + c] - sums[(y0 * (bw + 1) + x1) * 3 + c]
+          - sums[(y1 * (bw + 1) + x0) * 3 + c] + sums[(y0 * (bw + 1) + x0) * 3 + c];
+        out[(y * bw + x) * 3 + c] = sum / area;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The region where a same-image edit really changed a feature (a mouth opening, closed lids), as a binary mask: pixels
+ * whose blurred colour differs by at least `threshold` inside the `near` ellipse [cx, cy, rx, ry], kept only where
+ * connected to `seeds`, with holes closed by `close` px. Blurring by `blur` px first ignores the redrawn hair and skin
+ * texture an image model leaves around the edited feature, so the edit is composited only over the feature itself.
+ * `feature(rgba)` may name the feature's own pixels (such as lip colour): those of either image join the region, so it
+ * covers the whole feature in both, not only where its blurred colour changed.
+ */
+export function changedRegionMask(base, edit, { near, seeds, threshold = 24, blur = 3, close = 4, feature = null }) {
+  let { width, height } = base;
+  let box = [
+    Math.max(0, Math.floor(near[0] - near[2])),
+    Math.max(0, Math.floor(near[1] - near[3])),
+  ];
+  box.push(Math.min(width, Math.ceil(near[0] + near[2])) - box[0], Math.min(height, Math.ceil(near[1] + near[3])) - box[1]);
+  let a = boxBlur(base, box, blur);
+  let b = boxBlur(edit, box, blur);
+  let changed = {
+    width,
+    height,
+    data: new Uint8Array(width * height * 4),
+  };
+  for (let y = 0; y < box[3]; y += 1) {
+    for (let x = 0; x < box[2]; x += 1) {
+      let dx = (box[0] + x - near[0]) / near[2];
+      let dy = (box[1] + y - near[1]) / near[3];
+      if (dx * dx + dy * dy > 1) continue;
+      let k = (y * box[2] + x) * 3;
+      let d = Math.max(Math.abs(a[k] - b[k]), Math.abs(a[k + 1] - b[k + 1]), Math.abs(a[k + 2] - b[k + 2]));
+      let i = ((box[1] + y) * width + box[0] + x) * 4;
+      let own = feature && (feature(base.data.subarray(i, i + 4)) || feature(edit.data.subarray(i, i + 4)));
+      if (d >= threshold || own) changed.data[i] = 255;
+    }
+  }
+  let region = connected(changed, seeds, (rgba) => rgba[0] > 0);
+  let mask = {
+    width,
+    height,
+    data: new Uint8Array(width * height * 4),
+  };
+  for (let i of region) mask.data[i * 4] = 255;
+  if (!close) return mask;
+  let grown = featherMask(mask, {
+    offset: close,
+    feather: 1,
+  });
+  let inverse = {
+    width,
+    height,
+    data: grown.data.map((value, i) => (i % 4 === 0 ? 255 - value : 0)),
+  };
+  let shrunk = featherMask(inverse, {
+    offset: close,
+    feather: 1,
+  });
+  return {
+    width,
+    height,
+    data: shrunk.data.map((value, i) => (i % 4 === 0 ? (255 - value >= 128 ? 255 : 0) : 0)),
+  };
+}
+
 /**
  * Parametric outer-perimeter band mask (e.g. hair/fur tips from an RGBA layer's alpha channel):
  * returns 255 at the outer contour of `image` and smoothly fades to 0 at `band` pixels inward.

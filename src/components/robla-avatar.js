@@ -1,0 +1,301 @@
+import Symbiote, { html, css } from '@symbiotejs/symbiote';
+import { createSkeletalAvatar, loadAvatar } from '../avatar/avatar.js';
+import { createAvatarBridge } from '../player/avatar-bridge.js';
+import { defaultResolveTarget } from '../player/presenter.js';
+import { followGaze } from './avatar-gaze.js';
+
+/** Height of the eyes as a share of the canvas when neither `face` nor the avatar's `eyeLine` gives it. */
+const DEFAULT_FACE = 0.35;
+
+/**
+ * @param {string} text `x y width height` in the avatar's canvas units
+ */
+function parseView(text) {
+  let [x, y, width, height] = String(text).trim().split(/[\s,]+/u).map(Number);
+  return [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0 ? {
+    x,
+    y,
+    width,
+    height,
+  } : null;
+}
+
+/**
+ * `<robla-avatar>`: a living skeletal avatar on a WebGL2 canvas, sized by the page's CSS.
+ * Attributes: `src` (avatar.json), `view` (the region shown, `x y width height` in the avatar's canvas units; default
+ * the whole canvas), `mood` (its state while no tour drives it), `gaze` (follows the pointer, and the device's tilt),
+ * `face` (height of the eyes as a share of the element, when the avatar has no `eyeLine`) and `label-avatar`.
+ * The `framing` property, `(avatar, { width, height }) => view`, frames it from its own size instead, again on every
+ * resize, or when `reframe()` is called. The atlas is loaded at the density the element shows it at, or the densest
+ * with `full-atlas` (for a recording). With a `ctx` shared with a `<robla-player>`
+ * (or its `player` property set to an engine player) it speaks the tour's lines, takes its moods and turns to each
+ * gesture's target. It is also an `avatarAdapter` for a narrated tour (`setState`, `setSpeechClock`, `onCue`,
+ * `onCueEnd`): once a tour performs with it, it stops following a player itself. When drawn it gets the `ready`
+ * attribute and dispatches `robla-ready`.
+ */
+export class RoblaAvatar extends Symbiote {
+  init$ = {
+    '@label-avatar': '',
+  };
+
+  #loads = 0;
+  #avatar = null;
+  #adapter = null;
+  #view = null;
+  #framing = null;
+  #player = null;
+  #unfollow = null;
+  #stopGaze = null;
+  #cueHeld = false;
+  #resize = null;
+  #performance = null;
+  #musicClock = null;
+
+  /** The skeletal avatar (`createSkeletalAvatar`) once loaded: `lookAt`, `setState`, `setParameter`, ... */
+  get adapter() {
+    return this.#adapter;
+  }
+
+  /** The engine player it follows. */
+  get player() {
+    return this.#player;
+  }
+
+  set player(player) {
+    this.#player = player;
+    this.#follow();
+  }
+
+  get framing() {
+    return this.#framing;
+  }
+
+  set framing(framing) {
+    this.#framing = framing;
+    this.reframe();
+  }
+
+  /** @param {string} state */
+  setState(state) {
+    this.#perform().state = state;
+    this.#adapter?.setState(state);
+  }
+
+  /** @param {(() => object | null) | null} clock */
+  setSpeechClock(clock) {
+    this.#perform().clock = clock;
+    this.#adapter?.setSpeechClock(clock);
+  }
+
+  /**
+   * The music it dances to (see `setMusicClock` of `createSkeletalAvatar`), whoever drives its speech.
+   * @param {(() => object | null) | null} clock
+   */
+  setMusicClock(clock) {
+    this.#musicClock = clock;
+    this.#adapter?.setMusicClock(clock);
+  }
+
+  /** @param {object} cue */
+  onCue(cue) {
+    this.#cueHeld = true;
+    this.#adapter?.onCue(cue);
+  }
+
+  onCueEnd() {
+    this.#cueHeld = false;
+    this.#adapter?.onCueEnd();
+  }
+
+  /** A tour drives the avatar from now on: what it set so far, to give an avatar that loads later. */
+  #perform() {
+    if (!this.#performance) {
+      this.#performance = {
+        state: 'idle',
+        clock: null,
+      };
+      this.#unfollow?.();
+      this.#unfollow = null;
+    }
+    return this.#performance;
+  }
+
+  #box() {
+    let { width, height } = this.ref.canvas.getBoundingClientRect();
+    return {
+      width,
+      height,
+    };
+  }
+
+  #viewOf(avatar) {
+    return this.#framing?.(avatar, this.#box()) ?? parseView(this.$.view) ?? {
+      x: 0,
+      y: 0,
+      ...avatar.canvas,
+    };
+  }
+
+  #face() {
+    if (this.$.face) return Number(this.$.face);
+    let eyeLine = this.#avatar?.eyeLine;
+    let view = this.#view;
+    let box = this.#box();
+    if (eyeLine == null || !box.height) return DEFAULT_FACE;
+    let scale = Math.min(box.width / view.width, box.height / view.height);
+    return ((box.height - view.height * scale) / 2 + (eyeLine - view.y) * scale) / box.height;
+  }
+
+  /** @param {string} url */
+  async #load(url) {
+    let load = ++this.#loads;
+    this.#unload();
+    if (!url) return;
+    let view = null;
+    let loaded = await loadAvatar(url, {
+      pixelsPerUnit: (avatar) => {
+        view = this.#viewOf(avatar);
+        if (this.hasAttribute('full-atlas')) return undefined;
+        let box = this.#box();
+        return Math.min(box.width / view.width, box.height / view.height) * devicePixelRatio || undefined;
+      },
+    });
+    if (load !== this.#loads || !this.isConnected) return;
+    this.#avatar = loaded.avatar;
+    this.#view = view ?? this.#viewOf(loaded.avatar);
+    this.#adapter = createSkeletalAvatar({
+      canvas: this.ref.canvas,
+      ...loaded,
+      view: this.#view,
+    });
+    this.#adapter.setState(this.#performance?.state ?? (this.$.mood || 'idle'));
+    this.#adapter.setSpeechClock(this.#performance?.clock ?? null);
+    this.#adapter.setMusicClock(this.#musicClock);
+    this.#gaze();
+    this.#follow();
+    this.setAttribute('ready', '');
+    this.dispatchEvent(new CustomEvent('robla-ready', {
+      bubbles: true,
+    }));
+  }
+
+  #unload() {
+    this.#stopGaze?.();
+    this.#stopGaze = null;
+    this.#unfollow?.();
+    this.#unfollow = null;
+    this.#adapter?.dispose();
+    this.#adapter = null;
+    this.#avatar = null;
+    this.removeAttribute('ready');
+  }
+
+  /** Frames the avatar again: for a `framing` that depends on more than the element's own size. */
+  reframe() {
+    if (!this.#adapter) return;
+    this.#view = this.#viewOf(this.#avatar);
+    this.#adapter.setView(this.#view);
+  }
+
+  #gaze() {
+    this.#stopGaze?.();
+    this.#stopGaze = null;
+    if (!this.#adapter || !this.hasAttribute('gaze')) return;
+    this.#stopGaze = followGaze({
+      canvas: this.ref.canvas,
+      adapter: this.#adapter,
+      face: () => this.#face(),
+      held: () => this.#cueHeld,
+    });
+  }
+
+  #follow() {
+    this.#unfollow?.();
+    this.#unfollow = null;
+    let player = this.#player;
+    let adapter = this.#adapter;
+    if (!player || !adapter || this.#performance) return;
+    let bridge = createAvatarBridge({
+      adapter: {
+        setState: (state) => adapter.setState(state),
+        setSpeechClock: (clock) => adapter.setSpeechClock(clock),
+        onCue: (cue) => {
+          this.#cueHeld = true;
+          adapter.onCue(cue);
+        },
+        onCueEnd: () => {
+          this.#cueHeld = false;
+          adapter.onCueEnd();
+        },
+      },
+      speechClock: () => player.speech(),
+      resolveTarget: (id) => defaultResolveTarget(id),
+    });
+    let tourEvents = {
+      state: (event) => bridge.state(event.state.playing),
+      cue: (event) => bridge.cue(event.event),
+      time: (event) => bridge.time(event.position),
+    };
+    let unsubscribe = player.subscribe((event) => tourEvents[event.type]?.(event));
+    bridge.state(player.state().playing);
+    this.#unfollow = () => {
+      unsubscribe();
+      bridge.dispose();
+      adapter.setSpeechClock(null);
+      adapter.setState(this.$.mood || 'idle');
+      this.#cueHeld = false;
+    };
+  }
+
+  renderCallback() {
+    if (this.ctxName) {
+      this.sharedCtx.add('player', null);
+      this.sub('*player', (player) => {
+        this.player = player;
+      });
+    }
+    this.sub('src', (url) => this.#load(url));
+    this.sub('view', () => this.reframe(), false);
+    this.sub('gaze', () => this.#gaze(), false);
+    this.sub('mood', (mood) => {
+      if (!this.#player && !this.#performance) this.#adapter?.setState(mood || 'idle');
+    }, false);
+    this.#resize = new ResizeObserver(() => {
+      if (this.#framing) this.reframe();
+    });
+    this.#resize.observe(this);
+  }
+
+  destroyCallback() {
+    this.#loads += 1;
+    this.#resize.disconnect();
+    this.#unload();
+  }
+}
+
+RoblaAvatar.bindAttributes({
+  src: 'src',
+  view: 'view',
+  face: 'face',
+  mood: 'mood',
+  gaze: 'gaze',
+});
+
+RoblaAvatar.template = html`
+  <canvas ref="canvas" role="img" ${{'@aria-label': '@label-avatar'}}></canvas>
+`;
+
+RoblaAvatar.rootStyles = css`
+  robla-avatar {
+    display: block;
+    aspect-ratio: 2 / 3;
+
+    & canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+`;
+
+RoblaAvatar.reg('robla-avatar');

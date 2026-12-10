@@ -15,6 +15,7 @@ const TYPES = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
   '.css': 'text/css',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',

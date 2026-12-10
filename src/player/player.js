@@ -273,6 +273,17 @@ export function createTourPlayer(options) {
       return { turn: turn.id, text: turn.text, words: turn.words.map((word) => word.text), wordIndex };
     },
 
+    /**
+     * The speech clock of the line being spoken, for lip-sync (`setSpeechClock` of an avatar): its turn, words and
+     * the position, or null between lines. A media clock answers itself, since it knows when its audio is heard.
+     */
+    speech() {
+      if (clock?.speechSnapshot) return clock.speechSnapshot();
+      const position = elapsedNow();
+      const turn = timeline.turns.find((item) => position >= item.startMs && position < item.startMs + item.durationMs);
+      return turn ? { turnId: turn.id, words: turn.words, positionMs: position, playing } : null;
+    },
+
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

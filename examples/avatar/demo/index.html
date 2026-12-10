@@ -11,12 +11,13 @@
     border: 1px solid #c9cedb; border-bottom: 3px solid #22251f; border-radius: 20px 20px 0 0; background: radial-gradient(120% 80% at 50% 30%, #ffffff, #dfe5f2 70%, #cfd6e8); }
   .stage::after { content: ''; position: absolute; inset: auto 0 0; height: 18%; pointer-events: none;
     background: linear-gradient(transparent, rgba(30, 40, 80, .06)); }
-  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage robla-avatar { position: absolute; inset: 0; width: 100%; height: 100%; }
   .controls { display: flex; gap: 14px 18px; flex-wrap: wrap; align-items: center; justify-content: center; max-width: 420px; }
   button { font: inherit; padding: 6px 14px; border: 1px solid #22251f; border-radius: 999px; background: #fff; cursor: pointer; }
   button[aria-pressed="true"] { background: #22251f; color: #fff; }
 </style>
-<div class="stage"><canvas aria-label="Example avatar"></canvas></div>
+<script type="importmap">{"imports":{"@symbiotejs/symbiote":"../../../node_modules/@symbiotejs/symbiote/core/index.js"}}</script>
+<div class="stage"><robla-avatar gaze face="0.38" label-avatar="Example avatar"></robla-avatar></div>
 <div class="controls">
   <button type="button" id="talk" aria-pressed="false">Talk</button>
   <button type="button" data-gesture="marker,-1">Look left</button>
@@ -29,47 +30,43 @@
   </select></label>
 </div>
 <script type="module">
-  import { createSkeletalAvatar, loadAvatar, validateAvatar } from '../../../src/avatar/index.js';
+  import '../../../src/components/robla-avatar.js';
 
-  const canvas = document.querySelector('canvas');
+  const avatar = document.querySelector('robla-avatar');
   // ?skin=raster loads the same rig with the skin rendered to layer PNGs and packed (build-raster.mjs).
-  const skin = new URLSearchParams(location.search).get('skin') === 'raster' ? 'raster' : 'vector';
+  const SKINS = { vector: '../avatar.json', raster: '../raster/avatar.json' };
   const skinSelect = document.querySelector('#skin');
-  skinSelect.value = skin;
-  skinSelect.addEventListener('change', () => { location.search = skinSelect.value === 'raster' ? '?skin=raster' : ''; });
-  const loaded = await loadAvatar(skin === 'raster' ? '../raster/avatar.json' : '../avatar.json');
-  for (const warning of validateAvatar(loaded.avatar).warnings) console.warn('avatar:', warning);
-  const avatar = createSkeletalAvatar({ canvas, ...loaded });
+  skinSelect.value = new URLSearchParams(location.search).get('skin') === 'raster' ? 'raster' : 'vector';
+  avatar.setAttribute('src', SKINS[skinSelect.value]);
+  skinSelect.addEventListener('change', () => {
+    avatar.setAttribute('src', SKINS[skinSelect.value]);
+    history.replaceState(null, '', skinSelect.value === 'raster' ? '?skin=raster' : location.pathname);
+  });
 
   const words = 'hello this avatar speaks with moving lips'.split(' ').map((text, i) => ({ text, startMs: i * 420, endMs: i * 420 + 340 }));
   let since = null;
-  avatar.setSpeechClock(() => (since === null
+  const speech = () => (since === null
     ? null
-    : { playing: true, positionMs: (performance.now() - since) % (words.length * 420), words }));
+    : { playing: true, positionMs: (performance.now() - since) % (words.length * 420), words });
+  const blush = document.querySelector('#blush');
+  // A new skin is a new avatar: it gets the speech and the blush again once drawn. Its mood and gaze are attributes.
+  avatar.addEventListener('robla-ready', () => {
+    avatar.adapter.setSpeechClock(speech);
+    avatar.adapter.setParameter('blush', Number(blush.value));
+  });
   document.querySelector('#talk').addEventListener('click', (event) => {
     since = since === null ? performance.now() : null;
     event.target.setAttribute('aria-pressed', String(since !== null));
   });
-  document.querySelector('#mood').addEventListener('change', (event) => avatar.setState(event.target.value));
-  document.querySelector('#blush').addEventListener('input', (event) => avatar.setParameter('blush', Number(event.target.value)));
-
-  // The head and eyes follow the pointer, measured from the face (a third of the way down the canvas).
-  const follow = document.querySelector('#follow');
-  addEventListener('pointermove', (event) => {
-    if (!follow.checked) return;
-    const box = canvas.getBoundingClientRect();
-    const x = (event.clientX - (box.left + box.width / 2)) / (box.width * 0.8);
-    const y = (event.clientY - (box.top + box.height * 0.38)) / (box.height * 0.6);
-    avatar.lookAt(x, y);
-  });
-  document.documentElement.addEventListener('pointerleave', () => avatar.lookAt(null));
-  follow.addEventListener('change', () => { if (!follow.checked) avatar.lookAt(null); });
-  // A look button is a cue at a spot beside the canvas, as a tour sends it. Talk begins with "hello", which waves.
+  document.querySelector('#mood').addEventListener('change', (event) => avatar.setAttribute('mood', event.target.value));
+  blush.addEventListener('input', () => avatar.adapter?.setParameter('blush', Number(blush.value)));
+  document.querySelector('#follow').addEventListener('change', (event) => avatar.toggleAttribute('gaze', event.target.checked));
+  // A look button is a cue at a spot beside the avatar, as a tour sends it. Talk begins with "hello", which waves.
   let gestureEnd = 0;
   for (const button of document.querySelectorAll('[data-gesture]')) {
     button.addEventListener('click', () => {
       const [type, side] = button.dataset.gesture.split(',');
-      const box = canvas.getBoundingClientRect();
+      const box = avatar.getBoundingClientRect();
       const left = box.left + box.width / 2 + Number(side) * box.width * 0.6;
       avatar.onCue({ type, rect: { left, top: box.top + box.height * 0.5, width: 0, height: 0 } });
       clearTimeout(gestureEnd);

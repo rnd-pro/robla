@@ -20,6 +20,7 @@ import { checkShowCatalog } from '../src/check.js';
 import { compileShowCatalog } from '../src/compile.js';
 import { sha256Hex } from '../src/hash.js';
 import { SUPPORTED_AUDIO_EXTENSIONS, buildAudioManifest } from '../src/manifest.js';
+import { analyzeMusic, readWav } from '../src/music.js';
 import { SHOWMD_V1_NARRATION_MODES, parseShowMdV1 } from '../src/parser.js';
 import { analyzeTourRhythm, formatRhythmReport } from '../src/rhythm.js';
 import { formatScrollReport, watchTourScroll } from '../src/rhythm-live.js';
@@ -142,6 +143,8 @@ function printHelp() {
     '  avatar-pack <rig.json> <skinDir> --out <dir> [--scale 1]',
     '                                        Pack full-canvas layer PNGs (<layer>.png, <layer>@<frame>.png) onto a rig:',
     '                                        writes avatar.json and atlas.png with silhouette meshes',
+    '  beats <track.wav> --out <file>        Write the tempo, the beats and their low, mid and high hits for avatars to',
+    '                                        move to (16-bit PCM WAV)',
     '  avatar-check <avatar.json> [--json]   Report engine inputs the avatar drops, flat head turns and states',
     '                                        without a face of their own (exit 1 while any remain)',
     '',
@@ -613,6 +616,20 @@ async function main() {
     process.stdout.write(
       `robla manifest OK: ${result.clips} clips (${result.selector.revision.slice(0, 12)}) -> ${result.targetFile}\n`,
     );
+    return;
+  }
+
+  if (command === 'beats') {
+    let [trackFile] = positionals;
+    if (!trackFile || !flags['--out']) {
+      process.stderr.write('robla beats requires <track.wav> and --out <file>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let { samples, sampleRate } = readWav(readFileSync(resolve(trackFile)));
+    let music = analyzeMusic(samples, sampleRate);
+    writeFileSync(resolve(flags['--out']), `${JSON.stringify(music)}\n`);
+    process.stdout.write(`robla beats OK: ${music.bpm} bpm, ${music.beats.length} beats, confidence ${music.confidence} -> ${flags['--out']}\n`);
     return;
   }
 

@@ -50,6 +50,25 @@ chat: Reviewing the service topology.
 | `act` | no | Dialogue act tag (`explain` by default) |
 | `draft` | no | `true` excludes the scene from compilation |
 
+## `show.md`: Shared Settings and a Track
+
+An optional `<locale>/show.md`, beside the scene folders, holds what the scenes of that locale share. Its front matter takes `showmd: v1`, `title`, and the scene fields `lang`, `narration`, `speechWait`, `setupWait` and `chat`; a scene's own field wins. Every scene file still declares `showmd: v1`.
+
+```markdown
+---
+showmd: v1
+title: A song tour
+setupWait: none
+chat: A song tour.
+---
+
+@track https://example.com/song.mp3
+@align ../../words.json
+@beats ../../music.json
+```
+
+`@track` is the URL of one continuous track the whole tour plays on, and `@align` its aligned sequence (`robla align`); `@beats` (`robla beats`) is optional. Paths are relative to `show.md`. The compiler shares the measured words among the lines in scene order, parts two lines in the middle of the pause between them, and writes the result as `track` in the compiled project. At least 80% of the script, and half of every line, has to be heard in the track. Such a tour has no detail branches and no scene audio.
+
 ## Detail Branches (`details.show.md`)
 
 An optional `details.show.md` file placed inside the same scene folder defines an on-demand branch:

@@ -87,10 +87,9 @@ function withCharStarts(words) {
  *   timings?: Record<string, { durationMs: number, words: TimelineWord[] }>,
  *   branchId?: string,
  *   handOf?: (turn: TimelineTurn) => string,
- *   leadIn?: boolean,
  * }} [options] `timings` is keyed by turn id and replaces the estimate for that turn. `handOf` names who draws a
- *   turn's gestures (its persona by default). With `leadIn: false` the narration is never delayed, as for a continuous
- *   track: a gesture starts with its turn at the earliest.
+ *   turn's gestures (its persona by default). A project with a `track` carries its own timings, and its narration is
+ *   never delayed: a gesture starts with its turn at the earliest.
  * @returns {Timeline}
  */
 export function buildTimeline(project, {
@@ -98,7 +97,6 @@ export function buildTimeline(project, {
   timings = {},
   branchId = '',
   handOf = (turn) => turn.persona ?? '',
-  leadIn = true,
 } = {}) {
   if (!project || (Object.hasOwn(project, 'schemaVersion') && project.schemaVersion !== COMPILED_PROJECT_SCHEMA)) {
     throw new TypeError(`Unsupported tour project schema "${project?.schemaVersion ?? ''}"`);
@@ -121,6 +119,8 @@ export function buildTimeline(project, {
   const turnById = new Map();
   const events = [];
   const refinementsOf = readRefinements(project);
+  let measuredTimings = project.track?.turns ?? timings;
+  let leadIn = !project.track;
   const domainOfLayer = new Map((project?.layers ?? []).map((layer) => [layer.id, layer.collisionDomainId ?? null]));
   let cursor = 0;
 
@@ -128,7 +128,7 @@ export function buildTimeline(project, {
     if (cell.kind !== 'narration') continue;
     const text = String(cell.turn?.text ?? '');
     const turnId = String(cell.turn?.id ?? cell.id);
-    const measured = Object.prototype.hasOwnProperty.call(timings, turnId) ? timings[turnId] : null;
+    const measured = Object.hasOwn(measuredTimings, turnId) ? measuredTimings[turnId] : null;
     const timed = measured
       ? { durationMs: measured.durationMs, words: withCharStarts(measured.words) }
       : timeNarrationText(text, wordsPerMinute);

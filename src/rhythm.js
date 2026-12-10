@@ -7,6 +7,7 @@ import {
   estimateNarrationTimings,
 } from './align.js';
 import { readShowCatalog } from './catalog.js';
+import { compileTrack } from './track.js';
 
 export const DEFAULT_RHYTHM_RULES = Object.freeze({
   dwellMs: Object.freeze({ go: 3000, show: 2500, mark: 2000, select: 2000, do: 1500, media: 2000 }),
@@ -152,11 +153,29 @@ export function analyzeTourRhythm({
     }
   }
 
+  let show = catalog.shows[activeLocale];
+  let track = show?.track ? compileTrack({
+    root,
+    show,
+    lines: items.map(({ file, scene }) => ({
+      id: scene.id,
+      text: scene.words.map((word) => word.text).join(' '),
+      file,
+      line: scene.heading,
+    })),
+    locale: activeLocale,
+  }) : null;
+  if (track?.errors.length) {
+    let [{ file, line, message }] = track.errors;
+    throw new Error(`${file}:${line}: ${message}`);
+  }
+
   let measured = [];
   let allSteps = [];
   let allDensities = [];
   for (let item of items) {
-    let media = readSceneWords(join(root, item.file), item.scene, wordsPerMinute);
+    let media = track?.track.turns[item.scene.id]
+      ?? readSceneWords(join(root, item.file), item.scene, wordsPerMinute);
     if (!media || !media.words.length || !media.durationMs) continue;
     let startMs = media.estimated
       ? media.words.map((word) => word.startMs)

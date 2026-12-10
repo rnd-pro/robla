@@ -9,7 +9,7 @@ import {
 } from './align.js';
 import { compileShowCatalog } from './compile.js';
 import { buildTimeline } from './player/schedule.js';
-import { readShowCatalog } from './catalog.js';
+import { readShowCatalog, sharedFrontmatter } from './catalog.js';
 import { sha256Hex } from './hash.js';
 import { SHOWMD_V1_NARRATION_MODES, parseShowMdV1, readShowMdFrontmatter } from './parser.js';
 
@@ -57,7 +57,8 @@ export function localeFromLang(lang, locales = null) {
  *   supportedLocales?: readonly string[] | null,
  *   minGestureWindowMs?: number,
  *   minAlignedShare?: number,
- * }} options
+ *   shared?: Record<string, string>,
+ * }} options `shared` is the front matter of the locale's `show.md`
  * @returns {{ errors: CheckError[], scenes: number, cues: number }}
  */
 export function checkShowMdScene(text, {
@@ -72,10 +73,11 @@ export function checkShowMdScene(text, {
   minAlignedShare = DEFAULT_MIN_ALIGNED_SHARE,
   requireAudio = false,
   wordsPerMinute = DEFAULT_WORDS_PER_MINUTE,
+  shared = {},
 }) {
   let errors = [];
   let fail = (line, message) => errors.push({ file, line, message });
-  let { frontmatter } = readShowMdFrontmatter(text);
+  let frontmatter = { ...shared, ...readShowMdFrontmatter(text).frontmatter };
   let lang = frontmatter.lang || '';
   let locale = localeFromLang(lang, supportedLocales);
   if (!locale) {
@@ -262,7 +264,10 @@ function checkSceneBudget(scene, file, locale, minGestureWindowMs, minAlignedSha
  */
 function gestureCollisionErrors(root, locale) {
   let result = compileShowCatalog({ root, locale });
-  if (result.errors.length || !result.project) return [];
+  // A tour on a track measures its lines only here, so its mismatches are reported here too.
+  if (result.errors.length || !result.project) {
+    return readShowCatalog(root).shows[locale]?.track ? result.errors : [];
+  }
   let turns = result.project.cells.filter((cell) => cell.kind === 'narration').map((cell) => cell.turn.id);
   if (!turns.length || !turns.every((id) => result.timings[id])) return [];
   let timeline;
@@ -347,6 +352,7 @@ export function checkShowCatalog(rootDir, options = {}) {
       let checked = checkShowMdScene(readFileSync(absFile, 'utf8'), {
         ...options,
         file: absFile,
+        shared: sharedFrontmatter(catalog.shows[entry.locale]),
       });
       scenes += checked.scenes;
       cues += checked.cues;

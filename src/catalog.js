@@ -1,10 +1,15 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { parseShowMdV1 } from './parser.js';
+import { SHOWMD_V1_VERSION, parseShowMdV1, readShowMdFrontmatter } from './parser.js';
 
 export const SHOW_MAIN_FILE = 'main.show.md';
 export const SHOW_DETAILS_FILE = 'details.show.md';
+/** The shared part of a locale's tour, beside its scene folders. */
+export const SHOW_FILE = 'show.md';
+/** What a `show.md` may set for every scene of its locale. */
+const SHARED_FIELDS = ['lang', 'narration', 'speechWait', 'setupWait', 'chat'];
+const SHOW_COMMANDS = ['track', 'align', 'beats'];
 const SCENE_DIR_RE = /^(\d{3})-([a-z0-9][a-z0-9-]*)$/u;
 
 /**
@@ -21,18 +26,34 @@ const SCENE_DIR_RE = /^(\d{3})-([a-z0-9][a-z0-9-]*)$/u;
  *   detailsFrontmatter: Record<string, string> | null,
  *   details: any,
  * }} CatalogScene
+ * @typedef {{
+ *   file: string,
+ *   frontmatter: Record<string, string>,
+ *   track: string | null,
+ *   align: string | null,
+ *   beats: string | null,
+ * }} CatalogShow
  */
 
 /**
  * @param {string} rootDir
- * @returns {{ scenes: CatalogScene[], skipped: string[], errors: CatalogError[] }}
+ * @returns {{
+ *   scenes: CatalogScene[],
+ *   shows: Object<string, CatalogShow>,
+ *   skipped: string[],
+ *   errors: CatalogError[],
+ * }}
  */
 export function readShowCatalog(rootDir) {
   let scenes = [];
   let skipped = [];
   let errors = [];
+  let shows = {};
   for (let locale of listDirs(rootDir)) {
     let localeDir = join(rootDir, locale);
+    let show = readShowFile(localeDir, join(locale, SHOW_FILE), errors);
+    if (show) shows[locale] = show;
+    let withShared = (frontmatter) => ({ ...sharedFrontmatter(show), ...frontmatter });
     let seenOrders = new Map();
     for (let folder of listDirs(localeDir)) {
       let match = SCENE_DIR_RE.exec(folder);
@@ -85,15 +106,44 @@ export function readShowCatalog(rootDir) {
         id: main.scene?.id ?? match[2],
         mainFile: label,
         detailsFile: detailsPath,
-        frontmatter: main.frontmatter,
+        frontmatter: withShared(main.frontmatter),
         scene: main.scene,
-        detailsFrontmatter: details?.frontmatter ?? null,
+        detailsFrontmatter: details ? withShared(details.frontmatter) : null,
         details: details?.scene ?? null,
       });
     }
   }
   scenes.sort((a, b) => a.locale.localeCompare(b.locale) || a.order - b.order);
-  return { scenes, skipped, errors };
+  return { scenes, shows, skipped, errors };
+}
+
+/**
+ * The front matter a `show.md` gives every scene of its locale.
+ * @param {CatalogShow | null | undefined} show
+ * @returns {Record<string, string>}
+ */
+export function sharedFrontmatter(show) {
+  return Object.fromEntries(Object.entries(show?.frontmatter ?? {}).filter(([field]) => SHARED_FIELDS.includes(field)));
+}
+
+/** Reads `show.md`: front matter with the shared fields, then `@track`, `@align` and `@beats` lines. */
+function readShowFile(localeDir, label, errors) {
+  let path = join(localeDir, SHOW_FILE);
+  if (!existsSync(path)) return null;
+  let source = readFileSync(path, 'utf8').replace(/\r\n/gu, '\n');
+  let { frontmatter, bodyStartLine, errors: headErrors } = readShowMdFrontmatter(source);
+  let fail = (line, message) => errors.push({ file: label, line, message });
+  for (let error of headErrors) fail(error.line, error.message);
+  if (frontmatter.showmd !== SHOWMD_V1_VERSION) fail(1, `frontmatter must declare showmd: ${SHOWMD_V1_VERSION}`);
+  let show = { file: label, frontmatter, track: null, align: null, beats: null };
+  source.split('\n').slice(bodyStartLine).forEach((text, index) => {
+    if (!text.trim()) return;
+    let [, command, value] = /^@([a-z]+)\s+(\S+)$/u.exec(text.trim()) ?? [];
+    if (SHOW_COMMANDS.includes(command)) show[command] = value;
+    else fail(bodyStartLine + index + 1, `expected one of ${SHOW_COMMANDS.map((name) => `@${name}`).join(', ')}`);
+  });
+  if (Boolean(show.track) !== Boolean(show.align)) fail(1, '@track and @align go together');
+  return show;
 }
 
 /**

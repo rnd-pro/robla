@@ -157,14 +157,15 @@ describe('buildTimeline', () => {
     assert.deepEqual(times(timeline), [['first', 0, 2000], ['second', 2500, 3000]]);
   });
 
-  it('never delays the narration with leadIn: false', () => {
-    const early = structuredClone(example);
-    const cell = early.cells.find((item) => item.kind === 'cue' && item.timing.leadMs > 0);
-    assert.ok(buildTimeline(early).turns.some((turn) => turn.leadInMs > 0));
-    const timeline = buildTimeline(early, { leadIn: false });
-    const turn = timeline.turns.find((item) => item.id === cell.turnId);
-    assert.ok(timeline.turns.every((item) => item.leadInMs === 0));
-    assert.ok(timeline.events.find((event) => event.cellId === cell.id).startMs >= turn.startMs);
+  it('takes the timings of a track and never delays its narration', () => {
+    let turns = Object.fromEntries(buildTimeline(example).turns.map(({ id, text }) => {
+      let words = text.split(' ').map((word, index) => ({ text: word, startMs: index * 300, endMs: index * 300 + 200 }));
+      return [id, { durationMs: words.length * 300, words }];
+    }));
+    let timeline = buildTimeline({ ...example, track: { url: 'song.mp3', durationMs: 1, turns } });
+    assert.ok(timeline.turns.every((turn) => turn.leadInMs === 0 && turn.durationMs === turns[turn.id].durationMs));
+    assert.ok(timeline.events.every((event) => event.startMs >= timeline.turns
+      .find((turn) => turn.id === event.turnId).startMs));
   });
 });
 

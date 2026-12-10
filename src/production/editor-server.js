@@ -1,6 +1,7 @@
 // Local server of the production editor: the editor page, the robla and Symbiote modules it imports, the files of
 // one character folder and the production commands. It listens on the loopback interface only, and the browser never
-// names a path: the character folder is fixed when the server starts. M1 serves read commands; writes come with M3.
+// names a path: the character folder is fixed when the server starts. It runs read commands only; the inspector
+// exports overrides as a download, and writes come with M3.
 
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -8,11 +9,10 @@ import { createRequire } from 'node:module';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createProductionCommands } from './commands.js';
+import { createProductionCommands, LIVE_AVATAR, LIVE_OVERRIDES } from './commands.js';
 
 const ROBLA_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const EDITOR_DIR = fileURLToPath(new URL('./editor/', import.meta.url));
-const LIVE_AVATAR = 'out/avatar.json';
 
 /** Packages the editor page imports by name, mapped to `/modules/<name>/` by its import map. */
 const BROWSER_PACKAGES = [
@@ -28,6 +28,8 @@ export const READ_COMMANDS = new Set([
   'catalog.search',
   'catalog.get',
   'effect.list',
+  'effect.describe',
+  'overrides.check',
 ]);
 
 const CONTENT_TYPES = {
@@ -116,6 +118,7 @@ export function createEditorHandler(folder, options = {}) {
     if (pathname === '/editor.json') {
       send(response, 200, {
         liveAvatar: resolveInside(roots['/character/'], LIVE_AVATAR) ? `/character/${LIVE_AVATAR}` : null,
+        liveOverrides: resolveInside(roots['/character/'], LIVE_OVERRIDES) ? `/character/${LIVE_OVERRIDES}` : null,
       });
       return;
     }

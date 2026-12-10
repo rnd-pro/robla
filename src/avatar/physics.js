@@ -6,6 +6,33 @@ const STEP_MS = 1000 / 60;
 const MAX_STEPS = 6;
 const DEGREES = 180 / Math.PI;
 
+/**
+ * The chain constants a finished avatar may be tuned with: the default the engine uses when a chain leaves one out,
+ * and the bounds an override must stay within. Length and direction are geometry, fixed by production.
+ */
+export const CHAIN_TUNING = Object.freeze({
+  gravity: Object.freeze({
+    default: 900,
+    min: 0,
+    max: 3000,
+  }),
+  stiffness: Object.freeze({
+    default: 40,
+    min: 0,
+    max: 400,
+  }),
+  damping: Object.freeze({
+    default: 0.08,
+    min: 0,
+    max: 0.6,
+  }),
+  wind: Object.freeze({
+    default: 0,
+    min: 0,
+    max: 300,
+  }),
+});
+
 function hash(text) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
@@ -31,10 +58,10 @@ export function createPhysics(avatar) {
       n,
       length: c.length,
       direction: ((c.direction ?? 0) * Math.PI) / 180,
-      gravity: c.gravity ?? 900,
-      stiffness: c.stiffness ?? 40,
-      damping: c.damping ?? 0.08,
-      wind: c.wind ?? 0,
+      gravity: c.gravity ?? CHAIN_TUNING.gravity.default,
+      stiffness: c.stiffness ?? CHAIN_TUNING.stiffness.default,
+      damping: c.damping ?? CHAIN_TUNING.damping.default,
+      wind: c.wind ?? CHAIN_TUNING.wind.default,
       phase: hash(entry.id) * Math.PI * 2,
       xs: new Float64Array(n + 1),
       ys: new Float64Array(n + 1),

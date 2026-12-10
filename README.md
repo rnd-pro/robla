@@ -90,6 +90,7 @@ node ./examples/minimal-tour/run.mjs
 | `robla export <alignedJsonOrShowMd> [--format vtt\|srt] [--out <file>]` | Export WebVTT (`.vtt`) or SubRip (`.srt`) captions |
 | `robla avatar-pack <rig.json> <skinDir> --out <dir> [--scale 1]` | Pack full-canvas layer PNGs onto a rig (`atlas.png` + `avatar.json`) |
 | `robla avatar-check <avatar.json> [--json]` | Validate avatar inputs, head turns, state faces, mouth, and physics |
+| `robla avatar-overrides <avatar.json> [overrides.json] [--out <merged.json>]` | Check tuning overrides against the avatar hash and bounds; write the merged avatar |
 | `robla avatar-workspace <characterDir> [--preset <id>] [--sheets <slot,...>] [--at <iso>]` | Write `avatar.workspace.json`: a passport per master, candidate and layer, stale variants, next actions |
 | `robla avatar-catalog [words] [--kind effect] [--stage S4]` | Search the versioned production catalog (traits, presets, effects, checks, recipes) |
 

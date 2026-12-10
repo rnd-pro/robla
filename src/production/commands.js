@@ -10,10 +10,14 @@ import { checkAvatar } from '../avatar/check.js';
 import { AVATAR_EFFECTS } from '../avatar/effects.js';
 import { validateAvatar } from '../avatar/format.js';
 import { checkSeverities, diffCatalogItem, loadCatalog, searchCatalog } from './catalog.js';
+import { checkOverrides, OVERRIDES_FILE } from './overrides.js';
 import { inventoryCharacter } from './passport.js';
 import * as ws from './workspace.js';
 
 export const DEFAULT_CATALOG = fileURLToPath(new URL('../../catalog/', import.meta.url));
+/** Where a character folder keeps its packed avatar and the overrides tuned on it. */
+export const LIVE_AVATAR = 'out/avatar.json';
+export const LIVE_OVERRIDES = `out/${OVERRIDES_FILE}`;
 
 /**
  * @param {{ catalogFolder?: string }} [options]
@@ -38,14 +42,20 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
     writeWorkspace(folder, next);
     return result.workspace ? result : { workspace: next };
   };
-  let checkResults = (avatar, workspace) => {
+  /**
+   * @param {any} avatar
+   * @param {any} workspace
+   * @param {Array<{ check: string, subject: string | null, message: string }>} [measured] findings of a valid
+   *   avatar already checked
+   */
+  let checkResults = (avatar, workspace, measured) => {
     let format = validateAvatar(avatar);
     let findings = format.errors.map((message) => ({
       check: /effect/.test(message) ? 'effect.params' : 'format.valid',
       subject: null,
       message,
     }));
-    if (format.valid) findings.push(...checkAvatar(avatar).findings);
+    if (format.valid) findings.push(...(measured ?? checkAvatar(avatar).findings));
     let lock = workspace?.catalog.lock ?? {};
     let severities = checkSeverities(catalog, lock);
     let results = ws.judgeFindings(workspace ?? ws.createWorkspace({ id: avatar.id ?? 'avatar', canvas: avatar.canvas }), findings, severities);
@@ -93,6 +103,25 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       stage: 'S4',
       description: 'An effect kind with its parameters, bounds, defaults and tuning.',
       run: ({ kind }) => AVATAR_EFFECTS[kind] ?? null,
+    },
+    'overrides.check': {
+      stage: 'S4',
+      description: 'Check overrides (or out/overrides.json) against the packed out/avatar.json: its hash, the bounds, and the findings of the merged avatar with the project\'s severities. Writes nothing.',
+      run: ({ folder, overrides }) => {
+        let checked = checkOverrides({
+          avatarFile: join(folder, LIVE_AVATAR),
+          overrides,
+        });
+        let judged = checked.avatar ? checkResults(checked.avatar, readWorkspace(folder), checked.findings) : null;
+        return {
+          sha256: checked.sha256,
+          valid: checked.valid,
+          errors: checked.errors,
+          results: judged?.results ?? [],
+          blocking: judged?.blocking ?? 0,
+          added: checked.added,
+        };
+      },
     },
     'workspace.inventory': {
       stage: 'S3',

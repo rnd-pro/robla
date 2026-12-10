@@ -30,6 +30,26 @@ export const EDITOR_TEXT = {
     light: 'Light',
     dark: 'Dark',
   },
+  inspectorTitle: 'Inspector',
+  inspector: {
+    sections: {
+      physics: 'Physics',
+      parallax: 'Parallax',
+      effects: 'Effects',
+      moods: 'Moods',
+    },
+    empty: {
+      physics: 'No physics chains',
+      parallax: 'No inner parallax',
+      effects: 'No effects',
+    },
+    export: 'Export overrides.json',
+    reset: 'Reset',
+    refused: 'Overrides refused',
+    added: 'Findings the overrides add',
+    noneAdded: 'No new findings',
+    notLoaded: 'Open the live avatar to tune it',
+  },
   passportRows: {
     file: 'File',
     status: 'Status',

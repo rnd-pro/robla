@@ -4,6 +4,8 @@ export * from './mouth.js';
 export * from './robot.js';
 export * from './format.js';
 export * from './effects.js';
+export * from './moods.js';
+export * from './overrides.js';
 export * from './rig.js';
 export * from './idle.js';
 export * from './physics.js';

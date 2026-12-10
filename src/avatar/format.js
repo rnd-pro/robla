@@ -2,9 +2,11 @@
 // keyform grids over parameters, textured layers attached to nodes, and physics chains that turn the motion of
 // some parameters into others (hair sway), and inner parallax: an offset driven by the motion parameters that moves
 // each vertex of a layer by its own weight, so strands and folds shift further than flat areas. A layer may carry a
-// procedural `effect` (see effects.js) that the renderer draws in place of its atlas frame. Pure functions: no DOM.
+// procedural `effect` (see effects.js) that the renderer draws in place of its atlas frame. `moods` and `gestures`
+// (see moods.js) give the avatar its own faces and greeting over the engine defaults. Pure functions: no DOM.
 
 import { validateEffect } from './effects.js';
+import { validateGestures, validateMoods } from './moods.js';
 
 export const AVATAR_SCHEMA_VERSION = 'robla-avatar-v2';
 export const BONE_CHANNELS = Object.freeze(['angle', 'x', 'y', 'scaleX', 'scaleY']);
@@ -16,7 +18,7 @@ export const ATLAS_PADDING = 2;
 /** A mesh indexes its vertices with 16-bit numbers. */
 export const MAX_VERTICES = 65535;
 
-const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'parameters', 'nodes', 'layers', 'physics', 'parallax'];
+const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures'];
 const PARALLAX_KEYS = ['id', 'axes', 'keyforms'];
 const PHYSICS_KEYS = ['id', 'inputs', 'chain', 'outputs'];
 const CHAIN_KEYS = ['segments', 'length', 'direction', 'gravity', 'stiffness', 'damping', 'wind'];
@@ -339,6 +341,8 @@ export function validateAvatar(avatar) {
   }
 
   if (avatar.physics !== undefined) checkPhysics(avatar.physics, parameters, errors, warnings);
+  if (avatar.moods !== undefined) validateMoods(avatar.moods, errors);
+  if (avatar.gestures !== undefined) validateGestures(avatar.gestures, errors);
 
   // Frames are packed with a gap; two different frames that touch or overlap would bleed into each other.
   const unique = new Map();

@@ -15,6 +15,7 @@ import { formatSrt, formatWebVtt } from '../src/captions.js';
 import { checkAvatar } from '../src/avatar/check.js';
 import { packAvatar, readSkin } from '../src/avatar/pack.js';
 import { createProductionCommands } from '../src/production/commands.js';
+import { checkOverrides } from '../src/production/overrides.js';
 import { encodePng } from '../src/avatar/png.js';
 import { readShowCatalog } from '../src/catalog.js';
 import { checkShowCatalog } from '../src/check.js';
@@ -151,6 +152,10 @@ function printHelp() {
     '                                        writes avatar.json and atlas.png with silhouette meshes',
     '  avatar-check <avatar.json> [--json]   Report engine inputs the avatar drops, flat head turns and states',
     '                                        without a face of their own (exit 1 while any remain)',
+    '  avatar-overrides <avatar.json> [overrides.json] [--out <merged.json>] [--json]',
+    '                                        Check overrides (default: overrides.json next to the avatar) against the',
+    '                                        avatar hash and the tuning bounds, report the findings they add, and write',
+    '                                        the merged avatar with --out (exit 1 when refused)',
     '  avatar-workspace <characterDir> [--id <id>] [--preset <id>] [--sheets <slot,...>] [--at <iso>] [--json]',
     '                                        Build or refresh avatar.workspace.json: passports for the master, candidates',
     '                                        and layers, stale variants and suggested next actions; --sheets names',
@@ -660,6 +665,31 @@ async function main() {
     let report = checkAvatar(JSON.parse(readFileSync(resolve(avatarPath), 'utf8')));
     process.stdout.write(flags['--json'] ? `${JSON.stringify(report, null, 2)}\n` : formatAvatarReport(report));
     if (report.problems.length) process.exitCode = 1;
+    return;
+  }
+
+  if (command === 'avatar-overrides') {
+    let [avatarPath, overridesPath] = positionals;
+    if (!avatarPath) {
+      process.stderr.write('robla avatar-overrides requires <avatar.json>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let overrides = overridesPath ? JSON.parse(readFileSync(resolve(overridesPath), 'utf8')) : undefined;
+    let { avatar, ...report } = checkOverrides({ avatarFile: resolve(avatarPath), overrides });
+    if (avatar && flags['--out']) writeFileSync(resolve(flags['--out']), `${JSON.stringify(avatar)}\n`);
+    if (!report.valid) process.exitCode = 1;
+    if (flags['--json']) {
+      process.stdout.write(`${JSON.stringify({ ...report, overrides: undefined }, null, 2)}\n`);
+      return;
+    }
+    let lines = report.valid
+      ? [
+        `robla avatar-overrides OK${report.overrides ? '' : ' (no overrides)'}: ${report.findings.length} finding(s), ${report.added.length} added by the overrides`,
+        ...report.added.map((finding) => `  + ${finding.message}`),
+      ]
+      : ['robla avatar-overrides refused:', ...report.errors.map((error) => `  - ${error}`)];
+    process.stdout.write(`${lines.join('\n')}\n`);
     return;
   }
 

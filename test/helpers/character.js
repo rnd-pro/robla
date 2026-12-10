@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { encodePng } from '../../src/avatar/png.js';
 import { createProductionCommands } from '../../src/production/commands.js';
@@ -16,6 +17,24 @@ function card(width, height, [x0, y0, x1, y1], colour) {
     height,
     data,
   };
+}
+
+/** A shipped avatar with physics, inner parallax and a steam effect. */
+export const ROCKER = fileURLToPath(new URL('../../examples/dialog-tour/assets/rocker/', import.meta.url));
+
+/**
+ * The rocker as the packed avatar of a character folder (`out/avatar.json` and its atlases).
+ *
+ * @param {string} folder
+ */
+export function addLiveAvatar(folder) {
+  let out = join(folder, 'out');
+  mkdirSync(out, { recursive: true });
+  let avatar = JSON.parse(readFileSync(join(ROCKER, 'avatar.json'), 'utf8'));
+  for (let file of ['avatar.json', avatar.atlas.file, ...avatar.atlas.variants.map((variant) => variant.file)]) {
+    copyFileSync(join(ROCKER, file), join(out, file));
+  }
+  return avatar;
 }
 
 /**

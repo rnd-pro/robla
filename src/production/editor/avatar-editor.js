@@ -1,12 +1,16 @@
-import Symbiote, { html, css } from '@symbiotejs/symbiote';
+import Symbiote, { html } from '@symbiotejs/symbiote';
 import 'symbiote-ui/tree/TreeView';
 import 'symbiote-ui/control/segmented-control';
 import '../../components/robla-avatar.js';
 import './layer-viewport.js';
+import './avatar-inspector.js';
+import styles from './avatar-editor.css.js';
 import { EDITOR_TEXT } from './editor-text.js';
 import { parseTreeId, passportRows, slotTreeItems, snapshotSelection, variantView } from './editor-model.js';
 
 const STAGE_DONE = 'DONE';
+/** The inspector's changes are checked on the server once the sliders rest this long. */
+const CHECK_DELAY_MS = 300;
 
 /**
  * Run a production command on the editor server; the server adds the character folder.
@@ -37,7 +41,8 @@ function segments(labels) {
 /**
  * `<robla-avatar-editor>`: the read-only production viewer of one character workspace. Slot tree with passports,
  * the layer on its parent (layer, onion, A/B flip) or the packed avatar live, the stage lens with suggested actions
- * and catalog items, and snapshots. Choosing a variant or a snapshot changes only what is shown.
+ * and catalog items, and snapshots. Choosing a variant or a snapshot changes only what is shown. In the live mode
+ * the inspector tunes the packed avatar with overrides, checks them on the server and exports them as a download.
  */
 export class RoblaAvatarEditor extends Symbiote {
   init$ = {
@@ -51,6 +56,7 @@ export class RoblaAvatarEditor extends Symbiote {
     catalogItems: [],
     snapshots: [],
     lensStage: '',
+    liveMode: false,
     onCompare: () => this.#updateCompare(),
   };
 
@@ -58,14 +64,17 @@ export class RoblaAvatarEditor extends Symbiote {
   #selection = {};
   #focus = null;
   #liveAvatar = null;
+  #liveOverrides = null;
+  #checkTimer = null;
 
   async #loadWorkspace() {
     try {
       let [workspace, suggestions] = await Promise.all([
         runCommand('workspace.get'),
         runCommand('stage.suggest'),
-        fetch('/editor.json').then((response) => response.json()).then(({ liveAvatar }) => {
+        fetch('/editor.json').then((response) => response.json()).then(({ liveAvatar, liveOverrides }) => {
           this.#liveAvatar = liveAvatar;
+          this.#liveOverrides = liveOverrides;
         }),
       ]);
       if (!workspace) {
@@ -193,13 +202,39 @@ export class RoblaAvatarEditor extends Symbiote {
    */
   #setMode(mode) {
     let live = mode === 'live';
+    this.$.liveMode = live;
     this.ref.viewport.hidden = live;
     this.ref.live.hidden = !live;
     if (live && !this.ref.live.getAttribute('src')) this.ref.live.setAttribute('src', this.#liveAvatar);
     if (!live) this.ref.viewport.setAttribute('mode', mode);
   }
 
+  async #attachInspector() {
+    let overrides = this.#liveOverrides ? await fetch(this.#liveOverrides).then((response) => response.json()) : null;
+    this.ref.inspector.attach(this.ref.live, overrides);
+  }
+
+  /**
+   * @param {any} overrides
+   */
+  #checkOverrides(overrides) {
+    clearTimeout(this.#checkTimer);
+    this.#checkTimer = setTimeout(() => {
+      runCommand('overrides.check', {
+        overrides,
+      }).then((result) => this.ref.inspector.showCheck(result)).catch((error) => {
+        this.ref.inspector.showCheck({
+          errors: [error.message],
+        });
+      });
+    }, CHECK_DELAY_MS);
+  }
+
   renderCallback() {
+    this.ref.live.addEventListener('robla-ready', () => this.#attachInspector());
+    this.ref.inspector.addEventListener('robla-overrides-change', (event) => {
+      this.#checkOverrides(/** @type {CustomEvent} */ (event).detail.overrides);
+    });
     this.ref.tree.storageKey = 'robla-avatar-editor-tree';
     this.ref.tree.addEventListener('sn-tree-select', (event) => {
       let { slot, variant } = parseTreeId(event.detail.item.id);
@@ -231,7 +266,11 @@ RoblaAvatarEditor.template = html`
     <p ${{'@hidden': '!statusText'}}>{{statusText}}</p>
   </main>
   <aside>
-    <section>
+    <section ${{'@hidden': '!liveMode'}}>
+      <h2>${EDITOR_TEXT.inspectorTitle}</h2>
+      <robla-avatar-inspector ref="inspector"></robla-avatar-inspector>
+    </section>
+    <section ${{'@hidden': 'liveMode'}}>
       <h2>${EDITOR_TEXT.passport} {{focusLabel}}</h2>
       <dl itemize="passportRows">
         <template>
@@ -242,7 +281,7 @@ RoblaAvatarEditor.template = html`
         </template>
       </dl>
     </section>
-    <section>
+    <section ${{'@hidden': 'liveMode'}}>
       <h2>${EDITOR_TEXT.findings}</h2>
       <ul itemize="findings">
         <template>
@@ -250,7 +289,7 @@ RoblaAvatarEditor.template = html`
         </template>
       </ul>
     </section>
-    <section>
+    <section ${{'@hidden': 'liveMode'}}>
       <h2>${EDITOR_TEXT.stages}</h2>
       <ol itemize="stages">
         <template>
@@ -284,163 +323,6 @@ RoblaAvatarEditor.template = html`
   </footer>
 `;
 
-RoblaAvatarEditor.rootStyles = css`
-  robla-avatar-editor {
-    --editor-nav-width: calc(var(--sn-step-12) * 7);
-    --editor-aside-width: calc(var(--sn-step-12) * 7);
-    --editor-gap: var(--sn-space-sm);
-
-    display: grid;
-    grid-template-columns: var(--editor-nav-width) minmax(0, 1fr) var(--editor-aside-width);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'header header header'
-      'nav main aside'
-      'footer footer footer';
-    height: 100vh;
-    background: var(--sn-sys-surface);
-    color: var(--sn-sys-on-surface);
-    font-family: var(--sn-font-ui, var(--sn-font));
-    font-size: var(--sn-text-md);
-
-    & h1 {
-      margin: 0;
-      font-size: var(--sn-text-xl);
-    }
-
-    & h2,
-    & h3 {
-      margin: 0 0 var(--editor-gap);
-      font-size: var(--sn-text-sm);
-      color: var(--sn-sys-on-surface-dim);
-      text-transform: uppercase;
-    }
-
-    & ul,
-    & ol,
-    & dl {
-      margin: 0 0 var(--sn-space-md);
-      padding: 0;
-      list-style: none;
-    }
-
-    & li {
-      padding-block: var(--sn-space-xs);
-    }
-
-    & code {
-      font-family: var(--sn-font-mono);
-      font-size: var(--sn-text-sm);
-      color: var(--sn-sys-accent);
-    }
-
-    & > header {
-      grid-area: header;
-      display: flex;
-      align-items: center;
-      gap: var(--sn-space-md);
-      padding: var(--editor-gap) var(--sn-space-md);
-      background: var(--sn-sys-surface-toolbar);
-      border-bottom: 1px solid var(--sn-sys-outline-subtle);
-
-      & small {
-        margin-left: auto;
-        color: var(--sn-sys-on-surface-faint);
-      }
-    }
-
-    & > nav,
-    & > aside {
-      overflow: auto;
-      padding: var(--sn-space-md);
-      background: var(--sn-sys-surface-panel);
-    }
-
-    & > nav {
-      grid-area: nav;
-      border-right: 1px solid var(--sn-sys-outline-subtle);
-    }
-
-    & > aside {
-      grid-area: aside;
-      border-left: 1px solid var(--sn-sys-outline-subtle);
-
-      & dl div {
-        display: grid;
-        grid-template-columns: 45% 1fr;
-        gap: var(--editor-gap);
-        padding-block: var(--sn-space-xs);
-      }
-
-      & dt {
-        color: var(--sn-sys-on-surface-dim);
-      }
-
-      & dd {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-
-      & ol li {
-        display: flex;
-        gap: var(--editor-gap);
-        align-items: center;
-      }
-
-      & button[aria-pressed='true'] {
-        background: var(--sn-sys-accent-container);
-        color: var(--sn-sys-on-accent);
-      }
-    }
-
-    & > main {
-      grid-area: main;
-      display: grid;
-      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-      min-height: 0;
-      padding: var(--sn-space-md);
-
-      & > * {
-        grid-area: 1 / 1;
-        min-height: 0;
-      }
-
-      & robla-avatar {
-        height: 100%;
-        justify-self: center;
-      }
-
-      & p {
-        align-self: center;
-        justify-self: center;
-        color: var(--sn-sys-on-surface-dim);
-      }
-    }
-
-    & > footer {
-      grid-area: footer;
-      display: flex;
-      align-items: center;
-      gap: var(--sn-space-md);
-      padding: var(--editor-gap) var(--sn-space-md);
-      background: var(--sn-sys-surface-toolbar);
-      border-top: 1px solid var(--sn-sys-outline-subtle);
-
-      & h2,
-      & ul {
-        margin: 0;
-      }
-
-      & ul {
-        display: flex;
-        gap: var(--sn-space-md);
-      }
-    }
-
-    & [hidden] {
-      display: none;
-    }
-  }
-`;
+RoblaAvatarEditor.rootStyles = styles;
 
 RoblaAvatarEditor.reg('robla-avatar-editor');

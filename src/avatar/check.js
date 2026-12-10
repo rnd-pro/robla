@@ -1,7 +1,8 @@
 // Acceptance of an avatar against what the engine drives: whether the rig declares every input, whether each one
 // visibly changes the drawing, how many depths the head turn separates the layers into and whether each state has
 // its own face. Pure: no DOM.
-import { AVATAR_INPUTS, AVATAR_MOODS } from './avatar.js';
+import { AVATAR_INPUTS } from './avatar.js';
+import { resolveMoods } from './moods.js';
 import { createRig } from './rig.js';
 
 /** A motion below this share of the canvas height is not seen on screen (1.5 px on a 768 px avatar). */
@@ -92,7 +93,7 @@ function countSteps(values, step) {
  *   findings: Array<{ check: string, subject: string | null, message: string }>,
  * }} `findings` repeats `problems` with the id of each check (see `AVATAR_CHECKS`) and what it is about; `motion` is the farthest visible vertex as a share of the canvas height; `depths` counts the clearly different
  *   motions of the layers a head turn moves (by each layer's median vertex); `moods` compares the face of each state
- *   with the idle face, without the arms and the head tilt.
+ *   (the engine's and the avatar's own) with the idle face, without the arms and the head tilt.
  */
 export function checkAvatar(avatar) {
   let rig = createRig(avatar);
@@ -137,10 +138,11 @@ export function checkAvatar(avatar) {
     return { id, layers: moving.length, depths: count };
   });
 
+  let faces = resolveMoods(avatar);
   let face = (state) => Object.fromEntries(FACE_INPUTS.filter((id) => declared.has(id))
-    .map((id) => [id, AVATAR_MOODS[state][id]]));
+    .map((id) => [id, faces[state][id]]));
   let idle = snapshot(rig, face('idle'));
-  let moods = Object.keys(AVATAR_MOODS).filter((state) => state !== 'idle').map((state) => {
+  let moods = Object.keys(faces).filter((state) => state !== 'idle').map((state) => {
     let change = difference(idle, snapshot(rig, face(state)));
     if (!seen(change) && !QUIET_STATES.includes(state)) report('mood.flat', state, `state ${state}: the face looks the same as idle`);
     return { state, motion: change.motion / size, swapped: change.swapped.length };

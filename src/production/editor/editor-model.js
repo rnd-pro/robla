@@ -187,3 +187,37 @@ export function snapshotSelection(workspace, snapshotId) {
   let snapshot = workspace?.snapshots?.find((entry) => entry.id === snapshotId);
   return snapshot ? { ...snapshot.selection } : {};
 }
+
+/**
+ * A value shown with as many decimals as its slider step has.
+ *
+ * @param {number} value
+ * @param {number} step
+ */
+export function formatTuned(value, step) {
+  let decimals = Math.max(0, -Math.floor(Math.log10(step)));
+  return Number(value).toFixed(decimals);
+}
+
+/**
+ * The inspector rows of one section (from `describeOverrides`): one per tunable value, the group named on its first
+ * row. In the moods section only the chosen state is listed.
+ *
+ * @param {ReturnType<typeof import('../../avatar/overrides.js').describeOverrides>} described
+ * @param {'physics' | 'parallax' | 'effects' | 'moods'} section
+ * @param {string} [state] the mood shown in the moods section
+ */
+export function inspectorRows(described, section, state) {
+  let groups = described[section].filter((entry) => section !== 'moods' || entry.group === state);
+  return groups.flatMap(({ group, fields }) => fields.map((field, index) => ({
+    groupLabel: index === 0 && section !== 'moods' ? group : '',
+    path: field.path,
+    key: field.key,
+    min: field.min,
+    max: field.max,
+    step: field.step,
+    value: field.value,
+    valueText: formatTuned(field.value, field.step),
+    changed: field.value !== field.base,
+  })));
+}

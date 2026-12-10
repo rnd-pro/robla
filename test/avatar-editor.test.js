@@ -73,7 +73,10 @@ test('the editor server serves the page, modules and character files, and nothin
   assert.equal(await status('robla/package.json'), 404);
   assert.equal(await status('modules/linkedom/package.json'), 404);
   assert.equal(await status('character/%2e%2e/%2e%2e/etc/hosts'), 404);
-  assert.deepEqual(await (await fetch(`${url}editor.json`)).json(), { liveAvatar: null });
+  assert.deepEqual(await (await fetch(`${url}editor.json`)).json(), {
+    liveAvatar: null,
+    liveOverrides: null,
+  });
 });
 
 test('the viewer runs read commands only, always on its own character folder', async () => {
@@ -85,5 +88,11 @@ test('the viewer runs read commands only, always on its own character folder', a
     variant: 'v1',
   })).status, 403);
   assert.equal((await post('decision.grant', { id: 'x' })).status, 403);
+  let check = await post('overrides.check', {
+    folder: '/elsewhere',
+    avatarFile: '/etc/hosts',
+  });
+  assert.equal(check.status, 400);
+  assert.match(check.body.error, /out\/avatar\.json/);
   assert.equal((await fetch(`${url}api/workspace.get`)).status, 405);
 });

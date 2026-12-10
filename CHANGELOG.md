@@ -4,6 +4,13 @@ All notable changes to `robla` are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `robla/avatar`: overrides of a finished avatar (`robla-avatar-overrides` v1): `applyOverrides`, `validateOverrides`, `describeOverrides`, `setOverride`, `createOverrides` and `avatarSha256`, with the bounds in `CHAIN_TUNING`, `PARALLAX_TUNING`, `MOOD_FIELDS` and the runtime effect parameters. Overrides are pinned to the avatar.json hash and refused on a mismatch or a value out of bounds. `createSkeletalAvatar` takes `sha256` and tunes live with `applyOverrides`; `loadAvatar` returns `sha256`.
+- `robla/avatar`: moods and gestures as avatar data (`moods`, `gestures` in `robla-avatar-v2`, over `AVATAR_MOODS` and `AVATAR_GESTURES`); an avatar may add its own states, and `checkAvatar` checks them.
+- `<robla-avatar>`: the `overrides` attribute, `applyOverrides()`, `avatar`, `avatarSha256` and the `robla-overrides` event.
+- CLI: `robla avatar-overrides <avatar.json> [overrides.json] [--out <merged.json>]`.
+- `robla/production`: `checkOverrides` and the `overrides.check` command; the avatar editor's live mode has an inspector that exports `overrides.json`.
+
 ## [0.3.0]
 
 ### Added

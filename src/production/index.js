@@ -5,3 +5,4 @@ export * from './workspace.js';
 export * from './passport.js';
 export * from './register.js';
 export * from './commands.js';
+export * from './overrides.js';

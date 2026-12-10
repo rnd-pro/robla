@@ -57,7 +57,7 @@ A tour with its control panel (Shadow DOM).
 
 ### Narrated tours
 
-`narrate(options)` runs `createNarratedTour` (see [player.md](./player.md#narrated-tours--video-recording-robla-playerrecording)) and returns the tour. The player owns it: replacing it or removing the player destroys it. Defaults: the robot rests at the player (`anchor`), targets are `data-tour` names (`resolveTarget`), and a presented click clicks its target (`onClick`). `record()` records the tour into a video (`recordNarratedTour`).
+`narrate(options)` runs `createNarratedTour` (see [player.md](./player.md#narrated-tours--video-recording-robla-playerrecording)) and returns the tour. The player owns it: replacing it or removing the player destroys it. Defaults: the robot rests at the player (`anchor`), targets are `data-tour` names (`resolveTarget`), and a presented click clicks its target ([Clicks and Seeking](./player.md#clicks-and-seeking)). `record()` records the tour into a video (`recordNarratedTour`).
 
 ```js
 import { loadRecordings } from 'robla/player/recording';

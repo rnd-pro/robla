@@ -43,7 +43,6 @@ const tour = createNarratedTour({
   project,
   recordings: await loadRecordings('/tour/audio/rev1/manifest.json'),
   anchor: document.querySelector('#dock'),
-  onClick: (target) => target.click(),
 });
 const video = await recordNarratedTour(tour);
 ```
@@ -76,3 +75,15 @@ Pass an `avatarAdapter` (a `<robla-avatar>`, `createSkeletalAvatar` or any `{ se
 
 - `robla/lesson` runs interactive lessons: `parseShowMd`, `parseCourseGraph`, `resolveSemanticTarget`, `createStrokeEngine`, and `createShowMdRuntime` (which re-exports `robla/voice`).
 - `robla/voice` provides `createSpeechEngine` (browser TTS with word timing and aligned audio), `prepareSpeech`, `createVoiceListener`, `matchVoiceIntent`, and `matchAnswer`.
+
+## Clicks and Seeking
+
+A presented click dispatches a cancelable `robla-do` event on its control and, unless the page cancels it, clicks the control. The tour remembers what it pressed: seeking back, replaying or reaching the click's `until:<scene id>` dispatches `robla-undo` on the control, and seeking forward does the clicks it skipped. Clicks of a detail branch are undone when it ends. A page therefore handles `robla-undo` on every control a tour clicks, and takes `robla-do` over where a second click would not set the same state, as on a toggle or a link. With `onClick` the page takes the clicks itself: it is called as each press lands, and nothing is undone or redone.
+
+```js
+toggle.addEventListener('robla-do', (event) => {
+  event.preventDefault();
+  setOn(true);
+});
+toggle.addEventListener('robla-undo', () => setOn(false));
+```

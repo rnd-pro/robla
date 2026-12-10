@@ -168,6 +168,7 @@ export function createTourPlayer(options) {
       if (playing) return;
       if (baseMs >= timeline.durationMs) {
         baseMs = 0;
+        emit('seek', { position: 0 });
         syncTo(0);
       }
       playing = true;
@@ -228,6 +229,7 @@ export function createTourPlayer(options) {
       baseMs = target;
       if (playing) anchorNow = driver.now();
       clock?.seek(target);
+      emit('seek', { position: target });
       syncTo(target);
       emit('time', { position: target });
     },

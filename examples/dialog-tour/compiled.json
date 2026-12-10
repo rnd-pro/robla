@@ -1193,7 +1193,8 @@
       "cue": {
         "interaction": {
           "reversible": false,
-          "type": "click"
+          "type": "click",
+          "until": "guide"
         },
         "kind": "interaction",
         "targetId": "playerSkin"

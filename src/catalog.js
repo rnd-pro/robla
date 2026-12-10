@@ -118,7 +118,23 @@ export function readShowCatalog(rootDir) {
     }
   }
   scenes.sort((a, b) => a.locale.localeCompare(b.locale) || a.order - b.order);
+  errors.push(...untilErrors(scenes));
   return { scenes, shows, skipped, errors };
+}
+
+/** A click `until:<scene id>` holds until a later scene of its locale. */
+function untilErrors(scenes) {
+  return scenes.flatMap((own) => {
+    let later = new Set(scenes
+      .filter((item) => item.locale === own.locale && item.order > own.order)
+      .map((item) => item.id));
+    return [[own.mainFile, own.scene], [own.detailsFile, own.details]].flatMap(([file, scene]) => (
+      (scene?.anchors ?? [])
+        .filter(({ intent, options }) => intent === 'do' && options?.until && options.until !== 'turn-end')
+        .filter(({ options }) => !later.has(options.until))
+        .map(({ line, options }) => ({ file, line, message: `until:${options.until} names no later scene` }))
+    ));
+  });
 }
 
 /**

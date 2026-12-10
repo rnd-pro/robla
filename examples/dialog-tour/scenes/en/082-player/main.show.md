@@ -13,4 +13,4 @@ chat: The host asks, the robot answers.
 @audio ../../../audio/rev2/clips/082-player-c04b18453994.opus
 @align ../../../audio/rev2/aligned/082-player.json
 
-<!-- @show tourPlayer --> See the player you started with? You can give it a different look <!-- @do playerSkin click --> to fit your site.
+<!-- @show tourPlayer --> See the player you started with? You can give it a different look <!-- @do playerSkin click until:guide --> to fit your site.

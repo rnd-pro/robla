@@ -87,7 +87,7 @@ export class RoblaPlayer extends Symbiote {
   /**
    * Plays a narrated tour: `createNarratedTour` of `robla/player/recording` (see `loadRecordings`), which the
    * player owns from now on. By default the robot rests at the player, targets are `data-tour` names and a presented
-   * click clicks its target. `avatarAdapter` may be a `<robla-avatar>`.
+   * click clicks its target (see `createNarratedTour`). `avatarAdapter` may be a `<robla-avatar>`.
    * @param {object} options the options of `createNarratedTour`
    */
   async narrate(options) {
@@ -95,7 +95,6 @@ export class RoblaPlayer extends Symbiote {
     let tour = createNarratedTour({
       anchor: this,
       resolveTarget: (id) => defaultResolveTarget(id),
-      onClick: (target) => target.click(),
       ...options,
     });
     this.#attach(tour.player, tour);

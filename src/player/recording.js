@@ -4,7 +4,9 @@ import { createExportSpeechClock, createSoundRecorder, renderExportSounds } from
 import { createAvatarBridge } from './avatar-bridge.js';
 import { createMediaClock, createTrackClock } from './clock.js';
 import { createLiveVoiceAudio } from './live-voice.js';
+import { createPageState } from './page-state.js';
 import { createTourPlayer } from './player.js';
+import { defaultResolveTarget } from './presenter.js';
 import { assertNoCollisions, buildTimeline, timingFromAlignedSequence } from './schedule.js';
 import { createShowSoundscape } from './visual/soundscape.js';
 import { watchPresenterCues } from './visual/soundscape-cues.js';
@@ -89,7 +91,9 @@ export async function loadRecordings(manifestUrl) {
  *   resolveWandScale?: () => number,
  *   marks?: 'turn' | 'keep',
  *   scrollAnchor?: ((target: Element) => Element | null) | null,
- * }} options A project with a `track` takes no `recordings`: the track is played whole, without the tour's own
+ * }} options A presented click does its control's `robla-do` or, unless the page cancels that event, clicks it, and
+ *   `robla-undo` takes it back when the tour seeks before it; `onClick` replaces all of this with the page's own.
+ *   A project with a `track` takes no `recordings`: the track is played whole, without the tour's own
  *   sounds unless `soundOptions` asks for them.
  *   A recording with `live` is spoken by the browser voice as the tour plays (`live.voice` names one of
  *   `speechSynthesis.getVoices()`), timed by its `alignment`; its `url`, if given, plays when the browser cannot
@@ -162,6 +166,20 @@ export function createNarratedTour({
     if (!duet || !speech) return speech;
     return Boolean(robotPerforms(speech.turnId)) === robot ? speech : null;
   };
+  let announce = (target, type) => target.dispatchEvent(new view.CustomEvent(type, {
+    bubbles: true,
+    cancelable: true,
+  }));
+  // A page that takes the clicks itself (`onClick`) keeps its own state.
+  let pageState = onClick ? null : createPageState({
+    timeline,
+    resolveTarget: resolveTarget ?? ((id) => defaultResolveTarget(id, doc)),
+    press: (target) => {
+      if (announce(target, 'robla-do')) target.click();
+    },
+    release: (target) => announce(target, 'robla-undo'),
+  });
+  let inBranch = false;
   let player;
   const makePresenter = (robot) => createTourPresenter({
     document: doc,
@@ -171,7 +189,8 @@ export function createNarratedTour({
     scrollAnchor,
     onClick(target, event) {
       sound.cue('click');
-      onClick?.(target, event);
+      if (pageState) pageState.press(target, event);
+      else onClick(target, event);
     },
     onError(error, event) {
       onPresenterError?.(error, event);
@@ -290,6 +309,10 @@ export function createNarratedTour({
     presenter,
     rate: 1,
     onEvent(type, detail) {
+      if (type === 'branch-enter') inBranch = true;
+      if (type === 'branch-return') inBranch = false;
+      if (['seek', 'branch-return'].includes(type) && !inBranch) pageState?.seek(detail.position);
+      if (type === 'time' && !inBranch) pageState?.time(detail.position);
       if (type === 'state') {
         sound.setPlaying(detail.state.playing);
         bridge.state(detail.state.playing);

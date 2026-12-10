@@ -6,6 +6,7 @@ All notable changes to `robla` are documented in this file.
 
 ### Added
 - `robla/player`: `buildTimeline` takes `handOf` (who draws a turn's gestures).
+- **Page state:** a narrated tour keeps what its clicks did in step with the position. Without `onClick`, `createNarratedTour` now clicks the control itself, as `<robla-player>` did: it dispatches `robla-do` (cancel it to replace the native click), seeking undoes it with `robla-undo` or does the skipped ones, and `@do … click until:<scene id>` takes it back at that scene.
 - **Cast:** `@cast` lines in `show.md` name a tour's performers, and `createCast` of `robla/components/cast` shares a narrated tour's speech, moods, music, captions and gaze among their `<robla-avatar>`s. `<robla-avatar>` has `eyeLevel()`.
 - ShowMD v1: a locale's `show.md` holds what its scenes share and, with `@track`, `@align` and `@beats`, one continuous track the whole tour plays on, as a song. The compiler shares the track's words among the lines (`track` in the compiled project); `createNarratedTour` plays it with `createTrackClock`, without `recordings`.
 - `robla/music`: `analyzeMusic` finds the tempo, the bars and the low, mid and high hits of a track; `robla beats <track.wav> --out <file>` writes them to a file.

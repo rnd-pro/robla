@@ -91,6 +91,7 @@ An optional `details.show.md` file placed inside the same scene folder defines a
 - Supported wait modifiers: `wait:no` (parallel with speech) and `wait:yes` (pause speech until cue settles).
 - Supported marker shapes (`@mark`): `oval`, `arrow`, `underline`, `route`, `parallel-route`, `number`.
 - Supported media options (`@do`, `@media`): `frames`, `final`, `hold`, `mode`, `play:settle`, `safe`, `actions`, `persistent`, `until:turn-end`.
+- `@do target click until:<scene id>` takes the click back when that later scene starts. In a narrated tour, what clicks did follows the position (see [player.md](player.md#clicks-and-seeking)).
 
 ## Default Compile Timing Budgets (`DEFAULT_COMPILE_TIMING`)
 

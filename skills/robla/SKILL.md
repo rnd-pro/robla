@@ -276,8 +276,8 @@ When wiring compiled `robla` output into a browser player:
 - **Narrated video:** record with `robla/player/recording` from a finished,
   word-aligned narration (see `examples/narrated-tour`). Never dub a silent
   screen recording: mouth, captions and gesture sounds follow only audio the
-  player is playing. Pass `onClick` when a `@do click` cue must activate the
-  control.
+  player is playing. A `@do click` cue clicks its control; the page undoes it on
+  `robla-undo`, which the tour sends when it seeks back (`docs/player.md`).
 - **Cue lead:** a cue starts `timing.leadMs` before its anchor word.
 - **BCP-47 locale matching:** Compare locales by primary subtag
   (`localeFromLang('ru-RU') === 'ru'`), never raw string equality against short

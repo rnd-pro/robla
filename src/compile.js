@@ -541,12 +541,18 @@ function buildCue(anchor, cellId, scene) {
   let refinements = {};
   let annotation = {};
   let until = null;
+  let untilScene = null;
   for (let [key, value] of Object.entries(options)) {
     if (key === 'wait') {
       if (value !== 'no' && value !== 'yes') throw new CompileError(`unknown wait:${value} (expected yes or no)`);
       continue;
     }
     if (key === 'until') {
+      // A click holds until a named scene starts.
+      if (anchor.intent === 'do' && !UNTIL[value]) {
+        untilScene = value;
+        continue;
+      }
       if (!UNTIL[value]) throw new CompileError(`unknown until:${value}`);
       until = UNTIL[value];
       continue;
@@ -567,6 +573,7 @@ function buildCue(anchor, cellId, scene) {
   }
 
   let visible = visibleCue(anchor, annotation, scene.layers);
+  if (untilScene) visible.cue.interaction.until = untilScene;
   let setup = anchor.wordIndex === 0;
   let base = { targetId: anchor.target };
   if (setup && scene.setupHolds !== false) {

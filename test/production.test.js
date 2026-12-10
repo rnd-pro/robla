@@ -177,6 +177,9 @@ test('the inventory is reproducible for a fixed time, and a passport keeps the c
     assert.equal(head.registration.method, 'colour-match-search');
     assert.equal(head.registration.colourMatch, 1);
     assert.equal(head.registration.landmarkResidualPx, null, 'no landmark metric yet: never filled from the colour match');
+    writeFileSync(join(folder, 'layers', 'mouths.png'), encodePng(card(60, 40, [0, 0, 60, 40], [1, 2, 3, 255])));
+    let sheet = createProductionCommands().run('workspace.inventory', { folder, parents: { mouths: null }, at });
+    assert.deepEqual(sheet.results.filter((result) => result.subject === 'layers/mouths.png'), [], 'a sprite sheet is not held to the canvas');
     let mixed = JSON.parse(first);
     mixed.slots.head.variants.v1.registration.landmarkResidualPx = -1;
     assert.match(validateWorkspace(mixed).errors[0], /landmarkResidualPx/);

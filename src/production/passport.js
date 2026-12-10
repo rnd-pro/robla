@@ -208,7 +208,7 @@ export function characterFiles(folder) {
  * @param {string} folder
  * @param {{ id: string, name?: string, previous?: any, lock?: Record<string, string>, parents?: Record<string, string>, at?: string }} options
  *   `at` stamps new passports (a fixed value makes the output reproducible); `parents` maps a layer slot to its parent slot (default: the master); null keeps the master as parent without
- *   registering on it (a sprite sheet)
+ *   registering on it or holding it to the canvas size (a sprite sheet)
  * @returns {{ workspace: any, findings: any[] }}
  */
 export function inventoryCharacter(folder, { id, name, previous = null, lock = {}, parents = {}, at = new Date().toISOString() }) {
@@ -262,7 +262,7 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
         ...passportFor(image, {
           file: path,
           sha256,
-          canvas,
+          canvas: register ? canvas : undefined,
           parent,
           register,
           framing: slotId === MASTER_SLOT,

@@ -1,7 +1,7 @@
 import Symbiote, { html, css } from '@symbiotejs/symbiote';
 import 'symbiote-ui/control/segmented-control';
-import 'symbiote-ui/control/Slider/Slider.js';
-import 'symbiote-ui/control/Button/Button.js';
+import 'symbiote-ui/control/slider';
+import 'symbiote-ui/control/button';
 import { createOverrides, describeOverrides, setOverride } from '../avatar/overrides.js';
 
 const FIRST_MOOD = 'happy';
@@ -201,13 +201,6 @@ export class RoblaAvatarInspector extends Symbiote {
   }
 
   renderCallback() {
-    // Bindings inside symbiote-ui controls belong to the controls (their slots process them), so labels are written
-    // to those elements here.
-    for (let element of this.querySelectorAll('[data-label]')) {
-      this.sub(`@label-${element.dataset.label}`, (text) => {
-        element.textContent = text;
-      });
-    }
     this.sub('@label-not-loaded', (text) => {
       if (!this.#target) this.$.emptyText = text;
     });
@@ -224,11 +217,11 @@ export class RoblaAvatarInspector extends Symbiote {
 }
 
 RoblaAvatarInspector.template = html`
-  <sn-segmented-control ref="section" value="physics">
-    <button type="button" value="physics" data-label="physics"></button>
-    <button type="button" value="parallax" data-label="parallax"></button>
-    <button type="button" value="effects" data-label="effects"></button>
-    <button type="button" value="moods" data-label="moods"></button>
+  <sn-segmented-control ref="section" value="physics" process-inner-html="false">
+    <button type="button" value="physics" ${{textContent: '@label-physics'}}></button>
+    <button type="button" value="parallax" ${{textContent: '@label-parallax'}}></button>
+    <button type="button" value="effects" ${{textContent: '@label-effects'}}></button>
+    <button type="button" value="moods" ${{textContent: '@label-moods'}}></button>
   </sn-segmented-control>
   <sn-segmented-control ref="mood" hidden></sn-segmented-control>
   <p ${{'@hidden': '!emptyText'}}>{{emptyText}}</p>
@@ -254,9 +247,9 @@ RoblaAvatarInspector.template = html`
     </template>
   </ul>
   <footer>
-    <sn-button ${{onclick: 'onExport', '@disabled': 'noTarget'}}><span data-label="export"></span></sn-button>
-    <sn-button ${{onclick: 'onSave', '@hidden': '!savable', '@disabled': 'noTarget'}}><span data-label="save"></span></sn-button>
-    <sn-button ${{onclick: 'onReset', '@disabled': 'noTarget'}}><span data-label="reset"></span></sn-button>
+    <sn-button process-inner-html="false" ${{onclick: 'onExport', '@disabled': 'noTarget'}}><span ${{textContent: '@label-export'}}></span></sn-button>
+    <sn-button process-inner-html="false" ${{onclick: 'onSave', '@hidden': '!savable', '@disabled': 'noTarget'}}><span ${{textContent: '@label-save'}}></span></sn-button>
+    <sn-button process-inner-html="false" ${{onclick: 'onReset', '@disabled': 'noTarget'}}><span ${{textContent: '@label-reset'}}></span></sn-button>
   </footer>
 `;
 

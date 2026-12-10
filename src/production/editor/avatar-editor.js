@@ -1,7 +1,7 @@
 import Symbiote from '@symbiotejs/symbiote';
 import 'symbiote-ui/tree/TreeView';
 import 'symbiote-ui/control/segmented-control';
-import 'symbiote-ui/control/Button/Button.js';
+import 'symbiote-ui/control/button';
 import 'symbiote-ui/control/Field/Field.js';
 import '../../components/robla-avatar.js';
 import './layer-viewport.js';

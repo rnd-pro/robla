@@ -1,5 +1,6 @@
 // A living skeletal avatar on a canvas: rig + idle life + look-at + physics + lip movement from the speech clock,
 // drawn with WebGL2. The returned object fits `createShowMdRuntime({ avatarAdapter })`. Node-safe at import.
+import { createGrooveDriver } from './groove.js';
 import { createIdleDriver } from './idle.js';
 import { resolveGestures, resolveMoods } from './moods.js';
 import { mouthFormForState, mouthOpenForClock } from './mouth.js';
@@ -100,11 +101,12 @@ export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
  * The avatar drives `breath`, `eyes.open`, `mouth.open`, the head and gaze parameters (`head.yaw`, `head.pitch`,
  * `head.roll`, `body.yaw`, `gaze.x`, `gaze.y`), the face of its state (`eyes.smile`, `brows.y`, `brows.angle`,
  * `mouth.form`; see `setState`), its hands (`arm.l.wave`, `arm.r.wave`), the arm of a spoken greeting (`arm.r`) and the outputs of its physics, when the rig declares them. The head
- * and eyes follow `lookAt` smoothly and drift a little at rest. With reduced motion it does not breathe, blink,
- * drift or simulate physics; the mouth still follows speech and the head still follows `lookAt`. The frame loop runs
- * only while the canvas is on screen; a parameter override redraws at once even while paused. Moods, the greeting
- * and the speech beat come from the avatar's own `moods` and `gestures` over the engine defaults. `applyOverrides`
- * tunes physics, parallax, effects and moods live (see overrides.js); it needs `sha256`, the hash of the avatar.json.
+ * and eyes follow `lookAt` smoothly and drift a little at rest. Given a music clock, it dances in its own `groove` on
+ * top of all that. With reduced motion it does not breathe, blink, drift, dance or simulate physics; the mouth still
+ * follows speech and the head still follows `lookAt`. The frame loop runs only while the canvas is on screen; a
+ * parameter override redraws at once even while paused. Moods, the greeting and the speech beat come from the
+ * avatar's own `moods` and `gestures` over the engine defaults. `applyOverrides` tunes physics, parallax, effects and
+ * moods live (see overrides.js); it needs `sha256`, the hash of the avatar.json.
  *
  * @param {{
  *   canvas: HTMLCanvasElement,
@@ -125,6 +127,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
   let physics = createPhysics(avatar);
   let moods = resolveMoods(avatar);
   let gestures = resolveGestures(avatar);
+  const groove = createGrooveDriver(avatar.groove);
   const declared = new Set(rig.parameters.map((p) => p.id));
   const overrides = {};
   const held = { has: (id) => Object.hasOwn(overrides, id) };
@@ -132,6 +135,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
   let look = null;
   let eyes = null;
   let speechClock = null;
+  let musicClock = null;
   let state = 'idle';
   let values = {};
   let frame = 0;
@@ -184,6 +188,13 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       const k = dt > 0 ? 1 - Math.exp(-dt / 1000 / STEERED[id]) : 1;
       steered[id] += (goal[id] - steered[id]) * k;
       next[id] = steered[id];
+    }
+    if (musicClock && !reducedMotion) {
+      // Added after the easing, which would carry a landing past its beat.
+      const raised = greets(clock);
+      for (const [id, offset] of Object.entries(groove.at(musicClock(), { singing: Boolean(clock?.playing), dtMs: dt }))) {
+        if (id in next && !(raised && id === 'arm.r.wave')) next[id] += offset;
+      }
     }
     values = Object.assign(next, overrides);
     if (!reducedMotion) physics.step(values, dt, held);
@@ -277,6 +288,13 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     states: () => Object.keys(moods),
     setSpeechClock(clockFn) {
       speechClock = clockFn;
+    },
+    /**
+     * The music the avatar moves to: `() => ({ playing, positionMs, beats })` with the `beats` of `robla/music`, or
+     * `null` for none. How it moves is its own `groove`; it sings while its speech clock plays and listens otherwise.
+     */
+    setMusicClock(clockFn) {
+      musicClock = clockFn;
     },
     /** A cue points at a control: the avatar looks at the control's centre, in the avatar's own frame. */
     onCue(cue) {

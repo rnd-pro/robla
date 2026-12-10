@@ -2226,6 +2226,7 @@ export function createPresenterCursor(
       renderLoopId = 0;
     }
     clickHalo.style.display = 'none';
+    hose?.endClick();
   }
 
   let gripHeld = false;
@@ -3215,7 +3216,9 @@ export function createPresenterCursor(
     let projectedRibbonD = activeAnnotation?.ribbonPath || '';
     let inkPathD = suppressUnsafe ? '' : projectedRibbonD;
 
-    let accumulatedKey = String(frame.annotationId || `${annotation.kind}:${annotation.marker || annotation.symbol}:${seed}:${rect.left}:${rect.top}:${rect.width}:${rect.height}`);
+    // A held drawing is committed on every frame: its gesture names it, so a target that moved meanwhile (a scrolling
+    // page) carries one drawing along instead of leaving a copy at each place.
+    let accumulatedKey = String(frame.annotationId || frame.gestureId || `${annotation.kind}:${annotation.marker || annotation.symbol}:${seed}:${rect.left}:${rect.top}:${rect.width}:${rect.height}`);
     if (frame.accumulate && progress >= 1 && inkPathD) {
       accumulatedAnnotationPaths.set(accumulatedKey, inkPathD);
     }

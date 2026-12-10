@@ -197,3 +197,138 @@ export function createMediaClock({
     },
   };
 }
+
+/**
+ * Media clock for a continuous track, as a song: one element plays it whole, and the tour position is the element's
+ * own `currentTime`, so the presentation can not drift from what is heard. When the track ends before the timeline
+ * does, the position keeps moving by wall time. Browser APIs only.
+ * @param {{
+ *   timeline: { turns: { id: string, startMs: number, durationMs: number, words?: object[] }[], durationMs: number },
+ *   url: string,
+ *   endMs: number,
+ *   createAudio?: () => any,
+ *   now?: () => number,
+ *   onBlocked?: (error: unknown) => void,
+ * }} options `endMs` is the length of the track
+ */
+export function createTrackClock({
+  timeline,
+  url,
+  endMs,
+  createAudio = defaultAudio,
+  now = defaultNow,
+  onBlocked = null,
+}) {
+  let audio = createAudio();
+  audio.preload = 'auto';
+  audio.src = url;
+  let loaded = false;
+  let playing = false;
+  let rate = 1;
+  let onEnded = null;
+  let playAttempt = 0;
+  let tail = null;
+
+  let position = () => {
+    if (!loaded) return 0;
+    if (tail) {
+      let moved = playing ? Math.max(0, (now() - tail.at) * rate) : 0;
+      return Math.min(timeline.durationMs, tail.fromMs + moved);
+    }
+    return Math.min(endMs, audio.currentTime * 1000);
+  };
+
+  let startAudio = () => {
+    let attempt = ++playAttempt;
+    let result = audio.play();
+    if (result && typeof result.catch === 'function') {
+      result.catch((error) => {
+        if (attempt !== playAttempt || !playing) return;
+        playing = false;
+        onBlocked?.(error);
+      });
+    }
+  };
+
+  let seek = (ms) => {
+    let target = Math.max(0, Math.min(timeline.durationMs, Number(ms) || 0));
+    loaded = true;
+    if (target >= endMs) {
+      tail = { fromMs: target, at: now() };
+      audio.pause();
+      return;
+    }
+    tail = null;
+    audio.currentTime = target / 1000;
+    if (playing && audio.paused) startAudio();
+  };
+
+  let handleEnded = () => {
+    if (!playing) return;
+    tail = { fromMs: endMs, at: now() };
+    onEnded?.();
+  };
+  let handleError = () => {
+    if (!playing || !audio.error) return;
+    playing = false;
+    onBlocked?.(new Error(audio.error.message || 'The track could not be played'));
+  };
+  audio.addEventListener('ended', handleEnded);
+  audio.addEventListener('error', handleError);
+
+  return {
+    position,
+
+    speechSnapshot() {
+      if (!loaded || tail) return null;
+      let positionMs = position();
+      let turn = timeline.turns.find((item) => positionMs < item.startMs + item.durationMs) ?? timeline.turns.at(-1);
+      return {
+        turnId: turn.id,
+        words: turn.words ?? [],
+        positionMs,
+        playing: playing && !audio.paused && !audio.seeking && !audio.ended && (audio.readyState ?? 3) >= 3,
+      };
+    },
+
+    start(ms) {
+      seek(ms);
+      playing = true;
+      if (tail) tail.at = now();
+      else startAudio();
+    },
+
+    stop() {
+      playAttempt += 1;
+      if (tail) tail = { fromMs: position(), at: now() };
+      playing = false;
+      audio.pause();
+    },
+
+    seek,
+
+    setRate(nextRate) {
+      if (tail) tail = { fromMs: position(), at: now() };
+      rate = nextRate;
+      audio.playbackRate = nextRate;
+    },
+
+    onEnded(callback) {
+      onEnded = callback;
+    },
+
+    onBlocked(callback) {
+      onBlocked = callback;
+    },
+
+    destroy() {
+      playAttempt += 1;
+      playing = false;
+      audio.pause();
+      audio.removeEventListener?.('ended', handleEnded);
+      audio.removeEventListener?.('error', handleError);
+      onEnded = null;
+      onBlocked = null;
+    },
+  };
+}

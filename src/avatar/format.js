@@ -8,6 +8,8 @@
 import { validateEffect } from './effects.js';
 import { validateGestures, validateMoods } from './moods.js';
 
+import { checkGroove } from './groove.js';
+
 export const AVATAR_SCHEMA_VERSION = 'robla-avatar-v2';
 export const BONE_CHANNELS = Object.freeze(['angle', 'x', 'y', 'scaleX', 'scaleY']);
 export const BLEND_MODES = Object.freeze(['normal', 'multiply', 'screen', 'add']);
@@ -18,7 +20,7 @@ export const ATLAS_PADDING = 2;
 /** A mesh indexes its vertices with 16-bit numbers. */
 export const MAX_VERTICES = 65535;
 
-const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures'];
+const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures', 'groove'];
 const PARALLAX_KEYS = ['id', 'axes', 'keyforms'];
 const PHYSICS_KEYS = ['id', 'inputs', 'chain', 'outputs'];
 const CHAIN_KEYS = ['segments', 'length', 'direction', 'gravity', 'stiffness', 'damping', 'wind'];
@@ -171,6 +173,7 @@ export function validateAvatar(avatar) {
   if (atlas?.variants !== undefined && !(Array.isArray(atlas.variants) && [atlas, ...atlas.variants].every(isSizedAtlas))) {
     errors.push('atlas variants need a file, a positive integer width and height and a positive density, and so does the atlas');
   }
+  if (avatar.groove !== undefined) errors.push(...checkGroove(avatar.groove));
   for (const key of ['parameters', 'nodes', 'layers']) {
     if (!Array.isArray(avatar[key])) errors.push(`${key} must be an array`);
   }

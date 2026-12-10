@@ -52,6 +52,7 @@ export class RoblaAvatar extends Symbiote {
   #resize = null;
   #performance = null;
   #sha256 = null;
+  #musicClock = null;
 
   /** The skeletal avatar (`createSkeletalAvatar`) once loaded: `lookAt`, `setState`, `setParameter`, ... */
   get adapter() {
@@ -113,6 +114,15 @@ export class RoblaAvatar extends Symbiote {
     this.#adapter?.setSpeechClock(clock);
   }
 
+  /**
+   * The music it dances to (see `setMusicClock` of `createSkeletalAvatar`), whoever drives its speech.
+   * @param {(() => object | null) | null} clock
+   */
+  setMusicClock(clock) {
+    this.#musicClock = clock;
+    this.#adapter?.setMusicClock(clock);
+  }
+
   /** @param {object} cue */
   onCue(cue) {
     this.#cueHeld = true;
@@ -153,14 +163,25 @@ export class RoblaAvatar extends Symbiote {
     };
   }
 
-  #face() {
-    if (this.$.face) return Number(this.$.face);
+  /**
+   * Height of its eyes in the viewport, from the avatar's `eyeLine`; `null` before it is drawn or without one.
+   * @returns {number | null}
+   */
+  eyeLevel() {
     let eyeLine = this.#avatar?.eyeLine;
     let view = this.#view;
-    let box = this.#box();
-    if (eyeLine == null || !box.height) return DEFAULT_FACE;
+    let box = this.ref.canvas.getBoundingClientRect();
+    if (eyeLine == null || !box.height) return null;
     let scale = Math.min(box.width / view.width, box.height / view.height);
-    return ((box.height - view.height * scale) / 2 + (eyeLine - view.y) * scale) / box.height;
+    return box.top + (box.height - view.height * scale) / 2 + (eyeLine - view.y) * scale;
+  }
+
+  #face() {
+    if (this.$.face) return Number(this.$.face);
+    let eyes = this.eyeLevel();
+    if (eyes === null) return DEFAULT_FACE;
+    let box = this.ref.canvas.getBoundingClientRect();
+    return (eyes - box.top) / box.height;
   }
 
   /** @param {string} url */
@@ -190,6 +211,7 @@ export class RoblaAvatar extends Symbiote {
     if (load !== this.#loads || !this.isConnected) return;
     this.#adapter.setState(this.#performance?.state ?? (this.$.mood || 'idle'));
     this.#adapter.setSpeechClock(this.#performance?.clock ?? null);
+    this.#adapter.setMusicClock(this.#musicClock);
     this.#gaze();
     this.#follow();
     this.setAttribute('ready', '');

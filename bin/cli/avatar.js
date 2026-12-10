@@ -5,6 +5,7 @@ import process from 'node:process';
 import { checkAvatar } from '../../src/avatar/check.js';
 import { packAvatar, readSkin } from '../../src/avatar/pack.js';
 import { encodePng } from '../../src/avatar/png.js';
+import { analyzeMusic, readWav } from '../../src/music.js';
 import { createProductionCommands } from '../../src/production/commands.js';
 import { checkOverrides } from '../../src/production/overrides.js';
 
@@ -41,6 +42,19 @@ export const AVATAR_COMMANDS = {
     let vertices = avatar.layers.reduce((sum, layer) => sum + layer.mesh.vertices.length, 0);
     process.stdout.write(`robla avatar-pack OK: ${avatar.layers.length} layers, ${vertices} vertices, atlas ${atlas.width}x${atlas.height} -> ${outDir}\n`);
     return;
+  },
+
+  beats(positionals, flags) {
+    let [trackFile] = positionals;
+    if (!trackFile || !flags['--out']) {
+      process.stderr.write('robla beats requires <track.wav> and --out <file>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let { samples, sampleRate } = readWav(readFileSync(resolve(trackFile)));
+    let music = analyzeMusic(samples, sampleRate);
+    writeFileSync(resolve(flags['--out']), `${JSON.stringify(music)}\n`);
+    process.stdout.write(`robla beats OK: ${music.bpm} bpm, ${music.beats.length} beats, confidence ${music.confidence} -> ${flags['--out']}\n`);
   },
 
   'avatar-check'(positionals, flags) {

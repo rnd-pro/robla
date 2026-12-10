@@ -689,6 +689,8 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
       clickElapsed = elapsedMs;
       wake();
     },
+    // A click drawn frame by frame gets no frame after its last one: whoever stops it takes the ring down.
+    endClick() { clickPosition = null; ripple.setAttribute('d', ''); },
     // Close (true) or open (false) the claw; animated in the draw loop.
     setGrip(closed) {
       let next = closed ? 1 : 0;

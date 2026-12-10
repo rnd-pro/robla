@@ -2,7 +2,7 @@
 import { fitNarrationTimings } from '../word-align.js';
 import { createExportSpeechClock, createSoundRecorder, renderExportSounds } from './frame-export.js';
 import { createAvatarBridge } from './avatar-bridge.js';
-import { createMediaClock } from './clock.js';
+import { createMediaClock, createTrackClock } from './clock.js';
 import { createLiveVoiceAudio } from './live-voice.js';
 import { createTourPlayer } from './player.js';
 import { assertNoCollisions, buildTimeline, timingFromAlignedSequence } from './schedule.js';
@@ -72,7 +72,7 @@ export async function loadRecordings(manifestUrl) {
  * Recordings are keyed by the narration turn ID in the compiled project.
  * @param {{
  *   project: object,
- *   recordings: Record<string, { url?: string, alignment: object, live?: boolean | { voice?: string } }>,
+ *   recordings?: Record<string, { url?: string, alignment: object, live?: boolean | { voice?: string } }>,
  *   anchor: Element,
  *   resolveTarget?: (id: string) => Element | null,
  *   resolveVisibleArea?: () => object | null,
@@ -89,7 +89,9 @@ export async function loadRecordings(manifestUrl) {
  *   resolveWandScale?: () => number,
  *   marks?: 'turn' | 'keep',
  *   scrollAnchor?: ((target: Element) => Element | null) | null,
- * }} options A recording with `live` is spoken by the browser voice as the tour plays (`live.voice` names one of
+ * }} options A project with a `track` takes no `recordings`: the track is played whole, without the tour's own
+ *   sounds unless `soundOptions` asks for them.
+ *   A recording with `live` is spoken by the browser voice as the tour plays (`live.voice` names one of
  *   `speechSynthesis.getVoices()`), timed by its `alignment`; its `url`, if given, plays when the browser cannot
  *   speak and while the tour is recorded. `avatarAdapter` replaces the robot: the presenter's hand becomes a free wand, and the avatar is told
  *   about speech, state and each gesture (see `createAvatarBridge`). The robot's speech cloud goes with it, so the
@@ -116,16 +118,23 @@ export function createNarratedTour({
   if (!doc?.body || !anchor.isConnected) throw new TypeError('Connect a presenter anchor to the page first');
   const { turns } = buildTimeline(project);
   if (!turns.length) throw new Error('A narrated tour needs at least one narration turn');
-  const timings = Object.fromEntries(turns.map((turn) => [turn.id, readRecording(turn, recordings?.[turn.id])]));
-  const sources = Object.fromEntries(turns.map(({ id }) => [id, recordings[id].live ? `live:${id}` : recordings[id].url]));
-  const liveLines = new Map(turns.filter(({ id }) => recordings[id].live).map(({ id }) => [sources[id], {
+  let track = project.track ?? null;
+  let clipTurns = track ? [] : turns;
+  const timings = track
+    ? undefined
+    : Object.fromEntries(turns.map((turn) => [turn.id, readRecording(turn, recordings?.[turn.id])]));
+  const sources = Object.fromEntries(clipTurns
+    .map(({ id }) => [id, recordings[id].live ? `live:${id}` : recordings[id].url]));
+  const liveLines = new Map(clipTurns.filter(({ id }) => recordings[id].live).map(({ id }) => [sources[id], {
     words: timings[id].words,
     durationMs: timings[id].durationMs,
     lang: recordings[id].alignment.media.locale,
     voice: recordings[id].live.voice,
     recording: recordings[id].url ?? null,
   }]));
-  const timeline = buildTimeline(project, { timings });
+  // The robot has one hand and the avatar, however many performers it stands for, one wand.
+  const handOf = (turn) => (!avatarAdapter || robotPerforms?.(turn.id) ? 'robot' : 'wand');
+  const timeline = buildTimeline(project, { timings, handOf });
   assertNoCollisions(timeline);
   const view = doc.defaultView;
   const liveVoice = !frameExport && liveLines.size ? createLiveVoiceAudio({
@@ -134,12 +143,18 @@ export function createNarratedTour({
     synth: view.speechSynthesis,
     createUtterance: (text) => new view.SpeechSynthesisUtterance(text),
   }) : null;
-  const clock = frameExport ? createExportSpeechClock(timeline, () => view.performance.now()) : createMediaClock({
-    timeline,
-    sources,
-    createAudio: () => liveVoice ?? doc.createElement('audio'),
-  });
-  const sound = frameExport ? createSoundRecorder(() => view.performance.now()) : createShowSoundscape(soundOptions);
+  let createPlayingClock = () => (track
+    ? createTrackClock({
+      timeline,
+      url: track.url,
+      endMs: track.durationMs,
+      createAudio: () => doc.createElement('audio'),
+    })
+    : createMediaClock({ timeline, sources, createAudio: () => liveVoice ?? doc.createElement('audio') }));
+  const clock = frameExport ? createExportSpeechClock(timeline, () => view.performance.now()) : createPlayingClock();
+  // A track is the whole soundtrack: no clicks or arm sounds over it.
+  let sounds = track ? { sounds: false, music: false, ...soundOptions } : soundOptions;
+  const sound = frameExport ? createSoundRecorder(() => view.performance.now()) : createShowSoundscape(sounds);
   const duet = Boolean(avatarAdapter && robotPerforms);
   /** The narration clock as one of the two performers hears it: in a duet, only during its own turns. */
   const speechOf = (robot) => () => {
@@ -195,6 +210,7 @@ export function createNarratedTour({
     if (together) presenter.cursor.setResting?.(!visible);
     else if (overlay) overlay.style.visibility = visible ? '' : 'hidden';
   };
+  const held = createHeldTarget();
   let performer = null;
   let returnTimer = null;
   /** In a duet, brings the performer of a turn on stage and takes the other one off. */
@@ -203,7 +219,10 @@ export function createNarratedTour({
     const next = robotPerforms(turnId) ? 'robot' : 'avatar';
     if (next === performer) return;
     performer = next;
-    if (!together) onStage.clear();
+    if (!together) {
+      held.release();
+      onStage.clear();
+    }
     onStage = next === 'robot' ? robotPresenter : wandPresenter;
     // Together, the robot stays in view and the wand shows only in the avatar's hand. The performer on stage draws
     // on the top layer, over the other's marks.
@@ -238,10 +257,12 @@ export function createNarratedTour({
   const presenter = {
     perform(event, context) {
       enter(event.turnId);
+      if (held.repeats(event)) return;
       retireMarks(event);
       onStage.perform(event, context);
     },
     clear() {
+      held.release();
       for (const each of presenters) each.clear();
     },
     destroy() {
@@ -264,6 +285,7 @@ export function createNarratedTour({
   player = createTourPlayer({
     project,
     timings,
+    handOf,
     clock,
     presenter,
     rate: 1,
@@ -282,6 +304,16 @@ export function createNarratedTour({
       onEvent?.(type, detail);
     },
   });
+  /** The audio a frame export lays under its frames: the track, or each line's recorded clip. */
+  let exportClips = () => {
+    let clips = track
+      ? [{ id: 'track', url: track.url, startMs: 0, durationMs: track.durationMs }]
+      : timeline.turns.map(({ id, startMs, durationMs }) => ({ id, url: recordings[id].url, startMs, durationMs }));
+    return clips.map(({ id, url, startMs, durationMs }) => {
+      if (!url) throw new Error(`Frame export needs a recorded clip for "${id}"`);
+      return { url: new URL(url, doc.baseURI).href, startMs, durationMs };
+    });
+  };
   let disposed = false;
   const lifetime = new AbortController();
   // Marks are drawn in viewport space: once the page moves, they point at nothing. The tour's own scrolls erase them
@@ -295,17 +327,14 @@ export function createNarratedTour({
   }
   doc.addEventListener('scroll', () => {
     if ((view.performance?.now?.() ?? Date.now()) - viewerInputAt > 800) return;
+    held.release();
     for (const each of presenters) each.cursor.clearAccumulatedAnnotations?.();
   }, { capture: true, passive: true, signal: lifetime.signal });
   if (liveVoice) liveVoices.set(player, { audio: liveVoice, silent: [...liveLines.values()].some((line) => !line.recording) });
   return {
     player,
-    ...(frameExport && { exportSounds: () => renderExportSounds(sound.events, Math.max(...timeline.turns.map((turn) => turn.startMs + turn.durationMs)) + 1000, soundOptions) }),
-    ...(frameExport && { exportAudio: timeline.turns.map(({ id, startMs, durationMs }) => {
-      const url = recordings[id].url;
-      if (!url) throw new Error(`Frame export needs a recorded clip for "${id}"`);
-      return { url: new URL(url, doc.baseURI).href, startMs, durationMs };
-    }) }),
+    ...(frameExport && { exportSounds: () => renderExportSounds(sound.events, Math.max(...timeline.turns.map((turn) => turn.startMs + turn.durationMs)) + 1000, sounds) }),
+    ...(frameExport && { exportAudio: exportClips() }),
     cursor: presenters[0].cursor,
     getSpeechClock: () => clock.speechSnapshot(),
     get signal() { return lifetime.signal; },
@@ -320,6 +349,28 @@ export function createNarratedTour({
       presenter.destroy();
       sound.dispose();
       bridge.dispose();
+    },
+  };
+}
+
+/** Gestures that lead the viewer's eyes to their target and leave them there. */
+const HOLDING = new Set(['focus:frame', 'interaction:select', 'annotation']);
+
+/**
+ * Remembers where the last gesture led the viewer, so that a focus frame is not drawn on the same target again: the
+ * viewer is already looking at it.
+ */
+export function createHeldTarget() {
+  let held = null;
+  return {
+    /** @param {{ kind: string, targetId?: string | null }} event */
+    repeats(event) {
+      if (event.kind === 'focus:frame' && held !== null && held === event.targetId) return true;
+      held = HOLDING.has(event.kind) ? event.targetId ?? null : null;
+      return false;
+    },
+    release() {
+      held = null;
     },
   };
 }

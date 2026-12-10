@@ -8,6 +8,7 @@ export * from './moods.js';
 export * from './overrides.js';
 export * from './rig.js';
 export * from './idle.js';
+export * from './groove.js';
 export * from './physics.js';
 export * from './renderer.js';
 export * from './avatar.js';

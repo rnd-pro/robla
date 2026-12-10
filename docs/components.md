@@ -87,6 +87,7 @@ A living skeletal avatar (`createSkeletalAvatar`) on a WebGL2 canvas, sized by p
 - **Following a tour:** with a `ctx` shared with a `<robla-player>`, or its `player` property set to an engine player, it speaks the tour's lines (lip-sync from `player.speech()`), takes its moods, and turns to each gesture's target.
 - **Performing a narrated tour:** the element is an `avatarAdapter` itself (`setState`, `setSpeechClock`, `onCue`, `onCueEnd`). Once a tour performs with it, it no longer follows a player.
 - **Overrides:** physics chain constants, inner parallax gain, runtime effect parameters and mood values within the bounds of `robla/avatar` (`describeOverrides`), pinned to the avatar by its `id` and the SHA-256 of its avatar.json. `applyOverrides(overrides)` tunes the avatar live and returns `{ valid, errors }`; `null` returns to the packed avatar. Overrides for another hash or out of bounds are refused and change nothing. The `overrides` attribute dispatches `robla-overrides` with that result.
+- **Dancing:** `setMusicClock(clock)` gives it the beats of a track (see [Music](avatars.md#music)), whether a tour drives its speech or a player.
 - **Properties and events:** `adapter` (the skeletal avatar: `lookAt`, `setParameter`, `setView`, `applyOverrides`, `states()`, ...), `avatar` (the packed avatar as loaded) and `avatarSha256`. Once drawn it has the `ready` attribute and dispatches `robla-ready`.
 
 ## `<robla-logo>`
@@ -95,3 +96,21 @@ The dynamic robla logo with its intro.
 
 - **Attributes:** `mode` (`free` | `pair` | `one`), `tilt`, `jitter`, `air`, `gap` (see `ROBLA_LOGO_DEFAULTS`; a change redraws the current design), `no-intro` and `label-logo`.
 - **Methods:** `next()` shows a new random design, `show(design)` a given one, each taking `{ intro }` to override `no-intro`; `design` is the one on show. A click to redraw belongs to the page, for example a button around the logo.
+
+## Cast
+
+`createCast` of `robla/components/cast` shares a narrated tour among several performers, each a `<robla-avatar>`.
+
+```js
+let cast = createCast({
+  project,
+  members: {
+    host: { avatar: hostAvatar, place: stand, captions: hostCaption },
+    crow: { avatar: crowAvatar, captions: crowCaption },
+  },
+});
+let tour = createNarratedTour({ project, anchor, ...cast.tourOptions });
+cast.attach(tour);
+```
+
+The names are the `persona`s of the scenes; the lead is the one in the project's [`@cast`](showmd-v1.md#showmd-shared-settings-and-a-track), or `lead`. `place` is where a performer stands, when its element covers more than that. A line shows in its performer's `captions` box as a `.caption-line` of `.caption-word` spans, the current one with `data-current`; the robot's lines show in its speech cloud. `cast.setSubtitles(on)` switches both.

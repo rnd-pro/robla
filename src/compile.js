@@ -6,12 +6,13 @@ import {
   alignNarrationWords,
   estimateNarrationTimings,
 } from './align.js';
-import { readShowCatalog } from './catalog.js';
+import { BUILT_IN_PERFORMERS, readShowCatalog } from './catalog.js';
 import { fitNarrationTimings } from './word-align.js';
 import { canonicalizeJson, sha256Hex } from './hash.js';
 import { SUPPORTED_AUDIO_PROFILES } from './manifest.js';
 import { SHOWMD_V1_NARRATION_MODES } from './parser.js';
 import { COMPILED_PROJECT_SCHEMA } from './project-schema.js';
+import { compileTrack } from './track.js';
 
 export { COMPILED_PROJECT_SCHEMA };
 
@@ -180,6 +181,8 @@ export function compileShowCatalog({
   let mains = catalog.scenes.filter((item) => item.locale === locale);
   if (!mains.length) errors.push({ file: locale, line: 1, message: `no scenes for locale "${locale}"` });
   if (errors.length) return { project: null, errors };
+  let shared = catalog.shows[locale] ?? null;
+  if (shared?.frontmatter.title && !show.title) showConfig.title = shared.frontmatter.title;
 
   let scenes = [];
   for (let main of mains) {
@@ -304,6 +307,39 @@ export function compileShowCatalog({
       title: showConfig.title,
     },
   };
+
+  if (shared?.cast.length) {
+    let known = new Set([...BUILT_IN_PERFORMERS, ...shared.cast.map((member) => member.id)]);
+    let unknown = narrations.findIndex((cell) => !known.has(cell.turn.persona));
+    if (unknown >= 0) {
+      let message = `the persona "${narrations[unknown].turn.persona}" is not in the @cast of show.md`;
+      return { project: null, errors: [{ file: scenes[unknown].file, line: 1, message }] };
+    }
+    input.cast = shared.cast;
+  }
+
+  if (shared?.track) {
+    let unfit = scenes.find((item) => item.parent || entries[item.scene.id].narrationMode !== 'text');
+    if (unfit) {
+      let message = 'a tour on a @track has no detail branches and no narration of its own';
+      return { project: null, errors: [{ file: unfit.file, line: unfit.scene.heading, message }] };
+    }
+    let compiledTrack = compileTrack({
+      root,
+      show: shared,
+      lines: scenes.map((item, index) => ({
+        id: item.scene.id,
+        text: narrations[index].turn.text,
+        file: item.file,
+        line: item.scene.heading,
+      })),
+      locale,
+    });
+    if (compiledTrack.errors.length) return { project: null, errors: compiledTrack.errors };
+    input.track = compiledTrack.track;
+    Object.assign(timings, input.track.turns);
+    for (let [id, turn] of Object.entries(input.track.turns)) entries[id].durationMilliseconds = turn.durationMs;
+  }
 
   if (computeCellHashes) {
     let hashes = computeCellHashes(input);

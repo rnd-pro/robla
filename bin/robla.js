@@ -125,6 +125,8 @@ function printHelp() {
     '  avatar-pack <rig.json> <skinDir> --out <dir> [--scale 1]',
     '                                        Pack full-canvas layer PNGs (<layer>.png, <layer>@<frame>.png) onto a rig:',
     '                                        writes avatar.json and atlas.png with silhouette meshes',
+    '  beats <track.wav> --out <file>        Write the tempo, the beats and their low, mid and high hits for avatars to',
+    '                                        move to (16-bit PCM WAV)',
     '  avatar-check <avatar.json> [--json]   Report engine inputs the avatar drops, flat head turns and states',
     '                                        without a face of their own (exit 1 while any remain)',
     '  avatar-overrides <avatar.json> [overrides.json] [--out <merged.json>] [--json]',

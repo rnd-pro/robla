@@ -42,6 +42,7 @@
     "./player/visual": "./src/player/visual/index.js",
     "./lesson": "./src/lesson/index.js",
     "./voice": "./src/voice/index.js",
+    "./music": "./src/music.js",
     "./avatar": "./src/avatar/index.js",
     "./avatar/pack": "./src/avatar/pack.js",
     "./avatar/png": "./src/avatar/png.js",

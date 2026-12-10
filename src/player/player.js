@@ -2,6 +2,7 @@
  * Headless tour player: transport clock, event dispatch, seeking and rate.
  * No DOM access here. Presentation is delegated to `presenter` and `onEvent`.
  */
+import { createTrackClock } from './clock.js';
 import { buildTimeline } from './schedule.js';
 
 export const PLAYBACK_RATES = Object.freeze([1, 1.3, 1.5, 2]);
@@ -28,6 +29,7 @@ export const PLAYBACK_RATES = Object.freeze([1, 1.3, 1.5, 2]);
  *   clock?: MediaClock | null,
  *   branchClocks?: Record<string, MediaClock>,
  *   timings?: Record<string, object>,
+ *   handOf?: (turn: object) => string,
  * }} TourPlayerOptions
  *
  * @typedef {{
@@ -62,9 +64,12 @@ export function createTourPlayer(options) {
   let timeline = buildTimeline(options.project, {
     wordsPerMinute: options.wordsPerMinute,
     timings: options.timings,
+    handOf: options.handOf,
   });
   // With a media clock, the position comes from the recorded audio; the frame loop only reads it.
-  let clock = options.clock ?? null;
+  let clock = options.clock ?? (options.project.track && globalThis.Audio
+    ? createTrackClock({ timeline, url: options.project.track.url, endMs: options.project.track.durationMs })
+    : null);
   const listeners = new Set();
   const emit = (type, detail = {}) => {
     options.onEvent?.(type, detail);
@@ -72,7 +77,7 @@ export function createTourPlayer(options) {
   };
 
   let playing = false;
-  let rate = PLAYBACK_RATES.includes(options.rate) ? options.rate : PLAYBACK_RATES[1];
+  let rate = PLAYBACK_RATES.includes(options.rate) ? options.rate : PLAYBACK_RATES[options.project.track ? 0 : 1];
   let baseMs = 0;
   let anchorNow = 0;
   let frame = null;
@@ -199,6 +204,7 @@ export function createTourPlayer(options) {
       const branchTimeline = buildTimeline(options.project, {
         wordsPerMinute: options.wordsPerMinute,
         timings: options.timings,
+        handOf: options.handOf,
         branchId,
       });
       if (playing) api.pause();

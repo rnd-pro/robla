@@ -221,8 +221,12 @@ export default css`
       }
     }
 
-    & robla-editor-snapshots > div {
-      margin-block-start: var(--editor-gap);
+    & robla-editor-snapshots {
+      --sn-empty-state-height: auto;
+
+      & > div {
+        margin-block-start: var(--editor-gap);
+      }
     }
 
     /* The tree hides a leaf's toggle by visibility, so that it keeps its column. */

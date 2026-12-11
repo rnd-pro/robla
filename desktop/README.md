@@ -27,7 +27,7 @@ cargo tauri dev      # or a debug run
 open -a "desktop/src-tauri/target/release/bundle/macos/Robla Editor.app" --args /path/to/character
 ```
 
-Folders come from the app's arguments, then `ROBLA_DESKTOP_FOLDERS` (separated by `:`), then `~/.robla/desktop.json`:
+Folders come from the app's arguments, then `ROBLA_DESKTOP_FOLDERS` (separated by `:`), then `~/.robla/desktop.json`. Opened without any (from the Finder or the Dock), the app asks for a character folder with the system's folder dialog and keeps it in the settings for the next start:
 
 ```json
 {

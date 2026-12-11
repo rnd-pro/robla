@@ -3,7 +3,7 @@
 //! the symbiote-desktop plugin (symbiote-ui); everything specific to robla is here.
 
 use serde::Deserialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use symbiote_desktop::supervisor::{ServiceConfig, Supervisor};
@@ -44,13 +44,25 @@ fn folders(settings: &Settings) -> Vec<String> {
     settings.folders.clone()
 }
 
-/// The robla checkout the editor runs from: ROBLA_DESKTOP_ROOT, the settings, or the one this app was built in.
-fn robla_root(settings: &Settings) -> PathBuf {
+/// The robla the editor runs from: ROBLA_DESKTOP_ROOT, the settings, the copy bundled with the app
+/// (`runtime/robla`, staged by desktop/scripts/stage-runtime.mjs), or the checkout of a development build.
+fn robla_root(settings: &Settings, bundled: Option<&Path>) -> PathBuf {
     std::env::var("ROBLA_DESKTOP_ROOT")
         .ok()
         .or_else(|| settings.robla_root.clone())
         .map(PathBuf::from)
+        .or_else(|| bundled.map(|runtime| runtime.join("robla")).filter(|root| root.join("bin/robla.js").is_file()))
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
+}
+
+/// The Node.js that runs the editor: the settings, the binary bundled with the app, or the login shell's PATH.
+fn node_program(settings: &Settings, bundled: Option<&Path>, path: &str) -> Option<PathBuf> {
+    settings
+        .node
+        .as_ref()
+        .map(PathBuf::from)
+        .or_else(|| bundled.map(|runtime| runtime.join("node/bin/node")).filter(|node| node.is_file()))
+        .or_else(|| shell_env::find_program(path, "node"))
 }
 
 fn show_status(window: &tauri::WebviewWindow, text: &str) {
@@ -61,23 +73,20 @@ fn show_status(window: &tauri::WebviewWindow, text: &str) {
 pub fn run() {
     let settings: Settings = settings::load_json(&home().join(".robla/desktop.json"));
     let folders = folders(&settings);
-    let root = robla_root(&settings);
     let path = shell_env::merged_path();
-    let node = settings
-        .node
-        .as_ref()
-        .map(PathBuf::from)
-        .or_else(|| shell_env::find_program(&path, "node"));
 
     tauri::Builder::default()
         .plugin(symbiote_desktop::init())
         .setup(move |app| {
             let window = app.get_webview_window("main").expect("the main window");
             visibility::keep_drawing_when_covered(&window);
-            let Some(node) = node.clone() else {
-                show_status(&window, "Node.js was not found in the login shell's PATH; set \"node\" in ~/.robla/desktop.json.");
+            let bundled = app.path().resource_dir().ok().map(|resources| resources.join("runtime"));
+            let root = robla_root(&settings, bundled.as_deref());
+            let Some(node) = node_program(&settings, bundled.as_deref(), &path) else {
+                show_status(&window, "Node.js was not found in the app or the login shell's PATH; set \"node\" in ~/.robla/desktop.json.");
                 return Ok(());
             };
+            eprintln!("robla editor: {} with {}", root.display(), node.display());
             if folders.is_empty() {
                 show_status(&window, NO_FOLDER);
                 return Ok(());

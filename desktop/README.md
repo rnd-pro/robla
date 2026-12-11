@@ -1,20 +1,25 @@
 # Robla Editor desktop app
 
-A Tauri window around `robla avatar-editor`. The app starts the editor server from a robla checkout with the system Node.js, opens its page and stops the server when it quits. Agents keep connecting to the same MCP endpoint while the window is open, and the page's screenshots come from the window itself, so no tab-capture consent is needed.
+A Tauri window around `robla avatar-editor`. The app starts the editor server as a supervised child process, opens its page and stops the server when it quits. The app carries what it runs: the published robla files with the packages the editor loads, and a Node.js binary (`Contents/Resources/runtime`), so it needs neither a robla checkout nor a Node.js install. Agents keep connecting to the same MCP endpoint while the window is open, and the page's screenshots come from the window itself, so no tab-capture consent is needed.
 
 The page keeps running and drawing while the window is in the background or covered by other windows, so agents can work with it while a person uses other apps; WebKit's occlusion detection is turned off for this through a private WKWebView method.
 
-The editor is not bundled: the app runs `bin/robla.js` from the checkout it was built in, or from the one named in the settings.
+Why a supervised Node.js process: the editor, its production commands, the MCP endpoint and the image tools are robla's JavaScript, shared with the CLI and the tests. Running them in a bundled Node.js keeps one implementation; a native Rust port would duplicate it, and an embedded Node.js would tie the window and the editor to one process, so a crash of either would take both down. The supervisor restarts the editor when it dies (5 times in 2 minutes at most), the window follows it to its new address, and the editor stops by itself when the app is gone, even after a forced kill.
+
+Which robla and Node.js run: `ROBLA_DESKTOP_ROOT` or `roblaRoot` in the settings, else the bundled copy, else the checkout of a development build (`cargo tauri dev`); `node` in the settings, else the bundled binary, else the login shell's `PATH`.
 
 ## Build
 
 Needs Rust, Git access to github.com/rnd-pro/symbiote-ui for the plugin, the Tauri CLI (`cargo install tauri-cli --version "^2" --locked`) and Xcode command line tools.
 
 ```sh
+npm ci               # in the robla root: the packages the app carries
 cd desktop/src-tauri
 cargo tauri build    # target/release/bundle/macos/Robla Editor.app
 cargo tauri dev      # or a debug run
 ```
+
+`cargo tauri build` first runs `desktop/scripts/stage-runtime.mjs`, which stages the published robla files (`npm pack`), the installed runtime packages (symbiote-ui, Symbiote.js) and the Node.js binary that runs the script (or `NODE_BINARY`) into `src-tauri/runtime/` (not in Git). The bundle is about 165 MB, most of it Node.js.
 
 ## Run
 
@@ -34,7 +39,7 @@ Folders come from the app's arguments, then `ROBLA_DESKTOP_FOLDERS` (separated b
 }
 ```
 
-`roblaRoot` and `node` are optional; Node.js is looked up in the login shell's `PATH`.
+`roblaRoot` and `node` are optional and override the bundled copies.
 
 ## Connecting agents
 

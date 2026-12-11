@@ -2,6 +2,8 @@
 
 A Tauri window around `robla avatar-editor`. The app starts the editor server from a robla checkout with the system Node.js, opens its page and stops the server when it quits. Agents keep connecting to the same MCP endpoint while the window is open, and the page's screenshots come from the window itself, so no tab-capture consent is needed.
 
+The page keeps running and drawing while the window is in the background or covered by other windows, so agents can work with it while a person uses other apps; WebKit's occlusion detection is turned off for this through a private WKWebView method.
+
 The editor is not bundled: the app runs `bin/robla.js` from the checkout it was built in, or from the one named in the settings.
 
 ## Build

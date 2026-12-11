@@ -7,3 +7,4 @@ pub mod commands;
 pub mod settings;
 pub mod shell_env;
 pub mod supervisor;
+pub mod visibility;

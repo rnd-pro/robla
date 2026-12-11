@@ -3,7 +3,7 @@
 //! robla is here; `shell/` is generic.
 
 use crate::shell::supervisor::{ServiceConfig, Supervisor};
-use crate::shell::{commands, settings, shell_env};
+use crate::shell::{commands, settings, shell_env, visibility};
 use serde::Deserialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -73,6 +73,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![commands::capture_webview, commands::service_status])
         .setup(move |app| {
             let window = app.get_webview_window("main").expect("the main window");
+            visibility::keep_drawing_when_covered(&window);
             let Some(node) = node.clone() else {
                 show_status(&window, "Node.js was not found in the login shell's PATH; set \"node\" in ~/.robla/desktop.json.");
                 return Ok(());

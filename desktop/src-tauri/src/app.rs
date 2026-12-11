@@ -1,13 +1,13 @@
 //! Robla Editor: the robla production editor (`robla avatar-editor`) in its own window. The editor server keeps
-//! serving agents over MCP and the page while the window is open; closing the app stops it. Everything specific to
-//! robla is here; `shell/` is generic.
+//! serving agents over MCP and the page while the window is open; closing the app stops it. The generic shell is
+//! the symbiote-desktop plugin (symbiote-ui); everything specific to robla is here.
 
-use crate::shell::supervisor::{ServiceConfig, Supervisor};
-use crate::shell::{commands, settings, shell_env, visibility};
 use serde::Deserialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use symbiote_desktop::supervisor::{ServiceConfig, Supervisor};
+use symbiote_desktop::{settings, shell_env, visibility, DesktopExt, PARENT_PID_ENV};
 use tauri::Manager;
 
 /// `~/.robla/desktop.json`; the command line and ROBLA_DESKTOP_* variables take precedence.
@@ -70,7 +70,7 @@ pub fn run() {
         .or_else(|| shell_env::find_program(&path, "node"));
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![commands::capture_webview, commands::service_status])
+        .plugin(symbiote_desktop::init())
         .setup(move |app| {
             let window = app.get_webview_window("main").expect("the main window");
             visibility::keep_drawing_when_covered(&window);
@@ -91,13 +91,13 @@ pub fn run() {
                 args,
                 cwd: Some(root.clone()),
                 env: vec![("PATH".into(), path.clone())],
-                parent_pid_env: Some("ROBLA_EDITOR_PARENT_PID".into()),
+                parent_pid_env: Some(PARENT_PID_ENV.into()),
                 health_path: "/health".into(),
                 startup_timeout: Duration::from_secs(30),
                 max_restarts: 5,
                 restart_window: Duration::from_secs(120),
             });
-            app.manage(Arc::clone(&supervisor));
+            app.services().add(Arc::clone(&supervisor));
             let shown = Mutex::new(None::<String>);
             let view = window.clone();
             supervisor.on_change(move |status| {
@@ -121,13 +121,6 @@ pub fn run() {
             });
             Ok(())
         })
-        .build(tauri::generate_context!())
-        .expect("the app starts")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
-                if let Some(supervisor) = app.try_state::<Arc<Supervisor>>() {
-                    supervisor.stop();
-                }
-            }
-        });
+        .run(tauri::generate_context!())
+        .expect("the app starts");
 }

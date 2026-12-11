@@ -17,11 +17,5 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-# The webview snapshot (shell/capture.rs) talks to WKWebView directly; these are the versions wry already uses.
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6"
-block2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSData", "NSDictionary", "NSError", "NSGeometry", "NSString"] }
-objc2-app-kit = { version = "0.3", features = ["NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics"] }
-objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "objc2-app-kit", "block2"] }
+# The generic desktop shell (supervisor, login-shell PATH, settings, page snapshots), from symbiote-ui.
+symbiote-desktop = { git = "https://github.com/rnd-pro/symbiote-ui", tag = "symbiote-desktop-v0.1.0" }

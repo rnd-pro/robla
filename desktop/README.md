@@ -8,7 +8,7 @@ The editor is not bundled: the app runs `bin/robla.js` from the checkout it was 
 
 ## Build
 
-Needs Rust, the Tauri CLI (`cargo install tauri-cli --version "^2" --locked`) and Xcode command line tools.
+Needs Rust, Git access to github.com/rnd-pro/symbiote-ui for the plugin, the Tauri CLI (`cargo install tauri-cli --version "^2" --locked`) and Xcode command line tools.
 
 ```sh
 cd desktop/src-tauri
@@ -48,5 +48,6 @@ The bearer token for the HTTP endpoint (`/mcp`) is kept in the macOS Keychain (e
 
 ## Layout
 
-- `src/shell/` is application-independent: service supervision with health checks and restarts, the login shell's `PATH`, settings, and the WKWebView snapshot command.
+- The generic shell is the `symbiote-desktop` plugin from symbiote-ui (tag `symbiote-desktop-v0.1.0`): service supervision with health checks and restarts, the login shell's `PATH`, settings, page snapshots and drawing in a covered window. See symbiote-ui `docs/desktop.md`.
 - `src/app.rs` holds everything specific to robla: settings, the editor command and the window.
+- The editor's MCP endpoint, page relay, discovery files and token store use the matching symbiote-ui entrypoints (`mcp/http`, `webmcp/relay-server` and `relay-client`, `desktop/node`), and the page takes window snapshots through `symbiote-ui/desktop`.

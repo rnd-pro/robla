@@ -17,7 +17,7 @@ import styles from './avatar-editor.css.js';
 import { tabCapture } from './editor-capture.js';
 import { editor, EDITOR_STATE, editorContext, EditorSession, RIG_MODES } from './editor-session.js';
 import { EDITOR_TEXT } from './editor-text.js';
-import { connectRelay } from './editor-relay-client.js';
+import { connectRelay } from 'symbiote-ui/webmcp/relay-client';
 import { registerEditorTools, runEditorTool } from './editor-tools.js';
 import { findWorkspace, forgetWorkspace, keepWorkspaceView, UI_WORKSPACES, WORKSPACE_STORAGE, workspaceLayout, workspaceView } from './editor-workspaces.js';
 
@@ -351,10 +351,12 @@ export class RoblaAvatarEditor extends Symbiote {
       : editor.active.client.call(name, input, { actor: 'agent' })), this);
     this.#relay = connectRelay({
       run: runEditorTool,
-      onRevision: ({ workspace, revision }) => {
-        let session = editor.sessions.get(workspace);
-        // Opened again, not only reloaded: a write outside the page may come with a newly packed avatar.
-        if (session && session.client.revision !== revision) session.open();
+      on: {
+        revision: ({ workspace, revision }) => {
+          let session = editor.sessions.get(workspace);
+          // Opened again, not only reloaded: a write outside the page may come with a newly packed avatar.
+          if (session && session.client.revision !== revision) session.open();
+        },
       },
     });
   }

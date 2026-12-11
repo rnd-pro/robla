@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The editor page, served by the local editor server, may ask for its own snapshot and the service status.",
+  "description": "The editor page, served by the local editor server, may take snapshots of its own window and read or restart the editor service.",
   "windows": [
     "main"
   ],
@@ -12,7 +12,6 @@
   },
   "permissions": [
     "core:default",
-    "allow-capture-webview",
-    "allow-service-status"
+    "symbiote-desktop:default"
   ]
 }

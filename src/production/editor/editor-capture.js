@@ -2,6 +2,8 @@
 // once (the browser asks; Chrome's tab capture with `preferCurrentTab`), and each screenshot is a frame of that
 // stream cut to the region asked for. The canvases of the viewport need no permission: their own pixels are read.
 
+import { captureWebview, isDesktop } from 'symbiote-ui/desktop';
+
 /** @type {MediaStream | null} */
 let stream = null;
 /** @type {HTMLVideoElement | null} */
@@ -27,18 +29,13 @@ function nextFrame() {
   });
 }
 
-/**
- * The desktop app's own window snapshot (desktop/src-tauri, `capture_webview`): no consent prompt, since the app
- * captures only its own page. Absent in a browser.
- */
-const desktopInvoke = /** @type {any} */ (globalThis).__TAURI__?.core?.invoke ?? null;
 
 export const tabCapture = {
   /** @type {(() => void) | null} called when capture turns on or off, also from the browser's own stop button */
   onchange: null,
 
   get granted() {
-    return Boolean(desktopInvoke) || Boolean(stream?.getVideoTracks().some((track) => track.readyState === 'live'));
+    return isDesktop() || Boolean(stream?.getVideoTracks().some((track) => track.readyState === 'live'));
   },
 
   /** Asks the browser to capture this tab; it needs a person's click (user activation) and their consent. */
@@ -81,11 +78,8 @@ export const tabCapture = {
    * @param {{ x: number, y: number, width: number, height: number }} [rect] the whole page when left out
    */
   async region(rect) {
-    if (desktopInvoke) {
-      return desktopInvoke('capture_webview', {
-        rect: rect ?? null,
-      });
-    }
+    // The desktop app snapshots its own window: no consent prompt, since it captures only its own page.
+    if (isDesktop()) return captureWebview(rect);
     if (!this.granted || !video) throw new Error('tab capture is off: a person turns it on in Settings (Allow screenshots of this tab)');
     await nextFrame();
     let ratioX = video.videoWidth / globalThis.innerWidth;

@@ -148,10 +148,10 @@ export const AVATAR_COMMANDS = {
       });
       return;
     }
-    let [{ startEditorServer }, { editorToken }, { watchParent }] = await Promise.all([
+    let [{ startEditorServer }, { editorToken }, { watchParentProcess }] = await Promise.all([
       import('../../src/production/editor-server.js'),
       import('../../src/production/editor-token.js'),
-      import('../../src/production/parent-watch.js'),
+      import('symbiote-ui/desktop/node'),
     ]);
     let { server, url, mcpUrl } = await startEditorServer(folders, {
       port: Number(flags['--port'] ?? process.env.ROBLA_EDITOR_PORT ?? EDITOR_PORT),
@@ -174,7 +174,10 @@ export const AVATAR_COMMANDS = {
     // Closing the server gives up the folders' writer locks and removes its discovery file.
     let stop = () => server.close(() => process.exit(0));
     for (let signal of ['SIGINT', 'SIGTERM']) process.once(signal, stop);
-    watchParent(process.env.ROBLA_EDITOR_PARENT_PID, stop);
+    // The desktop app gives its pid (SYMBIOTE_DESKTOP_PARENT_PID), so the editor stops when the app is gone.
+    watchParentProcess({
+      onGone: stop,
+    });
     return;
   },
 

@@ -19,7 +19,7 @@ import { LIVE_AVATAR, LIVE_OVERRIDES } from './commands.js';
 import { announceEditor } from './editor-discovery.js';
 import { ACTOR_HEADER, createCommandEndpoint, WRITE_COMMANDS } from './editor-endpoint.js';
 import { createMcpHandler } from './editor-mcp.js';
-import { createPageRelay } from './editor-relay.js';
+import { createEditorRelay } from './editor-relay.js';
 
 const ROBLA_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const EDITOR_DIR = fileURLToPath(new URL('./editor/', import.meta.url));
@@ -104,7 +104,7 @@ export function createEditorHandler(folders, options = {}) {
   }));
   let packages = Object.fromEntries(BROWSER_PACKAGES.map((name) => [name, packageRoot(name)]));
   let token = options.token ?? randomBytes(24).toString('hex');
-  let relay = createPageRelay();
+  let relay = createEditorRelay();
   let handleMcp = createMcpHandler(workspaces, {
     token,
     relay,

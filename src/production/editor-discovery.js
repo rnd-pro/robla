@@ -1,11 +1,11 @@
 // How an agent or a second launch on this machine finds a running editor: one file per editor server in
-// ~/.robla/editors/, readable by this user only, with the editor and MCP URLs, the process and the folders it serves.
-// The token is not in it (see editor-token.js). The server removes its file when it stops; a file whose process is
-// gone is stale and ignored.
+// ~/.robla/editors/ (symbiote-ui/desktop/node), readable by this user only, with the editor and MCP URLs, the process
+// and the folders it serves. The token is not in it (see editor-token.js). The server removes its file when it stops;
+// a file whose process is gone is ignored.
 
-import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { announceService, readServices } from 'symbiote-ui/desktop/node';
 
 export const DISCOVERY_DIR = join(homedir(), '.robla', 'editors');
 
@@ -27,35 +27,10 @@ export const EDITOR_PORT = 47817;
  * @returns {() => void} removes the file
  */
 export function announceEditor(entry, dir = DISCOVERY_DIR) {
-  mkdirSync(dir, {
-    recursive: true,
-    mode: 0o700,
+  return announceService({
+    dir,
+    entry,
   });
-  let port = new URL(entry.url).port;
-  let file = join(dir, `${process.pid}-${port}.json`);
-  writeFileSync(file, JSON.stringify({
-    pid: process.pid,
-    started: new Date().toISOString(),
-    ...entry,
-  }, null, 2), {
-    mode: 0o600,
-  });
-  chmodSync(file, 0o600);
-  return () => rmSync(file, {
-    force: true,
-  });
-}
-
-/**
- * @param {number} pid
- */
-function running(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
 }
 
 /**
@@ -65,22 +40,7 @@ function running(pid) {
  * @returns {EditorEntry[]}
  */
 export function runningEditors(dir = DISCOVERY_DIR) {
-  let names;
-  try {
-    names = readdirSync(dir).filter((name) => name.endsWith('.json'));
-  } catch {
-    return [];
-  }
-  let entries = [];
-  for (let name of names) {
-    try {
-      let entry = JSON.parse(readFileSync(join(dir, name), 'utf8'));
-      if (running(entry.pid)) entries.push(entry);
-    } catch {
-      // A file being written or removed right now.
-    }
-  }
-  return entries.sort((first, second) => second.started.localeCompare(first.started));
+  return /** @type {EditorEntry[]} */ (readServices(dir));
 }
 
 /**

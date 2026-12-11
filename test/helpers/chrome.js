@@ -34,9 +34,10 @@ export async function waitFor(probe, what, timeoutMs = 15000) {
  * Headless Chrome with one page, and a minimal DevTools protocol client for it.
  *
  * @param {string} profile
- * @param {{ webgl?: boolean }} [options] `webgl` renders WebGL in software (SwiftShader), for the live avatar
+ * @param {{ webgl?: boolean, args?: string[] }} [options] `webgl` renders WebGL in software (SwiftShader), for the live
+ *   avatar; `args` are more Chrome switches
  */
-export async function launchChrome(profile, { webgl = false } = {}) {
+export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
   let chrome = spawn(CHROME, [
     '--headless=new',
     ...(webgl ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-gpu']),
@@ -45,6 +46,7 @@ export async function launchChrome(profile, { webgl = false } = {}) {
     `--user-data-dir=${profile}`,
     '--remote-debugging-port=0',
     '--window-size=1400,900',
+    ...args,
     'about:blank',
   ], { stdio: 'ignore' });
   let portFile = join(profile, 'DevToolsActivePort');

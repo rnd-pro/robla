@@ -45,10 +45,15 @@ export const EDITOR_STATE = {
   hiddenLayers: [],
 };
 
+/** The folder state of the tab in front, and the interface's own (the same for every tab). */
 export const editorContext = PubSub.registerCtx({
   ...EDITOR_STATE,
   activeId: '',
   liveReady: 0,
+  uiType: 100,
+  uiDensity: 100,
+  viewScale: 1,
+  captureOn: false,
 }, 'EDITOR');
 
 /**
@@ -73,10 +78,11 @@ export class EditorSession {
   #checkTimer = null;
 
   /**
-   * @param {{ id: string, name: string, base: string }} entry a workspace the server lists
+   * @param {{ id: string, name: string, folder: string, base: string }} entry a workspace the server lists
    */
-  constructor({ id, name, base }) {
+  constructor({ id, name, folder, base }) {
     this.id = id;
+    this.folder = folder;
     this.base = base;
     this.client = createEditorClient(base);
     this.state.name = name;
@@ -102,7 +108,7 @@ export class EditorSession {
     this.rig = info.liveAvatar ? await fetch(info.liveAvatar).then((response) => response.json()) : null;
     this.set({
       writable: info.writable,
-      notice: info.writable ? EDITOR_TEXT.writable : `${EDITOR_TEXT.readOnly} ${info.holder?.owner} (pid ${info.holder?.pid})`,
+      notice: info.writable ? '' : `${EDITOR_TEXT.readOnly} ${info.holder?.owner} (pid ${info.holder?.pid})`,
       liveAvatar: info.liveAvatar,
       hasRig: Boolean(this.rig),
     });
@@ -116,7 +122,7 @@ export class EditorSession {
    * @param {Record<string, unknown>} input
    * @param {'person' | 'agent'} [actor]
    */
-  async write(name, input, actor = 'person') {
+  async write(name, input, actor = editor.agentDriving ? 'agent' : 'person') {
     try {
       let result = await this.client.call(name, input, {
         actor,
@@ -311,7 +317,8 @@ export class EditorSession {
       decisions: decisionRows(this.workspace).map((row) => ({
         ...row,
         onConfirm: () => {
-          if (!globalThis.confirm(`${EDITOR_TEXT.confirmGrant} ${row.id}: ${row.summary}`)) return;
+          // An agent driving the page gets no dialog: the server refuses it a grant.
+          if (!editor.agentDriving && !globalThis.confirm(`${EDITOR_TEXT.confirmGrant} ${row.id}: ${row.summary}`)) return;
           this.write('decision.grant', {
             id: row.id,
           }).catch(() => {});
@@ -462,6 +469,8 @@ export const editor = {
   active: null,
   /** @type {any} */
   liveElement: null,
+  /** True while an agent's interface action runs (editor-ui-tools.js): the writes it causes are the agent's. */
+  agentDriving: false,
 
   /**
    * @param {string} id

@@ -129,10 +129,33 @@ export const AVATAR_COMMANDS = {
       process.exitCode = 1;
       return;
     }
-    let { startEditorServer } = await import('../../src/production/editor-server.js');
-    let { server, url, mcpUrl, token } = await startEditorServer(positionals.map((folder) => resolve(folder)), {
-      port: Number(flags['--port'] ?? 0),
-      token: flags['--token'] || process.env.ROBLA_EDITOR_TOKEN || undefined,
+    let folders = positionals.map((folder) => resolve(folder));
+    let { EDITOR_PORT, editorFor } = await import('../../src/production/editor-discovery.js');
+    let report = (entry) => process.stdout.write(flags['--json']
+      ? `${JSON.stringify(entry)}\n`
+      : [
+        `robla avatar-editor: ${entry.url}${entry.existing ? ` (already running, pid ${entry.pid})` : ` (${entry.states}; Ctrl+C to stop)`}`,
+        'MCP for agents: claude mcp add robla-editor -- robla avatar-editor-mcp',
+        `  or over HTTP: ${entry.mcpUrl} with the bearer token from robla avatar-editor-token`,
+        '',
+      ].join('\n'));
+    // One editor per folder: a second launch points at the one already running.
+    let running = editorFor(folders);
+    if (running) {
+      report({
+        ...running,
+        existing: true,
+      });
+      return;
+    }
+    let [{ startEditorServer }, { editorToken }, { watchParent }] = await Promise.all([
+      import('../../src/production/editor-server.js'),
+      import('../../src/production/editor-token.js'),
+      import('../../src/production/parent-watch.js'),
+    ]);
+    let { server, url, mcpUrl } = await startEditorServer(folders, {
+      port: Number(flags['--port'] ?? process.env.ROBLA_EDITOR_PORT ?? EDITOR_PORT),
+      token: flags['--token'] || editorToken(),
       announce: true,
     });
     let { workspaces } = await (await fetch(`${url}editor.json`)).json();
@@ -140,14 +163,39 @@ export const AVATAR_COMMANDS = {
       let { writable, holder } = await (await fetch(new URL(`${base}editor.json`, url))).json();
       return `${name}: ${writable ? 'writes to the folder' : `read-only, held by ${holder.owner} pid ${holder.pid}`}`;
     }));
-    process.stdout.write([
-      `robla avatar-editor: ${url} (${states.join('; ')}; Ctrl+C to stop)`,
-      `MCP for agents: ${mcpUrl}, e.g. claude mcp add --transport http robla-editor ${mcpUrl} --header "Authorization: Bearer ${token}"`,
-      '',
-    ].join('\n'));
-    // Closing the server gives up the folders' writer locks.
-    for (let signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close(() => process.exit(0)));
+    report({
+      url,
+      mcpUrl,
+      pid: process.pid,
+      folders,
+      existing: false,
+      states: states.join('; '),
+    });
+    // Closing the server gives up the folders' writer locks and removes its discovery file.
+    let stop = () => server.close(() => process.exit(0));
+    for (let signal of ['SIGINT', 'SIGTERM']) process.once(signal, stop);
+    watchParent(process.env.ROBLA_EDITOR_PARENT_PID, stop);
     return;
+  },
+
+  async 'avatar-editor-mcp'(positionals) {
+    let { runEditorBridge } = await import('../../src/production/editor-bridge.js');
+    runEditorBridge({
+      folders: positionals.map((folder) => resolve(folder)),
+    });
+  },
+
+  async 'avatar-editor-token'() {
+    let { editorToken } = await import('../../src/production/editor-token.js');
+    process.stdout.write(`${editorToken()}\n`);
+  },
+
+  async 'avatar-editors'(positionals, flags) {
+    let { runningEditors } = await import('../../src/production/editor-discovery.js');
+    let editors = runningEditors();
+    process.stdout.write(flags['--json']
+      ? `${JSON.stringify(editors, null, 2)}\n`
+      : `${editors.map((entry) => `${entry.url} pid ${entry.pid}: ${entry.folders.join(', ')}`).join('\n') || 'robla avatar-editors: none running'}\n`);
   },
 
   'avatar-catalog'(positionals, flags) {

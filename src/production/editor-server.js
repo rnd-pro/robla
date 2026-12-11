@@ -175,6 +175,14 @@ export function createEditorHandler(folders, options = {}) {
   let handler = async (request, response) => {
     let url = new URL(request.url ?? '/', 'http://127.0.0.1');
     let pathname = decodeURIComponent(url.pathname);
+    if (pathname === '/health') {
+      send(response, 200, {
+        app: 'robla-editor',
+        version: ROBLA_VERSION,
+        pid: process.pid,
+      });
+      return;
+    }
     if (pathname === '/mcp') {
       await handleMcp(request, response);
       return;
@@ -298,10 +306,11 @@ function send(response, status, body) {
  * @param {string} [options.person]
  * @param {string} [options.token]
  * @param {boolean} [options.announce] write the discovery file agents find the editor by (editor-discovery.js)
- * @returns {Promise<{ server: import('node:http').Server, url: string, mcpUrl: string, token: string }>} closing the
- *   server releases the writer locks
+ * @param {boolean} [options.fallback] when `port` is taken, listen on a free port instead of failing
+ * @returns {Promise<{ server: import('node:http').Server, url: string, mcpUrl: string, token: string,
+ *   preferredPort: boolean }>} closing the server releases the writer locks
  */
-export function startEditorServer(folders, { port = 0, announce = false, ...options } = {}) {
+export function startEditorServer(folders, { port = 0, announce = false, fallback = true, ...options } = {}) {
   let handler = createEditorHandler(folders, options);
   let server = createServer(handler);
   let forget = () => {};
@@ -316,11 +325,18 @@ export function startEditorServer(folders, { port = 0, announce = false, ...opti
     return close(callback);
   };
   return new Promise((done, fail) => {
-    server.once('error', (error) => {
+    let listen = (wanted) => server.listen(wanted, '127.0.0.1');
+    server.on('error', (error) => {
+      // Another program holds the preferred port: take a free one; agents find it through the discovery file.
+      if (error.code === 'EADDRINUSE' && port !== 0 && fallback) {
+        fallback = false;
+        listen(0);
+        return;
+      }
       handler.release();
       fail(error);
     });
-    server.listen(port, '127.0.0.1', () => {
+    server.once('listening', () => {
       let address = server.address();
       let actualPort = typeof address === 'object' && address ? address.port : port;
       let url = `http://127.0.0.1:${actualPort}/`;
@@ -329,7 +345,6 @@ export function startEditorServer(folders, { port = 0, announce = false, ...opti
         forget = announceEditor({
           url,
           mcpUrl,
-          token: handler.token,
           folders: [folders].flat().map((folder) => resolve(folder)),
         });
       }
@@ -338,7 +353,9 @@ export function startEditorServer(folders, { port = 0, announce = false, ...opti
         url,
         mcpUrl,
         token: handler.token,
+        preferredPort: actualPort === port,
       });
     });
+    listen(port);
   });
 }

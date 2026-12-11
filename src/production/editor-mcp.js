@@ -62,7 +62,7 @@ function refusal(request, token) {
   if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host)) return [403, 'the editor answers on its loopback address only'];
   let origin = request.headers.origin;
   if (origin && origin !== `http://${host}`) return [403, 'MCP requests from another origin are refused'];
-  if (request.headers.authorization !== `Bearer ${token}`) return [401, 'a bearer token is required: see robla avatar-editor output or ~/.robla/editors/'];
+  if (request.headers.authorization !== `Bearer ${token}`) return [401, 'a bearer token is required: `robla avatar-editor-token` prints it, or connect through `robla avatar-editor-mcp`'];
   return null;
 }
 

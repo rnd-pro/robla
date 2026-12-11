@@ -23,6 +23,7 @@ export const GUIDE_RULES = [
   'Judge variants yourself (robla_variant_judge) after looking at them (robla_ui_capture, passports, findings): your judgements are recorded as an agent\'s and a person can overrule them. The S7 verdict is the owner\'s: set S7 to AWAITING_OWNER when the avatar is complete.',
   'Stages are guidance, not a sequence: only a stale or rejected parent blocks work on its children.',
   'Interface tools (robla_ui_*) act on the editor page a person has open; without one they answer that the page is closed.',
+  'Stop only the processes you started, by their pid; never kill by name or pattern (pkill, killall): other work on the machine runs the same programs.',
 ];
 
 /** @type {string | null} */

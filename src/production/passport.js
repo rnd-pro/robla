@@ -24,7 +24,8 @@ export const COLOUR_MATCH_FLOOR = 0.8;
 export const LANDMARK_METHOD = 'edge-chamfer-median';
 
 /**
- * Registration limits per layer class, chosen on the four source characters (2026-12-10, planning/avatar-editor.md).
+ * Registration limits per layer class, chosen on the four source characters (2026-12-10, Team Memory
+ * workspace/robla/planning/avatar-editor.md).
  * base: large parts with painted hidden areas; the colour match only says how much shows in the master, so the
  *   landmark residual is the gate and the colour floor drops to 0.5.
  * feature: small parts (eyes, brows, mouth); few edges, so a looser residual. Eye whites and brows are repainted under

@@ -17,58 +17,144 @@ export function formatPx(value) {
 }
 
 /**
- * Badges of a variant in the tree: its status, colour match, landmark residual and finding count.
+ * How many snapshots name each variant of a slot.
+ *
+ * @param {any} workspace
+ * @param {string} slotId
+ */
+function snapshotCounts(workspace, slotId) {
+  let counts = {};
+  for (let snapshot of workspace.snapshots ?? []) {
+    let variantId = snapshot.selection?.[slotId];
+    if (variantId) counts[variantId] = (counts[variantId] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/**
+ * @typedef {object} TreeLabels
+ * @property {string} [pick]
+ * @property {string} [picked]
+ * @property {(count: number) => string} [findingCount]
+ * @property {(count: number) => string} [snapshotCount]
+ */
+
+/**
+ * Badges of a variant in the tree: its colour match, finding count and how many snapshots keep it (the passport has
+ * the rest).
  *
  * @param {any} variant
+ * @param {number} snapshots
+ * @param {TreeLabels} labels
  */
-function variantBadges(variant) {
-  let registration = variant.registration ?? {};
+function variantBadges(variant, snapshots, labels) {
+  let findings = variant.findings?.length ?? 0;
   return [
-    variant.status,
-    formatShare(registration.colourMatch),
-    formatPx(registration.landmarkResidualPx),
-    variant.findings?.length ? `${variant.findings.length}!` : '',
+    formatShare(variant.registration?.colourMatch),
+    findings ? labels.findingCount?.(findings) ?? String(findings) : '',
+    snapshots ? labels.snapshotCount?.(snapshots) ?? String(snapshots) : '',
   ].filter(Boolean);
 }
 
 /**
- * Items for `sn-tree-view`: one branch per slot, one leaf per variant. A variant id is `<slot>/<variant>`.
+ * The tree id of a slot (`slot:<slot>`), of one of its variants (`slot:<slot>/<variant>`) or of a packed layer
+ * (`layer:<id>`).
+ */
+export const TREE_IDS = {
+  rig: 'rig',
+  slots: 'slots',
+  slot: (slotId) => `slot:${slotId}`,
+  variant: (slotId, variantId) => `slot:${slotId}/${variantId}`,
+  layer: (layerId) => `layer:${layerId}`,
+};
+
+/**
+ * Tree items of the source slots: one branch per slot, its variants as its history, newest first. The variant a
+ * slot uses carries a pressed `pick` action, the others an unpressed one, or none without a `pick` label (a
+ * read-only editor); `shown` marks the variant in view.
  *
  * @param {any} workspace
  * @param {Record<string, string>} [selection] slot -> variant shown; defaults to each slot's selected variant
+ * @param {TreeLabels} [labels] accessible names of the pick action and the badge formats
  */
-export function slotTreeItems(workspace, selection = {}) {
+export function slotTreeItems(workspace, selection = {}, labels = {}) {
   return Object.entries(workspace?.slots ?? {}).map(([slotId, slot]) => {
     let shown = selection[slotId] ?? slot.selected;
+    let kept = snapshotCounts(workspace, slotId);
+    let history = Object.entries(slot.variants).sort(([, a], [, b]) => String(b.measuredAt ?? '').localeCompare(String(a.measuredAt ?? '')));
     return {
-      id: slotId,
+      id: TREE_IDS.slot(slotId),
       label: slotId,
+      icon: 'image',
       kind: slot.layerClass ?? slot.role ?? '',
       badges: [
         shown,
       ].filter(Boolean),
-      children: Object.entries(slot.variants).map(([variantId, variant]) => ({
-        id: `${slotId}/${variantId}`,
+      children: history.map(([variantId, variant]) => ({
+        id: TREE_IDS.variant(slotId, variantId),
         label: variantId === shown ? `${variantId} *` : variantId,
-        kind: 'variant',
-        badges: variantBadges(variant),
+        icon: 'history',
+        badges: variantBadges(variant, kept[variantId] ?? 0, labels),
+        actions: labels.pick || variantId === slot.selected ? [
+          {
+            id: 'pick',
+            icon: variantId === slot.selected ? 'radio_button_checked' : 'radio_button_unchecked',
+            label: variantId === slot.selected ? labels.picked : labels.pick,
+            pressed: variantId === slot.selected,
+          },
+        ] : [],
       })),
     };
   });
 }
 
 /**
- * @param {string} id `<slot>` or `<slot>/<variant>`
- * @returns {{ slot: string, variant: string | null }}
+ * Tree items of the packed rig's layers, front first as in a layer stack, each with a visibility action.
+ *
+ * @param {any} avatar the packed avatar.json
+ * @param {string[]} hidden ids of the hidden layers
+ * @param {{ hide?: string, show?: string }} [labels] accessible names of the visibility action
+ */
+export function rigTreeItems(avatar, hidden = [], labels = {}) {
+  let off = new Set(hidden);
+  return [...(avatar?.layers ?? [])].sort((a, b) => (b.order ?? 0) - (a.order ?? 0)).map((layer) => ({
+    id: TREE_IDS.layer(layer.id),
+    label: layer.id,
+    icon: layer.effect ? 'auto_awesome' : 'layers',
+    muted: off.has(layer.id),
+    actions: [
+      {
+        id: 'visibility',
+        icon: off.has(layer.id) ? 'visibility_off' : 'visibility',
+        label: off.has(layer.id) ? labels.show : labels.hide,
+        pressed: !off.has(layer.id),
+      },
+    ],
+  }));
+}
+
+/**
+ * @param {string} id a tree id (`TREE_IDS`)
+ * @returns {{ kind: 'slot' | 'layer' | 'group', slot?: string, variant?: string | null, layer?: string }}
  */
 export function parseTreeId(id) {
-  let cut = id.indexOf('/');
+  if (id.startsWith('layer:')) return {
+    kind: 'layer',
+    layer: id.slice('layer:'.length),
+  };
+  if (!id.startsWith('slot:')) return {
+    kind: 'group',
+  };
+  let rest = id.slice('slot:'.length);
+  let cut = rest.indexOf('/');
   return cut < 0 ? {
-    slot: id,
+    kind: 'slot',
+    slot: rest,
     variant: null,
   } : {
-    slot: id.slice(0, cut),
-    variant: id.slice(cut + 1),
+    kind: 'slot',
+    slot: rest.slice(0, cut),
+    variant: rest.slice(cut + 1),
   };
 }
 
@@ -186,15 +272,6 @@ export function passportRows(variant) {
 export function snapshotSelection(workspace, snapshotId) {
   let snapshot = workspace?.snapshots?.find((entry) => entry.id === snapshotId);
   return snapshot ? { ...snapshot.selection } : {};
-}
-
-/**
- * The buttons of a segmented control.
- *
- * @param {Record<string, string>} labels value -> label
- */
-export function segmentButtons(labels) {
-  return Object.entries(labels).map(([value, label]) => `<button type="button" value="${value}">${label}</button>`).join('');
 }
 
 /**

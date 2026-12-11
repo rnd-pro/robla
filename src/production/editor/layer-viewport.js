@@ -7,15 +7,14 @@ const ONION_PARENT_ALPHA = 0.35;
 
 /**
  * `<robla-layer-viewport>`: one layer variant on the avatar canvas, placed by its registration.
- * Attributes: `mode` (`layer`: the layer alone; `onion`: over its faded parent; `flip`: alternating with the
- * `compare` image) and `background` (`checker`, `light`, `dark`).
+ * Attribute `mode`: `layer` (the layer alone), `onion` (over its faded parent) or `flip` (alternating with the
+ * `compare` image). The page styles the canvas background.
  * Properties: `view` (a `variantView()` result), `compare` (a placed image for the flip; default the parent) and
  * `baseUrl` (where the character's files are served).
  */
 export class RoblaLayerViewport extends Symbiote {
   init$ = {
     mode: 'onion',
-    background: 'checker',
   };
 
   baseUrl = '/character/';
@@ -122,7 +121,6 @@ export class RoblaLayerViewport extends Symbiote {
 
 RoblaLayerViewport.bindAttributes({
   mode: 'mode',
-  background: 'background',
 });
 
 RoblaLayerViewport.template = html`
@@ -131,10 +129,6 @@ RoblaLayerViewport.template = html`
 
 RoblaLayerViewport.rootStyles = css`
   robla-layer-viewport {
-    --checker-light: var(--sn-sys-surface-raised);
-    --checker-dark: var(--sn-sys-surface-sunken);
-    --checker-size: var(--sn-step-6);
-
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
@@ -144,15 +138,6 @@ RoblaLayerViewport.rootStyles = css`
     & canvas {
       max-width: 100%;
       max-height: 100%;
-      background: repeating-conic-gradient(var(--checker-light) 0 25%, var(--checker-dark) 0 50%) 0 0 / var(--checker-size) var(--checker-size);
-    }
-
-    &[background='light'] canvas {
-      background: #fff;
-    }
-
-    &[background='dark'] canvas {
-      background: #111;
     }
   }
 `;

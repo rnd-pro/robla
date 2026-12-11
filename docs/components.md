@@ -81,14 +81,14 @@ The subtitle line of the player it shares `ctx` with: the current turn's words, 
 
 A living skeletal avatar (`createSkeletalAvatar`) on a WebGL2 canvas, sized by page CSS (2:3 by default).
 
-- **Attributes:** `src` (`avatar.json`), `view` (the region shown: `x y width height` in the avatar's canvas units; default its whole canvas), `mood` (`idle`, `listening`, `speaking`, `happy`, `hint`, `wrong` or a state of the avatar's own `moods`, while no tour drives it), `overrides` (a `robla-avatar-overrides` file tuned on this avatar.json), `gaze` (follows the pointer, and the device's tilt at rest), `face` (height of the eyes as a share of the element, for avatars without `eyeLine`) and `label-avatar`.
+- **Attributes:** `src` (`avatar.json`), `view` (the region shown: `x y width height` in the avatar's canvas units; default its whole canvas), `mood` (`idle`, `listening`, `speaking`, `happy`, `hint`, `wrong` or a state of the avatar's own `moods`, while no tour drives it), `overrides` (a `robla-avatar-overrides` file tuned on this avatar.json), `gaze` (follows the pointer, and the device's tilt at rest), `face` (height of the eyes as a share of the element, for avatars without `eyeLine`), `still` (the avatar at rest, as with reduced motion) and `label-avatar`.
 - **Density:** the atlas variant is picked for the size the element shows the avatar at; `full-atlas` loads the densest (for a recording).
 - **Framing:** the `framing` property, `(avatar, { width, height }) => view`, frames the avatar from the element's size instead of `view`, again on every resize; use `fitAvatarHead` there to fit the head into an area. `reframe()` frames it again when the framing depends on other elements.
 - **Following a tour:** with a `ctx` shared with a `<robla-player>`, or its `player` property set to an engine player, it speaks the tour's lines (lip-sync from `player.speech()`), takes its moods, and turns to each gesture's target.
 - **Performing a narrated tour:** the element is an `avatarAdapter` itself (`setState`, `setSpeechClock`, `onCue`, `onCueEnd`). Once a tour performs with it, it no longer follows a player.
 - **Overrides:** physics chain constants, inner parallax gain, runtime effect parameters and mood values within the bounds of `robla/avatar` (`describeOverrides`), pinned to the avatar by its `id` and the SHA-256 of its avatar.json. `applyOverrides(overrides)` tunes the avatar live and returns `{ valid, errors }`; `null` returns to the packed avatar. Overrides for another hash or out of bounds are refused and change nothing. The `overrides` attribute dispatches `robla-overrides` with that result.
 - **Dancing:** `setMusicClock(clock)` gives it the beats of a track (see [Music](avatars.md#music)), whether a tour drives its speech or a player.
-- **Properties and events:** `adapter` (the skeletal avatar: `lookAt`, `setParameter`, `setView`, `applyOverrides`, `states()`, ...), `avatar` (the packed avatar as loaded) and `avatarSha256`. Once drawn it has the `ready` attribute and dispatches `robla-ready`.
+- **Properties and events:** `adapter` (the skeletal avatar: `lookAt`, `setParameter`, `setView`, `applyOverrides`, `setHiddenLayers`, `states()`, ...), `avatar` (the packed avatar as loaded), `avatarSha256`, `atlas` (the loaded atlas image) and `hiddenLayers` (layer ids left out of the drawing). Once drawn it has the `ready` attribute and dispatches `robla-ready`.
 
 ## `<robla-avatar-inspector>`
 
@@ -103,7 +103,7 @@ inspector.attach(document.querySelector('robla-avatar'), overrides); // override
 ```
 
 - **Labels:** `ROBLA_INSPECTOR_LABELS_EN` (`physics`, `parallax`, `effects`, `moods`, `no-physics`, `no-parallax`, `no-effects`, `export`, `save`, `reset`, `added`, `none-added`, `not-loaded`).
-- **Use:** each change applies at once; `overrides` holds the current overrides, and Export downloads them as `overrides.json` for the avatar's folder (`out/overrides.json` next to its avatar.json).
+- **Use:** one collapsed group per chain, parallax entry or effect, with a thumbnail of the layer it tunes cut from the avatar's atlas and a mark when changed; each change applies at once; `overrides` holds the current overrides, and Export downloads them as `overrides.json` for the avatar's folder (`out/overrides.json` next to its avatar.json).
 - **Events and methods:** `robla-overrides-change` (`detail: { overrides }`) after each change, so a page may check them and show the result with `showCheck({ errors, added })`. With `savable` set it shows Save and dispatches `robla-overrides-save`.
 
 ## `<robla-logo>`

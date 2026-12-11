@@ -73,7 +73,7 @@
   "devDependencies": {
     "@symbiotejs/symbiote": "^3.11.5",
     "linkedom": "^0.18.15",
-    "symbiote-ui": "github:rnd-pro/symbiote-ui#8f704ac327bf89977f296505251c215b9563c771"
+    "symbiote-ui": "github:rnd-pro/symbiote-ui#e6eb39dbaa3a76ad3861f5d753f38b4e94934020"
   },
   "peerDependencies": {
     "@symbiotejs/symbiote": "^3.11.5",

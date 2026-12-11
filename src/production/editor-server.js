@@ -1,15 +1,17 @@
 // Local server of the production editor: the editor page, the robla and Symbiote modules it imports, the files of
-// one character folder and the production commands. It listens on the loopback interface only, and the browser never
-// names a path: the character folder is fixed when the server starts. Commands go through the command endpoint
-// (editor-endpoint.js); they are POST requests with a JSON body from the editor's own origin, so another site the
-// browser has open cannot send them.
+// the character folders it was started on and the production commands. It listens on the loopback interface only,
+// and the browser never names a path: the folders are fixed when the server starts. Each folder is a workspace with
+// its own routes under `/w/<id>/` (the first one also without the prefix), its own command endpoint and writer lock.
+// Commands go through the command endpoint (editor-endpoint.js); they are POST requests with a JSON body from the
+// editor's own origin, so another site the browser has open cannot send them.
 
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { extname, join, resolve, sep } from 'node:path';
+import { basename, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { STAGES } from './catalog.js';
 import { LIVE_AVATAR, LIVE_OVERRIDES } from './commands.js';
 import { ACTOR_HEADER, createCommandEndpoint } from './editor-endpoint.js';
 
@@ -60,19 +62,52 @@ function packageRoot(name) {
 }
 
 /**
- * @param {string} folder the character folder
+ * Workspace ids: the folder names, made unique with a number.
+ *
+ * @param {string[]} folders
+ */
+function workspaceIds(folders) {
+  let taken = new Set();
+  return folders.map((folder) => {
+    let name = basename(folder).replace(/[^\w.-]+/g, '-') || 'character';
+    let id = name;
+    for (let count = 2; taken.has(id); count += 1) id = `${name}-${count}`;
+    taken.add(id);
+    return id;
+  });
+}
+
+/**
+ * @param {string | string[]} folders the character folders, each a workspace (a tab of the editor)
  * @param {Object} [options]
  * @param {string} [options.catalogFolder]
  * @param {string} [options.person] the name a person's decisions are recorded with
  * @returns {((request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>)
- *   & { release: () => void }} `release` gives up the folder's writer lock
+ *   & { release: () => void }} `release` gives up the folders' writer locks
  */
-export function createEditorHandler(folder, options = {}) {
-  let endpoint = createCommandEndpoint(resolve(folder), options);
+export function createEditorHandler(folders, options = {}) {
+  let roots = [folders].flat().map((folder) => resolve(folder));
+  let ids = workspaceIds(roots);
+  let workspaces = roots.map((folder, index) => ({
+    id: ids[index],
+    folder,
+    endpoint: createCommandEndpoint(folder, options),
+  }));
   let packages = Object.fromEntries(BROWSER_PACKAGES.map((name) => [name, packageRoot(name)]));
-  let roots = {
-    '/robla/': ROBLA_ROOT,
-    '/character/': resolve(folder),
+
+  /**
+   * The workspace a path names and the path inside it: `/w/<id>/...`, or the first workspace.
+   *
+   * @param {string} pathname
+   */
+  let route = (pathname) => {
+    let match = /^\/w\/([^/]+)(\/.*)$/.exec(pathname);
+    let workspace = match ? workspaces.find((entry) => entry.id === match[1]) : workspaces[0];
+    return workspace ? {
+      workspace,
+      base: match ? `/w/${workspace.id}/` : '/',
+      inner: match ? match[2] : pathname,
+    } : null;
   };
 
   /**
@@ -82,16 +117,38 @@ export function createEditorHandler(folder, options = {}) {
     if (pathname === '/') return join(EDITOR_DIR, 'index.html');
     if (pathname.startsWith('/robla/')) {
       let inner = pathname.slice('/robla/'.length);
-      return inner.startsWith('src/') ? resolveInside(roots['/robla/'], inner) : null;
+      return inner.startsWith('src/') ? resolveInside(ROBLA_ROOT, inner) : null;
     }
-    if (pathname.startsWith('/character/')) return resolveInside(roots['/character/'], pathname.slice('/character/'.length));
     if (pathname.startsWith('/modules/')) {
       let rest = pathname.slice('/modules/'.length);
       let name = BROWSER_PACKAGES.find((entry) => rest.startsWith(`${entry}/`));
       return name && packages[name] ? resolveInside(packages[name], rest.slice(name.length + 1)) : null;
     }
+    let target = route(pathname);
+    if (target?.inner.startsWith('/character/')) return resolveInside(target.workspace.folder, target.inner.slice('/character/'.length));
     return null;
   };
+
+  /**
+   * What the page needs to open a workspace: its live avatar, the writer, the commands, the stage titles and every
+ * workspace.
+   *
+   * @param {typeof workspaces[number]} workspace
+   * @param {string} base
+   */
+  let info = (workspace, base) => ({
+    id: workspace.id,
+    liveAvatar: resolveInside(workspace.folder, LIVE_AVATAR) ? `${base}character/${LIVE_AVATAR}` : null,
+    liveOverrides: resolveInside(workspace.folder, LIVE_OVERRIDES) ? `${base}character/${LIVE_OVERRIDES}` : null,
+    ...workspace.endpoint.writer(),
+    commands: workspace.endpoint.commands(),
+    stages: STAGES,
+    workspaces: workspaces.map((entry) => ({
+      id: entry.id,
+      name: basename(entry.folder),
+      base: `/w/${entry.id}/`,
+    })),
+  });
 
   /**
    * @param {import('node:http').IncomingMessage} request
@@ -100,21 +157,17 @@ export function createEditorHandler(folder, options = {}) {
   let handler = async (request, response) => {
     let url = new URL(request.url ?? '/', 'http://127.0.0.1');
     let pathname = decodeURIComponent(url.pathname);
-    if (pathname.startsWith('/api/')) {
-      await runCommand(endpoint, pathname.slice('/api/'.length), request, response);
+    let target = route(pathname);
+    if (target?.inner.startsWith('/api/')) {
+      await runCommand(target.workspace.endpoint, target.inner.slice('/api/'.length), request, response);
       return;
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       send(response, 405, { error: 'method not allowed' });
       return;
     }
-    if (pathname === '/editor.json') {
-      send(response, 200, {
-        liveAvatar: resolveInside(roots['/character/'], LIVE_AVATAR) ? `/character/${LIVE_AVATAR}` : null,
-        liveOverrides: resolveInside(roots['/character/'], LIVE_OVERRIDES) ? `/character/${LIVE_OVERRIDES}` : null,
-        ...endpoint.writer(),
-        commands: endpoint.commands(),
-      });
+    if (target?.inner === '/editor.json') {
+      send(response, 200, info(target.workspace, target.base));
       return;
     }
     let file = staticFile(pathname);
@@ -133,7 +186,7 @@ export function createEditorHandler(folder, options = {}) {
     createReadStream(file).pipe(response);
   };
   return Object.assign(handler, {
-    release: endpoint.release,
+    release: () => workspaces.forEach((workspace) => workspace.endpoint.release()),
   });
 }
 
@@ -196,17 +249,17 @@ function send(response, status, body) {
 }
 
 /**
- * Serve the editor for one character folder on 127.0.0.1.
+ * Serve the editor for one or more character folders on 127.0.0.1.
  *
- * @param {string} folder
+ * @param {string | string[]} folders
  * @param {Object} [options]
  * @param {number} [options.port] 0 picks a free port
  * @param {string} [options.catalogFolder]
  * @param {string} [options.person]
- * @returns {Promise<{ server: import('node:http').Server, url: string }>} closing the server releases the writer lock
+ * @returns {Promise<{ server: import('node:http').Server, url: string }>} closing the server releases the writer locks
  */
-export function startEditorServer(folder, { port = 0, ...options } = {}) {
-  let handler = createEditorHandler(folder, options);
+export function startEditorServer(folders, { port = 0, ...options } = {}) {
+  let handler = createEditorHandler(folders, options);
   let server = createServer(handler);
   server.on('close', handler.release);
   return new Promise((done, fail) => {

@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 
 import { startEditorServer } from '../src/production/editor-server.js';
-import { parseTreeId, passportRows, slotTreeItems, snapshotSelection, variantView } from '../src/production/editor/editor-model.js';
+import { parseTreeId, passportRows, rigTreeItems, slotTreeItems, snapshotSelection, TREE_IDS, variantView } from '../src/production/editor/editor-model.js';
 import { makeCharacter } from './helpers/character.js';
 
 let folder;
@@ -46,11 +46,32 @@ async function post(name, args = {}, headers = {}, base = url) {
 
 test('the view model lists slots and variants, and places a layer on the parent it was registered on', async () => {
   let workspace = (await post('workspace.get')).body.result;
-  let items = slotTreeItems(workspace);
-  let head = items.find((item) => item.id === 'head');
+  let labels = {
+    pick: 'use',
+    picked: 'in use',
+    findingCount: (count) => `${count} findings`,
+    snapshotCount: (count) => `${count} kept`,
+  };
+  let items = slotTreeItems(workspace, {}, labels);
+  let head = items.find((item) => item.id === TREE_IDS.slot('head'));
   assert.ok(head, 'head slot');
-  assert.deepEqual(head.children.map((child) => parseTreeId(child.id).slot), head.children.map(() => 'head'));
+  assert.deepEqual(head.children.map((child) => parseTreeId(child.id)), head.children.map((child) => ({
+    kind: 'slot',
+    slot: 'head',
+    variant: child.id.split('/')[1],
+  })));
   assert.equal(head.children.length, 2);
+  let picked = head.children.filter((child) => child.actions[0].pressed);
+  assert.deepEqual(picked.map((child) => parseTreeId(child.id).variant), [
+    workspace.slots.head.selected,
+  ]);
+  assert.equal(picked[0].actions[0].label, 'in use');
+  assert.ok(picked[0].badges.includes('1 kept'), 'the snapshot that keeps the variant');
+  let readOnly = slotTreeItems(workspace).find((item) => item.id === TREE_IDS.slot('head'));
+  assert.deepEqual(readOnly.children.map((child) => child.actions.length).sort(), [
+    0,
+    1,
+  ]);
 
   let view = variantView(workspace, 'head');
   assert.equal(view.parent.slot, 'master');
@@ -65,8 +86,92 @@ test('the view model lists slots and variants, and places a layer on the parent 
   let switched = variantView(workspace, 'head', other);
   assert.equal(switched.variant, other);
   let tree = slotTreeItems(workspace, { head: other });
-  assert.ok(tree.find((item) => item.id === 'head').children.some((child) => child.label === `${other} *`));
+  assert.ok(tree.find((item) => item.id === TREE_IDS.slot('head')).children.some((child) => child.label === `${other} *`));
   assert.deepEqual(snapshotSelection(workspace, workspace.snapshots[0].id), workspace.snapshots[0].selection);
+});
+
+test('the rig tree lists packed layers front first, each with its visibility', () => {
+  let avatar = {
+    layers: [
+      {
+        id: 'torso',
+        order: 0,
+      },
+      {
+        id: 'head',
+        order: 2,
+      },
+      {
+        id: 'steam',
+        order: 1,
+        effect: {},
+      },
+    ],
+  };
+  let items = rigTreeItems(avatar, ['head'], {
+    hide: 'hide',
+    show: 'show',
+  });
+  assert.deepEqual(items.map((item) => parseTreeId(item.id).layer), [
+    'head',
+    'steam',
+    'torso',
+  ]);
+  assert.deepEqual(items.map((item) => [item.muted, item.actions[0].pressed, item.actions[0].label]), [
+    [
+      true,
+      false,
+      'show',
+    ],
+    [
+      false,
+      true,
+      'hide',
+    ],
+    [
+      false,
+      true,
+      'hide',
+    ],
+  ]);
+  assert.deepEqual(rigTreeItems(null), []);
+});
+
+test('one server serves several character folders, one workspace each, behind its own base', async () => {
+  let second = makeCharacter();
+  let both = await startEditorServer([
+    folder,
+    second,
+  ]);
+  try {
+    let info = await (await fetch(`${both.url}editor.json`)).json();
+    assert.equal(info.workspaces.length, 2);
+    let [first, other] = info.workspaces;
+    assert.notEqual(first.id, other.id);
+    assert.equal(info.id, first.id);
+    let otherInfo = await (await fetch(`${both.url}${other.base.slice(1)}editor.json`)).json();
+    assert.equal(otherInfo.id, other.id);
+    assert.equal((await fetch(`${both.url}${other.base.slice(1)}character/master.png`)).status, 200);
+    let otherBase = `${both.url}${other.base.slice(1)}`;
+    let read = await post('workspace.get', {}, {}, otherBase);
+    let selected = await post('variant.select', {
+      slot: 'head',
+      variant: 'wide',
+    }, {
+      'x-robla-actor': 'person',
+      'if-match': read.body.revision,
+    }, otherBase);
+    assert.equal(selected.status, 200);
+    assert.equal((await post('workspace.get', {}, {}, otherBase)).body.result.slots.head.selected, 'wide');
+    assert.notEqual((await post('workspace.get', {}, {}, both.url)).body.result.slots.head.selected, 'wide');
+    assert.equal((await fetch(`${both.url}w/nobody/editor.json`)).status, 404);
+  } finally {
+    both.server.close();
+    rmSync(second, {
+      recursive: true,
+      force: true,
+    });
+  }
 });
 
 test('the editor server serves the page, modules and character files, and nothing outside them', async () => {

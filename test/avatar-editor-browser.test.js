@@ -23,9 +23,10 @@ test('the viewer loads a workspace, switches variants and modes, and draws the l
     let workspace = JSON.parse(readFileSync(join(folder, 'avatar.workspace.json'), 'utf8'));
     let [shown, other] = [workspace.slots.head.selected, Object.keys(workspace.slots.head.variants).find((id) => id !== workspace.slots.head.selected)];
     await browser.send('Page.navigate', { url });
-    let heading = (selector) => browser.evaluate(`document.querySelector('robla-avatar-editor ${selector}')?.textContent ?? ''`);
-    await waitFor(async () => (await heading('h1')) === 'fixture', 'the workspace name');
-    await waitFor(async () => (await heading('aside section:not([hidden]) h2')).includes(`head / ${shown}`), 'the head passport');
+    let text = (selector) => browser.evaluate(`document.querySelector('robla-avatar-editor ${selector}')?.textContent ?? ''`);
+    await waitFor(async () => (await text('project-tabs')).includes('fixture'), 'the workspace tab');
+    await waitFor(async () => (await text('robla-editor-passport h2')).includes(`head / ${shown}`), 'the head passport');
+    assert.equal(await browser.evaluate(`document.querySelector('robla-editor-layers sn-empty-state').hidden`), false, 'the hint to pack a rig');
 
     let painted = () => browser.evaluate(`(() => {
       let canvas = document.querySelector('robla-layer-viewport canvas');
@@ -38,17 +39,22 @@ test('the viewer loads a workspace, switches variants and modes, and draws the l
     await waitFor(painted, 'a drawn layer');
 
     await browser.evaluate(`(() => {
-      let tree = document.querySelector('sn-tree-view');
-      tree.expandAncestors('head/${other}');
-      [...tree.querySelectorAll('.sn-tree-row')].find((row) => row.textContent.includes('${other}')).click();
+      let tree = document.querySelector('robla-editor-layers sn-tree-view');
+      tree.expandAncestors('slot:head/${other}');
+      document.querySelector('robla-editor-layers .sn-tree-row[data-tree-id="slot:head/${other}"] .sn-tree-label').click();
     })()`);
-    await waitFor(async () => (await heading('aside section:not([hidden]) h2')).includes(`head / ${other}`), 'the switched variant');
+    await waitFor(async () => (await text('robla-editor-passport h2')).includes(`head / ${other}`), 'the switched variant');
+    assert.equal(JSON.parse(readFileSync(join(folder, 'avatar.workspace.json'), 'utf8')).slots.head.selected, shown, 'choosing only previews');
 
-    await browser.evaluate(`document.querySelector('sn-segmented-control [value="flip"]').click()`);
+    let mode = (value) => `document.querySelector('robla-editor-viewport sn-segmented-control [value="${value}"]')`;
+    await browser.evaluate(`${mode('flip')}.click()`);
     assert.equal(await browser.evaluate(`document.querySelector('robla-layer-viewport').getAttribute('mode')`), 'flip');
-    await browser.evaluate(`document.querySelector('sn-segmented-control [value="layer"]').click()`);
+    await browser.evaluate(`${mode('layer')}.click()`);
     await waitFor(painted, 'the layer alone');
-    assert.equal(await browser.evaluate(`Boolean(document.querySelector('sn-segmented-control [value="live"]'))`), false);
+    assert.equal(await browser.evaluate(`Boolean(${mode('live')} || ${mode('assembled')})`), false, 'no rig views without a packed rig');
+
+    await browser.evaluate(`[...document.querySelectorAll('robla-editor-snapshots sn-list-item')].find((item) => item.textContent.includes('first')).querySelector('.sn-list-item').click()`);
+    await waitFor(() => browser.evaluate(`document.querySelector('robla-editor-snapshots sn-list-item[selected]')?.textContent.includes('first')`), 'the previewed snapshot');
     assert.deepEqual(browser.errors, []);
   } finally {
     await browser.close();
@@ -93,9 +99,36 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
   })()`);
   try {
     await browser.send('Page.navigate', { url });
-    await waitFor(() => browser.evaluate(`Boolean(document.querySelector('sn-segmented-control [value="live"]'))`), 'the live mode');
-    await browser.evaluate(`document.querySelector('sn-segmented-control [value="live"]').click()`);
-    await waitFor(() => inspector('inspector.querySelectorAll("sn-slider").length > 0 && !inspector.closest("section").hidden'), 'the inspector rows', 30000);
+    let mode = (value) => `document.querySelector('robla-editor-viewport sn-segmented-control [value="${value}"]')`;
+    await waitFor(() => browser.evaluate(`Boolean(${mode('live')})`), 'the live mode');
+    await browser.evaluate(`${mode('live')}.click()`);
+    await waitFor(() => inspector('inspector.querySelectorAll("sn-slider").length > 0'), 'the inspector rows', 30000);
+
+    // Groups start collapsed, each with a thumbnail of the layer it tunes, cut from the atlas.
+    assert.equal(await inspector('inspector.querySelectorAll("details[open]").length'), 0);
+    await waitFor(() => inspector(`[...inspector.querySelectorAll('details canvas:not([hidden])')].some((canvas) => {
+      let data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      return data.some((value, index) => index % 4 === 3 && value > 0);
+    })`), 'a drawn layer thumbnail');
+
+    // A hidden layer stays hidden in the live and in the assembled view.
+    let row = (id) => `document.querySelector('robla-editor-layers .sn-tree-row[data-tree-id="layer:${id}"]')`;
+    let hidden = avatar.layers.find((layer) => !layer.effect).id;
+    await waitFor(() => browser.evaluate(`Boolean(${row(hidden)})`), 'the rig layers');
+    await browser.evaluate(`${row(hidden)}.querySelector('.sn-tree-action').click()`);
+    assert.deepEqual(await inspector('live.hiddenLayers'), [
+      hidden,
+    ]);
+    assert.equal(await browser.evaluate(`${row(hidden)}.querySelector('.sn-tree-action').getAttribute('aria-pressed')`), 'false');
+    await browser.evaluate(`${mode('assembled')}.click()`);
+    await waitFor(() => inspector('live.hasAttribute("still")'), 'the assembled view');
+    assert.deepEqual(await inspector('live.hiddenLayers'), [
+      hidden,
+    ]);
+    await browser.evaluate(`${row(hidden)}.querySelector('.sn-tree-action').click()`);
+    assert.deepEqual(await inspector('live.hiddenLayers'), []);
+    await browser.evaluate(`${mode('live')}.click()`);
+    await waitFor(() => inspector('!live.hasAttribute("still")'), 'the live view');
     assert.equal(await inspector('JSON.stringify(inspector.overrides.effects)'), JSON.stringify({
       [steam]: {
         speed: 0.6,
@@ -185,30 +218,29 @@ test('the editor writes through its buttons and its WebMCP tools; an agent\'s wa
 
     let workspace = disk();
     let other = Object.keys(workspace.slots.head.variants).find((id) => id !== workspace.slots.head.selected);
-    await waitFor(() => browser.evaluate(`document.querySelector('robla-avatar-editor aside section:not([hidden]) h2')?.textContent.includes('head /')`), 'the head passport');
-    await browser.evaluate(`(() => {
-      let tree = document.querySelector('sn-tree-view');
-      tree.expandAncestors('head/${other}');
-      [...tree.querySelectorAll('.sn-tree-row')].find((row) => row.textContent.includes('${other}')).click();
-    })()`);
-    await waitFor(() => browser.evaluate(`!document.querySelector('robla-avatar-editor aside section:not([hidden]) sn-button').hasAttribute('disabled')`), 'the use button');
-    await browser.evaluate(`document.querySelector('robla-avatar-editor aside section:not([hidden]) sn-button').click()`);
+    await waitFor(() => browser.evaluate(`document.querySelector('robla-editor-passport h2')?.textContent.includes('head /')`), 'the head passport');
+    let pick = `document.querySelector('robla-editor-layers .sn-tree-row[data-tree-id="slot:head/${other}"] .sn-tree-action')`;
+    await browser.evaluate(`document.querySelector('robla-editor-layers sn-tree-view').expandAncestors('slot:head/${other}')`);
+    await waitFor(() => browser.evaluate(`Boolean(${pick})`), 'the pick action');
+    await browser.evaluate(`${pick}.click()`);
     await waitFor(() => disk().slots.head.selected === other, 'the selection on disk');
+    await waitFor(() => browser.evaluate(`${pick}?.getAttribute('aria-pressed') === 'true'`), 'the picked variant in the tree');
 
     let snapshot = await tool('robla_snapshot_take', { label: 'from an agent' });
     assert.equal(snapshot.error, undefined);
     assert.equal(disk().snapshots.find((entry) => entry.id === snapshot.result).by, 'agent');
-    await waitFor(() => browser.evaluate(`document.querySelector('robla-avatar-editor > footer').textContent.includes('from an agent')`), 'the snapshot in the page');
-    let pin = `[...document.querySelectorAll('robla-avatar-editor > footer li')].find((row) => row.textContent.includes('from an agent')).querySelector('sn-button:not([hidden])')`;
+    await waitFor(() => browser.evaluate(`document.querySelector('robla-editor-snapshots').textContent.includes('from an agent')`), 'the snapshot in the page');
+    let pin = `[...document.querySelectorAll('robla-editor-snapshots sn-list-item')].find((row) => row.textContent.includes('from an agent')).querySelector('sn-button:not([hidden])')`;
     await browser.evaluate(`${pin}.click()`);
     await waitFor(() => disk().snapshots.find((entry) => entry.id === snapshot.result).pinned, 'the pinned snapshot');
+    assert.equal(await browser.evaluate(`document.querySelector('robla-editor-snapshots sn-list-item[selected]').textContent.includes('from an agent')`), false, 'pinning does not preview');
 
     let waiver = await tool('robla_decision_waive', {
       check: 'layer.alpha-noise',
       reason: 'faint noise, invisible on the stage',
     });
     assert.equal(disk().decisions.find((entry) => entry.id === waiver.result).state, 'proposed');
-    let confirm = `[...document.querySelectorAll('robla-avatar-editor aside sn-button')].find((button) => button.textContent.trim() === 'Confirm' && !button.hidden)`;
+    let confirm = `[...document.querySelectorAll('robla-editor-passport sn-button')].find((button) => button.textContent.trim() === 'Confirm' && !button.hidden)`;
     await waitFor(() => browser.evaluate(`Boolean(${confirm})`), 'the confirm button');
     await browser.evaluate(`${confirm}.click()`);
     await waitFor(() => disk().decisions.find((entry) => entry.id === waiver.result).state === 'granted', 'the granted waiver');

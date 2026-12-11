@@ -237,6 +237,45 @@ function stepOf(min, max) {
 }
 
 /**
+ * @param {any} layer
+ */
+function frameArea(layer) {
+  let [, , width, height] = layer.frames?.default ?? Object.values(layer.frames ?? {})[0] ?? layer.rect ?? [0, 0, 0, 0];
+  return width * height;
+}
+
+/**
+ * The largest of some layers, by the area of their default frame.
+ *
+ * @param {any[]} layers
+ * @returns {string | null}
+ */
+function largestLayer(layers) {
+  let drawn = layers.filter((layer) => !layer.effect);
+  return (drawn.length ? drawn : layers).reduce((best, layer) => (best && frameArea(best) >= frameArea(layer) ? best : layer), null)?.id ?? null;
+}
+
+/**
+ * The layer that shows what a physics chain moves: of the layers under the nodes its outputs drive, those hung
+ * directly on (or bound to) such a node first, the largest of them.
+ *
+ * @param {any} avatar
+ * @param {any} entry a physics entry
+ */
+function chainLayer(avatar, entry) {
+  let driven = new Set((entry.outputs ?? []).map((output) => output.parameter));
+  let moved = new Set(avatar.nodes.filter((node) => (node.axes ?? []).some((axis) => driven.has(axis))).map((node) => node.id));
+  let direct = avatar.layers.filter((layer) => moved.has(layer.parent) || (layer.bind ?? []).some(([node]) => moved.has(node)));
+  if (direct.length) return largestLayer(direct);
+  let parentOf = new Map(avatar.nodes.map((node) => [node.id, node.parent]));
+  let under = (id) => {
+    for (let at = id; at; at = parentOf.get(at)) if (moved.has(at)) return true;
+    return false;
+  };
+  return largestLayer(avatar.layers.filter((layer) => under(layer.parent)));
+}
+
+/**
  * @typedef {object} TunableField
  * @property {string} path `<section>/<group>/<key>`, with `/<hand>` for a mood's arms
  * @property {string} key
@@ -249,11 +288,12 @@ function stepOf(min, max) {
 
 /**
  * What an avatar lets a person tune, by section and group, with bounds and the values before and after the
- * overrides: the model of an inspector.
+ * overrides: the model of an inspector. `layer` names the layer that shows a group (the largest one a physics chain
+ * moves or a parallax entry shifts, an effect's own layer; none for a mood), for a picture of it beside the group.
  *
  * @param {any} avatar the packed avatar
  * @param {AvatarOverrides | null} [overrides] checked overrides, or none
- * @returns {Record<'physics' | 'parallax' | 'effects' | 'moods', Array<{ group: string, fields: TunableField[] }>>}
+ * @returns {Record<'physics' | 'parallax' | 'effects' | 'moods', Array<{ group: string, layer: string | null, fields: TunableField[] }>>}
  */
 export function describeOverrides(avatar, overrides = null) {
   let field = (section, group, key, bounds, base, tuned, hand) => ({
@@ -269,23 +309,27 @@ export function describeOverrides(avatar, overrides = null) {
   return {
     physics: (avatar.physics ?? []).map((entry) => ({
       group: entry.id,
+      layer: chainLayer(avatar, entry),
       fields: Object.entries(CHAIN_TUNING).map(([key, bounds]) => field('physics', entry.id, key, bounds,
         entry.chain[key] ?? bounds.default, overrides?.physics?.[entry.id]?.[key])),
     })),
     parallax: (avatar.parallax ?? []).map((entry) => ({
       group: entry.id,
+      layer: largestLayer(avatar.layers.filter((layer) => layer.parallax?.id === entry.id)),
       fields: [field('parallax', entry.id, 'gain', PARALLAX_TUNING.gain, PARALLAX_TUNING.gain.default, overrides?.parallax?.[entry.id]?.gain)],
     })),
     effects: [...effectTargets(avatar)].map(([layerId, params]) => {
       let effect = avatar.layers.find((layer) => layer.id === layerId).effect;
       return {
         group: layerId,
+        layer: layerId,
         fields: Object.entries(params).map(([key, param]) => field('effects', layerId, key, /** @type {any} */ (param),
           effect[key] ?? param.default, overrides?.effects?.[layerId]?.[key])),
       };
     }),
     moods: Object.entries(moods).map(([state, mood]) => ({
       group: state,
+      layer: null,
       fields: Object.keys(MOOD_FIELDS).flatMap((key) => (key === 'arms'
         ? [0, 1].map((hand) => field('moods', state, key, MOOD_FIELDS.arms, mood.arms[hand], overrides?.moods?.[state]?.arms?.[hand], hand))
         : [field('moods', state, key, MOOD_FIELDS[key], mood[key], overrides?.moods?.[state]?.[key])])),

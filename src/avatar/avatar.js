@@ -97,6 +97,8 @@ export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
   return { avatar, atlas, sha256 };
 }
 
+const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
 /**
  * The avatar drives `breath`, `eyes.open`, `mouth.open`, the head and gaze parameters (`head.yaw`, `head.pitch`,
  * `head.roll`, `body.yaw`, `gaze.x`, `gaze.y`), the face of its state (`eyes.smile`, `brows.y`, `brows.angle`,
@@ -119,7 +121,7 @@ export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
  * }} options `view` is the region of the avatar shown, in its canvas units (default: its whole canvas); see
  *   createAvatarRenderer. `setView` shows another region later, for a page that lays the avatar out anew.
  */
-export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = null, reducedMotion = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches), random }) {
+export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), random }) {
   // Overrides keep the topology, so the renderer keeps its buffers; the rig, physics and moods are rebuilt.
   let rig = createRig(avatar);
   const renderer = createAvatarRenderer({ canvas, rig, size: avatar.canvas, atlas, view });
@@ -143,6 +145,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
   let visible = true;
   let disposed = false;
   let region = view;
+  let hidden = new Set();
 
   const arm = (mood, clock, timeMs) => {
     const raised = greets(clock, gestures.greeting);
@@ -199,7 +202,9 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     values = Object.assign(next, overrides);
     if (!reducedMotion) physics.step(values, dt, held);
     // Reduced motion holds effect time still too, so a steam plume shows as a still wisp.
-    renderer.draw(rig.evaluate(values), reducedMotion ? 0 : timeMs * 0.001);
+    const outputs = rig.evaluate(values);
+    const drawn = hidden.size ? outputs.map((out) => (hidden.has(out.id) ? { ...out, opacity: 0 } : out)) : outputs;
+    renderer.draw(drawn, reducedMotion ? 0 : timeMs * 0.001);
   };
   const loop = (timeMs) => {
     frame = 0;
@@ -243,6 +248,18 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       region = next;
       renderer.setView(next);
       if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+    },
+    /** Hides layers by id, for a person looking through the rig; an empty list shows them all again. */
+    setHiddenLayers(ids) {
+      hidden = new Set(ids);
+      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+    },
+    /**
+     * Holds the avatar at rest (as with reduced motion: no breath, blinks, drift, dance or physics) or lets it live;
+     * `null` follows the reader's reduced-motion preference again.
+     */
+    setReducedMotion(value) {
+      reducedMotion = value ?? prefersReducedMotion();
     },
     /** Holds a parameter at a value; `null` gives it back to the avatar's own life. */
     setParameter(id, value) {

@@ -124,17 +124,20 @@ export const AVATAR_COMMANDS = {
   },
 
   async 'avatar-editor'(positionals, flags) {
-    let [folder] = positionals;
-    if (!folder) {
-      process.stderr.write('robla avatar-editor requires <characterDir>\n');
+    if (!positionals.length) {
+      process.stderr.write('robla avatar-editor requires <characterDir>...\n');
       process.exitCode = 1;
       return;
     }
     let { startEditorServer } = await import('../../src/production/editor-server.js');
-    let { server, url } = await startEditorServer(resolve(folder), { port: Number(flags['--port'] ?? 0) });
-    let { writable, holder } = await (await fetch(`${url}editor.json`)).json();
-    process.stdout.write(`robla avatar-editor: ${url} (${writable ? 'writes to the folder' : `read-only, held by ${holder.owner} pid ${holder.pid}`}; Ctrl+C to stop)\n`);
-    // Closing the server gives up the folder's writer lock.
+    let { server, url } = await startEditorServer(positionals.map((folder) => resolve(folder)), { port: Number(flags['--port'] ?? 0) });
+    let { workspaces } = await (await fetch(`${url}editor.json`)).json();
+    let states = await Promise.all(workspaces.map(async ({ name, base }) => {
+      let { writable, holder } = await (await fetch(new URL(`${base}editor.json`, url))).json();
+      return `${name}: ${writable ? 'writes to the folder' : `read-only, held by ${holder.owner} pid ${holder.pid}`}`;
+    }));
+    process.stdout.write(`robla avatar-editor: ${url} (${states.join('; ')}; Ctrl+C to stop)\n`);
+    // Closing the server gives up the folders' writer locks.
     for (let signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close(() => process.exit(0)));
     return;
   },

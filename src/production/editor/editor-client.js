@@ -8,7 +8,10 @@
  * @typedef {'person' | 'agent'} Actor
  */
 
-export function createEditorClient() {
+/**
+ * @param {string} [base] where the workspace's routes start (`/w/<id>/`)
+ */
+export function createEditorClient(base = '/') {
   let revision = null;
   let writing = Promise.resolve();
 
@@ -19,7 +22,7 @@ export function createEditorClient() {
    * @param {boolean} write
    */
   let send = async (name, input, actor, write) => {
-    let response = await fetch(`/api/${name}`, {
+    let response = await fetch(`${base}api/${name}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

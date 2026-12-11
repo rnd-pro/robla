@@ -137,7 +137,7 @@ function printHelp() {
     '                                        Build or refresh avatar.workspace.json: passports for the master, candidates',
     '                                        and layers, stale variants and suggested next actions; --sheets names',
     '                                        sprite-sheet slots, which are not registered or held to the canvas',
-    '  avatar-editor <characterDir> [--port <n>]',
+    '  avatar-editor <characterDir>... [--port <n>]',
     '                                        Serve the production editor of a character workspace on 127.0.0.1: one',
     '                                        writer per folder, with WebMCP tools for agents',
     '  avatar-catalog [words...] [--stage S1..S8] [--kind trait|preset|effect|check|recipe] [--json]',

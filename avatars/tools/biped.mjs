@@ -233,22 +233,25 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
         y: unitX * (raiseY * (raised ? v['arm.r'] : 0) + waveY * wave(v)),
       })),
       bone(`forearm.${side}`, `arm.${side}`, elbow, forearmAxes, (v) => ({
-        angle: (raised && forearmRaiseAngle ? forearmRaiseAngle * v['arm.r'] : 0) + forearmWaveAngle * wave(v) + 7 * v[`arm.${side}.swing`],
+        angle: (raised && forearmRaiseAngle ? forearmRaiseAngle * v['arm.r'] : 0) + forearmWaveAngle * wave(v) - 7 * v[`arm.${side}.swing`],
       })),
       ...(wrist ? [
         bone(`hand.${side}`, `forearm.${side}`, wrist, handAxes, (v) => ({
-          angle: (raised && handRaiseAngle ? handRaiseAngle * v['arm.r'] : 0) + handWaveAngle * wave(v) + 5 * v[`arm.${side}.swing`],
+          angle: (raised && handRaiseAngle ? handRaiseAngle * v['arm.r'] : 0) + handWaveAngle * wave(v) - 5 * v[`arm.${side}.swing`],
         })),
       ] : []),
     ];
   });
 
   let tail = parts.tail ? [
-    bone('tail0', 'torso', anchors.tail.root, ['tail.sway0', 'breath'], (v) => ({ angle: 4 * v['tail.sway0'] + 1.5 * v.breath })),
-    bone('tail1', 'tail0', anchors.tail.middle, ['tail.sway1'], (v) => ({ angle: 7 * v['tail.sway1'] })),
-    bone('tail2', 'tail1', anchors.tail.tip, ['tail.sway2'], (v) => ({ angle: 9 * v['tail.sway2'] })),
+    bone('tail0', 'torso', anchors.tail.root, ['tail.sway0', 'breath'], (v) => ({ angle: -4 * v['tail.sway0'] + 1.5 * v.breath })),
+    bone('tail1', 'tail0', anchors.tail.middle, ['tail.sway1'], (v) => ({ angle: -7 * v['tail.sway1'] })),
+    bone('tail2', 'tail1', anchors.tail.tip, ['tail.sway2'], (v) => ({ angle: -9 * v['tail.sway2'] })),
   ] : [];
 
+  // A chain's angle output is positive when a segment swings to +x of its rest direction, and a bone's positive
+  // angle turns the other way (clockwise on screen): bones driven by a chain (arms, tail) take the angle with the
+  // opposite sign, so the piece trails behind a movement instead of leading it.
   let chain = (key, inputs, settings, outputs) => ({
     id: key,
     inputs: inputs.map(([param, type, weight]) => ({ parameter: param, type, weight })),

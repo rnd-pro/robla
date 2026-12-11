@@ -194,7 +194,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     }
     if (musicClock && !reducedMotion) {
       // Added after the easing, which would carry a landing past its beat.
-      const raised = greets(clock);
+      const raised = greets(clock, gestures.greeting);
       for (const [id, offset] of Object.entries(groove.at(musicClock(), { singing: Boolean(clock?.playing), dtMs: dt }))) {
         if (id in next && !(raised && id === 'arm.r.wave')) next[id] += offset;
       }

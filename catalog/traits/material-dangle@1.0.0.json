@@ -1,0 +1,31 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/material-dangle",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "approved",
+  "title": "Dangle",
+  "summary": "Piercings, ribbons and other hanging parts: a two or three segment spring chain with gravity above zero.",
+  "stages": [
+    "S4"
+  ],
+  "defaults": {
+    "physics": {
+      "segments": [
+        2,
+        3
+      ],
+      "gravity": "> 0"
+    }
+  },
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    }
+  ],
+  "code": [
+    "src/avatar/physics.js"
+  ]
+}

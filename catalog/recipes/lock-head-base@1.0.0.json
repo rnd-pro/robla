@@ -1,0 +1,22 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/lock-head-base",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "approved",
+  "title": "lockHeadBase",
+  "summary": "Keep the head outside an ellipse identical to the base while a variant changes the face.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    }
+  ],
+  "code": [
+    "avatars/tools/cut.mjs#lockHeadBase"
+  ]
+}

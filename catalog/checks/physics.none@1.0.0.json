@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/physics.none",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "physics.none",
+  "summary": "No physics chain: nothing swings after a movement.",
+  "severity": "advisory",
+  "stages": [
+    "S5"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "ACCEPTANCE_TOOLS"
+    }
+  ],
+  "code": [
+    "src/avatar/check.js#checkAvatar"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/soft-tissue-mass",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "experimental",
+  "title": "addMass",
+  "summary": "Warp soft areas by a grayscale mobility map; rigid subtrees are bypassed.",
+  "stages": [
+    "S4"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    }
+  ],
+  "code": [
+    "avatars/tools/mass.mjs#addMass"
+  ]
+}

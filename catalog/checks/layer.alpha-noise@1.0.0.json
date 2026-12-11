@@ -1,0 +1,24 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/layer.alpha-noise",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "layer.alpha-noise",
+  "summary": "A source image keeps faint alpha noise (alpha 1..7). The build tools clean it when they load a layer (generatedLayers), so it is advisory for sources and matters only for images used without that loader.",
+  "severity": "advisory",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "clean faint alpha noise"
+    }
+  ],
+  "code": [
+    "src/production/passport.js#passportFor",
+    "avatars/tools/layers.mjs#generatedLayers"
+  ]
+}

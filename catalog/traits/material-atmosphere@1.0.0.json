@@ -1,0 +1,25 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/material-atmosphere",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "approved",
+  "title": "Atmosphere",
+  "summary": "Rising vapour and similar: a procedural engine effect on a placeholder layer under a parent bone, not drawn pixels.",
+  "stages": [
+    "S4"
+  ],
+  "defaults": {
+    "effect": "effect/steam"
+  },
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    }
+  ],
+  "code": [
+    "src/avatar/effects.js#AVATAR_EFFECTS"
+  ]
+}

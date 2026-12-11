@@ -1,0 +1,28 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "preset/human-photoreal-bust",
+  "itemVersion": "0.1.0",
+  "kind": "preset",
+  "status": "trial",
+  "title": "Photoreal human bust",
+  "summary": "A human bust cut from one photoreal master; the hierarchical reference tree is an internal trial.",
+  "traits": [
+    "trait/anatomy-upright-biped@1.0.0",
+    "trait/style-photoreal@1.0.0",
+    "trait/material-face@1.0.0",
+    "trait/material-fur-hair@1.0.0",
+    "trait/framing-bust@1.0.0"
+  ],
+  "rigTemplate": "bipedRig",
+  "method": "single-master-cut",
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "HIERARCHICAL_REFERENCE_WORKFLOW"
+    }
+  ],
+  "evidence": [
+    "avatars/cyberpunk-woman/build-bust.mjs"
+  ]
+}

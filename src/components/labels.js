@@ -20,6 +20,23 @@ export const ROBLA_LABELS_EN = Object.freeze({
   logo: 'robla',
 });
 
+/** English labels of `<robla-avatar-inspector>`. */
+export const ROBLA_INSPECTOR_LABELS_EN = Object.freeze({
+  'physics': 'Physics',
+  'parallax': 'Parallax',
+  'effects': 'Effects',
+  'moods': 'Moods',
+  'no-physics': 'No physics chains',
+  'no-parallax': 'No inner parallax',
+  'no-effects': 'No effects',
+  'export': 'Export overrides.json',
+  'save': 'Save',
+  'reset': 'Reset',
+  'added': 'Findings the overrides add',
+  'none-added': 'No new findings',
+  'not-loaded': 'Open the live avatar to tune it',
+});
+
 /**
  * Writes `labels` to `element` as `label-<key>` attributes.
  * @param {Element} element

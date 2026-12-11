@@ -1,0 +1,30 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "effect/steam",
+  "itemVersion": "1.0.0",
+  "kind": "effect",
+  "status": "approved",
+  "title": "Steam",
+  "summary": "Rising vapour above a mug or a hot object. Put it on a placeholder layer whose rect is the plume, under the bone that holds the object.",
+  "stages": [
+    "S4"
+  ],
+  "effect": "steam",
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    }
+  ],
+  "code": [
+    "src/avatar/effects.js#AVATAR_EFFECTS",
+    "src/avatar/renderer.js#drawSteam"
+  ],
+  "evidence": [
+    "avatars/coffee-rocker/build.mjs"
+  ],
+  "knownFailures": [
+    "The skill once described steam as two wisps on physics chains; the shader replaced that (contradiction C4)."
+  ]
+}

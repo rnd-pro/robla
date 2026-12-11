@@ -1,0 +1,28 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/style-photoreal",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "trial",
+  "title": "Photoreal",
+  "summary": "Photographic rendering: one master is cut into layers rather than each layer being redrawn, and skin-only layers register by landmarks rather than colour.",
+  "stages": [
+    "S1",
+    "S3"
+  ],
+  "method": "single-master-cut",
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "GENERATION_PAINTS_HIDDEN_CODE_CUTS"
+    },
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "REGISTRATION"
+    }
+  ],
+  "evidence": [
+    "avatars/cyberpunk-woman/build-bust.mjs"
+  ]
+}

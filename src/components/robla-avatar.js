@@ -24,14 +24,17 @@ function parseView(text) {
  * `<robla-avatar>`: a living skeletal avatar on a WebGL2 canvas, sized by the page's CSS.
  * Attributes: `src` (avatar.json), `view` (the region shown, `x y width height` in the avatar's canvas units; default
  * the whole canvas), `mood` (its state while no tour drives it), `gaze` (follows the pointer, and the device's tilt),
- * `face` (height of the eyes as a share of the element, when the avatar has no `eyeLine`) and `label-avatar`.
+ * `face` (height of the eyes as a share of the element, when the avatar has no `eyeLine`), `still` (held at rest: no
+ * breath, blinks, drift or physics) and `label-avatar`. `hiddenLayers` leaves layers out by id.
  * The `framing` property, `(avatar, { width, height }) => view`, frames it from its own size instead, again on every
  * resize, or when `reframe()` is called. The atlas is loaded at the density the element shows it at, or the densest
  * with `full-atlas` (for a recording). With a `ctx` shared with a `<robla-player>`
  * (or its `player` property set to an engine player) it speaks the tour's lines, takes its moods and turns to each
  * gesture's target. It is also an `avatarAdapter` for a narrated tour (`setState`, `setSpeechClock`, `onCue`,
  * `onCueEnd`): once a tour performs with it, it stops following a player itself. When drawn it gets the `ready`
- * attribute and dispatches `robla-ready`.
+ * attribute and dispatches `robla-ready`. `overrides` (a `robla-avatar-overrides` file) tunes the loaded avatar's
+ * physics, parallax, effects and moods; the `robla-overrides` event tells whether they were applied or refused (a
+ * hash or bounds mismatch, with the reasons). `applyOverrides(overrides)` does the same live.
  */
 export class RoblaAvatar extends Symbiote {
   init$ = {
@@ -49,7 +52,10 @@ export class RoblaAvatar extends Symbiote {
   #cueHeld = false;
   #resize = null;
   #performance = null;
+  #sha256 = null;
   #musicClock = null;
+  #atlas = null;
+  #hiddenLayers = [];
 
   /** The skeletal avatar (`createSkeletalAvatar`) once loaded: `lookAt`, `setState`, `setParameter`, ... */
   get adapter() {
@@ -64,6 +70,45 @@ export class RoblaAvatar extends Symbiote {
   set player(player) {
     this.#player = player;
     this.#follow();
+  }
+
+  /** The packed avatar as loaded, without overrides. */
+  get avatar() {
+    return this.#avatar;
+  }
+
+  /** The atlas image it draws from (one of the avatar's atlas sizes), once loaded. */
+  get atlas() {
+    return this.#atlas;
+  }
+
+  /** Ids of the layers it does not draw (for looking through a rig); empty draws them all. */
+  get hiddenLayers() {
+    return this.#hiddenLayers;
+  }
+
+  set hiddenLayers(ids) {
+    this.#hiddenLayers = [...ids];
+    this.#adapter?.setHiddenLayers(this.#hiddenLayers);
+  }
+
+  /** SHA-256 of the loaded avatar.json, which overrides are pinned to. */
+  get avatarSha256() {
+    return this.#sha256;
+  }
+
+  /**
+   * Tunes the loaded avatar live; `null` returns to the packed avatar.
+   *
+   * @param {any} overrides
+   * @returns {{ valid: boolean, errors: string[] }}
+   */
+  applyOverrides(overrides) {
+    if (!this.#adapter) return {
+      valid: false,
+      errors: ['the avatar is not loaded yet'],
+    };
+    return this.#adapter.applyOverrides(overrides);
   }
 
   get framing() {
@@ -173,12 +218,18 @@ export class RoblaAvatar extends Symbiote {
     });
     if (load !== this.#loads || !this.isConnected) return;
     this.#avatar = loaded.avatar;
+    this.#sha256 = loaded.sha256;
+    this.#atlas = loaded.atlas;
     this.#view = view ?? this.#viewOf(loaded.avatar);
     this.#adapter = createSkeletalAvatar({
       canvas: this.ref.canvas,
       ...loaded,
       view: this.#view,
     });
+    this.#adapter.setHiddenLayers(this.#hiddenLayers);
+    if (this.hasAttribute('still')) this.#adapter.setReducedMotion(true);
+    await this.#loadOverrides(this.$.overrides, load);
+    if (load !== this.#loads || !this.isConnected) return;
     this.#adapter.setState(this.#performance?.state ?? (this.$.mood || 'idle'));
     this.#adapter.setSpeechClock(this.#performance?.clock ?? null);
     this.#adapter.setMusicClock(this.#musicClock);
@@ -190,6 +241,31 @@ export class RoblaAvatar extends Symbiote {
     }));
   }
 
+  /**
+   * @param {string} url
+   * @param {number} [load] the avatar load it belongs to
+   */
+  async #loadOverrides(url, load = this.#loads) {
+    if (!url || !this.#adapter) return;
+    let result;
+    try {
+      let response = await fetch(url);
+      if (!response.ok) throw new Error(`overrides ${url}: HTTP ${response.status}`);
+      let overrides = await response.json();
+      if (load !== this.#loads || !this.#adapter) return;
+      result = this.#adapter.applyOverrides(overrides);
+    } catch (error) {
+      result = {
+        valid: false,
+        errors: [error.message],
+      };
+    }
+    this.dispatchEvent(new CustomEvent('robla-overrides', {
+      bubbles: true,
+      detail: result,
+    }));
+  }
+
   #unload() {
     this.#stopGaze?.();
     this.#stopGaze = null;
@@ -198,6 +274,7 @@ export class RoblaAvatar extends Symbiote {
     this.#adapter?.dispose();
     this.#adapter = null;
     this.#avatar = null;
+    this.#sha256 = null;
     this.removeAttribute('ready');
   }
 
@@ -268,6 +345,11 @@ export class RoblaAvatar extends Symbiote {
     this.sub('src', (url) => this.#load(url));
     this.sub('view', () => this.reframe(), false);
     this.sub('gaze', () => this.#gaze(), false);
+    this.sub('still', () => this.#adapter?.setReducedMotion(this.hasAttribute('still') || null), false);
+    this.sub('overrides', (url) => {
+      if (url) this.#loadOverrides(url);
+      else this.#adapter?.applyOverrides(null);
+    }, false);
     this.sub('mood', (mood) => {
       if (!this.#player && !this.#performance) this.#adapter?.setState(mood || 'idle');
     }, false);
@@ -290,6 +372,8 @@ RoblaAvatar.bindAttributes({
   face: 'face',
   mood: 'mood',
   gaze: 'gaze',
+  still: 'still',
+  overrides: 'overrides',
 });
 
 RoblaAvatar.template = html`

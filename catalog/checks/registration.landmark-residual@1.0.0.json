@@ -1,0 +1,33 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/registration.landmark-residual",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "registration.landmark-residual",
+  "summary": "The median distance from a registered layer's interior edges to its parent's edges is over the limit of its layer class (base 2 px, feature 3 px; alternates are not held to it).",
+  "severity": "gate",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "REGISTRATION"
+    },
+    {
+      "doc": "robla:planning/avatar-editor.md",
+      "anchor": "Landmark residual"
+    }
+  ],
+  "code": [
+    "src/production/register.js#landmarkResidual",
+    "src/production/passport.js#LAYER_CLASSES"
+  ],
+  "threshold": {
+    "base": 2,
+    "feature": 3,
+    "alternate": null
+  }
+}

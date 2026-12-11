@@ -1,0 +1,22 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/mask-diff",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "approved",
+  "title": "diffMask",
+  "summary": "Find where mouth or eye frames differ from the base, above the redraw noise, to composite only there.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "MASK_DEFAULTS"
+    }
+  ],
+  "code": [
+    "avatars/tools/cut.mjs#diffMask"
+  ]
+}

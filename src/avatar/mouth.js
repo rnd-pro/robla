@@ -1,6 +1,8 @@
 // Lip movement of a speaking character, derived from the speech clock's word times (Russian and Latin letters).
 // Pure functions: no DOM.
 
+import { AVATAR_MOODS } from './moods.js';
+
 /** How far the mouth opens for a letter: vowels wide (open ones wider), lips closed for the bilabials, the rest a little. */
 const OPENNESS = (() => {
   let table = new Map();
@@ -135,9 +137,8 @@ export function mouthTongueForClock(clock) {
 const WIDE_FORM = 0.9;
 const ROUND_FORM = -0.8;
 const NEUTRAL_FORM = 0.25;
-/** The form held while silent in an expressive state, and how far it leans the mouth's corners on other sounds. */
+/** The form held while silent in an expressive state; how far it leans the corners on other sounds is the mood's `lean`. */
 const STATE_FORM = Object.freeze({ happy: 0.85, hint: -0.45, wrong: -0.2 });
-const STATE_LEAN = Object.freeze({ happy: 0.15, hint: -0.2, wrong: -0.3 });
 
 /**
  * Mouth form (-1 narrow and round .. 1 wide smile). While a word is spoken its syllable shapes the mouth: wide for
@@ -146,10 +147,11 @@ const STATE_LEAN = Object.freeze({ happy: 0.15, hint: -0.2, wrong: -0.3 });
  *
  * @param {string} stateName
  * @param {{ playing?: boolean, positionMs?: number, words?: Array<{ text: string, startMs: number, endMs: number }> } | null} clock
+ * @param {number} [lean] how far the state leans the corners while speaking (an avatar's mood gives its own)
  * @returns {number}
  */
-export function mouthFormForState(stateName, clock) {
-  let neutral = NEUTRAL_FORM + (STATE_LEAN[stateName] ?? 0);
+export function mouthFormForState(stateName, clock, lean = AVATAR_MOODS[stateName]?.lean ?? 0) {
+  let neutral = NEUTRAL_FORM + lean;
   if (!clock?.playing || !Array.isArray(clock.words)) return STATE_FORM[stateName] ?? NEUTRAL_FORM;
   let pos = clock.positionMs || 0;
   let word = clock.words.find((w) => pos >= w.startMs && pos <= w.endMs + 120);

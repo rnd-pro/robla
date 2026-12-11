@@ -48,13 +48,15 @@
     "./avatar/png": "./src/avatar/png.js",
     "./logo": "./src/logo/index.js",
     "./components": "./src/components/index.js",
-    "./components/*": "./src/components/*.js"
+    "./components/*": "./src/components/*.js",
+    "./production": "./src/production/index.js"
   },
   "bin": {
     "robla": "bin/robla.js"
   },
   "files": [
     "bin/",
+    "catalog/",
     "docs/",
     "examples/minimal-tour/",
     "examples/zero-audio-tour/",
@@ -70,13 +72,18 @@
   },
   "devDependencies": {
     "@symbiotejs/symbiote": "^3.11.5",
-    "linkedom": "^0.18.15"
+    "linkedom": "^0.18.15",
+    "symbiote-ui": "github:rnd-pro/symbiote-ui#e6eb39dbaa3a76ad3861f5d753f38b4e94934020"
   },
   "peerDependencies": {
-    "@symbiotejs/symbiote": "^3.11.5"
+    "@symbiotejs/symbiote": "^3.11.5",
+    "symbiote-ui": ">=0.3.0-alpha.71"
   },
   "peerDependenciesMeta": {
     "@symbiotejs/symbiote": {
+      "optional": true
+    },
+    "symbiote-ui": {
       "optional": true
     }
   }

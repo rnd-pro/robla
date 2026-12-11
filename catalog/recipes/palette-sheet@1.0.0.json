@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/palette-sheet",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "approved",
+  "title": "palette sheet",
+  "summary": "Repaint drifting mouth frames on one sheet so their tone matches.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Part & Material Defaults"
+    }
+  ],
+  "code": [
+    "avatars/tools/palette-sheet.mjs#compose",
+    "avatars/tools/palette-sheet.mjs#split"
+  ]
+}

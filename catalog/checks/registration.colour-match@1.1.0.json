@@ -1,0 +1,30 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/registration.colour-match",
+  "itemVersion": "1.1.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "registration.colour-match",
+  "summary": "Under the floor of its layer class, a layer's opaque pixels match the parent colour where it was registered. With a measured landmark residual: base and feature 50%; without one 80%. Alternates (states the master does not show) are not held to it.",
+  "severity": "gate",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "REGISTRATION"
+    }
+  ],
+  "code": [
+    "src/production/register.js#registerLayer",
+    "src/production/passport.js#LAYER_CLASSES"
+  ],
+  "threshold": {
+    "base": 0.5,
+    "feature": 0.5,
+    "alternate": null,
+    "unmeasured": 0.8
+  }
+}

@@ -1,7 +1,12 @@
 // The `robla-avatar-v2` format: a layered 2D avatar as a tree of nodes (bones, warp deformers and turn nodes),
 // keyform grids over parameters, textured layers attached to nodes, and physics chains that turn the motion of
 // some parameters into others (hair sway), and inner parallax: an offset driven by the motion parameters that moves
-// each vertex of a layer by its own weight, so strands and folds shift further than flat areas. Pure functions: no DOM.
+// each vertex of a layer by its own weight, so strands and folds shift further than flat areas. A layer may carry a
+// procedural `effect` (see effects.js) that the renderer draws in place of its atlas frame. `moods` and `gestures`
+// (see moods.js) give the avatar its own faces and greeting over the engine defaults. Pure functions: no DOM.
+
+import { validateEffect } from './effects.js';
+import { validateGestures, validateMoods } from './moods.js';
 
 import { checkGroove } from './groove.js';
 
@@ -15,7 +20,7 @@ export const ATLAS_PADDING = 2;
 /** A mesh indexes its vertices with 16-bit numbers. */
 export const MAX_VERTICES = 65535;
 
-const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'groove'];
+const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures', 'groove'];
 const PARALLAX_KEYS = ['id', 'axes', 'keyforms'];
 const PHYSICS_KEYS = ['id', 'inputs', 'chain', 'outputs'];
 const CHAIN_KEYS = ['segments', 'length', 'direction', 'gravity', 'stiffness', 'damping', 'wind'];
@@ -25,7 +30,7 @@ const NODE_KEYS = {
   warp: ['id', 'type', 'parent', 'rect', 'grid', 'axes', 'keyforms'],
   turn: ['id', 'type', 'parent', 'center', 'radius', 'depth', 'yaw', 'pitch', 'angle'],
 };
-const LAYER_KEYS = ['id', 'parent', 'order', 'orderSwitch', 'blend', 'mesh', 'rect', 'frames', 'frameSwitch', 'opacity', 'bind', 'clip', 'parallax'];
+const LAYER_KEYS = ['id', 'parent', 'order', 'orderSwitch', 'blend', 'mesh', 'rect', 'frames', 'frameSwitch', 'opacity', 'bind', 'clip', 'parallax', 'effect'];
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const isPositiveInt = (value) => Number.isInteger(value) && value > 0;
@@ -326,6 +331,11 @@ export function validateAvatar(avatar) {
         }
       }
     }
+    if (layer.effect !== undefined) {
+      const checked = validateEffect(layer.effect, `${label} effect`);
+      errors.push(...checked.errors);
+      warnings.push(...checked.warnings);
+    }
     if (layer.clip != null) {
       const mask = layers.get(layer.clip);
       if (!mask || layer.clip === layer.id) errors.push(`${label}: clip must name another layer`);
@@ -334,6 +344,8 @@ export function validateAvatar(avatar) {
   }
 
   if (avatar.physics !== undefined) checkPhysics(avatar.physics, parameters, errors, warnings);
+  if (avatar.moods !== undefined) validateMoods(avatar.moods, errors);
+  if (avatar.gestures !== undefined) validateGestures(avatar.gestures, errors);
 
   // Frames are packed with a gap; two different frames that touch or overlap would bleed into each other.
   const unique = new Map();

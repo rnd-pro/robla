@@ -1,0 +1,103 @@
+import Symbiote, { html } from '@symbiotejs/symbiote';
+import 'symbiote-ui/control/segmented-control';
+import '../../../components/robla-avatar.js';
+import '../layer-viewport.js';
+import { editor, editorContext, RIG_MODES } from '../editor-session.js';
+import { EDITOR_TEXT } from '../editor-text.js';
+
+/**
+ * @param {string[]} values
+ * @param {Record<string, string>} labels
+ */
+function segmentButtonsFor(values, labels) {
+  return values.map((value) => Object.assign(document.createElement('button'), {
+    type: 'button',
+    value,
+    textContent: labels[value],
+  }));
+}
+
+/**
+ * `<robla-editor-viewport>`: the stage. A source layer alone, over its faded parent (onion) or flipping with a
+ * sibling or the parent (A/B); or the packed rig assembled at rest or live, without the layers hidden in the tree.
+ * The background (checker, light, dark) is the same for every view.
+ */
+export class RoblaEditorViewport extends Symbiote {
+  init$ = {
+    'EDITOR/statusText': '',
+    rigMode: false,
+    onCompare: () => editor.active?.setCompare(this.ref.compare.value),
+  };
+
+  #showMode() {
+    let mode = editorContext.read('mode');
+    let rigMode = RIG_MODES.includes(mode);
+    this.$.rigMode = rigMode;
+    this.ref.mode.value = mode;
+    this.ref.layer.hidden = rigMode;
+    this.ref.rig.hidden = !rigMode;
+    this.ref.rig.toggleAttribute('still', mode === 'assembled');
+    if (!rigMode) this.ref.layer.setAttribute('mode', mode);
+  }
+
+  /**
+   * @param {boolean} hasRig
+   */
+  #fillModes(hasRig) {
+    let modes = Object.keys(EDITOR_TEXT.modes).filter((mode) => hasRig || !RIG_MODES.includes(mode));
+    this.ref.mode.replaceChildren(...segmentButtonsFor(modes, EDITOR_TEXT.modes));
+    this.#showMode();
+  }
+
+  renderCallback() {
+    this.ref.background.replaceChildren(...segmentButtonsFor(Object.keys(EDITOR_TEXT.backgrounds), EDITOR_TEXT.backgrounds));
+    this.ref.mode.addEventListener('sn-segmented-change', () => editor.active?.set({
+      mode: this.ref.mode.value,
+    }));
+    this.ref.background.addEventListener('sn-segmented-change', () => editor.active?.set({
+      background: this.ref.background.value,
+    }));
+    this.ref.rig.addEventListener('robla-ready', () => {
+      editor.liveElement = this.ref.rig;
+      editorContext.pub('liveReady', editorContext.read('liveReady') + 1);
+    });
+    this.sub('EDITOR/hasRig', (hasRig) => this.#fillModes(hasRig));
+    this.sub('EDITOR/mode', () => this.#showMode());
+    this.sub('EDITOR/background', (background) => {
+      this.ref.background.value = background;
+      this.ref.stage.setAttribute('background', background);
+    });
+    this.sub('EDITOR/liveAvatar', (url) => {
+      if (url) this.ref.rig.setAttribute('src', url);
+      else this.ref.rig.removeAttribute('src');
+    });
+    this.sub('EDITOR/hiddenLayers', (ids) => {
+      this.ref.rig.hiddenLayers = ids;
+    });
+    this.sub('EDITOR/view', (view) => {
+      if (editor.active) this.ref.layer.baseUrl = `${editor.active.base}character/`;
+      this.ref.layer.view = view;
+    });
+    this.sub('EDITOR/compare', (compare) => {
+      this.ref.layer.compare = compare;
+    });
+    this.sub('EDITOR/compareOptions', (options) => {
+      this.ref.compare.replaceChildren(...options.map(({ value, label }) => new Option(label, value)));
+    });
+  }
+}
+
+RoblaEditorViewport.template = html`
+  <div class="toolbar">
+    <sn-segmented-control ref="mode" value="onion" aria-label="${EDITOR_TEXT.view}"></sn-segmented-control>
+    <sn-segmented-control ref="background" value="checker" aria-label="${EDITOR_TEXT.background}"></sn-segmented-control>
+    <label ${{'@hidden': 'rigMode'}}>${EDITOR_TEXT.compareWith} <select ref="compare" ${{onchange: 'onCompare'}}></select></label>
+  </div>
+  <div class="stage" ref="stage" background="checker">
+    <robla-layer-viewport ref="layer" mode="onion"></robla-layer-viewport>
+    <robla-avatar ref="rig" hidden></robla-avatar>
+    <p ${{'@hidden': '!EDITOR/statusText'}}>{{EDITOR/statusText}}</p>
+  </div>
+`;
+
+RoblaEditorViewport.reg('robla-editor-viewport');

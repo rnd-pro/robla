@@ -2,7 +2,9 @@
 // drawn with WebGL2. The returned object fits `createShowMdRuntime({ avatarAdapter })`. Node-safe at import.
 import { createGrooveDriver } from './groove.js';
 import { createIdleDriver } from './idle.js';
+import { resolveGestures, resolveMoods } from './moods.js';
 import { mouthFormForState, mouthOpenForClock } from './mouth.js';
+import { applyOverrides, avatarSha256 } from './overrides.js';
 import { createPhysics } from './physics.js';
 import { createAvatarRenderer } from './renderer.js';
 import { createRig } from './rig.js';
@@ -28,30 +30,14 @@ const STEERED = Object.freeze({
 /** Every parameter the avatar drives; a rig that does not declare one never shows that motion. */
 export const AVATAR_INPUTS = Object.freeze(['breath', 'eyes.open', ...Object.keys(STEERED)]);
 
-/**
- * The face of each state of the lesson runtime. `brows.angle` -1 lifts the inner ends (worried), `eyes.smile` pushes
- * the lower lids up, `mouth.form` -1 is narrow and round, 1 a wide smile; `roll` tilts the head. `arms` is the pose
- * of the left and right hand on the wrist waves: positive opens a hand out to the side, negative brings it in front.
- */
-export const AVATAR_MOODS = Object.freeze({
-  idle: { 'eyes.smile': 0, 'brows.y': 0, 'brows.angle': 0, 'mouth.form': 0.2, roll: 0, arms: [0, 0] },
-  listening: { 'eyes.smile': 0.15, 'brows.y': 0.15, 'brows.angle': 0, 'mouth.form': 0.3, roll: 0.15, arms: [-0.4, -0.4] },
-  speaking: { 'eyes.smile': 0.1, 'brows.y': 0.1, 'brows.angle': 0, 'mouth.form': 0.2, roll: 0, arms: [0.05, 0.1] },
-  happy: { 'eyes.smile': 1, 'brows.y': 0.6, 'brows.angle': 0.2, 'mouth.form': 0.9, roll: 0.1, arms: [0.28, 0.28] },
-  hint: { 'eyes.smile': 0, 'brows.y': 0.5, 'brows.angle': 0.4, 'mouth.form': -0.2, roll: -0.15, arms: [-0.1, 0.3] },
-  wrong: { 'eyes.smile': 0, 'brows.y': 0.2, 'brows.angle': -1, 'mouth.form': -0.4, roll: -0.35, arms: [-0.2, -0.2] },
-});
-/** While it speaks the hands keep moving a little around the mood's pose. */
-const SPEECH_ARM_BEAT = 0.07;
+export { AVATAR_MOODS } from './moods.js';
 
-/** Words that greet or say goodbye: the one gesture of the arm, a raised open hand, goes with them. */
-const GREETING = /^(hi|hello|hey|bye|goodbye|привет|здравствуй|здравствуйте)$/u;
-/** The hand stays up this long from the start of the greeting word. */
-const GREETING_HOLD_MS = 1800;
-
-const greets = (clock) => Boolean(clock?.playing && clock.words?.some((word) => clock.positionMs >= word.startMs
-  && clock.positionMs < word.startMs + GREETING_HOLD_MS
-  && GREETING.test(String(word.text).toLowerCase().replace(/[^\p{L}]/gu, ''))));
+/** Whether the speech clock is on a greeting word, within `holdMs` of its start. */
+function greets(clock, greeting) {
+  if (!clock?.playing || !clock.words) return false;
+  return clock.words.some((word) => clock.positionMs >= word.startMs && clock.positionMs < word.startMs + greeting.holdMs
+    && greeting.words.includes(String(word.text).toLowerCase().replace(/[^\p{L}]/gu, '')));
+}
 
 /**
  * The atlas image to load for a given size on screen: of the images the texture limit allows (`atlas` and its
@@ -83,18 +69,21 @@ function textureLimit() {
 /**
  * Loads `avatar.json` and its atlas image. An avatar with atlas `variants` loads the one `pickAtlas` chooses for the
  * size it will be drawn at; the choice is made once, here. The returned `avatar` keeps the full atlas size, which its
- * frames are measured in. An atlas on another origin needs CORS headers.
+ * frames are measured in; `sha256` is the hash of the avatar.json bytes, which overrides are pinned to (null without
+ * WebCrypto). An atlas on another origin needs CORS headers.
  *
  * @param {string} url of `avatar.json`
  * @param {{ pixelsPerUnit?: number | ((avatar: any) => number), maxTextureSize?: number }} [options]
  *   `pixelsPerUnit`: device pixels per canvas unit on screen, or a function of the parsed avatar that returns it
  *   (without it the densest atlas that fits is loaded); `maxTextureSize` defaults to the WebGL2 limit
- * @returns {Promise<{ avatar: any, atlas: HTMLImageElement }>}
+ * @returns {Promise<{ avatar: any, atlas: HTMLImageElement, sha256: string | null }>}
  */
 export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`avatar ${url}: HTTP ${response.status}`);
-  const avatar = await response.json();
+  const bytes = await response.arrayBuffer();
+  const avatar = JSON.parse(new TextDecoder().decode(bytes));
+  const sha256 = await avatarSha256(bytes);
   const { file } = avatar.atlas.variants?.length
     ? pickAtlas(avatar.atlas, {
       pixelsPerUnit: typeof pixelsPerUnit === 'function' ? pixelsPerUnit(avatar) : pixelsPerUnit,
@@ -105,16 +94,21 @@ export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
   atlas.crossOrigin = 'anonymous';
   atlas.src = new URL(file, response.url).href;
   await atlas.decode();
-  return { avatar, atlas };
+  return { avatar, atlas, sha256 };
 }
+
+const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /**
  * The avatar drives `breath`, `eyes.open`, `mouth.open`, the head and gaze parameters (`head.yaw`, `head.pitch`,
  * `head.roll`, `body.yaw`, `gaze.x`, `gaze.y`), the face of its state (`eyes.smile`, `brows.y`, `brows.angle`,
  * `mouth.form`; see `setState`), its hands (`arm.l.wave`, `arm.r.wave`), the arm of a spoken greeting (`arm.r`) and the outputs of its physics, when the rig declares them. The head
  * and eyes follow `lookAt` smoothly and drift a little at rest. Given a music clock, it dances in its own `groove` on
- * top of all that. With reduced motion it does not breathe, blink, drift, dance or simulate physics; the mouth still follows speech and the head still follows `lookAt`. The frame loop runs
- * only while the canvas is on screen; a parameter override redraws at once even while paused.
+ * top of all that. With reduced motion it does not breathe, blink, drift, dance or simulate physics; the mouth still
+ * follows speech and the head still follows `lookAt`. The frame loop runs only while the canvas is on screen; a
+ * parameter override redraws at once even while paused. Moods, the greeting and the speech beat come from the
+ * avatar's own `moods` and `gestures` over the engine defaults. `applyOverrides` tunes physics, parallax, effects and
+ * moods live (see overrides.js); it needs `sha256`, the hash of the avatar.json.
  *
  * @param {{
  *   canvas: HTMLCanvasElement,
@@ -123,14 +117,18 @@ export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
  *   reducedMotion?: boolean,
  *   random?: () => number,
  *   view?: { x: number, y: number, width: number, height: number },
+ *   sha256?: string | null,
  * }} options `view` is the region of the avatar shown, in its canvas units (default: its whole canvas); see
  *   createAvatarRenderer. `setView` shows another region later, for a page that lays the avatar out anew.
  */
-export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotion = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches), random }) {
-  const rig = createRig(avatar);
+export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), random }) {
+  // Overrides keep the topology, so the renderer keeps its buffers; the rig, physics and moods are rebuilt.
+  let rig = createRig(avatar);
   const renderer = createAvatarRenderer({ canvas, rig, size: avatar.canvas, atlas, view });
   const idle = createIdleDriver({ random });
-  const physics = createPhysics(avatar);
+  let physics = createPhysics(avatar);
+  let moods = resolveMoods(avatar);
+  let gestures = resolveGestures(avatar);
   const groove = createGrooveDriver(avatar.groove);
   const declared = new Set(rig.parameters.map((p) => p.id));
   const overrides = {};
@@ -147,23 +145,24 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
   let visible = true;
   let disposed = false;
   let region = view;
+  let hidden = new Set();
 
   const arm = (mood, clock, timeMs) => {
-    const raised = greets(clock);
-    const beat = (periodMs, phase) => (clock?.playing && !reducedMotion ? SPEECH_ARM_BEAT * Math.sin(timeMs / periodMs + phase) : 0);
+    const raised = greets(clock, gestures.greeting);
+    const beat = (periodMs, phase) => (clock?.playing && !reducedMotion ? gestures.speechBeat * Math.sin(timeMs / periodMs + phase) : 0);
     const [left, right] = mood.arms;
     return {
       'arm.r': raised ? 1 : 0,
       'arm.l.wave': left + beat(430, 0),
       // A raised hand keeps waving on the wrist.
-      'arm.r.wave': right + (raised && !reducedMotion ? Math.sin(timeMs / 320) * 0.15 : beat(510, 1.7)),
+      'arm.r.wave': right + (raised && !reducedMotion ? Math.sin(timeMs / 320) * gestures.greeting.wave : beat(510, 1.7)),
     };
   };
 
   const targets = (drift, clock, timeMs) => {
     const [x, y] = look ?? [0, 0];
     const [gazeX, gazeY] = eyes ?? [x, y];
-    const mood = AVATAR_MOODS[state] ?? AVATAR_MOODS.idle;
+    const mood = moods[state] ?? moods.idle;
     return {
       'head.yaw': 0.85 * x + drift.yaw,
       'head.pitch': -0.75 * y + drift.pitch,
@@ -176,7 +175,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
       'brows.angle': mood['brows.angle'],
       // While it speaks, the vowels shape the mouth (wide for i/e, round for o/u) in every state; otherwise the state does.
       'mouth.open': clock?.playing ? mouthOpenForClock(clock) : 0,
-      'mouth.form': clock?.playing ? mouthFormForState(state, clock) : mood['mouth.form'],
+      'mouth.form': clock?.playing ? mouthFormForState(state, clock, mood.lean) : mood['mouth.form'],
       ...arm(mood, clock, timeMs),
     };
   };
@@ -202,7 +201,10 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
     }
     values = Object.assign(next, overrides);
     if (!reducedMotion) physics.step(values, dt, held);
-    renderer.draw(rig.evaluate(values), timeMs * 0.001);
+    // Reduced motion holds effect time still too, so a steam plume shows as a still wisp.
+    const outputs = rig.evaluate(values);
+    const drawn = hidden.size ? outputs.map((out) => (hidden.has(out.id) ? { ...out, opacity: 0 } : out)) : outputs;
+    renderer.draw(drawn, reducedMotion ? 0 : timeMs * 0.001);
   };
   const loop = (timeMs) => {
     frame = 0;
@@ -247,6 +249,18 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
       renderer.setView(next);
       if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
     },
+    /** Hides layers by id, for a person looking through the rig; an empty list shows them all again. */
+    setHiddenLayers(ids) {
+      hidden = new Set(ids);
+      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+    },
+    /**
+     * Holds the avatar at rest (as with reduced motion: no breath, blinks, drift, dance or physics) or lets it live;
+     * `null` follows the reader's reduced-motion preference again.
+     */
+    setReducedMotion(value) {
+      reducedMotion = value ?? prefersReducedMotion();
+    },
     /** Holds a parameter at a value; `null` gives it back to the avatar's own life. */
     setParameter(id, value) {
       if (value == null) delete overrides[id];
@@ -262,10 +276,33 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, reducedMotio
       look = x == null ? null : [within(x), within(y ?? 0)];
       eyes = look && gaze ? [within(gaze[0]), within(gaze[1])] : null;
     },
-    /** `idle`, `listening`, `speaking`, `happy`, `hint` or `wrong`: the face eases into the state's expression. */
+    /**
+     * `idle`, `listening`, `speaking`, `happy`, `hint`, `wrong` or a state of the avatar's own `moods`: the face
+     * eases into the state's expression. An unknown state is idle.
+     */
     setState(next) {
-      state = AVATAR_MOODS[next] ? next : 'idle';
+      state = Object.hasOwn(moods, next) ? next : 'idle';
     },
+    /**
+     * Tunes the avatar live with overrides pinned to its avatar.json (`robla-avatar-overrides` v1); `null` returns
+     * to the packed avatar. Refused overrides (wrong hash, out of bounds) change nothing.
+     *
+     * @param {import('./overrides.js').AvatarOverrides | null} overrides
+     * @returns {{ valid: boolean, errors: string[] }}
+     */
+    applyOverrides(overrides) {
+      const result = applyOverrides(avatar, overrides, { sha256 });
+      if (!result.valid) return { valid: false, errors: result.errors };
+      rig = createRig(result.avatar);
+      physics = createPhysics(result.avatar);
+      moods = resolveMoods(result.avatar);
+      gestures = resolveGestures(result.avatar);
+      if (!Object.hasOwn(moods, state)) state = 'idle';
+      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+      return { valid: true, errors: [] };
+    },
+    /** The states the avatar can show: the engine's and its own. */
+    states: () => Object.keys(moods),
     setSpeechClock(clockFn) {
       speechClock = clockFn;
     },

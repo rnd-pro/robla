@@ -1,0 +1,156 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import process from 'node:process';
+
+import { checkAvatar } from '../../src/avatar/check.js';
+import { packAvatar, readSkin } from '../../src/avatar/pack.js';
+import { encodePng } from '../../src/avatar/png.js';
+import { analyzeMusic, readWav } from '../../src/music.js';
+import { createProductionCommands } from '../../src/production/commands.js';
+import { checkOverrides } from '../../src/production/overrides.js';
+
+function formatAvatarReport({ inputs, depths, moods, features, problems }) {
+  let share = (motion) => `${(motion * 100).toFixed(1)}%`;
+  return [
+    'inputs (farthest motion as a share of the canvas height, + layers that swap or fade):',
+    ...inputs.map((input) => `  ${input.id.padEnd(12)} ${input.status.padEnd(8)} ${share(input.motion)} +${input.swapped}`),
+    ...depths.map((turn) => `depths of ${turn.id}: ${turn.depths} across ${turn.layers} moving layers`),
+    `state faces against idle: ${moods.map((mood) => `${mood.state} ${share(mood.motion)} +${mood.swapped}`).join(', ')}`,
+    `mouth positions ${features.mouthShapes}, physics chains ${features.physics}, inner parallax layers ${features.parallax}, `
+      + `clipped layers ${features.clipped}`,
+    problems.length ? `robla avatar-check: ${problems.length} problem(s)` : 'robla avatar-check OK',
+    ...problems.map((problem) => `  - ${problem}`),
+    '',
+  ].join('\n');
+}
+
+export const AVATAR_COMMANDS = {
+  'avatar-pack'(positionals, flags) {
+    let [rigPath, skinDir] = positionals;
+    let outDir = flags['--out'] || '';
+    if (!rigPath || !skinDir || !outDir) {
+      process.stderr.write('robla avatar-pack requires <rig.json>, <skinDir> and --out <dir>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let scale = Number(flags['--scale'] || 1);
+    let rig = JSON.parse(readFileSync(resolve(rigPath), 'utf8'));
+    let { avatar, atlas } = packAvatar({ rig, skin: readSkin(rig, resolve(skinDir)), scale });
+    mkdirSync(resolve(outDir), { recursive: true });
+    writeFileSync(join(resolve(outDir), 'avatar.json'), `${JSON.stringify(avatar)}\n`);
+    writeFileSync(join(resolve(outDir), avatar.atlas.file), encodePng(atlas));
+    let vertices = avatar.layers.reduce((sum, layer) => sum + layer.mesh.vertices.length, 0);
+    process.stdout.write(`robla avatar-pack OK: ${avatar.layers.length} layers, ${vertices} vertices, atlas ${atlas.width}x${atlas.height} -> ${outDir}\n`);
+    return;
+  },
+
+  beats(positionals, flags) {
+    let [trackFile] = positionals;
+    if (!trackFile || !flags['--out']) {
+      process.stderr.write('robla beats requires <track.wav> and --out <file>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let { samples, sampleRate } = readWav(readFileSync(resolve(trackFile)));
+    let music = analyzeMusic(samples, sampleRate);
+    writeFileSync(resolve(flags['--out']), `${JSON.stringify(music)}\n`);
+    process.stdout.write(`robla beats OK: ${music.bpm} bpm, ${music.beats.length} beats, confidence ${music.confidence} -> ${flags['--out']}\n`);
+  },
+
+  'avatar-check'(positionals, flags) {
+    let [avatarPath] = positionals;
+    if (!avatarPath) {
+      process.stderr.write('robla avatar-check requires <avatar.json>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let report = checkAvatar(JSON.parse(readFileSync(resolve(avatarPath), 'utf8')));
+    process.stdout.write(flags['--json'] ? `${JSON.stringify(report, null, 2)}\n` : formatAvatarReport(report));
+    if (report.problems.length) process.exitCode = 1;
+    return;
+  },
+
+  'avatar-overrides'(positionals, flags) {
+    let [avatarPath, overridesPath] = positionals;
+    if (!avatarPath) {
+      process.stderr.write('robla avatar-overrides requires <avatar.json>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let overrides = overridesPath ? JSON.parse(readFileSync(resolve(overridesPath), 'utf8')) : undefined;
+    let { avatar, ...report } = checkOverrides({ avatarFile: resolve(avatarPath), overrides });
+    if (avatar && flags['--out']) writeFileSync(resolve(flags['--out']), `${JSON.stringify(avatar)}\n`);
+    if (!report.valid) process.exitCode = 1;
+    if (flags['--json']) {
+      process.stdout.write(`${JSON.stringify({ ...report, overrides: undefined }, null, 2)}\n`);
+      return;
+    }
+    let lines = report.valid
+      ? [
+        `robla avatar-overrides OK${report.overrides ? '' : ' (no overrides)'}: ${report.findings.length} finding(s), ${report.added.length} added by the overrides`,
+        ...report.added.map((finding) => `  + ${finding.message}`),
+      ]
+      : ['robla avatar-overrides refused:', ...report.errors.map((error) => `  - ${error}`)];
+    process.stdout.write(`${lines.join('\n')}\n`);
+    return;
+  },
+
+  'avatar-workspace'(positionals, flags) {
+    let [folder] = positionals;
+    if (!folder) {
+      process.stderr.write('robla avatar-workspace requires <characterDir>\n');
+      process.exitCode = 1;
+      return;
+    }
+    let production = createProductionCommands();
+    let sheets = (flags['--sheets'] ?? '').split(',').filter(Boolean);
+    let parents = Object.fromEntries(sheets.map((slot) => [slot, null]));
+    let summary = production.run('workspace.inventory', { folder: resolve(folder), id: flags['--id'], preset: flags['--preset'], parents, at: flags['--at'] });
+    let actions = production.run('stage.suggest', { folder: resolve(folder) });
+    if (flags['--json']) {
+      process.stdout.write(`${JSON.stringify({ ...summary, actions }, null, 2)}\n`);
+      return;
+    }
+    let lines = [
+      `robla avatar-workspace: ${summary.slots} slot(s), ${summary.variants} variant(s), ${summary.stale.length} stale`,
+      ...summary.stale.map((entry) => `  stale ${entry.slot}/${entry.variant}: ${entry.reason}`),
+      ...summary.results.filter((result) => result.severity !== 'advisory').map((result) => `  ${result.severity}${result.waivedBy ? ` (waived ${result.waivedBy})` : ''}: ${result.message}`),
+      `  advisory: ${summary.results.filter((result) => result.severity === 'advisory').length} finding(s), see --json`,
+      'next:',
+      ...actions.slice(0, 8).map((action) => `  ${action.action} ${action.target}: ${action.reason}`),
+    ];
+    process.stdout.write(`${lines.join('\n')}\n`);
+    return;
+  },
+
+  async 'avatar-editor'(positionals, flags) {
+    if (!positionals.length) {
+      process.stderr.write('robla avatar-editor requires <characterDir>...\n');
+      process.exitCode = 1;
+      return;
+    }
+    let { startEditorServer } = await import('../../src/production/editor-server.js');
+    let { server, url } = await startEditorServer(positionals.map((folder) => resolve(folder)), { port: Number(flags['--port'] ?? 0) });
+    let { workspaces } = await (await fetch(`${url}editor.json`)).json();
+    let states = await Promise.all(workspaces.map(async ({ name, base }) => {
+      let { writable, holder } = await (await fetch(new URL(`${base}editor.json`, url))).json();
+      return `${name}: ${writable ? 'writes to the folder' : `read-only, held by ${holder.owner} pid ${holder.pid}`}`;
+    }));
+    process.stdout.write(`robla avatar-editor: ${url} (${states.join('; ')}; Ctrl+C to stop)\n`);
+    // Closing the server gives up the folders' writer locks.
+    for (let signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close(() => process.exit(0)));
+    return;
+  },
+
+  'avatar-catalog'(positionals, flags) {
+    let production = createProductionCommands();
+    let items = production.run('catalog.search', { text: positionals.join(' '), stage: flags['--stage'], kind: flags['--kind'] });
+    if (flags['--json']) {
+      process.stdout.write(`${JSON.stringify(items, null, 2)}\n`);
+      return;
+    }
+    let lines = items.map((item) => `${item.id}@${item.itemVersion} [${item.status}] ${item.title}: ${item.summary}`);
+    process.stdout.write(`${lines.join('\n') || 'robla avatar-catalog: nothing found'}\n`);
+    return;
+  },
+};

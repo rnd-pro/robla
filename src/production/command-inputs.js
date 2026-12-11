@@ -2,6 +2,9 @@
 // (the subset `checkInput` reads: object properties, types, enums, required keys, no other keys). The character
 // folder is never an input: the endpoint supplies its own.
 
+import { STAGES } from './catalog.js';
+import { STAGE_STATUSES, VARIANT_STATUSES } from './workspace.js';
+
 const text = {
   type: 'string',
   minLength: 1,
@@ -76,6 +79,63 @@ export const COMMAND_INPUTS = Object.freeze({
     type: 'object',
     properties: slotVariant,
     required: ['slot', 'variant'],
+  },
+  'variant.judge': {
+    type: 'object',
+    properties: {
+      ...slotVariant,
+      status: {
+        type: 'string',
+        enum: VARIANT_STATUSES,
+        description: 'accepted, rejected, or candidate to take a judgement back.',
+      },
+      note: {
+        type: 'string',
+        description: 'Why: what was looked at and what it showed.',
+      },
+    },
+    required: ['slot', 'variant', 'status'],
+  },
+  'workspace.inventory': {
+    type: 'object',
+    properties: {
+      id: {
+        ...text,
+        description: 'The avatar id, for a folder without a workspace yet (default: the folder name).',
+      },
+      preset: {
+        ...text,
+        description: 'A catalog preset id to lock the catalog with, for a folder without a workspace yet.',
+      },
+    },
+  },
+  'stage.set': {
+    type: 'object',
+    properties: {
+      stage: {
+        type: 'string',
+        enum: Object.keys(STAGES),
+      },
+      status: {
+        type: 'string',
+        enum: STAGE_STATUSES,
+      },
+      note: {
+        type: 'string',
+      },
+    },
+    required: ['stage', 'status'],
+  },
+  'check.run': noInput,
+  'snapshot.restore': {
+    type: 'object',
+    properties: {
+      id: {
+        ...text,
+        description: 'Snapshot id.',
+      },
+    },
+    required: ['id'],
   },
   'snapshot.take': {
     type: 'object',
@@ -168,6 +228,8 @@ export function checkInput(name, input) {
     }
     if (!TYPES[property.type](value) || (property.minLength && value.length < property.minLength)) {
       errors.push(`${name}: ${key} must be ${property.minLength ? 'a non-empty ' : 'of type '}${property.type}`);
+    } else if (property.enum && !property.enum.includes(value)) {
+      errors.push(`${name}: ${key} must be one of ${property.enum.join(', ')}`);
     }
   }
   return errors;

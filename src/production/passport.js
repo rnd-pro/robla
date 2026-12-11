@@ -370,6 +370,7 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
         }),
         status: old?.status ?? (slotId === MASTER_SLOT && variantId === 'master' ? 'accepted' : 'candidate'),
         note: old?.note ?? '',
+        ...(old?.judgedBy ? { judgedBy: old.judgedBy } : {}),
       };
       if (passport === old) {
         passport = {

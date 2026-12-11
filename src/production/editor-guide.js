@@ -20,6 +20,7 @@ export const GUIDE_RULES = [
   'Read before you write: a write is based on the workspace revision this session last read; when it changed (a person or another agent wrote), read again (robla_workspace_get or robla_guide) and redo the change on the new state.',
   'Choosing in the editor only previews; the write tools change avatar.workspace.json, and the person sees each change at once.',
   'A waiver you record stays proposed: only a person grants it, in the editor. Never ask a person to let you grant one.',
+  'Judge variants yourself (robla_variant_judge) after looking at them (robla_ui_capture, passports, findings): your judgements are recorded as an agent\'s and a person can overrule them. The S7 verdict is the owner\'s: set S7 to AWAITING_OWNER when the avatar is complete.',
   'Stages are guidance, not a sequence: only a stale or rejected parent blocks work on its children.',
   'Interface tools (robla_ui_*) act on the editor page a person has open; without one they answer that the page is closed.',
 ];
@@ -72,7 +73,10 @@ export function buildGuide(endpoint, { stage } = {}) {
     if (status !== 200) throw new Error(body.error);
     return body;
   };
-  let { result: workspace, revision } = read('workspace.get');
+  let { result: found, revision } = read('workspace.get');
+  let workspace = found ?? {
+    stages: {},
+  };
   let stages = Object.entries(STAGES).map(([id, title]) => ({
     id,
     title,
@@ -87,9 +91,15 @@ export function buildGuide(endpoint, { stage } = {}) {
   let stageOf = commandStages;
   let offered = endpoint.commands().filter((command) => !command.person);
   let offeredNames = new Set(offered.map((command) => toolName(command.name)));
-  let next = read('stage.suggest').result;
+  let next = found ? read('stage.suggest').result : [
+    {
+      action: 'workspace.inventory',
+      target: 'the folder',
+      reason: 'no workspace yet: add master.png (and candidates/, layers/) to the folder, then build the workspace',
+    },
+  ];
   return {
-    folder: workspace.name ?? workspace.id,
+    folder: workspace.name ?? workspace.id ?? null,
     revision,
     stage: stages.find((entry) => entry.id === current),
     stages,

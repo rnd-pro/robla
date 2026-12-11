@@ -150,6 +150,32 @@ test('an MCP write is based on the revision the session read, and a change in be
   assert.ok(guide.value.rules.some((rule) => /only a person grants/.test(rule)));
 });
 
+test('an agent judges variants as itself and asks for the owner\'s verdict instead of giving it', async () => {
+  let agent = await connect();
+  let { value: workspace } = await agent.call('robla_workspace_get');
+  let [slot, { selected }] = Object.entries(workspace.slots).find(([, entry]) => entry.selected);
+  let judged = await agent.call('robla_variant_judge', {
+    slot,
+    variant: selected,
+    status: 'accepted',
+    note: 'clean edges, registered on the master',
+  });
+  assert.equal(judged.error, null);
+  assert.deepEqual(judged.value.judgedBy, {
+    by: 'agent',
+    role: 'agent',
+  });
+  let verdict = await agent.call('robla_stage_set', {
+    stage: 'S7',
+    status: 'PASSED',
+  });
+  assert.match(verdict.error, /owner/);
+  assert.equal((await agent.call('robla_stage_set', {
+    stage: 'S7',
+    status: 'AWAITING_OWNER',
+  })).error, null);
+});
+
 test('the guide is also a resource and a prompt, and interface tools say when no page is open', async () => {
   let agent = await connect();
   let { resources } = await agent.rpc('resources/list');

@@ -27,6 +27,7 @@ import {
   validateWorkspace,
   landmarkResidual,
   layerClass,
+  suggest,
 } from '../src/production/index.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -249,4 +250,39 @@ test('the landmark residual measures a placement in pixels on interior edges, an
   assert.equal(landmarkResidual(layer, striped, { scale: 1, x: 14, y: 10 }).residualPx, 4, 'a placement 4 px off');
   assert.equal(landmarkResidual(card(40, 40, [0, 0, 40, 40], [1, 2, 3, 255]), striped, { scale: 1, x: 0, y: 0 }).residualPx, null, 'no edges, no residual');
   assert.deepEqual(['head', 'torso', 'arm-screen-left', 'eye-whites', 'brows', 'mouth', 'eyes-closed', 'eye-irises-round'].map(layerClass), ['base', 'base', 'base', 'feature', 'feature', 'feature', 'alternate', 'alternate']);
+});
+
+test('suggestions move past a judged variant: waive the finding of an accepted one, replace a rejected one', () => {
+  let finding = {
+    check: 'layer.landmark-residual',
+    subject: 'layers/torso.png',
+    message: 'layers/torso.png: its edges sit 5 px from the master edges',
+  };
+  let workspace = (status, decisions = []) => ({
+    slots: {
+      torso: {
+        selected: 'v1',
+        variants: {
+          v1: {
+            file: 'layers/torso.png',
+            status,
+            findings: [finding],
+          },
+        },
+      },
+    },
+    stages: {},
+    decisions,
+  });
+  let first = (status, decisions) => suggest(workspace(status, decisions))[0] ?? null;
+  assert.equal(first('candidate').action, 'variant.judge');
+  assert.deepEqual([first('accepted').action, first('accepted').target], ['decision.waive', 'check/layer.landmark-residual']);
+  assert.deepEqual([first('rejected').action, first('rejected').target], ['variant.select', 'torso']);
+  let proposed = [{
+    type: 'waiver',
+    check: 'check/layer.landmark-residual',
+    scope: 'avatar',
+    state: 'proposed',
+  }];
+  assert.equal(first('accepted', proposed), null);
 });

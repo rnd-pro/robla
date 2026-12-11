@@ -354,14 +354,33 @@ export function suggest(workspace, severities = new Map()) {
     reason: `stale: ${entry.reason}`,
     weight: 3,
   }));
+  let now = new Date().toISOString();
+  // A waiver a person granted, or one an agent proposed and a person has yet to decide, needs no further action.
+  let waived = (check, subject) => workspace.decisions.some((decision) => decision.type === 'waiver'
+    && decision.check === check && (decision.scope === 'avatar' || decision.scope === subject)
+    && (!decision.expires || decision.expires > now));
   for (let [slotId, slot] of Object.entries(workspace.slots)) {
     let selected = slot.variants[slot.selected];
-    for (let finding of selected?.findings ?? []) {
-      let severity = severities.get(`check/${finding.check}`)?.severity ?? 'gate';
+    let target = `${slotId}/${slot.selected}`;
+    if (selected?.status === 'rejected') {
       actions.push({
-        action: 'variant.judge',
-        target: `${slotId}/${slot.selected}`,
-        reason: `${severity}: ${finding.message}`,
+        action: 'variant.select',
+        target: slotId,
+        reason: `the selected variant ${slot.selected} is rejected: select another one or make a new one`,
+        weight: SEVERITY_WEIGHT.gate,
+      });
+      continue;
+    }
+    for (let finding of selected?.findings ?? []) {
+      let check = `check/${finding.check}`;
+      let severity = severities.get(check)?.severity ?? 'gate';
+      let judged = selected.status === 'accepted';
+      if (waived(check, finding.subject) || (judged && severity === 'advisory')) continue;
+      // Judging again does not clear a finding of an accepted variant: it is waived with a reason or the variant replaced.
+      actions.push({
+        action: judged && severity !== 'hard' ? 'decision.waive' : 'variant.judge',
+        target: judged && severity !== 'hard' ? check : target,
+        reason: judged ? `${severity}: ${finding.message} (${target} is accepted: waive the finding with a reason, or replace the variant)` : `${severity}: ${finding.message}`,
         weight: SEVERITY_WEIGHT[severity],
       });
     }

@@ -8,7 +8,8 @@ import { EDITOR_TEXT } from '../editor-text.js';
 /**
  * `<robla-editor-tours>`: the tours that use the character (stage S8). Links and unlinks a tour's scenes folder, runs
  * the tour checks (`tour.check`) and lists their findings, each with a waiver like the passport's findings. The checks
- * run again whenever the workspace is read again, so a waiver or an agent's change shows at once.
+ * (static and quick) run whenever the panel shows linked tours and again whenever the workspace is read again, so a
+ * tour an agent linked, a waiver or an agent's change shows at once, and "no findings" is never shown unchecked.
  */
 export class RoblaEditorTours extends Symbiote {
   init$ = {
@@ -23,12 +24,9 @@ export class RoblaEditorTours extends Symbiote {
     onCheck: () => this.#check(),
   };
 
-  #checked = false;
-
   #check() {
     let session = editor.active;
     if (!session) return;
-    this.#checked = true;
     session.client.call('tour.check').then(({ tours }) => {
       session.set({
         tourReports: tours,
@@ -104,7 +102,7 @@ export class RoblaEditorTours extends Symbiote {
   renderCallback() {
     this.sub('EDITOR/tours', () => {
       // A workspace read again (a write, an agent's change, another tab) may change what the checks find.
-      if (this.#checked && this.$['EDITOR/tours'].length) this.#check();
+      if (this.$['EDITOR/tours'].length) this.#check();
       this.#render();
     });
     this.sub('EDITOR/tourReports', () => this.#render());

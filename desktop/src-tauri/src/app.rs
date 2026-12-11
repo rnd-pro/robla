@@ -3,7 +3,7 @@
 //! the symbiote-desktop plugin (symbiote-ui); everything specific to robla is here.
 
 use serde::Deserialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use symbiote_desktop::supervisor::{ServiceConfig, Supervisor};
@@ -20,6 +20,7 @@ struct Settings {
 }
 
 const NO_FOLDER: &str = "No character folder. Open the app with one: open -a \"Robla Editor\" --args /path/to/character, or list folders in ~/.robla/desktop.json.";
+const SETTINGS_FILE: &str = ".robla/desktop.json";
 
 fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_default())
@@ -44,13 +45,49 @@ fn folders(settings: &Settings) -> Vec<String> {
     settings.folders.clone()
 }
 
-/// The robla checkout the editor runs from: ROBLA_DESKTOP_ROOT, the settings, or the one this app was built in.
-fn robla_root(settings: &Settings) -> PathBuf {
+/// The robla the editor runs from: ROBLA_DESKTOP_ROOT, the settings, the copy bundled with the app
+/// (`runtime/robla`, staged by desktop/scripts/stage-runtime.mjs), or the checkout of a development build.
+fn robla_root(settings: &Settings, bundled: Option<&Path>) -> PathBuf {
     std::env::var("ROBLA_DESKTOP_ROOT")
         .ok()
         .or_else(|| settings.robla_root.clone())
         .map(PathBuf::from)
+        .or_else(|| bundled.map(|runtime| runtime.join("robla")).filter(|root| root.join("bin/robla.js").is_file()))
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
+}
+
+/// The Node.js that runs the editor: the settings, the binary bundled with the app, or the login shell's PATH.
+fn node_program(settings: &Settings, bundled: Option<&Path>, path: &str) -> Option<PathBuf> {
+    settings
+        .node
+        .as_ref()
+        .map(PathBuf::from)
+        .or_else(|| bundled.map(|runtime| runtime.join("node/bin/node")).filter(|node| node.is_file()))
+        .or_else(|| shell_env::find_program(path, "node"))
+}
+
+/// Asks for a character folder with the system's folder dialog (macOS), when the app was opened without one.
+fn choose_folder() -> Option<String> {
+    let output = std::process::Command::new("osascript")
+        .args(["-e", "POSIX path of (choose folder with prompt \"Choose a character folder for the Robla Editor\")"])
+        .output()
+        .ok()?;
+    let folder = String::from_utf8_lossy(&output.stdout).trim().trim_end_matches('/').to_string();
+    (output.status.success() && !folder.is_empty()).then_some(folder)
+}
+
+/// Keeps the chosen folders in the settings, so the next start opens them; other settings stay as they are.
+fn remember_folders(folders: &[String]) {
+    let file = home().join(SETTINGS_FILE);
+    let mut settings: serde_json::Value = settings::load_json(&file);
+    if !settings.is_object() {
+        settings = serde_json::json!({});
+    }
+    settings["folders"] = serde_json::json!(folders);
+    let _ = std::fs::create_dir_all(file.parent().unwrap_or(&file));
+    if let Ok(text) = serde_json::to_string_pretty(&settings) {
+        let _ = std::fs::write(&file, text + "\n");
+    }
 }
 
 fn show_status(window: &tauri::WebviewWindow, text: &str) {
@@ -59,28 +96,35 @@ fn show_status(window: &tauri::WebviewWindow, text: &str) {
 }
 
 pub fn run() {
-    let settings: Settings = settings::load_json(&home().join(".robla/desktop.json"));
+    let settings: Settings = settings::load_json(&home().join(SETTINGS_FILE));
     let folders = folders(&settings);
-    let root = robla_root(&settings);
     let path = shell_env::merged_path();
-    let node = settings
-        .node
-        .as_ref()
-        .map(PathBuf::from)
-        .or_else(|| shell_env::find_program(&path, "node"));
 
     tauri::Builder::default()
         .plugin(symbiote_desktop::init())
         .setup(move |app| {
             let window = app.get_webview_window("main").expect("the main window");
             visibility::keep_drawing_when_covered(&window);
-            let Some(node) = node.clone() else {
-                show_status(&window, "Node.js was not found in the login shell's PATH; set \"node\" in ~/.robla/desktop.json.");
+            let bundled = app.path().resource_dir().ok().map(|resources| resources.join("runtime"));
+            let root = robla_root(&settings, bundled.as_deref());
+            let Some(node) = node_program(&settings, bundled.as_deref(), &path) else {
+                show_status(&window, "Node.js was not found in the app or the login shell's PATH; set \"node\" in ~/.robla/desktop.json.");
                 return Ok(());
             };
+            eprintln!("robla editor: {} with {}", root.display(), node.display());
+            let mut folders = folders.clone();
             if folders.is_empty() {
-                show_status(&window, NO_FOLDER);
-                return Ok(());
+                show_status(&window, "Choose a character folder");
+                match choose_folder() {
+                    Some(folder) => {
+                        folders.push(folder);
+                        remember_folders(&folders);
+                    }
+                    None => {
+                        show_status(&window, NO_FOLDER);
+                        return Ok(());
+                    }
+                }
             }
             let mut args = vec![root.join("bin/robla.js").display().to_string(), "avatar-editor".into()];
             args.extend(folders.iter().cloned());

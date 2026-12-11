@@ -66,6 +66,9 @@ test('the viewer loads a workspace, switches variants and modes, and draws the l
     rmSync(profile, {
       recursive: true,
       force: true,
+      // Chrome's helpers may still be writing after the browser has exited.
+      maxRetries: 10,
+      retryDelay: 100,
     });
   }
 });
@@ -179,6 +182,9 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     rmSync(profile, {
       recursive: true,
       force: true,
+      // Chrome's helpers may still be writing after the browser has exited.
+      maxRetries: 10,
+      retryDelay: 100,
     });
   }
 });
@@ -264,6 +270,9 @@ test('the editor writes through its buttons and its WebMCP tools; an agent\'s wa
     rmSync(profile, {
       recursive: true,
       force: true,
+      // Chrome's helpers may still be writing after the browser has exited.
+      maxRetries: 10,
+      retryDelay: 100,
     });
   }
 });

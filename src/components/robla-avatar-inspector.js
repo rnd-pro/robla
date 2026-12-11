@@ -20,8 +20,8 @@ function formatTuned(value, step) {
 
 /**
  * The groups of one section (from `describeOverrides`), each with its rows: one per tunable value. In the moods
- * section only the chosen state is listed, open; the others start closed. `thumb` crops the group's layer from the
- * loaded atlas.
+ * section only the chosen state is listed, open and without a header (the mood control above names it); the others
+ * start closed. `thumb` crops the group's layer from the loaded atlas.
  *
  * @param {ReturnType<typeof describeOverrides>} described
  * @param {'physics' | 'parallax' | 'effects' | 'moods'} section
@@ -33,7 +33,10 @@ function inspectorGroups(described, section, state, thumbOf) {
   return described[section].filter((entry) => !moods || entry.group === state).map(({ group, layer, fields }) => ({
     label: group,
     thumb: thumbOf(layer),
+    effect: section === 'effects',
+    flat: moods,
     changed: fields.some((field) => field.value !== field.base),
+    // Left out elsewhere, so that a re-render keeps a group the person opened.
     ...(moods ? {
       open: true,
     } : {}),
@@ -293,6 +296,16 @@ RoblaAvatarInspector.rootStyles = css`
       font-size: var(--sn-text-sm);
     }
 
+    & p,
+    & ul {
+      margin: 0;
+    }
+
+    & p {
+      color: var(--sn-sys-on-surface-dim);
+      font-size: var(--sn-text-sm);
+    }
+
     & robla-avatar-inspector-group {
       display: block;
       border-bottom: 1px solid var(--sn-sys-outline-variant, var(--sn-sys-outline));
@@ -322,12 +335,21 @@ RoblaAvatarInspector.rootStyles = css`
       }
     }
 
+    & details[data-flat] > summary {
+      display: none;
+    }
+
     & summary canvas {
       flex: none;
       width: calc(var(--sn-step-12) * 1.5);
       height: calc(var(--sn-step-12) * 1.5);
       border-radius: var(--sn-radius-xs);
       background: var(--sn-sys-surface-raised);
+
+      /* Effects are mostly light and thin (steam): a mid tone shows them on light and dark themes alike. */
+      &[data-effect] {
+        background: color-mix(in oklab, var(--sn-sys-on-surface) 45%, var(--sn-sys-surface-raised));
+      }
     }
 
     & details > div {

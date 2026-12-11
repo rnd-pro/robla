@@ -33,8 +33,10 @@ class InspectorGroup extends Symbiote {
   init$ = {
     label: '',
     thumb: null,
+    effect: false,
     changed: false,
     open: false,
+    flat: false,
     rows: [],
   };
 
@@ -62,9 +64,9 @@ class InspectorGroup extends Symbiote {
 }
 
 InspectorGroup.template = html`
-  <details ${{'@open': 'open'}}>
+  <details ${{'@open': 'open', '@data-flat': 'flat'}}>
     <summary ${{'@data-changed': 'changed'}}>
-      <canvas ref="thumb" width="40" height="40" hidden></canvas>
+      <canvas ref="thumb" width="40" height="40" hidden ${{'@data-effect': 'effect'}}></canvas>
       <span>{{label}}</span>
     </summary>
     <div itemize="rows" item-tag="robla-avatar-inspector-row"></div>

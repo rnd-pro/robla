@@ -144,6 +144,7 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
 
     await inspector(`inspector.querySelector('[value="moods"]').click()`);
     await inspector(`inspector.ref.mood.querySelector('[value="wrong"]').click()`);
+    assert.equal(await inspector('inspector.querySelectorAll("details[data-flat][open]").length'), 1, 'the chosen mood, open without a header');
     assert.equal(await inspector('live.getAttribute("mood")'), 'wrong');
     await slide('moods/wrong/brows.angle', 0.5);
     await waitFor(async () => Math.abs(await inspector('live.adapter.getRendererInfo().values["brows.angle"]') - 0.5) < 0.05, 'the tuned mood on the avatar');

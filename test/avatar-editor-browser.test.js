@@ -191,7 +191,7 @@ test('the editor writes through its buttons and its WebMCP tools; an agent\'s wa
   let { server, url } = await startEditorServer(folder, { person: 'owner' });
   let browser = await launchChrome(profile);
   let tool = (name, input) => browser.evaluate(`navigator.modelContext.tools.get('${name}').execute(${JSON.stringify(input)})
-    .then((result) => ({ result }), (error) => ({ error: error.message }))`);
+    .then((result) => (result?.isError ? { error: result.content[0].text } : { result }), (error) => ({ error: error.message }))`);
   try {
     // A model context that records the tools the page registers, as a browser with WebMCP would hold them.
     await browser.send('Page.enable');
@@ -220,6 +220,8 @@ test('the editor writes through its buttons and its WebMCP tools; an agent\'s wa
     let workspace = disk();
     let other = Object.keys(workspace.slots.head.variants).find((id) => id !== workspace.slots.head.selected);
     await waitFor(() => browser.evaluate(`document.querySelector('robla-editor-passport h2')?.textContent.includes('head /')`), 'the head passport');
+    // The waiver reason sits inside sn-field, which owns its children's bindings unless told otherwise (Symbiote 3.9+).
+    assert.equal(await browser.evaluate(`document.querySelector('robla-editor-passport').ref.reason?.localName`), 'input');
     let pick = `document.querySelector('robla-editor-layers .sn-tree-row[data-tree-id="slot:head/${other}"] .sn-tree-action')`;
     await browser.evaluate(`document.querySelector('robla-editor-layers sn-tree-view').expandAncestors('slot:head/${other}')`);
     await waitFor(() => browser.evaluate(`Boolean(${pick})`), 'the pick action');

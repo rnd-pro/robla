@@ -22,7 +22,7 @@ test('an agent arranges, scales, inspects, drives and captures the editor throug
   let tool = async (name, input = {}) => {
     let reply = await browser.evaluate(`Promise.resolve()
       .then(() => navigator.modelContext.tools.get('${name}').execute(${JSON.stringify(input)}))
-      .then((result) => ({ result }), (error) => ({ error: error.message }))`);
+      .then((result) => (result?.isError ? { error: result.content[0].text } : { result }), (error) => ({ error: error.message }))`);
     return reply;
   };
   let state = async () => (await tool('robla_ui_state')).result;
@@ -154,7 +154,7 @@ test('each folder keeps its layout and view per workspace across tabs and reload
   let tool = async (name, input = {}) => {
     let reply = await browser.evaluate(`Promise.resolve()
       .then(() => navigator.modelContext.tools.get('${name}').execute(${JSON.stringify(input)}))
-      .then((result) => ({ result }), (error) => ({ error: error.message }))`);
+      .then((result) => (result?.isError ? { error: result.content[0].text } : { result }), (error) => ({ error: error.message }))`);
     assert.equal(reply.error, undefined, `${name}: ${reply.error}`);
     return reply.result;
   };

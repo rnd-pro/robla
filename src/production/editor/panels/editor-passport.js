@@ -68,7 +68,7 @@ RoblaEditorPassport.template = html`
     </template>
   </sn-description-list>
   <h3>${EDITOR_TEXT.findings}</h3>
-  <sn-field>
+  <sn-field process-inner-html="false">
     <input ref="reason" placeholder="${EDITOR_TEXT.reason}" aria-label="${EDITOR_TEXT.reason}" ${{'@disabled': '!EDITOR/writable'}}>
   </sn-field>
   <p ${{'@hidden': '!noFindings'}}>${EDITOR_TEXT.noFindings}</p>

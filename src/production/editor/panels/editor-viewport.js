@@ -20,7 +20,8 @@ function segmentButtonsFor(values, labels) {
 /**
  * `<robla-editor-viewport>`: the stage. A source layer alone, over its faded parent (onion) or flipping with a
  * sibling or the parent (A/B); or the packed rig assembled at rest or live, without the layers hidden in the tree.
- * The background (checker, light, dark) is the same for every view.
+ * The background (checker, light, dark) is the same for every view. The zoom (Settings) draws the stage larger and
+ * scrolls it: a source layer up to its own pixel size, the avatar at a drawing resolution that follows.
  */
 export class RoblaEditorViewport extends Symbiote {
   init$ = {
@@ -77,6 +78,9 @@ export class RoblaEditorViewport extends Symbiote {
     this.sub('EDITOR/view', (view) => {
       if (editor.active) this.ref.layer.baseUrl = `${editor.active.base}character/`;
       this.ref.layer.view = view;
+    });
+    this.sub('EDITOR/viewScale', (scale) => {
+      this.ref.stage.style.setProperty('--view-scale', String(scale));
     });
     this.sub('EDITOR/compare', (compare) => {
       this.ref.layer.compare = compare;

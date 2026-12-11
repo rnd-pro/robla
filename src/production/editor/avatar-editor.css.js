@@ -7,41 +7,89 @@ export default css`
     --checker-light: var(--sn-sys-surface-raised);
     --checker-dark: var(--sn-sys-surface-sunken);
     --checker-size: var(--sn-step-6);
+    --editor-topbar-size: calc(var(--sn-step-12) + var(--sn-step-4));
+    /* The palette's default draws no outlines; a raised fill keeps buttons apart from the panel they sit on. */
+    --sn-button-bg: var(--sn-sys-surface-overlay);
 
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
     height: 100vh;
-    background: var(--sn-sys-surface);
+    background-color: var(--sn-sys-surface);
+    /* The header and the tabs sit on one gradient, as in the Agent Portal shell. */
+    background-image: linear-gradient(to bottom, var(--sn-sys-surface-raised), var(--sn-sys-surface));
+    background-size: 100% calc(var(--editor-topbar-size) + var(--sn-tabs-height));
+    background-repeat: no-repeat;
     color: var(--sn-sys-on-surface);
     font-family: var(--sn-font-ui, var(--sn-font));
     font-size: var(--sn-text-md);
 
     & > header {
+      position: relative;
       display: flex;
       align-items: center;
       gap: var(--editor-gap);
-      padding: var(--editor-gap) var(--editor-pad);
-      background: var(--sn-sys-surface-toolbar);
+      height: var(--editor-topbar-size);
+      padding-inline: var(--sn-space-lg);
 
-      & .material-symbols-outlined {
-        color: var(--sn-sys-accent);
+      & .brand {
+        display: flex;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+
+        & robla-logo {
+          --robla-logo-ink: var(--sn-sys-on-surface);
+          --robla-logo-paper: var(--sn-sys-surface);
+
+          width: calc(var(--sn-step-12) * 2.5);
+        }
       }
 
-      & strong,
-      & span {
+      & .title {
+        flex: 1;
+        color: var(--sn-sys-on-surface-dim);
+        font-size: var(--sn-text-md);
+        font-weight: 600;
         white-space: nowrap;
       }
 
-      & span:not(.material-symbols-outlined) {
+      & .place {
+        position: absolute;
+        left: 50%;
+        display: flex;
+        align-items: center;
+        gap: var(--sn-space-xs);
+        max-width: 36vw;
+        overflow: hidden;
         color: var(--sn-sys-on-surface-dim);
+        font-family: var(--sn-font-mono);
+        font-size: var(--sn-text-xs);
+        white-space: nowrap;
+        transform: translateX(-50%);
+
+        & > span:last-child {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        & .material-symbols-outlined {
+          font-size: var(--sn-text-sm);
+        }
+
+        @media (width < 960px) {
+          display: none;
+        }
       }
 
       & small {
         min-width: 0;
-        margin-inline-start: auto;
+        max-width: 20vw;
         overflow: hidden;
         color: var(--sn-sys-warning, var(--sn-sys-accent));
         font-family: var(--sn-font-mono);
+        font-size: var(--sn-text-xs);
         text-overflow: ellipsis;
         white-space: nowrap;
 
@@ -49,10 +97,20 @@ export default css`
           color: var(--sn-sys-on-surface-faint);
         }
       }
+
+      & cascade-theme-widget {
+        flex: none;
+      }
     }
 
-    & panel-layout {
+    & > .workspace {
+      display: flex;
       min-height: 0;
+
+      & panel-layout {
+        flex: 1;
+        min-width: 0;
+      }
     }
 
     & h2,
@@ -91,7 +149,7 @@ export default css`
       font-size: var(--sn-text-sm);
     }
 
-    & :is(robla-editor-passport, robla-editor-stages, robla-editor-catalog, robla-editor-snapshots, robla-editor-inspector) {
+    & :is(robla-editor-passport, robla-editor-stages, robla-editor-catalog, robla-editor-snapshots, robla-editor-inspector, robla-editor-settings) {
       display: block;
       height: 100%;
       box-sizing: border-box;
@@ -131,9 +189,12 @@ export default css`
       }
 
       & .stage {
+        --view-scale: 1;
+
         display: grid;
         grid-template: minmax(0, 1fr) / minmax(0, 1fr);
         min-height: 0;
+        overflow: auto;
         padding: var(--editor-gap);
 
         & > * {
@@ -141,9 +202,15 @@ export default css`
           min-height: 0;
         }
 
+        & robla-layer-viewport {
+          width: calc(100% * var(--view-scale));
+          height: calc(100% * var(--view-scale));
+          place-self: safe center;
+        }
+
         & robla-avatar {
-          height: 100%;
-          justify-self: center;
+          height: calc(100% * var(--view-scale));
+          place-self: safe center;
         }
 
         & > p {
@@ -197,6 +264,10 @@ export default css`
         justify-content: space-between;
         gap: var(--editor-gap);
         overflow-wrap: anywhere;
+
+        & sn-button {
+          flex: none;
+        }
       }
     }
 
@@ -225,6 +296,32 @@ export default css`
       --sn-empty-state-height: auto;
 
       & > div {
+        margin-block-start: var(--editor-gap);
+      }
+    }
+
+    & robla-editor-settings {
+      & label {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: var(--sn-space-xs);
+        margin-block-end: var(--editor-pad);
+
+        & sn-slider {
+          grid-column: 1 / -1;
+        }
+      }
+
+      & output {
+        color: var(--sn-sys-on-surface-dim);
+        font-family: var(--sn-font-mono);
+        font-size: var(--sn-text-sm);
+      }
+
+      & .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--editor-gap);
         margin-block-start: var(--editor-gap);
       }
     }

@@ -146,6 +146,7 @@ export function createEditorHandler(folders, options = {}) {
     workspaces: workspaces.map((entry) => ({
       id: entry.id,
       name: basename(entry.folder),
+      folder: entry.folder,
       base: `/w/${entry.id}/`,
     })),
   });

@@ -1,4 +1,5 @@
 import { createComponentToolDescriptor, registerWebMcpTool } from 'symbiote-ui/webmcp.js';
+import { createUiTools } from './editor-ui-tools.js';
 
 /**
  * The WebMCP tool name of a production command: `robla_` and the command with underscores (`robla_variant_select`).
@@ -33,6 +34,28 @@ export async function registerEditorTools(component, commands, execute, target =
         readOnlyHint: !command.write,
       },
       execute: (input) => execute(command.name, input ?? {}, command.write),
+    });
+    registrations.push(await registerWebMcpTool(descriptor, target));
+  }
+  return registrations;
+}
+
+/**
+ * Registers the interface tools (editor-ui-tools.js): workspaces, tabs, panels, scales, inspection, interaction and
+ * screenshots.
+ *
+ * @param {HTMLElement} component
+ * @param {import('./editor-ui-tools.js').EditorShell} shell
+ * @param {any} [target]
+ */
+export async function registerUiTools(component, shell, target = globalThis.navigator) {
+  let registrations = [];
+  for (let { readOnly, ...tool } of createUiTools(shell)) {
+    let descriptor = createComponentToolDescriptor(component, {
+      ...tool,
+      annotations: {
+        readOnlyHint: Boolean(readOnly),
+      },
     });
     registrations.push(await registerWebMcpTool(descriptor, target));
   }

@@ -21,6 +21,7 @@
     }
   </script>
   <link rel="stylesheet" href="/modules/symbiote-ui/icons/material-symbols.css">
+  <link rel="stylesheet" href="/modules/symbiote-ui/themes/default-provider.css">
   <style>
     body {
       margin: 0;
@@ -28,9 +29,10 @@
   </style>
   <script type="module">
     import { applyTheme, DEFAULT_PROVIDER_THEME } from 'symbiote-ui/themes/Theme.js';
-    import '/robla/src/production/editor/avatar-editor.js';
 
+    // The provider theme first: the editor's theme palette (cascade) then applies its own state over it.
     applyTheme(document.documentElement, DEFAULT_PROVIDER_THEME);
+    await import('/robla/src/production/editor/avatar-editor.js');
   </script>
 </head>
 <body>

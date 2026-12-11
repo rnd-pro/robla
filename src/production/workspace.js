@@ -1,7 +1,7 @@
 // The production workspace of one character (`avatar.workspace.json`): the slots of its layer plan, the variants of
 // each slot with their passports, which variant each slot uses, snapshots of that selection, the catalog items the
-// project is pinned to, stage status, decisions (waivers, overrides) and lessons. Pure functions over plain data;
-// every change returns a new workspace, so the caller decides when to write it.
+// project is pinned to, stage status, the tours that use the character, decisions (waivers, overrides) and lessons.
+// Pure functions over plain data; every change returns a new workspace, so the caller decides when to write it.
 
 import { STAGES, SEVERITIES, compareVersions, diffCatalogItem } from './catalog.js';
 
@@ -82,6 +82,9 @@ export function validateWorkspace(workspace) {
     for (let [slotId, variantId] of Object.entries(snapshot.selection ?? {})) {
       if (!workspace.slots?.[slotId]?.variants?.[variantId]) errors.push(`snapshot "${snapshot.id}": ${slotId} -> ${variantId} is not a variant`);
     }
+  }
+  for (let tour of workspace.tours ?? []) {
+    if (!isText(tour?.scenes) || typeof (tour.locale ?? '') !== 'string') errors.push('workspace: a tour needs a scenes folder and a locale (may be empty)');
   }
   for (let decision of workspace.decisions ?? []) {
     if (!['waiver', 'override'].includes(decision.type) || !isText(decision.reason) || !isText(decision.by)) {
@@ -193,6 +196,33 @@ export function compareSnapshots(workspace, a, b) {
     a: first[slot] ?? null,
     b: second[slot] ?? null,
   }));
+}
+
+/**
+ * Links a tour that uses the character (its ShowMD scenes folder, relative to the character folder when it can be),
+ * for the S8 tour checks. Linking it again changes only its locale.
+ *
+ * @param {{ scenes: string, locale?: string }} tour
+ */
+export function linkTour(workspace, { scenes, locale = '' }) {
+  if (!isText(scenes)) throw new Error('workspace: a tour needs its scenes folder');
+  let next = clone(workspace);
+  next.tours = [
+    ...(next.tours ?? []).filter((tour) => tour.scenes !== scenes),
+    {
+      scenes,
+      locale,
+    },
+  ];
+  return next;
+}
+
+/** Removes a linked tour. */
+export function unlinkTour(workspace, scenes) {
+  if (!(workspace.tours ?? []).some((tour) => tour.scenes === scenes)) throw new Error(`workspace: no linked tour ${scenes}`);
+  let next = clone(workspace);
+  next.tours = next.tours.filter((tour) => tour.scenes !== scenes);
+  return next;
 }
 
 /** Sets a stage's status. Stages are a lens for guidance: any stage may be worked on at any time. */

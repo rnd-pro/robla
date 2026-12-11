@@ -43,6 +43,8 @@ export const EDITOR_STATE = {
   compare: null,
   liveAvatar: null,
   hiddenLayers: [],
+  tours: [],
+  tourReports: [],
 };
 
 /** The folder state of the tab in front, and the interface's own (the same for every tab). */
@@ -157,6 +159,7 @@ export class EditorSession {
       this.set({
         name: workspace.name ?? workspace.id,
         statusText: '',
+        tours: workspace.tours ?? [],
         suggestions: suggestions.map(({ action, target, reason }) => ({
           action,
           target,

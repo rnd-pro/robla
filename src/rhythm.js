@@ -104,6 +104,30 @@ function estimatePauseMs(event) {
   return 1000 + (durations[event.intent] ?? 0);
 }
 
+/**
+ * How long the last cue of a main scene stays in view after the scene ends: the presenter clears marks only on a
+ * seek, a stop or a scroll, so it stays until the next scene's first cue, and while that scene opens on the same
+ * target, until its first cue elsewhere. Unknown (0) when the next scene was not measured or this is the last scene.
+ *
+ * @param {Array<{ order: number, durationMs: number, cues: Array<{ atMs: number, target: string }> }>} measured
+ * @param {Array<{ parent: string | null }>} items
+ * @param {number} order
+ * @param {(target: string) => string} sameAsLast
+ */
+function nextSceneLeadMs(measured, items, order, sameAsLast) {
+  let nextOrder = items.findIndex((item, index) => index > order && !item.parent);
+  if (nextOrder < 0) return 0;
+  let next = measured.find((entry) => entry.order === nextOrder);
+  if (!next) return 0;
+  return next.cues.find((cue) => !sameAsLast(cue.target))?.atMs ?? next.durationMs;
+}
+
+/** Where in the scene a hint is: the cue's word and time, or the start of a span. */
+function hintPlace({ word, atMs }) {
+  if (atMs === undefined) return '';
+  return word ? ` "${word}" at ${seconds(atMs)}` : ` from ${seconds(atMs)}`;
+}
+
 function sameZoneRelation(previous, current, resolveZone, locale) {
   if (!previous || !current) return '';
   if (previous === current) return 'exact';
@@ -173,13 +197,21 @@ export function analyzeTourRhythm({
   let measured = [];
   let allSteps = [];
   let allDensities = [];
-  for (let item of items) {
+  for (let [order, item] of items.entries()) {
     let media = track?.track.turns[item.scene.id]
       ?? readSceneWords(join(root, item.file), item.scene, wordsPerMinute);
     if (!media || !media.words.length || !media.durationMs) continue;
     let startMs = media.estimated
       ? media.words.map((word) => word.startMs)
       : alignNarrationWords(item.scene.words, media.words, activeLocale).startMs;
+    let cues = item.scene.anchors
+      .filter((anchor) => anchor.wordIndex >= 0 && anchor.wordIndex < item.scene.words.length)
+      .map((anchor) => ({
+        atMs: startMs[anchor.wordIndex],
+        target: anchor.target,
+      }))
+      .filter((cue) => Number.isFinite(cue.atMs))
+      .sort((a, b) => a.atMs - b.atMs);
     let waitPolicy = item.frontmatter.speechWait || defaultSpeechWait;
     let events = item.scene.anchors
       .filter((anchor) => anchor.wordIndex > 0 && anchor.wordIndex < item.scene.words.length)
@@ -209,9 +241,11 @@ export function analyzeTourRhythm({
     allSteps.push(...steps);
     if (events.length) allDensities.push(density);
     measured.push({
+      order,
       id: item.scene.id,
       file: item.file,
       parent: item.parent,
+      cues,
       scene: item.scene,
       durationMs: media.durationMs,
       startMs,
@@ -228,6 +262,8 @@ export function analyzeTourRhythm({
 
   for (let entry of measured) {
     let { file, scene, events, durationMs } = entry;
+    let lastTarget = events.at(-1)?.target ?? '';
+    let carryMs = entry.parent ? 0 : nextSceneLeadMs(measured, items, entry.order, (target) => sameZoneRelation(lastTarget, target, resolveZone, activeLocale));
     let voidThreshold = Math.max(
       rules.voidFloorMs,
       tourMedianStepMs * rules.voidStepFactor,
@@ -240,6 +276,7 @@ export function analyzeTourRhythm({
         hints.push({
           file,
           line: events[index - 1]?.line ?? scene.heading,
+          atMs: Math.round(boundaries[index - 1]),
           kind: 'void',
           level: gap > voidThreshold * 1.5 ? 'important' : 'hint',
           measure: `${seconds(gap)} without events`,
@@ -252,16 +289,22 @@ export function analyzeTourRhythm({
     let runIntent = '';
     let runCount = 0;
     let prevTarget = '';
+    let prevIntent = '';
     let prevPos = null;
     for (let index = 0; index < events.length; index += 1) {
       let ev = events[index];
-      let nextAt = events[index + 1]?.atMs ?? durationMs;
+      let nextAt = events[index + 1]?.atMs ?? durationMs + carryMs;
       let dwell = nextAt - ev.atMs;
       let minDwell = rules.dwellMs[ev.intent] ?? 2000;
+      let at = {
+        word: scene.words[ev.wordIndex]?.text ?? '',
+        atMs: Math.round(ev.atMs),
+      };
       if (dwell < minDwell) {
         hints.push({
           file,
           line: ev.line,
+          ...at,
           kind: 'short',
           level: 'important',
           measure: `${seconds(dwell)} before next event (min ${seconds(minDwell)})`,
@@ -282,6 +325,7 @@ export function analyzeTourRhythm({
             hints.push({
               file,
               line: ev.line,
+              ...at,
               kind: 'mid-phrase',
               level: 'hint',
               measure: `speech pause on "${scene.words[ev.wordIndex].text}" mid-phrase`,
@@ -295,17 +339,21 @@ export function analyzeTourRhythm({
         hints.push({
           file,
           line: ev.line,
+          ...at,
           kind: 'weak-anchor',
           level: 'hint',
           measure: `anchored on service word "${scene.words[ev.wordIndex].text}"`,
           suggestion: 'anchor on the next content word',
         });
       }
-      let repeatRelation = sameZoneRelation(prevTarget, ev.target, resolveZone, activeLocale);
+      // Pressing one control again is the next step of a sequence, not a repeated highlight.
+      let stepping = prevIntent === 'do' && ev.intent === 'do';
+      let repeatRelation = stepping ? '' : sameZoneRelation(prevTarget, ev.target, resolveZone, activeLocale);
       if (repeatRelation) {
         hints.push({
           file,
           line: ev.line,
+          ...at,
           kind: 'repeat-target',
           level: 'important',
           measure: repeatRelation === 'exact'
@@ -315,6 +363,7 @@ export function analyzeTourRhythm({
         });
       }
       prevTarget = ev.target;
+      prevIntent = ev.intent;
       if (ev.intent === runIntent) runCount += 1;
       else {
         runIntent = ev.intent;
@@ -324,6 +373,7 @@ export function analyzeTourRhythm({
         hints.push({
           file,
           line: ev.line,
+          ...at,
           kind: 'monotony',
           level: 'hint',
           measure: `${runCount} @${ev.intent} cues in a row`,
@@ -337,6 +387,7 @@ export function analyzeTourRhythm({
             hints.push({
               file,
               line: ev.line,
+              ...at,
               kind: 'backtrack',
               level: 'important',
               measure: `jumps back ${prevPos.index - pos.index} blocks on ${pos.page}`,
@@ -355,6 +406,7 @@ export function analyzeTourRhythm({
               hints.push({
                 file,
                 line: ev.line,
+                ...at,
                 kind: 'off-topic',
                 level: 'hint',
                 measure: `nearby speech shares no stems with "${ev.target}"`,
@@ -418,7 +470,7 @@ export function formatRhythmReport(report) {
       + `median density ${report.tour.medianDensity} events/min`,
   ];
   for (let hint of report.hints) {
-    lines.push(`  [${hint.level}] ${hint.file}:${hint.line} (${hint.kind}): ${hint.measure} — ${hint.suggestion}`);
+    lines.push(`  [${hint.level}] ${hint.file}:${hint.line}${hintPlace(hint)} (${hint.kind}): ${hint.measure} — ${hint.suggestion}`);
   }
   if (!report.hints.length) lines.push('  No rhythm hints.');
   return `${lines.join('\n')}\n`;

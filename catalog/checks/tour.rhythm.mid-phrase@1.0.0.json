@@ -1,0 +1,27 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/tour.rhythm.mid-phrase",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "tour.rhythm.mid-phrase",
+  "summary": "A cue that pauses the speech sits at a phrase boundary.",
+  "severity": "advisory",
+  "stages": [
+    "S8"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Rhythm audit"
+    }
+  ],
+  "code": [
+    "src/rhythm.js#analyzeTourRhythm",
+    "src/production/tour-checks.js#tourFindings"
+  ],
+  "threshold": {
+    "searchWords": 4
+  }
+}

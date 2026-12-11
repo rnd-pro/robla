@@ -1,0 +1,28 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/tour.rhythm.sparse",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "tour.rhythm.sparse",
+  "summary": "A long scene has about as many cues per minute as the rest of the tour.",
+  "severity": "advisory",
+  "stages": [
+    "S8"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Rhythm audit"
+    }
+  ],
+  "code": [
+    "src/rhythm.js#analyzeTourRhythm",
+    "src/production/tour-checks.js#tourFindings"
+  ],
+  "threshold": {
+    "sparseFactor": 0.5,
+    "sparseMinMs": 40000
+  }
+}

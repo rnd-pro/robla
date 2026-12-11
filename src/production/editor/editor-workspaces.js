@@ -70,6 +70,18 @@ export const UI_WORKSPACES = [
       0.26),
   },
   {
+    id: 'tour',
+    icon: 'movie',
+    view: {
+      stage: 'S8',
+      mode: 'live',
+    },
+    layout: () => createSplit('horizontal',
+      createSplit('vertical', createPanel('stages'), createPanel('catalog'), 0.5),
+      createSplit('horizontal', createPanel('viewport'), createPanel('tours'), 0.45),
+      0.24),
+  },
+  {
     id: 'settings',
     icon: 'settings',
     view: {

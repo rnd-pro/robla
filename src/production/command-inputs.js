@@ -171,6 +171,39 @@ export const COMMAND_INPUTS = Object.freeze({
     },
     required: ['overrides'],
   },
+  'tour.link': {
+    type: 'object',
+    properties: {
+      scenes: {
+        ...text,
+        description: 'The tour\'s ShowMD scenes folder (the one with the locale folders), absolute or relative to the character folder.',
+      },
+      locale: {
+        type: 'string',
+        description: 'Locale to check, such as en; empty for the tour\'s only locale, or English.',
+      },
+    },
+    required: ['scenes'],
+  },
+  'tour.unlink': {
+    type: 'object',
+    properties: {
+      scenes: {
+        ...text,
+        description: 'The scenes folder as the workspace lists it under tours.',
+      },
+    },
+    required: ['scenes'],
+  },
+  'tour.check': {
+    type: 'object',
+    properties: {
+      scenes: {
+        ...text,
+        description: 'Check only this linked tour (as the workspace lists it); every linked tour when left out.',
+      },
+    },
+  },
   'decision.waive': {
     type: 'object',
     properties: {
@@ -180,7 +213,7 @@ export const COMMAND_INPUTS = Object.freeze({
       },
       scope: {
         ...text,
-        description: 'The finding subject it covers (a file), or "avatar" for every finding of the check.',
+        description: 'The finding subject it covers (a file, or a tour scene file and line), or "avatar" for every finding of the check.',
       },
       reason: text,
     },

@@ -24,6 +24,7 @@ export const READ_COMMANDS = new Set([
   'effect.describe',
   'overrides.check',
   'check.run',
+  'tour.check',
 ]);
 
 /** Commands that write the character folder. */
@@ -38,6 +39,8 @@ export const WRITE_COMMANDS = new Set([
   'overrides.save',
   'decision.waive',
   'decision.grant',
+  'tour.link',
+  'tour.unlink',
 ]);
 
 /** Commands only a person may run: agent tools never offer them and the endpoint refuses an agent. */

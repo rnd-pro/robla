@@ -259,7 +259,13 @@ Run both gates before browser testing:
      `backtrack`, `off-topic`, `monotony`, and `repeat-target` (including nested
      same-zone targets such as `section.row.value` followed by `section.row`,
      plus optional host `resolveZone` grouping).
+   - A scene's last cue counts until the next scene's first cue on another
+     target; pressing one control again (`@do`) is a step, not a repeat.
    - Resolve all `[important]` findings before accepting a tour.
+3. **In the avatar editor (stage S8)**: link the tours that use the character
+   (`robla_tour_link`) and run both gates with `robla_tour_check`. Findings
+   are the catalog checks `tour.valid` and `tour.rhythm.<kind>`, judged with
+   the project's severities and waivers like the avatar's own findings.
 
 ## Host Player Integration Contract
 

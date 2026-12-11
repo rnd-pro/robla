@@ -1,0 +1,34 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/tour.rhythm.short",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "tour.rhythm.short",
+  "summary": "A cue stays in view long enough before attention moves on. The last cue of a scene counts until the next scene's first cue on another target.",
+  "severity": "gate",
+  "stages": [
+    "S8"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Rhythm audit"
+    }
+  ],
+  "code": [
+    "src/rhythm.js#analyzeTourRhythm",
+    "src/production/tour-checks.js#tourFindings"
+  ],
+  "threshold": {
+    "dwellMs": {
+      "go": 3000,
+      "show": 2500,
+      "mark": 2000,
+      "select": 2000,
+      "do": 1500,
+      "media": 2000
+    }
+  }
+}

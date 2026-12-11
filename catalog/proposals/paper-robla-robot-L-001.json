@@ -1,0 +1,15 @@
+{
+  "workspace": "paper-robla-robot",
+  "id": "L-001",
+  "observation": "The published Paper Robla Robot moved as one bending sticker: its head (shell, antenna, ears, rim and visor in one layer) bent on warps, the head nod moved 3 depths, and inner parallax slid the felt texture inside stiff pieces. Rebuilt from separate pieces that slide as wholes (bipedRig rigid), the head turn moves 8 depths and the nod 7, with no inner parallax, and the pieces stay stiff. A paper cutout gets its depth from separate pieces, not from fewer depths.",
+  "evidence": [
+    "avatars/paper-robla-robot/build.mjs",
+    "planning/rigging-quality.md"
+  ],
+  "proposal": {
+    "target": "trait/style-paper-cutout",
+    "change": "Version 1.1.0: default rigid: true (bipedRig cutout of stiff pieces); keep check/parallax.none advisory, since inner parallax smears the texture of a stiff piece; make check/head.depths a gate again, since separate pieces give a cutout its depths; summary: flat paper or felt parts slide on their own head-turn depths."
+  },
+  "by": "agent",
+  "state": "proposed"
+}

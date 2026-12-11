@@ -13,6 +13,7 @@ import { checkSeverities, diffCatalogItem, loadCatalog, searchCatalog } from './
 import { assertWriter, writeAtomic } from './lock.js';
 import { checkOverrides, OVERRIDES_FILE } from './overrides.js';
 import { inventoryCharacter } from './passport.js';
+import { assertTour, judgeTourFindings, tourFindings, tourPath } from './tour-checks.js';
 import * as ws from './workspace.js';
 
 export const DEFAULT_CATALOG = fileURLToPath(new URL('../../catalog/', import.meta.url));
@@ -230,6 +231,52 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       stage: 'S5',
       description: 'Validate and check a packed avatar, with the project\'s severities and waivers.',
       run: ({ avatarFile, folder }) => checkResults(JSON.parse(readFileSync(avatarFile, 'utf8')), folder ? readWorkspace(folder) : null),
+    },
+    'tour.link': {
+      stage: 'S8',
+      description: 'Link a tour that uses this character (its ShowMD scenes folder, absolute or relative to the character folder, and a locale) for the tour checks.',
+      run: ({ folder, scenes, locale = '' }) => {
+        let { root, recorded } = tourPath(folder, scenes);
+        assertTour(root, locale);
+        return change(folder, (workspace) => ws.linkTour(workspace, {
+          scenes: recorded,
+          locale,
+        })).workspace.tours;
+      },
+    },
+    'tour.unlink': {
+      stage: 'S8',
+      description: 'Remove a linked tour; its scenes folder as robla_workspace_get lists it under tours.',
+      run: ({ folder, scenes }) => change(folder, (workspace) => ws.unlinkTour(workspace, scenes)).workspace.tours,
+    },
+    'tour.check': {
+      stage: 'S8',
+      description: 'Run the tour checks on every linked tour (or one): the ShowMD check (syntax, audio, alignment, gesture budget and overlaps) and the static rhythm analysis, judged with the project\'s severities and waivers. Writes nothing.',
+      run: ({ folder, scenes }) => {
+        let workspace = readWorkspace(folder);
+        if (!workspace) throw new Error(`no ${ws.WORKSPACE_FILE} in ${folder}; run workspace.inventory first`);
+        let linked = (workspace.tours ?? []).filter((tour) => !scenes || tour.scenes === scenes);
+        if (scenes && !linked.length) throw new Error(`no linked tour ${scenes}`);
+        let severities = checkSeverities(catalog, workspace.catalog.lock);
+        let tours = linked.map((tour) => {
+          let { findings, ...about } = tourFindings(tourPath(folder, tour.scenes).root, tour.locale);
+          let placed = findings.map((finding) => ({
+            ...finding,
+            subject: finding.subject && `${tour.scenes}/${finding.subject}`,
+          }));
+          let results = judgeTourFindings(workspace, placed, severities);
+          return {
+            scenes: tour.scenes,
+            ...about,
+            results,
+            blocking: results.filter((result) => result.blocking).length,
+          };
+        });
+        return {
+          tours,
+          blocking: tours.reduce((sum, tour) => sum + tour.blocking, 0),
+        };
+      },
     },
     'decision.waive': {
       stage: null,

@@ -149,7 +149,7 @@ export default css`
       font-size: var(--sn-text-sm);
     }
 
-    & :is(robla-editor-passport, robla-editor-stages, robla-editor-catalog, robla-editor-snapshots, robla-editor-inspector, robla-editor-settings) {
+    & :is(robla-editor-passport, robla-editor-stages, robla-editor-catalog, robla-editor-snapshots, robla-editor-inspector, robla-editor-settings, robla-editor-tours) {
       display: block;
       height: 100%;
       box-sizing: border-box;
@@ -253,7 +253,10 @@ export default css`
       & sn-description-list > * {
         display: contents;
       }
+    }
 
+    /* Findings and decisions: a line of text with its action. */
+    & :is(robla-editor-passport, robla-editor-tours) {
       & sn-field {
         margin-block-end: var(--editor-gap);
       }
@@ -268,6 +271,34 @@ export default css`
         & sn-button {
           flex: none;
         }
+      }
+    }
+
+    & robla-editor-tours {
+      & .link {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--editor-gap);
+        margin-block-end: var(--editor-gap);
+
+        & sn-field {
+          flex: 1;
+          margin: 0;
+        }
+      }
+
+      & [data-severity] {
+        font-family: var(--sn-font-mono);
+        font-size: var(--sn-text-sm);
+      }
+
+      & [data-severity='blocking'] {
+        color: var(--sn-sys-danger, var(--sn-sys-accent));
+      }
+
+      & :is([data-severity='advisory'], [data-severity='waived']) {
+        color: var(--sn-sys-on-surface-faint);
       }
     }
 

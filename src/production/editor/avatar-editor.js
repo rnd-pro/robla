@@ -13,6 +13,7 @@ import './panels/editor-stages.js';
 import './panels/editor-catalog.js';
 import './panels/editor-snapshots.js';
 import './panels/editor-settings.js';
+import './panels/editor-tours.js';
 import styles from './avatar-editor.css.js';
 import { tabCapture } from './editor-capture.js';
 import { editor, EDITOR_STATE, editorContext, EditorSession, RIG_MODES } from './editor-session.js';
@@ -57,6 +58,11 @@ const PANELS = {
     title: EDITOR_TEXT.history,
     icon: 'history',
     component: 'robla-editor-snapshots',
+  },
+  tours: {
+    title: EDITOR_TEXT.toursPanel,
+    icon: 'movie',
+    component: 'robla-editor-tours',
   },
   settings: {
     title: EDITOR_TEXT.settingsPanel,

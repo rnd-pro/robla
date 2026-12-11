@@ -1,0 +1,27 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/tour.rhythm.monotony",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "tour.rhythm.monotony",
+  "summary": "The same kind of cue does not repeat many times in a row.",
+  "severity": "advisory",
+  "stages": [
+    "S8"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Rhythm audit"
+    }
+  ],
+  "code": [
+    "src/rhythm.js#analyzeTourRhythm",
+    "src/production/tour-checks.js#tourFindings"
+  ],
+  "threshold": {
+    "monotonyRun": 4
+  }
+}

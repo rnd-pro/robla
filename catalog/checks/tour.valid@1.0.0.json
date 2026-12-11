@@ -1,0 +1,31 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/tour.valid",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "tour.valid",
+  "summary": "The tour's ShowMD files pass robla check: syntax, targets, speech hashes, alignment coverage, the gesture budget before the next cue and presenter gestures that do not overlap.",
+  "severity": "gate",
+  "stages": [
+    "S8"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Static validation"
+    },
+    {
+      "doc": "team-memory:skills/ui/robla-script-authoring.md",
+      "anchor": "NARRATED_TOUR_RECORDING"
+    }
+  ],
+  "code": [
+    "src/check.js#checkShowCatalog"
+  ],
+  "threshold": {
+    "minGestureWindowMs": 800,
+    "minAlignedShare": 0.75
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/tour.rhythm.void",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "tour.rhythm.void",
+  "summary": "No long span of speech without a cue. Spans up to 1.5 times the limit are advisory.",
+  "severity": "gate",
+  "stages": [
+    "S8"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Rhythm audit"
+    }
+  ],
+  "code": [
+    "src/rhythm.js#analyzeTourRhythm",
+    "src/production/tour-checks.js#tourFindings"
+  ],
+  "threshold": {
+    "voidFloorMs": 10000,
+    "voidStepFactor": 2.5,
+    "sceneStepFactor": 2,
+    "importantFactor": 1.5
+  }
+}

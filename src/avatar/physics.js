@@ -9,8 +9,8 @@ const DEGREES = 180 / Math.PI;
 /**
  * The chain constants a finished avatar may be tuned with: the default the engine uses when a chain leaves one out,
  * and the bounds an override must stay within. Length and direction are geometry, fixed by production. The bounds
- * come from the published avatars (planning/avatar-editor.md, "Tuning bounds"): every published value lies inside,
- * with room to about double the largest one.
+ * come from the published avatars (Team Memory workspace/robla/planning/avatar-editor.md, "Tuning bounds"): every
+ * published value lies inside, with room to about double the largest one.
  */
 export const CHAIN_TUNING = Object.freeze({
   gravity: Object.freeze({

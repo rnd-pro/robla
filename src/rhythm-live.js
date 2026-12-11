@@ -81,7 +81,9 @@ function watchPage() {
   let last = performance.now();
   let scrolls = (element) => element.scrollHeight > element.clientHeight + 1
     && (element === document.scrollingElement || /auto|scroll/.test(getComputedStyle(element).overflowY));
-  let tick = (now) => {
+  // Sampled once every animation callback of the frame has run: a way read in the middle of the callbacks is the way
+  // of the frame before, set against the length of this one.
+  let sample = (now) => {
     if (now - listed > 500) {
       boxes = [document.scrollingElement, ...document.querySelectorAll('body *')].filter(scrolls);
       listed = now;
@@ -99,6 +101,9 @@ function watchPage() {
       known.set(element, top);
     }
     last = now;
+  };
+  let tick = (now) => {
+    setTimeout(sample, 0, now);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

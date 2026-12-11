@@ -24,6 +24,9 @@ import { ShowAttentionController } from './attention.js';
 import { createPresenterCursor } from './cursor.js';
 import { scrollContainers, scrollSpaceIntoView } from './scroll.js';
 
+/** The presenter scroll running in each document: a page moves one way at a time, whichever performer moves it. */
+const scrolling = new WeakMap();
+
 /** How far from the top of the visible area a tall scroll anchor may rest. */
 const ANCHOR_TOLERANCE_PX = 16;
 
@@ -48,6 +51,8 @@ export function createTourPresenter(options = {}) {
   const cursor = createPresenterCursor(doc, options.cursorOptions ?? {});
   const attention = new ShowAttentionController({ cursor, resolveTarget: (target) => target });
   let scroll = null;
+  // A gesture held until a scroll already under way arrives.
+  let waiting = null;
   // The control the next drawn press belongs to.
   let pressed = null;
   const land = (press) => {
@@ -114,11 +119,38 @@ export function createTourPresenter(options = {}) {
     }
   };
 
+  /** Starts a scroll of this presenter, ending the one any presenter of the document is still in. */
+  const startScroll = (anchor, run) => {
+    scrolling.get(doc)?.controller.abort();
+    const controller = new AbortController();
+    const running = { anchor, controller, done: null };
+    scrolling.set(doc, running);
+    scroll = controller;
+    running.done = run(controller.signal).finally(() => {
+      if (scrolling.get(doc) === running) scrolling.delete(doc);
+      if (scroll === controller) scroll = null;
+    });
+    return running;
+  };
+
   /** Draws a gesture once its target is in view, scrolling there first when it is clipped. */
   const inView = (target, event, gesture) => {
+    waiting?.abort();
+    waiting = null;
+    const anchor = anchorOf(target);
+    // A page already on its way there is left to finish: ending it at speed to start anew would stop it dead.
+    const running = scrolling.get(doc);
+    if (running?.anchor === anchor) {
+      if (scroll !== running.controller) scroll?.abort();
+      const held = new AbortController();
+      waiting = held;
+      void running.done.then(() => {
+        if (!held.signal.aborted && !running.controller.signal.aborted) gesture();
+      }).catch(() => {});
+      return;
+    }
     scroll?.abort();
     scroll = null;
-    const anchor = anchorOf(target);
     const area = focusScrollArea(anchor);
     // An anchor too tall to show whole is in place once it starts at the top and the target shows.
     const placed = area && anchor !== target && !focusScrollArea(target)
@@ -127,23 +159,20 @@ export function createTourPresenter(options = {}) {
       gesture();
       return;
     }
-    const controller = new AbortController();
-    scroll = controller;
     cursor.clearAccumulatedAnnotations();
-    void scrollSpaceIntoView(anchor, {
+    const { controller, done } = startScroll(anchor, (signal) => scrollSpaceIntoView(anchor, {
       document: doc,
       cursor,
       scrollBoundary: options.scrollBoundary,
-      signal: controller.signal,
+      signal,
       // A tall anchor is a section with its own padding: it starts right at the top.
       area: anchor === target ? area : { ...area, headroom: 0 },
       budgetMs: event.gestureDurationMs || 1_000,
-    }).then(() => {
+    }));
+    void done.then(() => {
       if (!controller.signal.aborted) gesture();
     }).catch((error) => {
       if (!controller.signal.aborted) options.onError?.(error, event);
-    }).finally(() => {
-      if (scroll === controller) scroll = null;
     });
   };
 
@@ -162,20 +191,19 @@ export function createTourPresenter(options = {}) {
       switch (event.kind) {
         case 'interaction:scroll':
           if (options.animatedScroll || options.scrollBoundary) {
-            scroll?.abort();
-            const controller = new AbortController();
-            scroll = controller;
             // Marks are drawn in viewport space: once the content moves they point at nothing.
             const eraseMarks = () => cursor.clearAccumulatedAnnotations();
             doc.addEventListener('scroll', eraseMarks, { capture: true, once: true });
-            void scrollSpaceIntoView(anchorOf(target), {
+            const anchor = anchorOf(target);
+            const { controller, done } = startScroll(anchor, (signal) => scrollSpaceIntoView(anchor, {
               document: doc,
               cursor,
               scrollBoundary: options.scrollBoundary,
-              signal: controller.signal,
+              signal,
               area: visibleArea(target),
               budgetMs: event.gestureDurationMs || 1_000,
-            }).catch((error) => {
+            }));
+            void done.catch((error) => {
               if (!controller.signal.aborted) options.onError?.(error, event);
             }).finally(() => {
               // The browser dispatches `scroll` in the next frame: a short scroll that is already done has not
@@ -184,7 +212,6 @@ export function createTourPresenter(options = {}) {
               const view = doc.defaultView ?? globalThis;
               if (view.requestAnimationFrame) view.requestAnimationFrame(stop);
               else stop();
-              if (scroll === controller) scroll = null;
             });
             return;
           }
@@ -227,6 +254,7 @@ export function createTourPresenter(options = {}) {
 
     clear() {
       pressed = null;
+      waiting?.abort();
       scroll?.abort();
       attention.clearTransient('cleared', { preserveInk: false, preserveCursor: true });
     },
@@ -234,6 +262,7 @@ export function createTourPresenter(options = {}) {
     destroy() {
       pressed = null;
       stopPressWatch();
+      waiting?.abort();
       scroll?.abort();
       attention.dispose();
       cursor.dispose?.();

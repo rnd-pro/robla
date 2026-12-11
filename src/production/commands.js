@@ -184,8 +184,11 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
     },
     'variant.judge': {
       stage: 'S3',
-      description: 'Accept or reject a variant, with a note.',
-      run: ({ folder, slot, variant, status, note }) => change(folder, (workspace) => ws.judgeVariant(workspace, slot, variant, status, note)).workspace.slots[slot].variants[variant],
+      description: 'Accept or reject a variant, with a note on what was looked at. An agent\'s judgement is recorded as the agent\'s, and a person can overrule it.',
+      run: ({ folder, slot, variant, status, note, by, role }) => change(folder, (workspace) => ws.judgeVariant(workspace, slot, variant, status, note, by ? {
+        by,
+        role,
+      } : null)).workspace.slots[slot].variants[variant],
     },
     'snapshot.take': {
       stage: null,

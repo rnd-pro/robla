@@ -17,7 +17,8 @@ import styles from './avatar-editor.css.js';
 import { tabCapture } from './editor-capture.js';
 import { editor, EDITOR_STATE, editorContext, EditorSession, RIG_MODES } from './editor-session.js';
 import { EDITOR_TEXT } from './editor-text.js';
-import { registerEditorTools, registerUiTools } from './editor-tools.js';
+import { connectRelay } from 'symbiote-ui/webmcp/relay-client';
+import { registerEditorTools, runEditorTool } from './editor-tools.js';
 import { findWorkspace, forgetWorkspace, keepWorkspaceView, UI_WORKSPACES, WORKSPACE_STORAGE, workspaceLayout, workspaceView } from './editor-workspaces.js';
 
 /** Each tool set of the editor is a panel of the layout: title, icon and the element it shows. */
@@ -118,7 +119,10 @@ export class RoblaAvatarEditor extends Symbiote {
     onLogo: () => this.ref.logo.next(),
   };
 
-  #tools = [];
+  /** @type {{ unregister: () => void } | null} */
+  #tools = null;
+  /** @type {{ close: () => void } | null} */
+  #relay = null;
   /** @type {string[]} */
   #ids = [];
   #workspace = '';
@@ -342,12 +346,19 @@ export class RoblaAvatarEditor extends Symbiote {
     this.#showTabs();
     this.#opened = true;
     this.#restore();
-    this.#tools = [
-      ...await registerEditorTools(this, sessions[0].commands, (name, input, write) => (write
-        ? editor.active.write(name, input, 'agent')
-        : editor.active.client.call(name, input, { actor: 'agent' }))),
-      ...await registerUiTools(this, this),
-    ];
+    this.#tools = registerEditorTools(sessions[0].commands, (name, input, write) => (write
+      ? editor.active.write(name, input, 'agent')
+      : editor.active.client.call(name, input, { actor: 'agent' })), this);
+    this.#relay = connectRelay({
+      run: runEditorTool,
+      on: {
+        revision: ({ workspace, revision }) => {
+          let session = editor.sessions.get(workspace);
+          // Opened again, not only reloaded: a write outside the page may come with a newly packed avatar.
+          if (session && session.client.revision !== revision) session.open();
+        },
+      },
+    });
   }
 
   #followTheme() {
@@ -391,7 +402,8 @@ export class RoblaAvatarEditor extends Symbiote {
   }
 
   destroyCallback() {
-    for (let tool of this.#tools) tool.unregister();
+    this.#tools?.unregister();
+    this.#relay?.close();
     tabCapture.onchange = null;
   }
 }

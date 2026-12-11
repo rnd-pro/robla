@@ -206,7 +206,7 @@ test('the endpoint runs allowlisted commands on its own folder, from its own pag
   assert.equal((await post('stage.set', {
     stage: 'S1',
     status: 'PASSED',
-  })).status, 403);
+  })).status, 428, 'a stage is set like any write: on the revision it was based on');
   assert.equal((await post('lesson.propose', { observation: 'x' })).status, 403);
   assert.equal((await post('decision.grant', { id: 'x' })).status, 403);
   assert.equal((await post('workspace.get', {}, { origin: 'https://example.com' })).status, 403);

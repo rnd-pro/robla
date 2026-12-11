@@ -1,0 +1,21 @@
+[package]
+name = "robla-editor-desktop"
+version = "0.1.0"
+description = "Robla production editor as a desktop app"
+authors = ["RND-PRO.com"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "robla_editor_desktop"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The generic desktop shell (supervisor, login-shell PATH, settings, page snapshots), from symbiote-ui.
+symbiote-desktop = { git = "https://github.com/rnd-pro/symbiote-ui", tag = "symbiote-desktop-v0.1.0" }

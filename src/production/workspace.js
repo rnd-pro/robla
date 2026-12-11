@@ -128,14 +128,18 @@ export function selectVariant(workspace, slotId, variantId) {
   return next;
 }
 
-/** Marks a variant accepted, rejected or back to candidate, with a note. */
-export function judgeVariant(workspace, slotId, variantId, status, note = '') {
+/**
+ * Marks a variant accepted, rejected or back to candidate, with a note and who judged it (`{ by, role }`, kept so a
+ * person sees which judgements an agent made and can overrule them).
+ */
+export function judgeVariant(workspace, slotId, variantId, status, note = '', judgedBy = null) {
   if (!VARIANT_STATUSES.includes(status)) throw new Error(`workspace: unknown variant status ${status}`);
   if (!workspace.slots[slotId]?.variants[variantId]) throw new Error(`workspace: ${slotId} has no variant ${variantId}`);
   let next = clone(workspace);
   Object.assign(next.slots[slotId].variants[variantId], {
     status,
     note,
+    ...(judgedBy ? { judgedBy } : {}),
   });
   return next;
 }

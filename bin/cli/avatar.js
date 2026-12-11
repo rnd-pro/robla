@@ -130,13 +130,21 @@ export const AVATAR_COMMANDS = {
       return;
     }
     let { startEditorServer } = await import('../../src/production/editor-server.js');
-    let { server, url } = await startEditorServer(positionals.map((folder) => resolve(folder)), { port: Number(flags['--port'] ?? 0) });
+    let { server, url, mcpUrl, token } = await startEditorServer(positionals.map((folder) => resolve(folder)), {
+      port: Number(flags['--port'] ?? 0),
+      token: flags['--token'] || process.env.ROBLA_EDITOR_TOKEN || undefined,
+      announce: true,
+    });
     let { workspaces } = await (await fetch(`${url}editor.json`)).json();
     let states = await Promise.all(workspaces.map(async ({ name, base }) => {
       let { writable, holder } = await (await fetch(new URL(`${base}editor.json`, url))).json();
       return `${name}: ${writable ? 'writes to the folder' : `read-only, held by ${holder.owner} pid ${holder.pid}`}`;
     }));
-    process.stdout.write(`robla avatar-editor: ${url} (${states.join('; ')}; Ctrl+C to stop)\n`);
+    process.stdout.write([
+      `robla avatar-editor: ${url} (${states.join('; ')}; Ctrl+C to stop)`,
+      `MCP for agents: ${mcpUrl}, e.g. claude mcp add --transport http robla-editor ${mcpUrl} --header "Authorization: Bearer ${token}"`,
+      '',
+    ].join('\n'));
     // Closing the server gives up the folders' writer locks.
     for (let signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close(() => process.exit(0)));
     return;

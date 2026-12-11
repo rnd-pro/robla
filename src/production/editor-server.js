@@ -3,9 +3,12 @@
 // and the browser never names a path: the folders are fixed when the server starts. Each folder is a workspace with
 // its own routes under `/w/<id>/` (the first one also without the prefix), its own command endpoint and writer lock.
 // Commands go through the command endpoint (editor-endpoint.js); they are POST requests with a JSON body from the
-// editor's own origin, so another site the browser has open cannot send them.
+// editor's own origin, so another site the browser has open cannot send them. Agents outside the browser connect to
+// `/mcp` (editor-mcp.js) with the bearer token the server makes at start; the page listens on `/relay/` for the
+// interface tools they call and for writes made outside it (editor-relay.js).
 
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { basename, extname, join, resolve, sep } from 'node:path';
@@ -13,10 +16,14 @@ import { fileURLToPath } from 'node:url';
 
 import { STAGES } from './catalog.js';
 import { LIVE_AVATAR, LIVE_OVERRIDES } from './commands.js';
-import { ACTOR_HEADER, createCommandEndpoint } from './editor-endpoint.js';
+import { announceEditor } from './editor-discovery.js';
+import { ACTOR_HEADER, createCommandEndpoint, WRITE_COMMANDS } from './editor-endpoint.js';
+import { createMcpHandler } from './editor-mcp.js';
+import { createPageRelay } from './editor-relay.js';
 
 const ROBLA_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const EDITOR_DIR = fileURLToPath(new URL('./editor/', import.meta.url));
+const ROBLA_VERSION = JSON.parse(readFileSync(join(ROBLA_ROOT, 'package.json'), 'utf8')).version;
 
 /** Packages the editor page imports by name, mapped to `/modules/<name>/` by its import map. */
 const BROWSER_PACKAGES = [
@@ -82,8 +89,10 @@ function workspaceIds(folders) {
  * @param {Object} [options]
  * @param {string} [options.catalogFolder]
  * @param {string} [options.person] the name a person's decisions are recorded with
+ * @param {string} [options.token] the MCP bearer token (default: a new random one)
  * @returns {((request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>)
- *   & { release: () => void }} `release` gives up the folders' writer locks
+ *   & { release: () => void, closePages: () => void, token: string }} `release` gives up the folders' writer locks;
+ *   `closePages` ends the open pages' event streams
  */
 export function createEditorHandler(folders, options = {}) {
   let roots = [folders].flat().map((folder) => resolve(folder));
@@ -94,6 +103,14 @@ export function createEditorHandler(folders, options = {}) {
     endpoint: createCommandEndpoint(folder, options),
   }));
   let packages = Object.fromEntries(BROWSER_PACKAGES.map((name) => [name, packageRoot(name)]));
+  let token = options.token ?? randomBytes(24).toString('hex');
+  let relay = createPageRelay();
+  let handleMcp = createMcpHandler(workspaces, {
+    token,
+    relay,
+    onWrite: (workspace, revision) => relay.changed(workspace, revision),
+    version: ROBLA_VERSION,
+  });
 
   /**
    * The workspace a path names and the path inside it: `/w/<id>/...`, or the first workspace.
@@ -158,9 +175,19 @@ export function createEditorHandler(folders, options = {}) {
   let handler = async (request, response) => {
     let url = new URL(request.url ?? '/', 'http://127.0.0.1');
     let pathname = decodeURIComponent(url.pathname);
+    if (pathname === '/mcp') {
+      await handleMcp(request, response);
+      return;
+    }
+    if (pathname.startsWith('/relay/')) {
+      if (!pageOrigin(request)) send(response, 403, { error: 'the relay is for the editor page' });
+      else await relay.handle(pathname, request, response);
+      return;
+    }
     let target = route(pathname);
     if (target?.inner.startsWith('/api/')) {
-      await runCommand(target.workspace.endpoint, target.inner.slice('/api/'.length), request, response);
+      let { workspace } = target;
+      await runCommand(workspace.endpoint, target.inner.slice('/api/'.length), request, response, (revision) => relay.changed(workspace.id, revision));
       return;
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -188,21 +215,31 @@ export function createEditorHandler(folders, options = {}) {
   };
   return Object.assign(handler, {
     release: () => workspaces.forEach((workspace) => workspace.endpoint.release()),
+    closePages: () => relay.close(),
+    token,
   });
 }
 
 /**
- * Whether a command request comes from the editor page itself: a JSON body, sent to the loopback host the server
- * listens on, from that origin when the browser names one.
+ * Whether a request comes from the editor page itself: sent to the loopback host the server listens on, from that
+ * origin when the browser names one.
+ *
+ * @param {import('node:http').IncomingMessage} request
+ */
+function pageOrigin(request) {
+  let host = request.headers.host ?? '';
+  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host)) return false;
+  let origin = request.headers.origin;
+  return !origin || origin === `http://${host}`;
+}
+
+/**
+ * Whether a command request comes from the editor page itself, with a JSON body.
  *
  * @param {import('node:http').IncomingMessage} request
  */
 function sameOrigin(request) {
-  let host = request.headers.host ?? '';
-  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host)) return false;
-  let origin = request.headers.origin;
-  if (origin && origin !== `http://${host}`) return false;
-  return String(request.headers['content-type'] ?? '').startsWith('application/json');
+  return pageOrigin(request) && String(request.headers['content-type'] ?? '').startsWith('application/json');
 }
 
 /**
@@ -210,8 +247,9 @@ function sameOrigin(request) {
  * @param {string} name
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
+ * @param {(revision: string) => void} changed called after an accepted write
  */
-async function runCommand(endpoint, name, request, response) {
+async function runCommand(endpoint, name, request, response, changed) {
   if (request.method !== 'POST') {
     send(response, 405, { error: 'commands are POST requests' });
     return;
@@ -234,6 +272,7 @@ async function runCommand(endpoint, name, request, response) {
     revision: request.headers['if-match'] ?? null,
   });
   send(response, status, result);
+  if (status === 200 && WRITE_COMMANDS.has(name)) changed(String(result.revision));
 }
 
 /**
@@ -257,12 +296,25 @@ function send(response, status, body) {
  * @param {number} [options.port] 0 picks a free port
  * @param {string} [options.catalogFolder]
  * @param {string} [options.person]
- * @returns {Promise<{ server: import('node:http').Server, url: string }>} closing the server releases the writer locks
+ * @param {string} [options.token]
+ * @param {boolean} [options.announce] write the discovery file agents find the editor by (editor-discovery.js)
+ * @returns {Promise<{ server: import('node:http').Server, url: string, mcpUrl: string, token: string }>} closing the
+ *   server releases the writer locks
  */
-export function startEditorServer(folders, { port = 0, ...options } = {}) {
+export function startEditorServer(folders, { port = 0, announce = false, ...options } = {}) {
   let handler = createEditorHandler(folders, options);
   let server = createServer(handler);
-  server.on('close', handler.release);
+  let forget = () => {};
+  server.on('close', () => {
+    handler.release();
+    forget();
+  });
+  // The pages' event streams never go idle, so they are ended before the server waits for its connections.
+  let close = server.close.bind(server);
+  server.close = (callback) => {
+    handler.closePages();
+    return close(callback);
+  };
   return new Promise((done, fail) => {
     server.once('error', (error) => {
       handler.release();
@@ -271,9 +323,21 @@ export function startEditorServer(folders, { port = 0, ...options } = {}) {
     server.listen(port, '127.0.0.1', () => {
       let address = server.address();
       let actualPort = typeof address === 'object' && address ? address.port : port;
+      let url = `http://127.0.0.1:${actualPort}/`;
+      let mcpUrl = `${url}mcp`;
+      if (announce) {
+        forget = announceEditor({
+          url,
+          mcpUrl,
+          token: handler.token,
+          folders: [folders].flat().map((folder) => resolve(folder)),
+        });
+      }
       done({
         server,
-        url: `http://127.0.0.1:${actualPort}/`,
+        url,
+        mcpUrl,
+        token: handler.token,
       });
     });
   });

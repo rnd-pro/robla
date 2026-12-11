@@ -1,14 +1,8 @@
 import { createComponentToolDescriptor, registerWebMcpTool } from 'symbiote-ui/webmcp.js';
+import { toolName } from '../tool-names.js';
 import { createUiTools } from './editor-ui-tools.js';
 
-/**
- * The WebMCP tool name of a production command: `robla_` and the command with underscores (`robla_variant_select`).
- *
- * @param {string} command
- */
-export function toolName(command) {
-  return `robla_${command.replaceAll('.', '_')}`;
-}
+export { toolName };
 
 /**
  * Registers an agent tool for each command the endpoint offers, except those only a person may run. Each tool's

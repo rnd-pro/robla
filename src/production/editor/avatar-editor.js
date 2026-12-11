@@ -17,6 +17,7 @@ import styles from './avatar-editor.css.js';
 import { tabCapture } from './editor-capture.js';
 import { editor, EDITOR_STATE, editorContext, EditorSession, RIG_MODES } from './editor-session.js';
 import { EDITOR_TEXT } from './editor-text.js';
+import { connectRelay } from './editor-relay-client.js';
 import { registerEditorTools, registerUiTools } from './editor-tools.js';
 import { findWorkspace, forgetWorkspace, keepWorkspaceView, UI_WORKSPACES, WORKSPACE_STORAGE, workspaceLayout, workspaceView } from './editor-workspaces.js';
 
@@ -119,6 +120,8 @@ export class RoblaAvatarEditor extends Symbiote {
   };
 
   #tools = [];
+  /** @type {{ close: () => void } | null} */
+  #relay = null;
   /** @type {string[]} */
   #ids = [];
   #workspace = '';
@@ -348,6 +351,13 @@ export class RoblaAvatarEditor extends Symbiote {
         : editor.active.client.call(name, input, { actor: 'agent' }))),
       ...await registerUiTools(this, this),
     ];
+    this.#relay = connectRelay({
+      tools: this.#tools,
+      onRevision: ({ workspace, revision }) => {
+        let session = editor.sessions.get(workspace);
+        if (session && session.client.revision !== revision) session.load();
+      },
+    });
   }
 
   #followTheme() {
@@ -392,6 +402,7 @@ export class RoblaAvatarEditor extends Symbiote {
 
   destroyCallback() {
     for (let tool of this.#tools) tool.unregister();
+    this.#relay?.close();
     tabCapture.onchange = null;
   }
 }

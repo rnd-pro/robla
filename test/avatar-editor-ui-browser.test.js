@@ -141,3 +141,129 @@ test('an agent arranges, scales, inspects, drives and captures the editor throug
     });
   }
 });
+
+test('each folder keeps its layout and view per workspace across tabs and reloads, until a reset', { skip: !CHROME || typeof WebSocket === 'undefined' }, async () => {
+  let first = makeCharacter();
+  let second = makeCharacter();
+  let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
+  let { server, url } = await startEditorServer([
+    first,
+    second,
+  ]);
+  let browser = await launchChrome(profile);
+  let tool = async (name, input = {}) => {
+    let reply = await browser.evaluate(`Promise.resolve()
+      .then(() => navigator.modelContext.tools.get('${name}').execute(${JSON.stringify(input)}))
+      .then((result) => ({ result }), (error) => ({ error: error.message }))`);
+    assert.equal(reply.error, undefined, `${name}: ${reply.error}`);
+    return reply.result;
+  };
+  /** Clicks the first element whose text matches, in a panel or, without a panel type, in the sidebar. */
+  let click = async (panelType, matches) => {
+    let { elements } = await tool('robla_ui_inspect', panelType ? { panelType } : { selector: 'layout-sidebar' });
+    let element = elements.find((entry) => matches(entry.text));
+    assert.ok(element, `an element in ${panelType || 'the sidebar'}`);
+    await tool('robla_ui_interact', { selector: element.selector, action: 'click' });
+  };
+  let opened = async () => {
+    await waitFor(() => browser.evaluate(`navigator.modelContext.tools.has('robla_ui_state')`), 'the interface tools');
+    await waitFor(() => browser.evaluate(`document.querySelector('robla-editor-viewport sn-segmented-control [value="flip"]') !== null`), 'the views');
+  };
+  let defaults = {
+    stage: 'S7',
+    mode: 'onion',
+    background: 'checker',
+  };
+  try {
+    await browser.send('Page.enable');
+    await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `Object.defineProperty(navigator, 'modelContext', {
+        configurable: true,
+        value: {
+          tools: new Map(),
+          registerTool(descriptor) {
+            this.tools.set(descriptor.name, descriptor);
+          },
+        },
+      });`,
+    });
+    await browser.send('Page.navigate', { url });
+    await opened();
+    let [tabA, tabB] = (await tool('robla_ui_state')).tabs.map((entry) => entry.id);
+
+    // First entry: the workspace's defaults (its assembled view needs a packed rig, so the fixture falls back to onion).
+    let review = await tool('robla_ui_workspace_select', { workspace: 'review' });
+    assert.deepEqual(review.view, defaults);
+    let presetRatio = review.splits[0].ratio;
+
+    await tool('robla_ui_layout_set', { action: 'resize', splitId: review.splits[0].splitId, ratio: 0.4 });
+    await click('viewport', (text) => text === 'A/B flip');
+    await click('viewport', (text) => text === 'Dark');
+    await click('stages', (text) => text.startsWith('S2 '));
+    let custom = {
+      stage: 'S2',
+      mode: 'flip',
+      background: 'dark',
+    };
+    assert.deepEqual((await tool('robla_ui_state')).view, custom);
+
+    let overview = await tool('robla_ui_workspace_select', { workspace: 'overview' });
+    assert.equal(overview.view.mode, 'onion');
+    assert.equal(overview.view.background, 'checker');
+    let back = await tool('robla_ui_workspace_select', { workspace: 'review' });
+    assert.deepEqual(back.view, custom);
+    assert.equal(back.splits[0].ratio, 0.4);
+
+    // The other folder has its own: the defaults, and the first folder's come back with its tab.
+    let other = await tool('robla_ui_tab_select', { tab: tabB });
+    assert.deepEqual(other.view, defaults);
+    assert.equal(other.splits[0].ratio, presetRatio);
+    let again = await tool('robla_ui_tab_select', { tab: tabA });
+    assert.deepEqual(again.view, custom);
+    assert.equal(again.splits[0].ratio, 0.4);
+
+    await browser.send('Page.reload');
+    await opened();
+    await waitFor(async () => (await tool('robla_ui_state')).view.stage === 'S2', 'the kept view after a reload');
+    let reloaded = await tool('robla_ui_state');
+    assert.equal(reloaded.workspace, 'review');
+    assert.deepEqual(reloaded.view, custom);
+    assert.equal(reloaded.splits[0].ratio, 0.4);
+
+    // Reset this workspace: the folder in front gets its layout and view defaults again.
+    let reset = await tool('robla_ui_layout_set', { action: 'reset' });
+    assert.deepEqual(reset.view, defaults);
+    assert.equal(reset.splits[0].ratio, presetRatio);
+
+    // Reset every workspace, with the sidebar's own button: every folder and workspace.
+    await click('viewport', (text) => text === 'A/B flip');
+    await tool('robla_ui_workspace_select', { workspace: 'overview' });
+    await click('viewport', (text) => text === 'Dark');
+    await tool('robla_ui_tab_select', { tab: tabB });
+    await click('viewport', (text) => text === 'A/B flip');
+    // The reset button shows on the expanded sidebar in its edit mode.
+    await click('', (text) => text === 'chevron_left');
+    await waitFor(async () => (await tool('robla_ui_inspect', { selector: 'layout-sidebar' })).elements.some((element) => element.text === 'tune'), 'the edit button');
+    await click('', (text) => text === 'tune');
+    await waitFor(async () => (await tool('robla_ui_inspect', { selector: 'layout-sidebar' })).elements.some((element) => element.text === 'restart_alt'), 'the reset button');
+    await click('', (text) => text === 'restart_alt');
+    assert.equal((await tool('robla_ui_state')).view.mode, 'onion');
+    await tool('robla_ui_tab_select', { tab: tabA });
+    assert.equal((await tool('robla_ui_state')).view.background, 'checker');
+    assert.deepEqual((await tool('robla_ui_workspace_select', { workspace: 'review' })).view, defaults);
+    assert.deepEqual(browser.errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+    for (let path of [
+      first,
+      second,
+      profile,
+    ]) {
+      rmSync(path, {
+        recursive: true,
+        force: true,
+      });
+    }
+  }
+});

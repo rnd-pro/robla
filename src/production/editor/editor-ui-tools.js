@@ -160,7 +160,7 @@ export function createUiTools(shell) {
   return [
     {
       name: 'robla_ui_state',
-      description: 'The editor interface as it is now: its workspaces and the active one, the character tabs, the panels with their ids, types and rectangles (CSS pixels), the splits with their ratios, the interface and viewport scales, the device pixel ratio and whether tab screenshots are allowed.',
+      description: 'The editor interface as it is now: its workspaces (with their default views) and the active one, the view of the tab in front (stage lens, viewport mode and background), the character tabs, the panels with their ids, types and rectangles (CSS pixels), the splits with their ratios, the interface and viewport scales, the device pixel ratio and whether tab screenshots are allowed.',
       inputSchema: {
         type: 'object',
         properties: {},
@@ -170,7 +170,7 @@ export function createUiTools(shell) {
     },
     {
       name: 'robla_ui_workspace_select',
-      description: 'Switch to a workspace (a layout preset for a kind of work); the character tab in front stays.',
+      description: 'Switch to a workspace (a layout and view for a kind of work), as last left for the character tab in front or with its defaults; the tab stays.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -206,7 +206,7 @@ export function createUiTools(shell) {
     },
     {
       name: 'robla_ui_layout_set',
-      description: 'Arrange the panels of the active workspace: resize a split (ratio 0.1..0.9 for its first part), open a panel type beside the layout, close a panel, show one panel full size or back, or reset the workspace to its preset. The arrangement is kept for the workspace.',
+      description: 'Arrange the panels of the active workspace: resize a split (ratio 0.1..0.9 for its first part), open a panel type beside the layout, close a panel, show one panel full size or back, or reset the workspace to its default layout and view. Arrangement and view are kept per character folder and workspace.',
       inputSchema: {
         type: 'object',
         properties: {

@@ -15,10 +15,10 @@ import './panels/editor-snapshots.js';
 import './panels/editor-settings.js';
 import styles from './avatar-editor.css.js';
 import { tabCapture } from './editor-capture.js';
-import { editor, editorContext, EditorSession, RIG_MODES } from './editor-session.js';
+import { editor, EDITOR_STATE, editorContext, EditorSession, RIG_MODES } from './editor-session.js';
 import { EDITOR_TEXT } from './editor-text.js';
 import { registerEditorTools, registerUiTools } from './editor-tools.js';
-import { findWorkspace, UI_WORKSPACES, WORKSPACE_STORAGE, workspaceLayout } from './editor-workspaces.js';
+import { findWorkspace, forgetWorkspace, keepWorkspaceView, UI_WORKSPACES, WORKSPACE_STORAGE, workspaceLayout, workspaceView } from './editor-workspaces.js';
 
 /** Each tool set of the editor is a panel of the layout: title, icon and the element it shows. */
 const PANELS = {
@@ -104,8 +104,8 @@ function splitsOf(node, splits = []) {
 
 /**
  * `<robla-avatar-editor>`: the production editor of the character folders the server serves, one tab each. The
- * sidebar chooses a workspace: a layout preset of panels (symbiote-ui panel-layout) for a kind of work, kept per
- * workspace as a person arranges it. Choosing in the tree or a snapshot only previews; the buttons write through the
+ * sidebar chooses a workspace: a layout preset of panels (symbiote-ui panel-layout) and a view for a kind of work;
+ * what a person or an agent changes in them is kept per character folder and workspace. Choosing in the tree or a snapshot only previews; the buttons write through the
  * server. The same commands are WebMCP tools for an agent (editor-tools.js), acting on the tab in front, and so is
  * the interface itself (editor-ui-tools.js); an agent's waiver stays proposed until a person confirms it here.
  */
@@ -122,6 +122,12 @@ export class RoblaAvatarEditor extends Symbiote {
   /** @type {string[]} */
   #ids = [];
   #workspace = '';
+  /** Whether the folders are open: until then their views are not theirs to keep. */
+  #opened = false;
+  /** True while the shell puts a kept or default view in place, which is not a change to keep. */
+  #restoring = false;
+  /** The view last put in place or kept, so a republished but unchanged view is not kept again. */
+  #lastView = '';
 
   #showTabs() {
     let [home, ...rest] = this.#ids.map((id) => editor.sessions.get(id));
@@ -139,33 +145,17 @@ export class RoblaAvatarEditor extends Symbiote {
   }
 
   /**
-   * Show a workspace's arrangement, keeping the character tab in front. Its stage lens and view apply to the folder in
-   * front when that folder has them.
+   * Show a workspace, keeping the character tab in front: its layout and view as last left for that folder, or its
+   * defaults.
    *
    * @param {string} id
    */
   selectWorkspace(id) {
-    let workspace = findWorkspace(id);
-    if (!workspace) throw new Error(`no workspace ${id}`);
-    let layout = this.ref.layout;
+    if (!findWorkspace(id)) throw new Error(`no workspace ${id}`);
     this.#workspace = id;
-    layout.$['@storage-key'] = WORKSPACE_STORAGE.layout(id);
-    layout.setLayout(workspaceLayout(id));
     this.ref.sidebar.setActiveSection(id);
     globalThis.localStorage?.setItem(WORKSPACE_STORAGE.active, id);
-    this.#applyLens(workspace);
-  }
-
-  /**
-   * @param {{ stage?: string, mode?: string }} workspace
-   */
-  #applyLens({ stage, mode }) {
-    let session = editor.active;
-    if (!session?.commands.length) return;
-    if (stage && session.stageTitles[stage]) session.showStage(stage);
-    if (mode && (session.state.hasRig || !RIG_MODES.includes(mode))) session.set({
-      mode,
-    });
+    this.#restore();
   }
 
   /**
@@ -173,18 +163,70 @@ export class RoblaAvatarEditor extends Symbiote {
    */
   selectTab(id) {
     if (!editor.sessions.has(id)) throw new Error(`no tab ${id}`);
+    this.#restoring = true;
     editor.activate(id);
     this.#showTabs();
+    this.#restore();
   }
 
+  /** The workspace's kept or default layout and view for the folder in front. */
+  #restore() {
+    let folder = editor.active?.folder ?? '';
+    let layout = this.ref.layout;
+    this.#restoring = true;
+    // The key is set after the layout, so a workspace left as it opened keeps nothing.
+    layout.$['@storage-key'] = '';
+    layout.setLayout(workspaceLayout(folder, this.#workspace));
+    if (folder) layout.$['@storage-key'] = WORKSPACE_STORAGE.layout(folder, this.#workspace);
+    this.#showView(workspaceView(folder, this.#workspace));
+    this.#restoring = false;
+  }
+
+  /**
+   * @param {{ stage: string, mode: string, background: string }} view
+   */
+  #showView({ stage, mode, background }) {
+    let session = editor.active;
+    if (!this.#opened || !session?.workspace) return;
+    if (!stage || session.stageTitles[stage]) session.showStage(stage);
+    session.set({
+      mode: session.state.hasRig || !RIG_MODES.includes(mode) ? mode : EDITOR_STATE.mode,
+      background,
+    });
+    this.#lastView = JSON.stringify(this.#currentView());
+  }
+
+  #currentView() {
+    let { lensStage, mode, background } = editor.active?.state ?? EDITOR_STATE;
+    return {
+      stage: lensStage,
+      mode,
+      background,
+    };
+  }
+
+  #keepView() {
+    let session = editor.active;
+    if (this.#restoring || !this.#opened || !session) return;
+    let view = this.#currentView();
+    let text = JSON.stringify(view);
+    if (text === this.#lastView) return;
+    this.#lastView = text;
+    keepWorkspaceView(session.folder, this.#workspace, view);
+  }
+
+  /** The defaults of the active workspace for the folder in front. */
   resetLayout() {
-    globalThis.localStorage?.removeItem(WORKSPACE_STORAGE.layout(this.#workspace));
-    this.ref.layout.setLayout(workspaceLayout(this.#workspace));
+    if (editor.active) forgetWorkspace(editor.active.folder, this.#workspace);
+    this.#restore();
   }
 
+  /** The defaults of every workspace for every folder. */
   resetAllLayouts() {
-    for (let { id } of UI_WORKSPACES) globalThis.localStorage?.removeItem(WORKSPACE_STORAGE.layout(id));
-    this.resetLayout();
+    for (let session of editor.sessions.values()) {
+      for (let { id } of UI_WORKSPACES) forgetWorkspace(session.folder, id);
+    }
+    this.#restore();
   }
 
   get layout() {
@@ -251,13 +293,13 @@ export class RoblaAvatarEditor extends Symbiote {
     let tree = layout.getLayout();
     return {
       workspace: this.#workspace,
-      workspaces: UI_WORKSPACES.map(({ id, label, stage, mode }) => ({
+      workspaces: UI_WORKSPACES.map(({ id, label, view }) => ({
         id,
         label,
-        stage: stage ?? null,
-        mode: mode ?? null,
+        defaultView: view,
         active: id === this.#workspace,
       })),
+      view: this.#currentView(),
       tabs: this.#ids.map((id) => ({
         id,
         name: editor.sessions.get(id)?.state.name ?? id,
@@ -293,11 +335,13 @@ export class RoblaAvatarEditor extends Symbiote {
     this.#ids = sessions.map((session) => session.id);
     editor.activate(sessions[0].id);
     this.#showTabs();
+    this.#restore();
     await Promise.all(sessions.map((session) => session.open().catch((error) => session.set({
       statusText: error.message,
     }))));
     this.#showTabs();
-    this.#applyLens(findWorkspace(this.#workspace) ?? {});
+    this.#opened = true;
+    this.#restore();
     this.#tools = [
       ...await registerEditorTools(this, sessions[0].commands, (name, input, write) => (write
         ? editor.active.write(name, input, 'agent')
@@ -335,6 +379,7 @@ export class RoblaAvatarEditor extends Symbiote {
       this.selectTab(/** @type {CustomEvent} */ (event).detail.id);
     });
     this.ref.tabs.addEventListener('project-tabs-home', () => this.selectTab(this.#ids[0]));
+    for (let key of ['lensStage', 'mode', 'background']) this.sub(`EDITOR/${key}`, () => this.#keepView(), false);
     this.sub('EDITOR/activeId', (id) => {
       this.$.place = editor.sessions.get(id)?.folder ?? '';
     });

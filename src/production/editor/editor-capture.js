@@ -27,12 +27,18 @@ function nextFrame() {
   });
 }
 
+/**
+ * The desktop app's own window snapshot (desktop/src-tauri, `capture_webview`): no consent prompt, since the app
+ * captures only its own page. Absent in a browser.
+ */
+const desktopInvoke = /** @type {any} */ (globalThis).__TAURI__?.core?.invoke ?? null;
+
 export const tabCapture = {
   /** @type {(() => void) | null} called when capture turns on or off, also from the browser's own stop button */
   onchange: null,
 
   get granted() {
-    return Boolean(stream?.getVideoTracks().some((track) => track.readyState === 'live'));
+    return Boolean(desktopInvoke) || Boolean(stream?.getVideoTracks().some((track) => track.readyState === 'live'));
   },
 
   /** Asks the browser to capture this tab; it needs a person's click (user activation) and their consent. */
@@ -75,6 +81,11 @@ export const tabCapture = {
    * @param {{ x: number, y: number, width: number, height: number }} [rect] the whole page when left out
    */
   async region(rect) {
+    if (desktopInvoke) {
+      return desktopInvoke('capture_webview', {
+        rect: rect ?? null,
+      });
+    }
     if (!this.granted || !video) throw new Error('tab capture is off: a person turns it on in Settings (Allow screenshots of this tab)');
     await nextFrame();
     let ratioX = video.videoWidth / globalThis.innerWidth;

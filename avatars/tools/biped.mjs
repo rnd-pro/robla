@@ -11,12 +11,25 @@
 // eyewear (optional) with eyewear.far (the far temple, drawn behind the head), eyewear.lens (the lens shapes) and
 // eyewear.shine (reflections reaching past the lenses),
 // snout (optional: the part of the head that stands in front of the eyewear).
+// A head of separate pieces (all optional, each on its own depth of the head turn): head.ears (pieces behind the head
+// that turn the other way, as ear discs or a far bun), head.ears.front (their parts that lie over the head's edge, as
+// bolts), head.antenna (a stiff appendage on a spring at its root, as an antenna, a feather or a sprout; drawn behind
+// head.shell, which covers its root), head.shell (the head's outline piece behind the face) and head.rim (a frame
+// around the face, as a visor rim or a hood edge). With these the head role is the face piece with its mouth.
+// An arm of separate pieces replaces arm.r / arm.l: arm.<side>.upper, arm.<side>.fore and arm.<side>.hand on their
+// bones, and the pins over the joints, arm.<side>.shoulder and arm.<side>.elbow (round, so they hide the turn).
+// torso.gauge (optional): a pointer on the body that swings with speech and breath, as a dial needle.
 // "r" is the character's right: the left side of the screen.
 //
 // Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot }, mouthCorner (or null), eyes { top, shut },
 // brow.r / brow.l { rect, inner: 'right' | 'left' }, torso { center, half, chest, waist, feet }, arm.r / arm.l
 // { shoulder, elbow, hand, behind (optional: the far arm of a turned character, drawn behind the torso) },
-// tail { root, middle, tip, end } with a tail.
+// tail { root, middle, tip, end } with a tail, head.antenna { root, angle (degrees at a full sway) } with an antenna,
+// torso.gauge { pivot, speak, breath (degrees at mouth.open 1 and at a full breath) } with a gauge.
+//
+// `rigid: true` (or `{ depths }` overriding CUTOUT_DEPTHS) builds a cutout of stiff pieces (paper, card, wood, felt):
+// every depth of the head turn slides as a whole instead of bending over the head, the body slides and breathes
+// without bending, the neck stays on the body, and no layer gets inner parallax, which would smear a flat texture.
 
 /** The head turn by depth, canvas units on a 1024 wide canvas at a full turn: shift of the whole layer, extra shift
  * of its middle, extra shift at the muzzle. */
@@ -26,6 +39,21 @@ const DEPTHS = {
   irises: [16, 14, 6],
   brows: [19, 14, 4],
   eyewear: [27, 14, 8],
+  ears: [-8, 0, 0],
+  shell: [4, 6, 0],
+  rim: [8, 14, 8],
+};
+/** The head turn of a rigid cutout, canvas units on a 1024 wide canvas at a full turn: each depth slides as a whole;
+ * a negative one lies behind the head and slides the other way. Near pieces slide further. */
+const CUTOUT_DEPTHS = {
+  ears: -8,
+  shell: 6,
+  head: 14,
+  rim: 16,
+  eyes: 18,
+  irises: 21,
+  brows: 23,
+  eyewear: 27,
 };
 /** How far a reflection slides over a lens, canvas units: against a turn of the head or body, and with a nod. */
 const SHINE = { head: -34, body: -14, nod: 18 };
@@ -46,9 +74,14 @@ const combinations = (axes, keysOf) => axes.reduce(
   [{}],
 );
 
-export function bipedRig({ id, name, canvas, anchors, parts }) {
+export function bipedRig({ id, name, canvas, anchors, parts, rigid = false }) {
   let { head, mouthCorner, eyes, torso } = anchors;
   let unitX = canvas.width / 1024;
+  let cutout = rigid && {
+    ...CUTOUT_DEPTHS,
+    ...rigid.depths,
+  };
+  let segmented = (side) => Boolean(parts[`arm.${side}.upper`]);
   let parameters = [
     unit('breath'),
     // Open and closed eyes swap in one narrow step: a cross-fade would show both, half transparent.
@@ -70,6 +103,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     signed('arm.r.swing'),
     signed('arm.l.swing'),
     ...(parts.tail ? [0, 1, 2].map((n) => signed(`tail.sway${n}`)) : []),
+    ...(parts['head.antenna'] ? [signed('antenna.sway')] : []),
   ];
   let keysOf = (param) => {
     let found = parameters.find((p) => p.id === param);
@@ -106,8 +140,11 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
 
   let margin = 120 * unitX;
   let whole = [-margin, -margin, canvas.width + 2 * margin, canvas.height + 2 * margin];
-  // The body turns and breathes above the feet, which stay planted.
-  let body = warp('torso', null, whole, 8, 14, ['body.yaw', 'breath', 'head.yaw'], (x, y, v) => {
+  // The body turns and breathes above the feet, which stay planted; a stiff one slides and stretches a little upwards.
+  let body = cutout ? bone('torso', null, [torso.center, torso.feet], ['body.yaw', 'breath', 'head.yaw'], (v) => ({
+    x: unitX * 14 * (v['body.yaw'] + 0.3 * v['head.yaw']),
+    scaleY: 1 + 0.012 * v.breath,
+  })) : warp('torso', null, whole, 8, 14, ['body.yaw', 'breath', 'head.yaw'], (x, y, v) => {
     let planted = 1 - smooth(torso.waist, torso.feet, y);
     let middle = Math.max(0, 1 - ((x - torso.center) / torso.half) ** 2);
     let turn = v['body.yaw'] + 0.3 * v['head.yaw'];
@@ -123,6 +160,13 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
 
   let headRect = [head.center[0] - head.half * 1.35, head.center[1] - head.half * 1.35, head.half * 2.7, head.half * 2.7];
   let turn = (depth) => {
+    if (cutout) {
+      let slide = cutout[depth];
+      return bone(`turn.${depth}`, 'neck', head.center, ['head.yaw', 'head.pitch'], (v) => ({
+        x: unitX * slide * v['head.yaw'],
+        y: -unitX * 0.65 * slide * v['head.pitch'],
+      }));
+    }
     let [slide, curve, muzzle] = DEPTHS[depth];
     return warp(`turn.${depth}`, 'neck', headRect, 6, 6, ['head.yaw', 'head.pitch'], (x, y, v) => {
       let u = (x - head.center[0]) / head.half;
@@ -181,7 +225,20 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     return turn('eyewear');
   };
 
+  let antenna = anchors['head.antenna'];
+  let headPieces = [
+    ...(parts['head.ears'] ? [turn('ears')] : []),
+    ...(parts['head.shell'] ? [turn('shell')] : []),
+    ...(parts['head.rim'] ? [turn('rim')] : []),
+    ...(parts['head.antenna'] ? [
+      bone('antenna', parts['head.shell'] ? 'turn.shell' : 'turn.head', antenna.root, ['antenna.sway'], (v) => ({
+        angle: -(antenna.angle ?? 12) * v['antenna.sway'],
+      })),
+    ] : []),
+  ];
+
   let face = [
+    ...headPieces,
     turn('head'), corner, ...(jaw ? [jaw] : []),
     turn('eyes'),
     ...(gazeLiftNode ? [gazeLiftNode] : []),
@@ -248,10 +305,16 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     bone('tail1', 'tail0', anchors.tail.middle, ['tail.sway1'], (v) => ({ angle: -7 * v['tail.sway1'] })),
     bone('tail2', 'tail1', anchors.tail.tip, ['tail.sway2'], (v) => ({ angle: -9 * v['tail.sway2'] })),
   ] : [];
+  let gauge = anchors['torso.gauge'];
+  let gaugeBone = parts['torso.gauge'] ? [
+    bone('gauge', 'torso', gauge.pivot, ['mouth.open', 'breath'], (v) => ({
+      angle: gauge.speak * v['mouth.open'] + gauge.breath * v.breath,
+    })),
+  ] : [];
 
   // A chain's angle output is positive when a segment swings to +x of its rest direction, and a bone's positive
-  // angle turns the other way (clockwise on screen): bones driven by a chain (arms, tail) take the angle with the
-  // opposite sign, so the piece trails behind a movement instead of leading it.
+  // angle turns the other way (clockwise on screen): bones driven by a chain (arms, tail, antenna) take the angle with
+  // the opposite sign, so the piece trails behind a movement instead of leading it.
   let chain = (key, inputs, settings, outputs) => ({
     id: key,
     inputs: inputs.map(([param, type, weight]) => ({ parameter: param, type, weight })),
@@ -262,6 +325,13 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
   let physics = [
     ...['r', 'l'].map((side) => chain(`arm.${side}`, sway, { segments: 1, length: 90, stiffness: 18, damping: 0.14 }, [`arm.${side}.swing`])),
     ...(parts.tail ? [chain('tail', sway, { segments: 3, length: 85, stiffness: 10, damping: 0.07, wind: 28 }, ['tail.sway0', 'tail.sway1', 'tail.sway2'])] : []),
+    // An upright appendage: no gravity, a spring that lags behind the head's turn, nod and tilt and wobbles back.
+    ...(parts['head.antenna'] ? [chain('antenna', [
+      ['head.yaw', 'x', 30],
+      ['body.yaw', 'x', 40],
+      ['head.pitch', 'y', -14],
+      ['head.roll', 'angle', 7],
+    ], { segments: 1, length: 100, direction: 180, gravity: 0, stiffness: 60, damping: 0.06 }, ['antenna.sway'])] : []),
   ];
 
   let shift = (key, axes, offset) => ({
@@ -269,7 +339,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     axes,
     keyforms: combinations(axes, keysOf).map((v) => offset(v).map((value) => round(value * unitX))),
   });
-  let parallax = [
+  let parallax = cutout ? [] : [
     shift('skin.body', ['body.yaw', 'breath'], (v) => [6 * v['body.yaw'], -4 * v.breath]),
     ...['r', 'l'].map((side) => shift(`skin.arm.${side}`, [`arm.${side}.wave`, `arm.${side}.swing`], (v) => [
       (side === 'r' ? -4 : 4) * v[`arm.${side}.wave`] + 4 * v[`arm.${side}.swing`], 0,
@@ -320,11 +390,23 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
   };
   // No inner parallax on the head base: its lines are mostly its outline, which parallax would double.
   let headLayer = { parent: jaw ? 'mouth.jaw' : 'mouth.corner' };
+  // Separate arm pieces, back to front: the hand under the forearm's end, the strips, and the pins over the joints.
+  let armPieces = (side) => [
+    ['hand', anchors[`arm.${side}`].wrist ? `hand.${side}` : `forearm.${side}`],
+    ['fore', `forearm.${side}`],
+    ['upper', `arm.${side}`],
+    ['elbow', `forearm.${side}`],
+    ['shoulder', `arm.${side}`],
+  ].filter(([piece]) => parts[`arm.${side}.${piece}`]).map(([piece, parent]) => ({
+    id: `arm.${side}.${piece}`,
+    parent,
+  }));
   // An arm in front of the torso joins it without a line; one behind it is separated by the torso's own outline.
   let [farArms, nearArms] = [true, false].map((far) => ['r', 'l']
     .filter((side) => Boolean(anchors[`arm.${side}`].behind) === far)
-    .map((side) => ({ id: `arm.${side}`, ...skinned(side) })));
-  let torsoSkin = {
+    .flatMap((side) => (segmented(side) ? armPieces(side) : [{ id: `arm.${side}`, ...skinned(side) }])));
+  // A stiff neck stays on the body: the head turns over it instead of bending it.
+  let torsoSkin = cutout ? { parent: 'torso' } : {
     parent: 'torso',
     bind: [['neck', { near: [...head.pivot, 50 * unitX, 190 * unitX] }], ['torso', 'rest']],
     parallax: { id: 'skin.body', root: [0, 1, 0.3] },
@@ -345,10 +427,15 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
       id: 'torso',
       ...torsoSkin,
     },
+    parts['torso.gauge'] && { id: 'torso.gauge', parent: 'gauge' },
     ...nearArms,
     parts['torso.front'] && { id: 'torso.front', ...torsoSkin },
     // Behind the head and the eyes: the head hides where the far temple runs back, and shows it past its edge.
     parts['eyewear.far'] && { id: 'eyewear.far', parent: 'turn.eyewear' },
+    parts['head.ears'] && { id: 'head.ears', parent: 'turn.ears' },
+    parts['head.antenna'] && { id: 'head.antenna', parent: 'antenna' },
+    parts['head.shell'] && { id: 'head.shell', parent: 'turn.shell' },
+    parts['head.ears.front'] && { id: 'head.ears.front', parent: 'turn.ears' },
     {
       id: 'head',
       ...headLayer,
@@ -358,6 +445,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     },
     { id: 'head.ee', ...headLayer, opacity: mouth((shape) => shape === 'ee') },
     { id: 'head.oh', ...headLayer, opacity: mouth((shape) => shape === 'oh') },
+    parts['head.rim'] && { id: 'head.rim', parent: 'turn.rim' },
     { id: 'eye.whites', parent: 'eyes.blink', opacity: eyeShown },
     { id: 'eye.irises', parent: 'gaze', clip: 'eye.whites', opacity: eyeShown },
     parts['eye.glints'] && { id: 'eye.glints', parent: 'glint', clip: 'eye.whites', opacity: eyeShown },
@@ -373,7 +461,12 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     parts.snout && { id: 'snout', ...headLayer },
     parts['arm.r.front'] && { id: 'arm.r.front', ...skinned('r') },
     parts['arm.l.front'] && { id: 'arm.l.front', ...skinned('l') },
-  ].filter(Boolean).map((layer, order) => ({ order, frames: { default: null }, ...layer }));
+  ].filter(Boolean).map(({ parallax: inner, ...layer }, order) => ({
+    order,
+    frames: { default: null },
+    ...layer,
+    ...(inner && !cutout && { parallax: inner }),
+  }));
 
   return {
     rig: {
@@ -382,7 +475,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
       name,
       canvas,
       parameters,
-      nodes: [body, neck, ...face, ...arms, ...tail],
+      nodes: [body, neck, ...face, ...arms, ...tail, ...gaugeBone],
       // Node, layer and physics ids share nothing: a layer is named after its role with an `art.` prefix.
       layers: layers.map((layer) => ({ ...layer, id: `art.${layer.id}`, ...(layer.clip && { clip: `art.${layer.clip}` }) })),
       physics,

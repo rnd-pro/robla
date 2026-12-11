@@ -1,0 +1,22 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/solid-region",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "solidRegion",
+  "summary": "Cut a flat piece of one colour that its base shows whole (a disc, a rim, a needle), texture holes filled; never a piece with hidden areas or soft gradients.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Separating pieces"
+    }
+  ],
+  "code": [
+    "avatars/tools/cut.mjs#solidRegion"
+  ]
+}

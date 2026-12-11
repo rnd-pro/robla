@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Avatar tools: `bipedRig({ rigid })` builds a cutout of stiff pieces (paper, felt, card): head depths slide as whole pieces, the body slides and breathes without bending, no inner parallax. New optional roles: `head.ears`, `head.ears.front`, `head.antenna` (on a spring at its root), `head.shell`, `head.rim`, arm pieces with joint pins (`arm.<side>.upper`, `.fore`, `.hand`, `.elbow`, `.shoulder`) and `torso.gauge`. `cut.mjs` adds `mergeVisible` (a generated piece keeps the pixels its parent shows of it) and `solidRegion` (a flat piece of one colour cut whole); catalog recipes `merge-visible` and `solid-region`.
 - `robla/avatar`: overrides of a finished avatar (`robla-avatar-overrides` v1): `applyOverrides`, `validateOverrides`, `describeOverrides`, `setOverride`, `createOverrides` and `avatarSha256`, with the bounds in `CHAIN_TUNING`, `PARALLAX_TUNING`, `MOOD_FIELDS` and the runtime effect parameters. Overrides are pinned to the avatar.json hash and refused on a mismatch or a value out of bounds. The physics bounds follow the published avatars: `gravity` 0..1800, `stiffness` 0..600, `damping` 0.01..0.3, `wind` 0..80. `createSkeletalAvatar` takes `sha256` and tunes live with `applyOverrides`; `loadAvatar` returns `sha256`.
 - `robla/avatar`: moods and gestures as avatar data (`moods`, `gestures` in `robla-avatar-v2`, over `AVATAR_MOODS` and `AVATAR_GESTURES`); an avatar may add its own states, and `checkAvatar` checks them.
 - `<robla-avatar>`: the `overrides` attribute, `applyOverrides()`, `avatar`, `avatarSha256` and the `robla-overrides` event.
@@ -30,6 +31,7 @@ All notable changes to `robla` are documented in this file.
 - `robla/player`: gestures that one hand cannot perform at once are fitted instead of refused: the earlier one is cut short, down to 800 ms (a montage is never cut), and the next starts when it ends. Only a gesture that could not start within its own line is still reported as a collision. A narrated tour counts one hand for the robot and one wand for the avatar.
 
 ### Fixed
+- Avatar tools: bones driven by a physics chain in `bipedRig` (arms, tail) took the chain's angle with the wrong sign, so the arms swung ahead of a body turn instead of trailing it. Published avatars keep the old swing until they are rebuilt.
 - `robla/player/visual`: the presenters of one page no longer scroll it against each other (at a faster playback rate the page shook and went back): a new scroll ends the one under way, and a gesture to where the page is already heading waits for it instead of stopping it dead.
 - `robla rhythm --page` samples a frame after all its animation callbacks, so a smooth scroll is no longer reported as a jump.
 - `robla check` of a tour with a `@cast` counts the page's two hands, the robot's and the members' one wand, instead of a hand per performer, so it no longer misses members' gestures that overlap.

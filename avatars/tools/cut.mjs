@@ -289,3 +289,79 @@ export function defringe(image, reach, blend) {
     return true;
   });
 }
+
+/**
+ * A generated piece with the pixels its parent image shows of it (the MERGE rule): inside the piece, a pixel comes from
+ * `parent` where both agree in colour, compared blurred over `radius` px so felt, fur or paper fibres do not count, and
+ * no disagreeing pixel (another part over the piece in the parent, or the piece's own edge) lies within `margin` px;
+ * over the next 2 px the two blend. Elsewhere, under what covered the piece, the generated pixels stay. Both images lie
+ * on one canvas, the piece registered on the parent. Returns the image and `shown`, the share taken from the parent.
+ */
+export function mergeVisible(piece, parent, { tolerance = 40, radius = 3, margin = 3 } = {}) {
+  let { width, height } = piece;
+  let count = width * height;
+  let box = [0, 0, width, height];
+  let ours = boxBlur(piece, box, radius);
+  let theirs = boxBlur(parent, box, radius);
+  let reach = margin + 2;
+  let distance = new Float32Array(count).fill(reach);
+  for (let i = 0; i < count; i += 1) {
+    let apart = Math.hypot(ours[i * 3] - theirs[i * 3], ours[i * 3 + 1] - theirs[i * 3 + 1], ours[i * 3 + 2] - theirs[i * 3 + 2]);
+    if (piece.data[i * 4 + 3] < 250 || parent.data[i * 4 + 3] < 250 || apart > tolerance) distance[i] = 0;
+  }
+  for (let i = 0; i < count; i += 1) {
+    let x = i % width;
+    if (x) distance[i] = Math.min(distance[i], distance[i - 1] + 1);
+    if (i >= width) distance[i] = Math.min(distance[i], distance[i - width] + 1);
+  }
+  for (let i = count - 1; i >= 0; i -= 1) {
+    let x = i % width;
+    if (x < width - 1) distance[i] = Math.min(distance[i], distance[i + 1] + 1);
+    if (i < count - width) distance[i] = Math.min(distance[i], distance[i + width] + 1);
+  }
+  let data = new Uint8Array(piece.data);
+  let taken = 0;
+  let inside = 0;
+  for (let i = 0; i < count; i += 1) {
+    if (piece.data[i * 4 + 3] < 128) continue;
+    inside += 1;
+    let weight = Math.min(1, Math.max(0, (distance[i] - margin) / 2));
+    if (!weight) continue;
+    taken += weight;
+    for (let c = 0; c < 3; c += 1) data[i * 4 + c] = Math.round(piece.data[i * 4 + c] * (1 - weight) + parent.data[i * 4 + c] * weight);
+  }
+  return {
+    image: { width, height, data },
+    shown: inside ? taken / inside : 0,
+  };
+}
+
+/**
+ * A piece of one colour as pixel indices: the pixels reached from `seeds` through neighbours that `alike(rgba)` accepts,
+ * with the holes the piece's texture leaves (smaller than `maxHole` pixels) filled. A ring keeps its larger opening.
+ */
+export function solidRegion(image, seeds, alike, maxHole = 400) {
+  let { width, height } = image;
+  let found = connected(image, seeds, (rgba) => rgba[3] >= 128 && alike(rgba));
+  let outside = new Set();
+  for (let start = 0; start < width * height; start += 1) {
+    if (found.has(start) || outside.has(start)) continue;
+    let hole = [];
+    let queue = [start];
+    let open = false;
+    while (queue.length) {
+      let i = queue.pop();
+      if (found.has(i) || outside.has(i)) continue;
+      outside.add(i);
+      hole.push(i);
+      let x = i % width;
+      if (x === 0 || x === width - 1 || i < width || i >= width * (height - 1)) open = true;
+      if (x > 0) queue.push(i - 1);
+      if (x < width - 1) queue.push(i + 1);
+      if (i >= width) queue.push(i - width);
+      if (i < width * (height - 1)) queue.push(i + width);
+    }
+    if (!open && hole.length < maxHole) for (let i of hole) found.add(i);
+  }
+  return found;
+}

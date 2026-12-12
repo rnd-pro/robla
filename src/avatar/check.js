@@ -1,24 +1,24 @@
 // Acceptance of an avatar against what the engine drives: whether the rig declares every input, whether each one
 // visibly changes the drawing, how many depths the head turn separates the layers into and whether each state has
-// its own face. Pure: no DOM.
+// its own face, and whether the mouth moves as its declared mechanics allow. Pure: no DOM.
 import { AVATAR_INPUTS } from './avatar.js';
+import { BASE_VISEMES } from './base-level.js';
 import { OPTIONAL_PARTS } from './format.js';
 import { gestureValues, resolveGestures, resolveMoods } from './moods.js';
+import { mouthMechanics } from './mouth-mechanics.js';
+import { inputChange, poseDifference, rigSnapshot, VISIBLE_MOTION, visibleChange } from './pose.js';
 import { createRig } from './rig.js';
 
-/** A motion below this share of the canvas height is not seen on screen (1.5 px on a 768 px avatar). */
-const VISIBLE_MOTION = 0.002;
+export { poseDifference, rigSnapshot, visibleChange } from './pose.js';
+
 /** Layer motions closer than this share of the canvas height read as one depth. */
 const DEPTH_STEP = 0.001;
 /** A head turn with fewer depths than this reads as a flat picture sliding. */
 const MIN_HEAD_DEPTHS = 4;
-const MIN_OPACITY_CHANGE = 0.1;
 /** The engine draws these states close to idle on purpose: they are reported, never counted as problems. */
 const QUIET_STATES = ['listening', 'speaking'];
 /** Speech needs at least a closed, a half open and an open mouth. */
 const MIN_MOUTH_SHAPES = 3;
-/** Inputs that only show with another one set: the vowel shapes need an open mouth. */
-const SHOWN_WITH = { 'mouth.form': { 'mouth.open': 0.6 } };
 const MOUTH_OPENINGS = [0, 0.3, 0.6, 1];
 const MOUTH_FORMS = [-0.35, 0.2, 0.65];
 const FACE_INPUTS = ['eyes.smile', 'brows.y', 'brows.angle', 'mouth.form'];
@@ -34,50 +34,10 @@ export const AVATAR_CHECKS = Object.freeze({
   'mood.flat': 'A state shows the same face as idle.',
   'gesture.flat': 'A custom gesture of the avatar moves nothing visible.',
   'mouth.shapes': 'Speech has fewer distinct mouth positions than it needs.',
+  'mouth.mechanics': 'The mouth moves against the mechanics the avatar declares: a jaw or a realistic face.',
   'physics.none': 'No physics chain: nothing swings after a movement.',
   'parallax.none': 'No inner parallax: parts move as flat cut-outs.',
 });
-
-/**
- * Whether a `difference` shows on screen: a vertex moves visibly or a layer swaps or fades.
- *
- * @param {{ motion: number, swapped: string[] }} change
- * @param {number} size the canvas height
- */
-export const visibleChange = (change, size) => change.motion / size >= VISIBLE_MOTION || change.swapped.length > 0;
-
-const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
-
-/** Copies what `evaluate` returns, which it reuses between calls. */
-export const rigSnapshot = (rig, values) => new Map(rig.evaluate(values).map((layer) => [layer.id, {
-  positions: Float32Array.from(layer.positions),
-  opacity: layer.opacity,
-  frame: layer.frame,
-  order: layer.order,
-}]));
-
-/** How the drawing differs between two poses: the farthest visible vertex and the layers that swap or fade. */
-export function poseDifference(from, to) {
-  let motion = 0;
-  let swapped = [];
-  let layers = [];
-  for (let [id, a] of from) {
-    let b = to.get(id);
-    if (Math.max(a.opacity, b.opacity) < MIN_OPACITY_CHANGE) continue;
-    if (a.frame !== b.frame || a.order !== b.order || Math.abs(a.opacity - b.opacity) >= MIN_OPACITY_CHANGE) swapped.push(id);
-    let dx = [];
-    let dy = [];
-    let farthest = 0;
-    for (let i = 0; i < a.positions.length; i += 2) {
-      dx.push(b.positions[i] - a.positions[i]);
-      dy.push(b.positions[i + 1] - a.positions[i + 1]);
-      farthest = Math.max(farthest, Math.hypot(dx.at(-1), dy.at(-1)));
-    }
-    motion = Math.max(motion, farthest);
-    layers.push({ id, farthest, dx: median(dx), dy: median(dy) });
-  }
-  return { motion, swapped, layers };
-}
 
 /** The number of clearly different values among sorted motions. */
 function countSteps(values, step) {
@@ -100,6 +60,7 @@ function countSteps(values, step) {
  *   moods: Array<{ state: string, motion: number, swapped: number }>,
  *   gestures: Array<{ name: string, motion: number, swapped: number }>,
  *   features: { mouthShapes: number, physics: number, parallax: number, clipped: number },
+ *   mouth: ReturnType<typeof mouthMechanics>,
  *   problems: string[],
  *   findings: Array<{ check: string, subject: string | null, message: string }>,
  * }} `findings` repeats `problems` with the id of each check (see `AVATAR_CHECKS`) and what it is about; `motion` is the farthest visible vertex as a share of the canvas height; `depths` counts the clearly different
@@ -118,14 +79,7 @@ export function checkAvatar(avatar) {
     findings.push({ check, subject, message });
   };
   let seen = (change) => visibleChange(change, size);
-  let swing = (id) => {
-    let { min, max, default: rest } = declared.get(id);
-    let context = SHOWN_WITH[id] ?? {};
-    let base = rigSnapshot(rig, context);
-    let changes = [min, max].filter((value) => value !== rest)
-      .map((value) => poseDifference(base, rigSnapshot(rig, { ...context, [id]: value })));
-    return changes.sort((a, b) => b.motion + b.swapped.length - a.motion - a.swapped.length)[0];
-  };
+  let swing = (id) => inputChange(rig, id);
 
   // Inputs of a part the character does not have are not expected: one it still declares shows that part's role in
   // another way (a brow-less face shows the brows' angle of a mood with its mouth).
@@ -174,11 +128,23 @@ export function checkAvatar(avatar) {
     return { name, motion: change.motion / size, swapped: change.swapped.length };
   });
 
-  let shapes = new Set(MOUTH_OPENINGS.flatMap((open) => MOUTH_FORMS.map((form) => {
-    let drawn = rig.evaluate({ 'mouth.open': open, 'mouth.form': form });
-    return drawn.filter((layer) => layer.opacity >= 0.5).map((layer) => `${layer.id}@${layer.frame}`).sort().join();
-  }))).size;
+  // A position counts when it draws visibly differently from every one counted before: a frame swap or a move.
+  let positions = [];
+  for (let open of MOUTH_OPENINGS) {
+    for (let form of MOUTH_FORMS) {
+      let drawn = rigSnapshot(rig, {
+        'mouth.open': open,
+        'mouth.form': form,
+      });
+      if (positions.every((other) => seen(poseDifference(other, drawn)))) positions.push(drawn);
+    }
+  }
+  let shapes = positions.length;
   if (shapes < MIN_MOUTH_SHAPES) report('mouth.shapes', 'mouth', `mouth: ${shapes} drawn position(s), speech needs ${MIN_MOUTH_SHAPES}`);
+  let mouth = mouthMechanics(avatar, rig, BASE_VISEMES);
+  for (let criterion of mouth.criteria.filter((entry) => entry.status === 'missing')) {
+    report('mouth.mechanics', criterion.id, `mouth (${mouth.mechanics}): ${criterion.reason}`);
+  }
 
   let features = {
     mouthShapes: shapes,
@@ -189,5 +155,5 @@ export function checkAvatar(avatar) {
   if (!features.physics) report('physics.none', null, 'no physics chain: nothing swings after a movement');
   if (!features.parallax) report('parallax.none', null, 'no inner parallax: parts move as flat cut-outs');
 
-  return { inputs, depths, moods, gestures, features, problems, findings };
+  return { inputs, depths, moods, gestures, features, mouth, problems, findings };
 }

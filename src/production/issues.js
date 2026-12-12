@@ -1,15 +1,23 @@
 // The open issues of a character: everything that stands between it and acceptance, in one list an agent and a
-// person read the same way. Recorded issues (what someone saw that no check reports), the base level (required
-// mouths and emotions), the packed avatar's findings, the next actions of the workflow, waivers a person has to
-// decide and the one look at the assembled rig the noise baseline asks for. Each names who settles it: an agent may
-// settle any issue but a person's decision and the owner's verdict. Resolved recorded issues stay listed with their
+// person read the same way. Recorded issues (what someone saw that no check reports), the base level (the base
+// standard's speech states, emotions, blink, breath and mouth mechanics, with the mouth criteria left to a person's
+// review), the packed avatar's findings, the next actions of the workflow, waivers a person has to decide and the one
+// look at the assembled rig the noise baseline asks for. Each names who settles it: an agent may settle any issue but
+// a person's decision, a person's review and the owner's verdict. Resolved recorded issues stay listed with their
 // resolution.
 
-import { baseLevel } from '../avatar/base-level.js';
+import { BASE_MOTION, BASE_STANDARD, baseLevel } from '../avatar/base-level.js';
 import { ALPHA_NOISE_MAX } from './alpha.js';
+import { judgeFindings } from './workspace.js';
 
 /** The stage whose pass is the owner's; the look for baseline noise belongs to it. */
 const REVIEW_STAGE = 'S7';
+/** The workspace checks of the base standard: every selected rig layer is held to them. */
+const WORKSPACE_STANDARD = Object.freeze(['layer.alpha-noise', 'registration.not-on-master']);
+/** Findings of the packed avatar a base-level issue already states. */
+const MOTION_INPUTS = new Set(BASE_MOTION.map((motion) => motion.input));
+const coveredByBase = (result) => result.check === 'check/mouth.mechanics'
+  || (['check/input.missing', 'check/input.unseen'].includes(result.check) && MOTION_INPUTS.has(result.subject));
 
 /**
  * @typedef {object} Issue
@@ -67,7 +75,27 @@ export function openIssues({ workspace, avatar, avatarResults, actions }) {
       who: 'agent',
     });
   }
-  for (let result of avatarResults.filter((entry) => entry.blocking)) {
+  for (let motion of level?.motion.filter((entry) => entry.status === 'missing') ?? []) {
+    issues.push({
+      kind: 'base',
+      subject: motion.id,
+      message: `required ${motion.id} is missing: ${motion.reason}`,
+      action: 'rig the input and pack the rig (S4)',
+      who: 'agent',
+    });
+  }
+  for (let criterion of level?.mouth.criteria ?? []) {
+    if (criterion.status === 'met') continue;
+    let gap = criterion.status === 'missing';
+    issues.push({
+      kind: gap ? 'base' : 'review',
+      subject: `mouth ${criterion.id}`,
+      message: `${level.mouth.mechanics} mouth: ${criterion.reason}`,
+      action: gap ? 'rig the mouth as its mechanics ask, or declare the mechanics it has, and pack the rig (S4)' : 'look at the speech states in the editor (robla_ui_avatar_speak)',
+      who: gap ? 'agent' : 'person',
+    });
+  }
+  for (let result of avatarResults.filter((entry) => entry.blocking && !coveredByBase(entry))) {
     issues.push({
       kind: 'avatar',
       subject: result.subject ?? result.check,
@@ -112,6 +140,73 @@ export function openIssues({ workspace, avatar, avatarResults, actions }) {
   return {
     baseLevelMet: level ? level.met : null,
     issues,
+  };
+}
+
+/**
+ * The base standard's workspace criteria: no selected rig layer (the master is measured, not held to them) with an
+ * unwaived finding of the noise baseline or of a part the master does not show, and the one look at the assembled
+ * rig, which the owner's pass of the review stage settles.
+ *
+ * @param {any} workspace
+ * @returns {Array<{ id: string, checked: string, status: string, reason: string }>} `checked`: workspace or review;
+ *   `status`: met, missing or review
+ */
+export function workspaceStandard(workspace) {
+  let findings = Object.entries(workspace.slots)
+    .filter(([slotId, slot]) => slotId !== 'master' && !slot.missing)
+    .map(([, slot]) => slot.variants[slot.selected])
+    .filter((variant) => variant && variant.status !== 'rejected')
+    .flatMap((variant) => (variant.findings ?? []).filter((finding) => WORKSPACE_STANDARD.includes(finding.check)));
+  let open = judgeFindings(workspace, findings, new Map()).filter((result) => !result.waivedBy);
+  let looked = workspace.stages[REVIEW_STAGE]?.status === 'PASSED';
+  return [
+    ...WORKSPACE_STANDARD.map((id) => {
+      let against = open.filter((result) => result.check === `check/${id}`);
+      return {
+        id,
+        checked: 'workspace',
+        status: against.length ? 'missing' : 'met',
+        reason: against.map((result) => result.message).join('; '),
+      };
+    }),
+    {
+      id: 'rig.look',
+      checked: 'review',
+      status: looked ? 'met' : 'review',
+      reason: looked ? '' : `the ${REVIEW_STAGE} look at the assembled rig is open`,
+    },
+  ];
+}
+
+/**
+ * Where the character stands on each criterion of the base standard: the packed avatar's (from `baseLevel`) and the
+ * workspace's. `met` is true when no criterion is missing; what is left to review is listed, not counted.
+ *
+ * @param {ReturnType<typeof baseLevel>} level
+ * @param {any} workspace
+ */
+export function standardReport(level, workspace) {
+  let presence = (entries) => (entries.every((entry) => entry.status === 'present') ? 'met' : 'missing');
+  let mouth = level.mouth.criteria.map((criterion) => criterion.status);
+  let avatar = {
+    speech: presence(level.visemes),
+    emotions: presence(level.emotions),
+    blink: presence(level.motion.filter((motion) => motion.id === 'blink')),
+    breath: presence(level.motion.filter((motion) => motion.id === 'breath')),
+    'mouth.mechanics': mouth.includes('missing') ? 'missing' : mouth.includes('review') ? 'review' : 'met',
+  };
+  let produced = new Map((workspace ? workspaceStandard(workspace) : []).map((criterion) => [criterion.id, criterion]));
+  let criteria = BASE_STANDARD.map(({ id, checked, text }) => ({
+    id,
+    checked,
+    text,
+    status: avatar[id] ?? produced.get(id)?.status ?? 'unknown',
+    reason: produced.get(id)?.reason ?? (avatar[id] || workspace ? '' : 'no workspace: not measured'),
+  }));
+  return {
+    criteria,
+    met: criteria.every((criterion) => criterion.status !== 'missing'),
   };
 }
 

@@ -32,6 +32,9 @@
 //
 // `master` (optional, the master image on the canvas): the rig follows it. Where an arm and the torso overlap, the
 // master shows which one is in front; that decides `behind`, and a `behind` that says otherwise is refused.
+//
+// `mouthMechanics` (optional) is written into the rig as given. This rig draws its mouths as head frames, as a
+// stylized (`independent`) mouth does; for `jaw` or `anatomical` the frames are left to a person's review.
 
 /** The head turn by depth, canvas units on a 1024 wide canvas at a full turn: shift of the whole layer, extra shift
  * of its middle, extra shift at the muzzle. */
@@ -88,7 +91,7 @@ const combinations = (axes, keysOf) => axes.reduce(
   [{}],
 );
 
-export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
+export function bipedRig({ id, name, canvas, anchors, parts, master = null, mouthMechanics }) {
   let { head, mouthCorner, eyes, torso } = anchors;
   let unitX = canvas.width / 1024;
   let hasBrows = Boolean(parts['brow.r'] || parts['brow.l']);
@@ -469,6 +472,7 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
       name,
       canvas,
       ...(!hasBrows && { absent: ['brows'] }),
+      ...(mouthMechanics && { mouthMechanics }),
       parameters,
       nodes: [body, neck, ...face, ...arms, ...tail, ...dial],
       // Node, layer and physics ids share nothing: a layer is named after its role with an `art.` prefix.

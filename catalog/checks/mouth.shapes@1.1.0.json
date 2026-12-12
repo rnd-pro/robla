@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/mouth.shapes",
+  "itemVersion": "1.1.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "mouth.shapes",
+  "summary": "Speech has fewer distinct mouth positions than it needs (3). A position counts when it draws visibly differently from every one counted before: a frame swap or fade, or a move of at least 0.2% of the canvas height, so a mouth shaped by warps counts as well as one drawn in frames.",
+  "severity": "gate",
+  "stages": [
+    "S5"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "ACCEPTANCE_TOOLS"
+    }
+  ],
+  "code": [
+    "src/avatar/check.js#checkAvatar"
+  ]
+}

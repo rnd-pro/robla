@@ -43,9 +43,34 @@ An avatar consists of `avatar.json` and an atlas image:
 - **`groove`:** How the character dances: `{ <move>: { amount, band?, beats?, alternate? } }`, `amount` in 0..1. Moves and the band each listens to by default: `nod` and `bounce` (`low`), `sway` (`low`, one side every `beats`: 1, 2 or 4), `hands` (`mid`, on beats 2 and 4, by turns with `alternate`), `lift` (`high`, the head rises between beats). Without `groove` the avatar sways and nods gently; `{}` keeps it still.
 - **`parallax`:** Inner parallax offsets `[dx, dy]` over `axes`, applied per-vertex by layer `parallax.weights`.
 - **`moods`** (optional): `{ [state]: { 'eyes.smile', 'brows.y', 'brows.angle', 'mouth.form', roll, arms: [left, right], lean } }` over the engine's `AVATAR_MOODS`; a partial state changes only the values it names, a new state starts from `idle`. **`gestures`** (optional): `{ greeting: { words, holdMs, wave }, speechBeat, custom? }` over `AVATAR_GESTURES`; `custom` names the avatar's own timed motions, `{ [name]: { durationMs, tracks: { [input]: [[time, value], ...] } } }`, times from 0 to 1 of the duration, eased between keys. Avatars without them behave as before.
-- **`absent`** (optional): parts the character does not have because its master does not show them (`brows`), so the checks do not ask for their inputs. `baseLevel(avatar)` reports which base visemes (`default`, `slight`, `a`, `ee`, `oh`) and moods the avatar shows, and its extensions (own moods and gestures).
+- **`absent`** (optional): parts the character does not have because its master does not show them (`brows`), so the checks do not ask for their inputs.
+- **`mouthMechanics`** (optional): how the mouth may move, `independent` (default), `jaw` or `anatomical`; see [Base standard](#base-standard).
 - **`layers`:** `{ id, parent, order, mesh, rect, frames, bind?, frameSwitch?, orderSwitch?, opacity?, blend?, clip?, parallax? }` supporting `normal`/`multiply`/`screen`/`add` blend modes, soft alpha `clip` masks, and multi-bone `bind` skinning (including `{ fade }`, `{ grow }`, `{ near }`, and `'rest'` weight gradients for `robla avatar-pack`).
 - **Validation & headless evaluation:** `validateAvatar(avatar)` returns `{ valid, errors, warnings }`; `createRig` and `createPhysics` run without a DOM.
+
+## Base standard
+
+Every avatar meets one minimum functional standard, whatever its style; anything above it (more mouths, own moods, own gestures) is an optional extension. `baseLevel(avatar)` reports the avatar criteria, `robla avatar-check` reports their failures as findings, and the production editor's base report (`base.report`) adds the workspace criteria and lists every criterion as met, missing or left to review.
+
+Checked from the avatar:
+
+- **Speech states:** `default` (rest, closed lips M B P), `slight` (the lip gap of consonants), `a` (open vowel), `ee` (wide vowels E I Y), `oh` (round vowels O U W). Together they cover every vowel and consonant, so the avatar can say any word; the engine drives them from the speech clock through `mouth.open` and `mouth.form`. Each state draws visibly differently from the states it must not look like.
+- **Emotions:** the six engine moods. `happy`, `hint` and `wrong` each show a face visibly different from `idle`; `idle`, `listening` and `speaking` stay quiet by design.
+- **Blink and breath:** `eyes.open` and `breath` are declared and each visibly changes the drawing.
+- **Mouth mechanics:** the mouth moves as `mouthMechanics` allows (below).
+
+"Visibly" means a layer swaps its frame or fades by at least 0.1 opacity, or a vertex moves at least 0.2% of the canvas height.
+
+Checked in the production workspace: no rig layer carries alpha noise above the generator baseline of 20/255 (`layer.alpha-noise`), and the rig follows the master: no layer draws a part the master does not show (`registration.not-on-master`), a part it lacks is listed in `absent`. Left to a person: one look at the assembled rig (baseline noise is not visible) and what the checks leave to review.
+
+The speech states are common to every avatar; how they look and move depends on its style and mechanics:
+
+- **`independent`** (stylized, the default): the mouth may move on its own, swap drawn shapes and change size. No further criteria.
+- **`jaw`** (mechanical robots): opening the mouth moves a jaw part down, a bone keyed on `mouth.open`; a mouth that stretches the face fails.
+- **`anatomical`** (realistic humans): opening the mouth drops the lower jaw by at most 15% of the `head` height, and the upper lip rises less than the jaw drops.
+- **`jaw` and `anatomical`:** nothing at or above the `eyeLine` moves with the mouth, and the moving mouth stays inside the `head` rectangle.
+
+What a mouth drawn by frame swaps shows cannot be measured from the rig, nor can these criteria be measured without `head` or `eyeLine`: they are left to review (`mouth.mechanics` findings cover only the measured failures).
 
 ## Music
 
@@ -63,7 +88,7 @@ Pack full-canvas layer PNGs (`<layer>.png`, `<layer>@<frame>.png`) into a croppe
 npx robla avatar-pack <rig.json> <skinDir> --out <dir> [--scale 2]
 ```
 
-Check an avatar for missing engine inputs, flat head turns, identical state faces, fewer than 3 mouth positions, or missing physics/parallax:
+Check an avatar for missing engine inputs, flat head turns, identical state faces, fewer than 3 mouth positions, a mouth against its declared mechanics, or missing physics/parallax:
 
 ```sh
 npx robla avatar-check <avatar.json> [--json]

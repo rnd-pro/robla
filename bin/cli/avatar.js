@@ -9,7 +9,7 @@ import { analyzeMusic, readWav } from '../../src/music.js';
 import { createProductionCommands } from '../../src/production/commands.js';
 import { checkOverrides } from '../../src/production/overrides.js';
 
-function formatAvatarReport({ inputs, depths, moods, gestures, features, problems }) {
+function formatAvatarReport({ inputs, depths, moods, gestures, features, mouth, problems }) {
   let share = (motion) => `${(motion * 100).toFixed(1)}%`;
   return [
     'inputs (farthest motion as a share of the canvas height, + layers that swap or fade):',
@@ -19,6 +19,8 @@ function formatAvatarReport({ inputs, depths, moods, gestures, features, problem
     ...(gestures.length ? [`own gestures against rest: ${gestures.map((gesture) => `${gesture.name} ${share(gesture.motion)} +${gesture.swapped}`).join(', ')}`] : []),
     `mouth positions ${features.mouthShapes}, physics chains ${features.physics}, inner parallax layers ${features.parallax}, `
       + `clipped layers ${features.clipped}`,
+    `mouth mechanics ${mouth.mechanics}${mouth.declared ? '' : ' (not declared)'}${mouth.criteria.length ? `: ${mouth.criteria.map((criterion) => `${criterion.id} ${criterion.status}`).join(', ')}` : ''}`,
+    ...mouth.criteria.filter((criterion) => criterion.status === 'review').map((criterion) => `  review ${criterion.id}: ${criterion.reason}`),
     problems.length ? `robla avatar-check: ${problems.length} problem(s)` : 'robla avatar-check OK',
     ...problems.map((problem) => `  - ${problem}`),
     '',

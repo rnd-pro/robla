@@ -1,8 +1,13 @@
-// The base level of a character: mouths for every sound, so it can speak any word, and
-// the base emotions. Anything more (more mouths, custom moods, custom gestures) is an optional extension. Pure: no DOM.
-import { poseDifference, rigSnapshot, visibleChange } from './check.js';
+// The base level of a character: the one minimum functional standard every avatar meets, whatever its style. Mouths
+// for every sound, so it can speak any word, the base emotions, a blink and a breath, and a mouth that moves as its
+// declared mechanics allow. Anything more (more mouths, custom moods, custom gestures) is an optional extension.
+// Pure: no DOM.
 import { AVATAR_MOODS, resolveGestures, resolveMoods } from './moods.js';
+import { DEFAULT_MOUTH_MECHANICS, MOUTH_MECHANICS, mouthMechanics } from './mouth-mechanics.js';
+import { inputChange, poseDifference, rigSnapshot, visibleChange } from './pose.js';
 import { createRig } from './rig.js';
+
+export { DEFAULT_MOUTH_MECHANICS, MOUTH_MECHANICS } from './mouth-mechanics.js';
 
 /**
  * The mouth positions speech needs: the five the engine draws (skill: "5 mouth shapes (`default`, `slight`, `a`, `ee`,
@@ -59,6 +64,65 @@ export const BASE_VISEMES = Object.freeze([
   }),
 ]);
 
+/** The motion at rest every avatar shows: each engine input must be declared and visibly change the drawing. */
+export const BASE_MOTION = Object.freeze([
+  Object.freeze({
+    id: 'blink',
+    input: 'eyes.open',
+  }),
+  Object.freeze({
+    id: 'breath',
+    input: 'breath',
+  }),
+]);
+
+/**
+ * The base standard, criterion by criterion, and where each is checked: from the packed avatar (`avatar`), from the
+ * production workspace's checks (`workspace`), or by a person looking at the assembled rig (`review`).
+ */
+export const BASE_STANDARD = Object.freeze([
+  Object.freeze({
+    id: 'speech',
+    checked: 'avatar',
+    text: 'Five functional speech states, each drawn visibly differently from the states it must not look like: default (rest, closed lips M B P), slight (the lip gap of consonants), a (open vowel), ee (wide vowels E I Y), oh (round vowels O U W). Together they cover every vowel and consonant; the engine drives them from the speech clock through mouth.open and mouth.form.',
+  }),
+  Object.freeze({
+    id: 'emotions',
+    checked: 'avatar',
+    text: 'The six base emotions (idle, listening, speaking, happy, hint, wrong): happy, hint and wrong each show a face visibly different from idle; idle, listening and speaking stay quiet by design.',
+  }),
+  Object.freeze({
+    id: 'blink',
+    checked: 'avatar',
+    text: 'eyes.open is declared and closing the eyes visibly changes the drawing.',
+  }),
+  Object.freeze({
+    id: 'breath',
+    checked: 'avatar',
+    text: 'breath is declared and visibly moves the character at rest.',
+  }),
+  Object.freeze({
+    id: 'mouth.mechanics',
+    checked: 'avatar',
+    text: `The mouth moves as the avatar's mouthMechanics allow (${Object.keys(MOUTH_MECHANICS).join(', ')}; ${DEFAULT_MOUTH_MECHANICS} when not declared). A realistic human declares anatomical, a mechanical robot jaw.`,
+  }),
+  Object.freeze({
+    id: 'layer.alpha-noise',
+    checked: 'workspace',
+    text: 'No rig layer carries alpha noise above the generator baseline (20/255).',
+  }),
+  Object.freeze({
+    id: 'registration.not-on-master',
+    checked: 'workspace',
+    text: 'The rig follows the master: no layer draws a part the master does not show; a part it lacks is listed in absent.',
+  }),
+  Object.freeze({
+    id: 'rig.look',
+    checked: 'review',
+    text: 'One look at the assembled rig: baseline noise is not visible, and what the checks leave to review (a mouth drawn by frame swaps) holds.',
+  }),
+]);
+
 /** The base emotions: the engine's states (skill: "standard moods (`idle`, `listening`, `speaking`, `happy`, `hint`, `wrong`)"). */
 export const BASE_EMOTIONS = Object.freeze(Object.keys(AVATAR_MOODS));
 /** States the engine draws close to idle on purpose; the others need a face of their own. */
@@ -94,17 +158,21 @@ export function textVisemes(text) {
 }
 
 /**
- * Which base visemes and emotions a valid `robla-avatar-v2` avatar draws. A viseme is present when its pose draws
- * differently from each position it must differ from; an emotion when its face differs from idle (the quiet states
- * are present by definition). Custom moods and gestures are listed as extensions.
+ * Where a valid `robla-avatar-v2` avatar stands against the base standard's avatar criteria. A viseme is present when
+ * its pose draws differently from each position it must differ from; an emotion when its face differs from idle (the
+ * quiet states are present by definition); a motion when its input is declared and visibly changes the drawing; the
+ * mouth criteria follow the declared mechanics. Custom moods and gestures are listed as extensions.
  *
  * @param {any} avatar
  * @returns {{
  *   visemes: Array<{ id: string, sounds: string, status: 'present' | 'missing', reason: string }>,
  *   emotions: Array<{ id: string, status: 'present' | 'missing', reason: string }>,
+ *   motion: Array<{ id: string, input: string, status: 'present' | 'missing', reason: string }>,
+ *   mouth: ReturnType<typeof mouthMechanics>,
  *   extensions: { moods: string[], gestures: string[] },
  *   met: boolean,
- * }}
+ * }} `met`: every speech state, emotion and motion is present and no mouth criterion is missing (the ones left to
+ *   review do not count)
  */
 export function baseLevel(avatar) {
   let rig = createRig(avatar);
@@ -138,13 +206,28 @@ export function baseLevel(avatar) {
       reason: shown ? '' : 'its face looks the same as idle',
     };
   });
+  let motion = BASE_MOTION.map(({ id, input }) => {
+    let reason = '';
+    if (!declared.has(input)) reason = `${input} is not declared`;
+    else if (!visibleChange(inputChange(rig, input), size)) reason = `${input} changes nothing visible`;
+    return {
+      id,
+      input,
+      status: reason ? 'missing' : 'present',
+      reason,
+    };
+  });
+  let mouth = mouthMechanics(avatar, rig, BASE_VISEMES);
   return {
     visemes,
     emotions,
+    motion,
+    mouth,
     extensions: {
       moods: Object.keys(faces).filter((state) => !BASE_EMOTIONS.includes(state)),
       gestures: Object.keys(resolveGestures(avatar).custom),
     },
-    met: [...visemes, ...emotions].every((entry) => entry.status === 'present'),
+    met: [...visemes, ...emotions, ...motion].every((entry) => entry.status === 'present')
+      && mouth.criteria.every((criterion) => criterion.status !== 'missing'),
   };
 }

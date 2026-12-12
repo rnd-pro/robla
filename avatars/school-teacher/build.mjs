@@ -38,6 +38,8 @@ const NECK_TOP = 790;
 const COLLAR_TOP = 860;
 /** The lowest jaw line beside the neck, just above the shirt collar's tips. */
 const SIDE_JAW = 832;
+/** The base of the nose: the mouth's warps leave everything above it still. */
+const NOSE_BASE = 712;
 const JAW = {
   chinX: 520,
   neck: [366, 676],
@@ -91,6 +93,7 @@ const { rig, skin } = bipedRig({
   id: 'school-teacher',
   name: 'School Teacher',
   canvas: CANVAS,
+  mouthMechanics: 'anatomical',
   anchors: {
     head: {
       center: [516, 594],
@@ -169,15 +172,48 @@ rig.layers.forEach((layer, index) => {
 });
 // The closed-eye head is a whole head: it follows the head turn, not the eye depth.
 rig.layers.find((layer) => layer.id === 'art.eye.lids').parent = 'turn.head';
+// Anatomical mouth: nothing above the nose base moves with the mouth. The mood's corner warp pulls one corner only,
+// so the wide and round vowels, whose frames draw their own lip shapes, follow the jaw but not that warp: under it
+// their lips were dragged off-centre.
+const stillAboveNose = (node) => {
+  let { rect, grid } = node;
+  node.keyforms = node.keyforms.map((points) => points.map((value, index) => {
+    let row = Math.floor(index / 2 / (grid.cols + 1));
+    return rect[1] + (rect[3] * row) / grid.rows <= NOSE_BASE ? 0 : value;
+  }));
+};
+const jawNode = rig.nodes.find((node) => node.id === 'mouth.jaw');
+rig.nodes.splice(rig.nodes.indexOf(jawNode) + 1, 0, {
+  ...jawNode,
+  id: 'mouth.jaw.vowels',
+  parent: 'turn.head',
+});
+rig.nodes.filter((node) => node.id.startsWith('mouth.')).forEach(stillAboveNose);
+for (let id of ['art.head.ee', 'art.head.oh']) rig.layers.find((layer) => layer.id === id).parent = 'mouth.jaw.vowels';
 // Responsive head framing: the head silhouette with motion allowance, and the pupil line inside it.
 rig.head = [282, 270, 460, 640];
 rig.eyeLine = 594;
 
+// The head frames swap with the mouth and the blink, so they must sample alike: on one shelf, each starts at a
+// multiple of 8 texels (padding 9 with a 1014 wide torso and 407 wide head frames), which stays a whole texel at the
+// mip levels and in the smaller atlases. At odd offsets a swapped frame moved the hair and eye edges by half a texel.
+const HEAD_FRAME_ALIGN = 8;
 const packed = packAvatar({
   rig,
   skin,
   atlasWidth: 4096,
+  padding: 9,
 });
+const headFrames = packed.avatar.layers
+  .filter(({ id }) => id.startsWith('art.head') || id === 'art.eye.lids')
+  .flatMap((layer) => Object.entries(layer.frames).map(([frame, [x, y]]) => ({
+    name: `${layer.id} ${frame}`,
+    x,
+    y,
+  })));
+for (let { name, x, y } of headFrames) {
+  if (x % HEAD_FRAME_ALIGN || y !== headFrames[0].y) throw new Error(`${name} is not aligned: ${x},${y}`);
+}
 writeAvatar(OUT, packed, {
   density: 1,
   widths: [1536, 1024],

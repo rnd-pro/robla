@@ -236,3 +236,32 @@ test('alternatives cross-fade without the background showing through them half-w
   assert.deepEqual(opacities(0), { head: 1, 'head.ee': 0, shine: 0 });
   assert.deepEqual(opacities(1), { head: 0, 'head.ee': 1, shine: 1 });
 });
+
+test('an open eye cross-fades with the closed lids as one set, so a blink never shows the whites through the pupils', () => {
+  // The open eye is several layers sharing one fade (whites and pupils clipped to the opening, a rim); the lids fade
+  // the other way in a step 0.001 wide. Drawn each at 0.5 inside the step, the whites showed through the pupils and the
+  // eye lit up.
+  const quad = (id, order, keyforms, extra = {}) => ({ id, parent: 'root', order, mesh: { grid: { cols: 1, rows: 1 } }, rect: [0, 0, 10, 10], frames: { default: [0, 0, 10, 10] }, opacity: { axes: ['open'], keyforms }, ...extra });
+  const avatar = tiny({
+    parameters: [{ id: 'open', min: 0, max: 1, default: 1, keys: [0, 0.199, 0.2, 1] }],
+    nodes: [{ id: 'root', type: 'bone', pivot: [0, 0], axes: [], keyforms: [[0, 0, 0, 1, 1]] }],
+  });
+  const shown = [[0], [0], [1], [1]];
+  const layers = [
+    quad('opening', 0, [[0], [0], [0], [0]]),
+    quad('whites', 1, shown, { clip: 'opening' }),
+    quad('irises', 2, shown, { clip: 'opening' }),
+    quad('rim', 3, shown),
+    quad('lids', 4, [[1], [1], [0], [0]]),
+  ];
+  const rig = createRig({ ...avatar, layers });
+  const opacities = (open) => Object.fromEntries(rig.evaluate({ open }).map((layer) => [layer.id, layer.opacity]));
+  for (const open of [0.1992, 0.1995, 0.1998]) {
+    const mid = opacities(open);
+    for (const id of ['whites', 'irises', 'rim']) near(mid[id], 1, `${id} at ${open}: the open eye is drawn whole`);
+    near(mid.lids, 1 - (open - 0.199) / 0.001, `lids at ${open}: at their share over it`);
+    assert.equal(mid.opening, 0, 'a mask that is never shown stays hidden');
+  }
+  assert.deepEqual(opacities(0), { opening: 0, whites: 0, irises: 0, rim: 0, lids: 1 });
+  assert.deepEqual(opacities(1), { opening: 0, whites: 1, irises: 1, rim: 1, lids: 0 });
+});

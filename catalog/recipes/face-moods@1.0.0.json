@@ -1,0 +1,27 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/face-moods",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "Irises and mood warps of a single-master bust",
+  "summary": "Lift the irises off a single master so the gaze moves them under the lids and a blink covers them, and move the brows, lower lids, cheeks and mouth corners with the mood inputs by warps instead of mood faces.",
+  "stages": [
+    "S3",
+    "S4"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal irises and mood warps"
+    }
+  ],
+  "code": [
+    "avatars/tools/bust-face.mjs#separateIrises",
+    "avatars/tools/bust-face.mjs#faceWarp"
+  ],
+  "evidence": [
+    "avatars/school-teacher/face.mjs"
+  ]
+}

@@ -162,6 +162,15 @@ export class RoblaAvatar extends Symbiote {
     return this.#adapter?.playGesture(name) ?? 0;
   }
 
+  /**
+   * Raises and waves the hand of the spoken greeting without speech (see `wave` of `createSkeletalAvatar`); an avatar
+   * whose rig has no greeting hand, or one not loaded yet, does nothing.
+   * @returns {number} Its length in ms, or 0.
+   */
+  wave() {
+    return this.#adapter?.wave() ?? 0;
+  }
+
   /** A tour drives the avatar from now on: what it set so far, to give an avatar that loads later. */
   #perform() {
     if (!this.#performance) {

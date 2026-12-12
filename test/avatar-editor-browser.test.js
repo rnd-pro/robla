@@ -255,6 +255,9 @@ test('the editor writes through its buttons and its WebMCP tools; an agent\'s wa
     await browser.evaluate(`${confirm}.click()`);
     await waitFor(() => disk().decisions.find((entry) => entry.id === waiver.result).state === 'granted', 'the granted waiver');
     assert.equal(disk().decisions.find((entry) => entry.id === waiver.result).grantedBy, 'owner');
+    // The page reads the workspace again after its write. A change by hand before that read becomes the page's
+    // revision: the snapshot is then not refused, or the page opens the workspace again and clears the refusal.
+    await waitFor(() => browser.evaluate(`!${confirm}`), 'the granted waiver in the page');
 
     let changed = disk();
     changed.name = 'changed by hand';

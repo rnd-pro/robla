@@ -14,6 +14,8 @@ import './panels/editor-catalog.js';
 import './panels/editor-snapshots.js';
 import './panels/editor-settings.js';
 import './panels/editor-tours.js';
+import './panels/editor-perform.js';
+import './panels/editor-issues.js';
 import styles from './avatar-editor.css.js';
 import { tabCapture } from './editor-capture.js';
 import { editor, EDITOR_STATE, editorContext, EditorSession, RIG_MODES } from './editor-session.js';
@@ -63,6 +65,16 @@ const PANELS = {
     title: EDITOR_TEXT.toursPanel,
     icon: 'movie',
     component: 'robla-editor-tours',
+  },
+  perform: {
+    title: EDITOR_TEXT.performPanel,
+    icon: 'record_voice_over',
+    component: 'robla-editor-perform',
+  },
+  issues: {
+    title: EDITOR_TEXT.issuesPanel,
+    icon: 'checklist',
+    component: 'robla-editor-issues',
   },
   settings: {
     title: EDITOR_TEXT.settingsPanel,

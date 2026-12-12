@@ -1,0 +1,30 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/layer.alpha-noise",
+  "itemVersion": "1.1.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "layer.alpha-noise",
+  "summary": "Faint alpha 1..8 is the image generator's baseline: nearly every generation has it, the rig never shows it, and cleaning drops it. A rig layer is held to that baseline: faint specks over it (islands of alpha over 8 under 50 px, none of them at alpha 128 or more) must be cleaned or regenerated. Soft edges, hair and fuzz are content, not specks. The master is a reference, not a drawn layer, so it is measured but not flagged.",
+  "severity": "gate",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "clean faint alpha noise"
+    }
+  ],
+  "code": [
+    "src/production/alpha.js#alphaNoise",
+    "src/production/alpha.js#noiseFindings",
+    "avatars/tools/layers.mjs#generatedLayers"
+  ],
+  "threshold": {
+    "baselineAlpha": 8,
+    "speckPixels": 50,
+    "contentAlpha": 128
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/registration.not-on-master",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "registration.not-on-master",
+  "summary": "The rig follows the master. A base or feature layer on the master's canvas whose opaque pixels barely match the master (under 20%) draws a part the master does not show: leave the part out of the rig and list it in the avatar's `absent`, or regenerate the master. Alternates (states the master does not show, such as open mouths) are not held to it.",
+  "severity": "gate",
+  "stages": [
+    "S2",
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "The rig follows the master"
+    }
+  ],
+  "code": [
+    "src/production/passport.js#registrationFindings",
+    "src/production/passport.js#NOT_ON_MASTER",
+    "src/avatar/format.js#OPTIONAL_PARTS"
+  ],
+  "threshold": 0.2
+}

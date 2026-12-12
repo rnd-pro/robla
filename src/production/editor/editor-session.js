@@ -56,6 +56,8 @@ export const editorContext = PubSub.registerCtx({
   uiDensity: 100,
   viewScale: 1,
   captureOn: false,
+  performMood: 'idle',
+  performSpeaking: '',
 }, 'EDITOR');
 
 /**

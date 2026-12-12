@@ -13,6 +13,7 @@ import { checkSeverities, diffCatalogItem, loadCatalog, searchCatalog } from './
 import { assertWriter, writeAtomic } from './lock.js';
 import { checkOverrides, OVERRIDES_FILE } from './overrides.js';
 import { inventoryCharacter } from './passport.js';
+import { reviewCommands } from './review-commands.js';
 import { assertTour, judgeTourFindings, tourFindings, tourPath } from './tour-checks.js';
 import * as ws from './workspace.js';
 
@@ -77,6 +78,13 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
 
   /** @type {Record<string, { stage: string | null, description: string, run: (args: any) => any }>} */
   let commands = {
+    ...reviewCommands({
+      readWorkspace,
+      change,
+      checkResults,
+      suggestions: (workspace) => suggest(workspace, checkSeverities(catalog, workspace.catalog.lock)),
+      liveAvatar: LIVE_AVATAR,
+    }),
     'catalog.search': {
       stage: null,
       description: 'Find catalog items by stage, kind, traits or words.',
@@ -362,6 +370,8 @@ export function suggest(workspace, severities = new Map()) {
   for (let [slotId, slot] of Object.entries(workspace.slots)) {
     let selected = slot.variants[slot.selected];
     let target = `${slotId}/${slot.selected}`;
+    // A slot whose files are gone and whose variant was rejected is a part taken out of the plan.
+    if (slot.missing && selected?.status === 'rejected') continue;
     if (selected?.status === 'rejected') {
       actions.push({
         action: 'variant.select',

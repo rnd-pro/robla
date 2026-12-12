@@ -149,7 +149,7 @@ export default css`
       font-size: var(--sn-text-sm);
     }
 
-    & :is(robla-editor-passport, robla-editor-stages, robla-editor-catalog, robla-editor-snapshots, robla-editor-inspector, robla-editor-settings, robla-editor-tours) {
+    & :is(robla-editor-passport, robla-editor-stages, robla-editor-catalog, robla-editor-snapshots, robla-editor-inspector, robla-editor-settings, robla-editor-tours, robla-editor-perform, robla-editor-issues) {
       display: block;
       height: 100%;
       box-sizing: border-box;
@@ -255,8 +255,8 @@ export default css`
       }
     }
 
-    /* Findings and decisions: a line of text with its action. */
-    & :is(robla-editor-passport, robla-editor-tours) {
+    /* Findings, decisions, phrases and issues: a line of text with its action. */
+    & :is(robla-editor-passport, robla-editor-tours, robla-editor-perform, robla-editor-issues) {
       & sn-field {
         margin-block-end: var(--editor-gap);
       }
@@ -274,7 +274,7 @@ export default css`
       }
     }
 
-    & robla-editor-tours {
+    & :is(robla-editor-tours, robla-editor-issues) {
       & .link {
         display: flex;
         flex-wrap: wrap;
@@ -348,13 +348,13 @@ export default css`
         font-family: var(--sn-font-mono);
         font-size: var(--sn-text-sm);
       }
+    }
 
-      & .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--editor-gap);
-        margin-block-start: var(--editor-gap);
-      }
+    & :is(robla-editor-settings, robla-editor-perform) .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--editor-gap);
+      margin-block-start: var(--editor-gap);
     }
 
     /* The tree hides a leaf's toggle by visibility, so that it keeps its column. */

@@ -65,7 +65,7 @@ export const UI_WORKSPACES = [
       createSplit('vertical', createPanel('stages'), createPanel('snapshots'), 0.55),
       createSplit('horizontal',
         createPanel('viewport'),
-        createSplit('vertical', createPanel('passport'), createPanel('catalog'), 0.66),
+        createSplit('vertical', createPanel('issues'), createSplit('vertical', createPanel('passport'), createPanel('catalog'), 0.6), 0.45),
         0.6),
       0.26),
   },
@@ -80,6 +80,18 @@ export const UI_WORKSPACES = [
       createSplit('vertical', createPanel('stages'), createPanel('catalog'), 0.5),
       createSplit('horizontal', createPanel('viewport'), createPanel('tours'), 0.45),
       0.24),
+  },
+  {
+    id: 'perform',
+    icon: 'record_voice_over',
+    view: {
+      stage: 'S5',
+      mode: 'live',
+    },
+    layout: () => createSplit('horizontal',
+      createPanel('viewport'),
+      createSplit('vertical', createPanel('perform'), createPanel('issues'), 0.5),
+      0.6),
   },
   {
     id: 'settings',

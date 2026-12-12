@@ -2,6 +2,7 @@
 // visibly changes the drawing, how many depths the head turn separates the layers into and whether each state has
 // its own face. Pure: no DOM.
 import { AVATAR_INPUTS } from './avatar.js';
+import { OPTIONAL_PARTS } from './format.js';
 import { resolveMoods } from './moods.js';
 import { createRig } from './rig.js';
 
@@ -36,10 +37,18 @@ export const AVATAR_CHECKS = Object.freeze({
   'parallax.none': 'No inner parallax: parts move as flat cut-outs.',
 });
 
+/**
+ * Whether a `difference` shows on screen: a vertex moves visibly or a layer swaps or fades.
+ *
+ * @param {{ motion: number, swapped: string[] }} change
+ * @param {number} size the canvas height
+ */
+export const visibleChange = (change, size) => change.motion / size >= VISIBLE_MOTION || change.swapped.length > 0;
+
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 /** Copies what `evaluate` returns, which it reuses between calls. */
-const snapshot = (rig, values) => new Map(rig.evaluate(values).map((layer) => [layer.id, {
+export const rigSnapshot = (rig, values) => new Map(rig.evaluate(values).map((layer) => [layer.id, {
   positions: Float32Array.from(layer.positions),
   opacity: layer.opacity,
   frame: layer.frame,
@@ -47,7 +56,7 @@ const snapshot = (rig, values) => new Map(rig.evaluate(values).map((layer) => [l
 }]));
 
 /** How the drawing differs between two poses: the farthest visible vertex and the layers that swap or fade. */
-function difference(from, to) {
+export function poseDifference(from, to) {
   let motion = 0;
   let swapped = [];
   let layers = [];
@@ -85,7 +94,7 @@ function countSteps(values, step) {
 /**
  * @param {any} avatar a valid `robla-avatar-v2` avatar
  * @returns {{
- *   inputs: Array<{ id: string, status: 'ok' | 'missing' | 'unseen', motion: number, swapped: number }>,
+ *   inputs: Array<{ id: string, status: 'ok' | 'missing' | 'unseen' | 'absent', motion: number, swapped: number }>,
  *   depths: Array<{ id: string, layers: number, depths: number }>,
  *   moods: Array<{ state: string, motion: number, swapped: number }>,
  *   features: { mouthShapes: number, physics: number, parallax: number, clipped: number },
@@ -105,17 +114,22 @@ export function checkAvatar(avatar) {
     problems.push(message);
     findings.push({ check, subject, message });
   };
-  let seen = (change) => change.motion / size >= VISIBLE_MOTION || change.swapped.length > 0;
+  let seen = (change) => visibleChange(change, size);
   let swing = (id) => {
     let { min, max, default: rest } = declared.get(id);
     let context = SHOWN_WITH[id] ?? {};
-    let base = snapshot(rig, context);
+    let base = rigSnapshot(rig, context);
     let changes = [min, max].filter((value) => value !== rest)
-      .map((value) => difference(base, snapshot(rig, { ...context, [id]: value })));
+      .map((value) => poseDifference(base, rigSnapshot(rig, { ...context, [id]: value })));
     return changes.sort((a, b) => b.motion + b.swapped.length - a.motion - a.swapped.length)[0];
   };
 
+  // Inputs of a part the character does not have are not expected: one it still declares shows that part's role in
+  // another way (a brow-less face shows the brows' angle of a mood with its mouth).
+  let absent = new Set((avatar.absent ?? []).flatMap((part) => OPTIONAL_PARTS[part] ?? []));
   let inputs = AVATAR_INPUTS.map((id) => {
+    if (absent.has(id) && !declared.has(id)) return { id, status: 'absent', motion: 0, swapped: 0 };
+    if (absent.has(id) && !seen(swing(id))) return { id, status: 'absent', motion: 0, swapped: 0 };
     if (!declared.has(id)) {
       report('input.missing', id, `${id}: not declared, the engine's motion is dropped`);
       return { id, status: 'missing', motion: 0, swapped: 0 };
@@ -128,7 +142,7 @@ export function checkAvatar(avatar) {
 
   let depths = ['head.yaw', 'head.pitch'].filter((id) => declared.has(id)).map((id) => {
     let { min, max } = declared.get(id);
-    let change = difference(snapshot(rig, { [id]: min }), snapshot(rig, { [id]: max }));
+    let change = poseDifference(rigSnapshot(rig, { [id]: min }), rigSnapshot(rig, { [id]: max }));
     let moving = change.layers.filter((layer) => layer.farthest / size >= VISIBLE_MOTION);
     let axis = id === 'head.yaw' ? 'dx' : 'dy';
     let count = countSteps(moving.map((layer) => layer[axis]), size * DEPTH_STEP);
@@ -141,9 +155,9 @@ export function checkAvatar(avatar) {
   let faces = resolveMoods(avatar);
   let face = (state) => Object.fromEntries(FACE_INPUTS.filter((id) => declared.has(id))
     .map((id) => [id, faces[state][id]]));
-  let idle = snapshot(rig, face('idle'));
+  let idle = rigSnapshot(rig, face('idle'));
   let moods = Object.keys(faces).filter((state) => state !== 'idle').map((state) => {
-    let change = difference(idle, snapshot(rig, face(state)));
+    let change = poseDifference(idle, rigSnapshot(rig, face(state)));
     if (!seen(change) && !QUIET_STATES.includes(state)) report('mood.flat', state, `state ${state}: the face looks the same as idle`);
     return { state, motion: change.motion / size, swapped: change.swapped.length };
   });

@@ -20,7 +20,14 @@ export const ATLAS_PADDING = 2;
 /** A mesh indexes its vertices with 16-bit numbers. */
 export const MAX_VERTICES = 65535;
 
-const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures', 'groove'];
+const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'absent', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures', 'groove'];
+/**
+ * Parts a character may not have, and the engine inputs that only move them. The rig follows its master: a part the
+ * master does not show is left out and listed in `absent`, so those inputs are not expected.
+ */
+export const OPTIONAL_PARTS = Object.freeze({
+  brows: Object.freeze(['brows.y', 'brows.angle']),
+});
 const PARALLAX_KEYS = ['id', 'axes', 'keyforms'];
 const PHYSICS_KEYS = ['id', 'inputs', 'chain', 'outputs'];
 const CHAIN_KEYS = ['segments', 'length', 'direction', 'gravity', 'stiffness', 'damping', 'wind'];
@@ -172,6 +179,9 @@ export function validateAvatar(avatar) {
   if (!(typeof atlas?.file === 'string' && isPositiveInt(atlas.width) && isPositiveInt(atlas.height))) errors.push('atlas needs a file and a positive integer width and height');
   if (atlas?.variants !== undefined && !(Array.isArray(atlas.variants) && [atlas, ...atlas.variants].every(isSizedAtlas))) {
     errors.push('atlas variants need a file, a positive integer width and height and a positive density, and so does the atlas');
+  }
+  if (avatar.absent !== undefined && !(Array.isArray(avatar.absent) && avatar.absent.every((part) => Object.hasOwn(OPTIONAL_PARTS, part)))) {
+    errors.push(`absent lists parts the character does not have, of ${Object.keys(OPTIONAL_PARTS).join(', ')}`);
   }
   if (avatar.groove !== undefined) errors.push(...checkGroove(avatar.groove));
   for (const key of ['parameters', 'nodes', 'layers']) {

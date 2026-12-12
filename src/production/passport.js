@@ -7,15 +7,15 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { decodePng } from '../avatar/png.js';
+import { ALPHA_NOISE_MAX, ALPHA_SOLID, alphaNoise, cleaned, noiseFindings, noiseMeasures } from './alpha.js';
 import { landmarkResidual, registerLayer } from './register.js';
 import { MASTER_SLOT, createWorkspace } from './workspace.js';
 
-/** Alpha under this is noise an edit leaves behind; the skill cleans it to zero (alpha < 8 -> 0). */
-export const ALPHA_NOISE = 8;
-/** Alpha at or over this counts as solid. */
-export const ALPHA_SOLID = 240;
-/** A layer with more noisy pixels than this share of its opaque ones fails `layer.alpha-noise`. */
-export const ALPHA_NOISE_SHARE = 0.01;
+/**
+ * Under this colour match on the master, a base or feature layer draws a part the master does not show: such a part
+ * matches it by a few percent, while parts the master shows match by a third or more.
+ */
+export const NOT_ON_MASTER = 0.2;
 /** How `registration` was measured: a search of scale and offset maximising the colour match (register.js). */
 export const REGISTRATION_METHOD = 'colour-match-search';
 /** The owner's colour match floor for a registered layer (2026-12-08); a catalog check may set another. */
@@ -62,27 +62,6 @@ export function layerClass(slotId) {
   return FEATURE_SLOT.test(slotId) ? 'feature' : 'base';
 }
 
-const cleanedImages = new WeakMap();
-
-/** A copy with the alpha the build tools load (generatedLayers): noise to 0, near-opaque to 255; cached per image. */
-function cleaned(image) {
-  if (!cleanedImages.has(image)) cleanedImages.set(image, cleanCopy(image));
-  return cleanedImages.get(image);
-}
-
-function cleanCopy(image) {
-  let data = Uint8Array.from(image.data);
-  for (let i = 3; i < data.length; i += 4) {
-    if (data[i] < ALPHA_NOISE) data[i] = 0;
-    else if (data[i] >= ALPHA_SOLID) data[i] = 255;
-  }
-  return {
-    width: image.width,
-    height: image.height,
-    data,
-  };
-}
-
 const round = (value, places = 4) => Math.round(value * 10 ** places) / 10 ** places;
 
 /** Opaque pixel counts along the left, right and top canvas edges: framing allows only the bottom edge to cut. */
@@ -92,11 +71,11 @@ function edgeCuts({ width, height, data }) {
   let right = 0;
   let top = 0;
   for (let y = 0; y < height; y += 1) {
-    if (alpha(0, y) >= ALPHA_NOISE) left += 1;
-    if (alpha(width - 1, y) >= ALPHA_NOISE) right += 1;
+    if (alpha(0, y) > ALPHA_NOISE_MAX) left += 1;
+    if (alpha(width - 1, y) > ALPHA_NOISE_MAX) right += 1;
   }
   for (let x = 0; x < width; x += 1) {
-    if (alpha(x, 0) >= ALPHA_NOISE) top += 1;
+    if (alpha(x, 0) > ALPHA_NOISE_MAX) top += 1;
   }
   return {
     left,
@@ -110,7 +89,7 @@ function opaqueBounds({ width, height, data }) {
   let [x0, y0, x1, y1] = [width, height, -1, -1];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      if (data[(y * width + x) * 4 + 3] < ALPHA_NOISE) continue;
+      if (data[(y * width + x) * 4 + 3] <= ALPHA_NOISE_MAX) continue;
       x0 = Math.min(x0, x);
       x1 = Math.max(x1, x);
       y0 = Math.min(y0, y);
@@ -121,41 +100,32 @@ function opaqueBounds({ width, height, data }) {
 }
 
 /**
- * Measures one image. Alpha noise is counted on the file as it is; everything else is measured on the alpha the
- * build loads. `parent` registers it on its parent image (the colour match is a share of its opaque pixels, not a
+ * Measures one image. Alpha noise is measured on the file as it is, and judged only on a `layer` the rig draws (a
+ * master is a reference); everything else is measured on the alpha the build loads. `parent` registers it on its parent image (the colour match is a share of its opaque pixels, not a
  * distance), unless `register` is false (a sprite sheet is not on its parent's canvas); `canvas` is the size it
  * must have; `at` is when it was measured (pass a fixed time for a reproducible passport).
  *
- * @param {{ width: number, height: number, data: Uint8Array }} image
  * `layerClass` picks the registration limits (LAYER_CLASSES).
  *
  * @param {{ width: number, height: number, data: Uint8Array }} image
- * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, layerClass?: 'base' | 'feature' | 'alternate', at?: string }} options
+ * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, layer?: boolean, layerClass?: 'base' | 'feature' | 'alternate', at?: string }} options
  */
-export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, layerClass = 'feature', at = new Date().toISOString() }) {
+export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, layer = true, layerClass = 'feature', at = new Date().toISOString() }) {
   let pixels = image.width * image.height;
   let solid = 0;
-  let noise = 0;
   let partial = 0;
   for (let i = 3; i < image.data.length; i += 4) {
     let alpha = image.data[i];
     if (alpha >= ALPHA_SOLID) solid += 1;
-    else if (alpha > 0 && alpha < ALPHA_NOISE) noise += 1;
-    else if (alpha > 0) partial += 1;
+    else if (alpha > ALPHA_NOISE_MAX) partial += 1;
   }
+  let noise = alphaNoise(image);
   let findings = [];
   if (canvas && (image.width !== canvas.width || image.height !== canvas.height)) {
     findings.push({
       check: 'layer.canvas',
       subject: file,
       message: `${file}: ${image.width}x${image.height}, the canvas is ${canvas.width}x${canvas.height}`,
-    });
-  }
-  if (noise > Math.max(16, (solid + partial) * ALPHA_NOISE_SHARE)) {
-    findings.push({
-      check: 'layer.alpha-noise',
-      subject: file,
-      message: `${file}: ${noise} pixels of faint alpha noise (1..${ALPHA_NOISE - 1}) left uncleaned`,
     });
   }
   let clean = cleaned(image);
@@ -176,7 +146,7 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
     alpha: {
       solid: round(solid / pixels),
       partial: round(partial / pixels),
-      noise,
+      ...noiseMeasures(noise),
     },
     edges,
     parent: null,
@@ -186,6 +156,7 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
     measuredAt: at,
     findings,
   };
+  findings.push(...noiseFindings(passport, layer));
   if (parent) {
     passport.parent = {
       slot: parent.slot,
@@ -210,21 +181,33 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
       landmarkPoints: landmarks.points,
       layerClass,
     };
-    findings.push(...registrationFindings(passport));
+    findings.push(...registrationFindings(passport, canvas));
   }
   return passport;
 }
 
 /**
  * The registration findings of a passport, from its recorded measures and the current LAYER_CLASSES limits, so a
- * kept passport is judged by today's limits without measuring it again.
+ * kept passport is judged by today's limits without measuring it again. A layer on the master's `canvas` that barely
+ * matches it draws a part the master does not show: the rig follows the master, so that is its one finding.
  *
  * @param {any} passport
+ * @param {{ width: number, height: number } | null} [canvas] the master's size
  * @returns {{ check: string, subject: string, message: string }[]}
  */
-export function registrationFindings({ file, parent, registration }) {
+export function registrationFindings({ file, parent, registration, width, height }, canvas = null) {
   if (!registration) return [];
   let { colourMatch, landmarkResidualPx, layerClass = 'feature' } = registration;
+  let onCanvas = !canvas || (width === canvas.width && height === canvas.height);
+  if (parent.slot === MASTER_SLOT && layerClass !== 'alternate' && onCanvas && colourMatch < NOT_ON_MASTER) {
+    return [
+      {
+        check: 'registration.not-on-master',
+        subject: file,
+        message: `${file}: only ${Math.round(colourMatch * 100)}% of its opaque pixels match the master: it draws a part the master does not show, and the rig follows the master (leave the part out)`,
+      },
+    ];
+  }
   let limits = LAYER_CLASSES[layerClass] ?? LAYER_CLASSES.feature;
   let measured = landmarkResidualPx !== null && landmarkResidualPx !== undefined;
   let floor = measured || layerClass === 'alternate' ? limits.colourMatchFloor : COLOUR_MATCH_FLOOR;
@@ -366,6 +349,7 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
           parent,
           register,
           framing: slotId === MASTER_SLOT,
+          layer: slotId !== MASTER_SLOT,
           layerClass: slotClass,
           at,
         }),
@@ -374,11 +358,21 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
         ...(old?.judgedBy ? { judgedBy: old.judgedBy } : {}),
       };
       if (passport === old) {
-        passport = {
+        // A passport from before the noise baseline gets its noise measured again on the unchanged file.
+        let alpha = old.alpha?.noiseMax === undefined ? {
+          ...old.alpha,
+          ...noiseMeasures(alphaNoise(image)),
+        } : old.alpha;
+        let kept = {
           ...old,
+          alpha,
+        };
+        passport = {
+          ...kept,
           findings: [
-            ...old.findings.filter((finding) => !finding.check.startsWith('registration.')),
-            ...registrationFindings(old),
+            ...old.findings.filter((finding) => !finding.check.startsWith('registration.') && finding.check !== 'layer.alpha-noise'),
+            ...noiseFindings(kept, slotId !== MASTER_SLOT),
+            ...registrationFindings(kept, canvas),
           ],
         };
       }

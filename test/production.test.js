@@ -29,6 +29,7 @@ import {
   layerClass,
   suggest,
 } from '../src/production/index.js';
+import { makeCharacter } from './helpers/character.js';
 
 const ROOT = new URL('../', import.meta.url);
 
@@ -112,11 +113,22 @@ test('a passport records canvas, framing, alpha noise and the colour match on it
   let passport = passportFor(layer, { file: 'l.png', sha256: '0'.repeat(64), canvas: { width: 40, height: 60 }, parent: { slot: 'master', sha256: '1'.repeat(64), image: master } });
   assert.equal(passport.registration.colourMatch, 1);
   assert.deepEqual(passport.bounds, [10, 10, 10, 10]);
-  assert.deepEqual(passport.findings.map((finding) => finding.check), ['layer.alpha-noise']);
+  assert.equal(passport.alpha.noiseMax, 3);
+  assert.deepEqual(passport.findings, [], 'faint alpha up to 8/255 is the generator\'s baseline, not a finding');
+  let specked = card(40, 60, [10, 10, 20, 20], [200, 10, 10, 255], 2);
+  specked.data[4 * (50 * 40 + 30) + 3] = 12;
+  specked.data[4 * (2 * 40 + 2) + 3] = 200;
+  let noisy = passportFor(specked, { file: 'n.png', sha256: '4'.repeat(64), canvas: { width: 40, height: 60 } });
+  assert.deepEqual([noisy.alpha.noiseMax, noisy.alpha.noiseSpecks], [12, 1], 'a faint speck counts, a solid dot is drawn content');
+  assert.deepEqual(noisy.findings.map((finding) => finding.check), ['layer.alpha-noise']);
+  let reference = passportFor(specked, { file: 'master.png', sha256: '5'.repeat(64), canvas: { width: 40, height: 60 }, layer: false });
+  assert.deepEqual(reference.findings, [], 'a master is a reference the rig does not draw');
   let cut = passportFor(card(40, 50, [0, 0, 40, 50], [1, 2, 3, 255]), { file: 'm.png', sha256: '2'.repeat(64), canvas: { width: 40, height: 60 }, framing: true });
   assert.deepEqual(cut.findings.map((finding) => finding.check), ['layer.canvas', 'framing.edges']);
   let other = passportFor(card(40, 60, [10, 10, 20, 20], [10, 200, 10, 255]), { file: 'o.png', sha256: '3'.repeat(64), parent: { slot: 'master', sha256: '1'.repeat(64), image: master } });
-  assert.deepEqual(other.findings.map((finding) => finding.check), ['registration.colour-match']);
+  assert.deepEqual(other.findings.map((finding) => finding.check), ['registration.not-on-master'], 'a part the master does not show');
+  let onCandidate = passportFor(card(40, 60, [10, 10, 20, 20], [10, 200, 10, 255]), { file: 'o.png', sha256: '3'.repeat(64), parent: { slot: 'head', sha256: '1'.repeat(64), image: master } });
+  assert.deepEqual(onCandidate.findings.map((finding) => finding.check), ['registration.colour-match'], 'on another parent it is a colour match');
 });
 
 test('the inventory of a character folder keeps decisions and marks layers of a replaced master stale', () => {
@@ -285,4 +297,55 @@ test('suggestions move past a judged variant: waive the finding of an accepted o
     state: 'proposed',
   }];
   assert.equal(first('accepted', proposed), null);
+});
+
+test('issues gather what is open, recorded issues are resolved once with a note, and phrases prefer the character\'s own lines', () => {
+  let folder = makeCharacter();
+  let production = createProductionCommands();
+  try {
+    let open = production.run('issues.list', { folder });
+    assert.equal(open.baseLevelMet, null);
+    assert.ok(open.issues.some((issue) => issue.kind === 'base' && /no packed avatar/.test(issue.message)));
+    assert.throws(() => production.run('base.report', { folder }), /pack the rig first/);
+
+    let id = production.run('issue.add', { folder, text: 'the hand flickers', subject: 'arm.l', by: 'test', role: 'agent' });
+    assert.equal(id, 'iss-001');
+    let recorded = production.run('issues.list', { folder }).issues.find((issue) => issue.kind === 'recorded');
+    assert.equal(recorded.subject, 'arm.l');
+    assert.throws(() => production.run('issue.resolve', { folder, id, note: '', by: 'test', role: 'agent' }), /needs a note/);
+    production.run('issue.resolve', { folder, id, note: 'redrawn', by: 'test', role: 'agent' });
+    assert.throws(() => production.run('issue.resolve', { folder, id, note: 'again', by: 'test', role: 'agent' }), /already resolved/);
+    assert.ok(!production.run('issues.list', { folder }).issues.some((issue) => issue.kind === 'recorded'));
+    assert.deepEqual(validateWorkspace(JSON.parse(readFileSync(join(folder, 'avatar.workspace.json'), 'utf8'))).errors, []);
+
+    let base = production.run('phrases.list', { folder });
+    assert.equal(base.model, 'google/gemini-2.5-pro-tts');
+    assert.ok(base.phrases.length && base.phrases.every((phrase) => phrase.source === 'base' && !phrase.estimated && phrase.words.length));
+    assert.deepEqual([...new Set(base.phrases.flatMap((phrase) => phrase.visemes))].sort(), ['a', 'default', 'ee', 'oh', 'slight']);
+
+    mkdirSync(join(folder, 'voice'));
+    writeFileSync(join(folder, 'voice', 'index.json'), JSON.stringify({
+      voice: 'Own',
+      model: 'local',
+      turns: {
+        hello: {
+          audio: 'hello.opus',
+          text: 'Hello, I am new here.',
+        },
+      },
+    }));
+    let own = production.run('phrases.list', { folder });
+    assert.equal(own.voice, 'Own');
+    assert.deepEqual(own.phrases.map(({ id, source, estimated, audio }) => ({ id, source, estimated, audio })), [{
+      id: 'hello',
+      source: 'character',
+      estimated: true,
+      audio: {
+        root: 'character',
+        path: 'voice/hello.opus',
+      },
+    }]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });

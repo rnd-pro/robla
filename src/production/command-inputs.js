@@ -28,6 +28,37 @@ const noInput = {
 export const COMMAND_INPUTS = Object.freeze({
   'workspace.get': noInput,
   'stage.suggest': noInput,
+  'base.report': noInput,
+  'issues.list': noInput,
+  'phrases.list': noInput,
+  'issue.add': {
+    type: 'object',
+    properties: {
+      text: {
+        ...text,
+        description: 'What is wrong or missing, as seen.',
+      },
+      subject: {
+        type: 'string',
+        description: 'What it is about: a layer, a slot, a stage or a part.',
+      },
+    },
+    required: ['text'],
+  },
+  'issue.resolve': {
+    type: 'object',
+    properties: {
+      id: {
+        ...text,
+        description: 'Issue id from robla_issues_list (iss-...).',
+      },
+      note: {
+        ...text,
+        description: 'What was done and how it was checked.',
+      },
+    },
+    required: ['id', 'note'],
+  },
   'effect.list': noInput,
   'effect.describe': {
     type: 'object',

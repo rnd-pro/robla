@@ -20,6 +20,7 @@ import { announceEditor } from './editor-discovery.js';
 import { ACTOR_HEADER, createCommandEndpoint, WRITE_COMMANDS } from './editor-endpoint.js';
 import { createMcpHandler } from './editor-mcp.js';
 import { createEditorRelay } from './editor-relay.js';
+import { BASE_VOICE_DIR } from './phrases.js';
 
 const ROBLA_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const EDITOR_DIR = fileURLToPath(new URL('./editor/', import.meta.url));
@@ -43,6 +44,10 @@ const CONTENT_TYPES = {
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.ttf': 'font/ttf',
+  '.opus': 'audio/ogg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
 };
 
 /**
@@ -134,7 +139,7 @@ export function createEditorHandler(folders, options = {}) {
     if (pathname === '/') return join(EDITOR_DIR, 'index.html');
     if (pathname.startsWith('/robla/')) {
       let inner = pathname.slice('/robla/'.length);
-      return inner.startsWith('src/') ? resolveInside(ROBLA_ROOT, inner) : null;
+      return inner.startsWith('src/') || inner.startsWith(`${BASE_VOICE_DIR}/`) ? resolveInside(ROBLA_ROOT, inner) : null;
     }
     if (pathname.startsWith('/modules/')) {
       let rest = pathname.slice('/modules/'.length);

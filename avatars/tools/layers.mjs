@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 
 import { decodePng } from '../../src/avatar/png.js';
+import { ALPHA_NOISE_MAX } from '../../src/production/alpha.js';
 import { connected } from './cut.mjs';
 import { blank, blit } from './palette-sheet.mjs';
 import { registerLayer } from './register.mjs';
@@ -19,7 +20,7 @@ export function generatedLayers(sources, canvas) {
   let load = (file) => {
     let image = decodePng(readFileSync(join(sources, file)));
     for (let i = 3; i < image.data.length; i += 4) {
-      if (image.data[i] < 8) image.data[i] = 0;
+      if (image.data[i] <= ALPHA_NOISE_MAX) image.data[i] = 0;
       else if (image.data[i] >= 240) image.data[i] = 255;
     }
     return image;

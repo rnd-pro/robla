@@ -1,6 +1,7 @@
 import { PubSub } from '@symbiotejs/symbiote';
 import { executeWebMCPTool, ToolDescriptor } from '@symbiotejs/symbiote/webmcp';
 import { toolName } from '../tool-names.js';
+import { createPerformTools } from './editor-perform.js';
 import { createUiTools } from './editor-ui-tools.js';
 
 export { toolName };
@@ -10,7 +11,8 @@ export const EDITOR_TOOLS_CTX = 'ROBLA_TOOLS';
 
 /**
  * Registers the editor's agent tools as Symbiote WebMCP context tools: a tool for each command the endpoint offers,
- * except those only a person may run, and the interface tools (editor-ui-tools.js). A command tool runs its command
+ * except those only a person may run, the interface tools (editor-ui-tools.js) and the live avatar's performance
+ * (editor-perform.js). A command tool runs its command
  * through `execute`, the page's transport, so an agent and the person at the editor change the same files the same
  * way. Symbiote registers them with the browser's model context when there is one; without it they still run
  * through `runEditorTool` (the relay for agents outside the browser).
@@ -34,7 +36,7 @@ export function registerEditorTools(commands, execute, shell) {
       execute: (input) => execute(command.name, input ?? {}, command.write),
     });
   }
-  for (let { readOnly, ...tool } of createUiTools(shell)) {
+  for (let { readOnly, ...tool } of [...createUiTools(shell), ...createPerformTools()]) {
     tools[tool.name] = new ToolDescriptor({
       ...tool,
       annotations: {

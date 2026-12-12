@@ -5,8 +5,11 @@
 //
 // Roles (all required unless marked): torso (neck included), arm.r, arm.l (the torso's palette; an arm in front of
 // the torso has no outline at its shoulder end), head (frames default, slight, a), head.ee, head.oh (all of one palette),
+// head.flat, head.frown (optional, for a character without brows: the closed mouth of a doubtful and of a worried
+// mood, shown by the brows' angle that a brow would take, so the mood keeps its face),
 // eye.whites, eye.irises (no glint), eye.glints (optional), eye.rim (optional: the lid line of the open eye, drawn
-// over iris and glint), eye.lids (closed), brow.r, brow.l, tail (optional),
+// over iris and glint), eye.lids (closed), brow.r, brow.l (optional together: the rig follows the master, so a
+// character without brows has none and its rig lists them as `absent`), tail (optional),
 // torso.front (optional: the part of the body in front of the near arms and behind the head, as a scarf or a collar),
 // eyewear (optional) with eyewear.far (the far temple, drawn behind the head), eyewear.lens (the lens shapes) and
 // eyewear.shine (reflections reaching past the lenses),
@@ -14,9 +17,11 @@
 // "r" is the character's right: the left side of the screen.
 //
 // Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot }, mouthCorner (or null), eyes { top, shut },
-// brow.r / brow.l { rect, inner: 'right' | 'left' }, torso { center, half, chest, waist, feet }, arm.r / arm.l
-// { shoulder, elbow, hand, behind (optional: the far arm of a turned character, drawn behind the torso) },
-// tail { root, middle, tip, end } with a tail.
+// brow.r / brow.l { rect, inner: 'right' | 'left' } with brows, torso { center, half, chest, waist, feet }, arm.r / arm.l
+// { shoulder, elbow, hand, behind (optional: drawn behind the torso) }, tail { root, middle, tip, end } with a tail.
+//
+// `master` (optional, the master image on the canvas): the rig follows it. Where an arm and the torso overlap, the
+// master shows which one is in front; that decides `behind`, and a `behind` that says otherwise is refused.
 
 /** The head turn by depth, canvas units on a 1024 wide canvas at a full turn: shift of the whole layer, extra shift
  * of its middle, extra shift at the muzzle. */
@@ -40,15 +45,54 @@ const smooth = (from, to, v) => {
 };
 const bell = (x, y, [cx, cy], radius) => Math.exp(-(((x - cx) ** 2 + (y - cy) ** 2) / radius ** 2));
 
+/** Pixels where both layers are solid, under this count, say nothing about which one is in front. */
+const MIN_OVERLAP = 200;
+
+/**
+ * Which of two canvas-sized layers the master shows in front where both are solid: `a`, `b`, or null when they barely
+ * overlap. Each overlapping pixel votes for the layer whose colour is nearer the master's there.
+ * @param {{ data: Uint8Array }} master
+ * @param {{ data: Uint8Array }} a
+ * @param {{ data: Uint8Array }} b
+ * @returns {'a' | 'b' | null}
+ */
+export function frontOnMaster(master, a, b) {
+  let votes = 0;
+  let overlap = 0;
+  let distance = (layer, i) => Math.hypot(layer.data[i] - master.data[i], layer.data[i + 1] - master.data[i + 1], layer.data[i + 2] - master.data[i + 2]);
+  for (let i = 0; i < master.data.length; i += 4) {
+    if (a.data[i + 3] < 240 || b.data[i + 3] < 240 || master.data[i + 3] < 240) continue;
+    let da = distance(a, i);
+    let db = distance(b, i);
+    if (Math.abs(da - db) < 24) continue;
+    overlap += 1;
+    votes += da < db ? 1 : -1;
+  }
+  if (overlap < MIN_OVERLAP) return null;
+  return votes > 0 ? 'a' : 'b';
+}
+
 /** Every combination of the axes' keys, the first axis changing slowest, as the format stores keyforms. */
 const combinations = (axes, keysOf) => axes.reduce(
   (all, id) => all.flatMap((values) => keysOf(id).map((key) => ({ ...values, [id]: key }))),
   [{}],
 );
 
-export function bipedRig({ id, name, canvas, anchors, parts }) {
+export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
   let { head, mouthCorner, eyes, torso } = anchors;
   let unitX = canvas.width / 1024;
+  let hasBrows = Boolean(parts['brow.r'] || parts['brow.l']);
+  if (hasBrows && !(parts['brow.r'] && parts['brow.l'])) throw new Error(`${id}: brows need both brow.r and brow.l`);
+  let behind = Object.fromEntries(['r', 'l'].map((side) => {
+    let declared = anchors[`arm.${side}`].behind;
+    let front = master ? frontOnMaster(master, parts.torso, parts[`arm.${side}`]) : null;
+    if (front && declared !== undefined && declared !== (front === 'a')) {
+      throw new Error(`${id}: arm.${side} is drawn ${declared ? 'behind' : 'in front of'} the torso, the master shows it ${front === 'a' ? 'behind' : 'in front'}`);
+    }
+    return [side, front ? front === 'a' : Boolean(declared)];
+  }));
+  let closedMoodMouths = Boolean(parts['head.flat'] || parts['head.frown']);
+  if (closedMoodMouths && hasBrows) throw new Error(`${id}: head.flat and head.frown stand in for brows; a character with brows shows its moods with them`);
   let parameters = [
     unit('breath'),
     // Open and closed eyes swap in one narrow step: a cross-fade would show both, half transparent.
@@ -56,8 +100,9 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     unit('eyes.smile'),
     unit('mouth.open', 0, [0, 0.149, 0.15, 1]),
     parameter('mouth.form', -1, 1, 0.2, [-1, -0.3, -0.299, 0, 0.499, 0.5, 1]),
-    signed('brows.y'),
-    signed('brows.angle'),
+    ...(hasBrows ? [signed('brows.y'), signed('brows.angle')] : []),
+    // Without brows, the brows' angle of a mood picks its closed mouth: worried (-1..-0.5) frowns, doubtful (0.3..1) is flat.
+    ...(!hasBrows && closedMoodMouths ? [parameter('brows.angle', -1, 1, 0, [-1, -0.5, -0.499, 0.299, 0.3, 1])] : []),
     signed('head.yaw'),
     signed('head.pitch'),
     signed('head.roll'),
@@ -145,7 +190,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     return [0, unitX * anchors.jawLift * pull];
   }) : null;
 
-  let brows = ['r', 'l'].map((side) => {
+  let brows = !hasBrows ? [] : ['r', 'l'].map((side) => {
     let { rect, inner } = anchors[`brow.${side}`];
     let axes = eyes.gazeLift > 0 ? ['brows.y', 'brows.angle', 'gaze.y'] : ['brows.y', 'brows.angle'];
     return warp(`brow.${side}`, 'turn.brows', rect, 2, 1, axes, (x, y, v) => {
@@ -196,7 +241,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
       x: 3 * unitX * v['gaze.x'],
       y: 2 * unitX * v['gaze.y'],
     })),
-    turn('brows'), ...brows,
+    ...(hasBrows ? [turn('brows'), ...brows] : []),
     ...(parts.eyewear ? [eyewearNode()] : []),
     ...(parts['eyewear.shine'] ? [bone('shine', 'turn.eyewear', head.center, ['head.yaw', 'head.pitch', 'body.yaw'], (v) => ({
       x: unitX * (SHINE.head * v['head.yaw'] + SHINE.body * v['body.yaw']),
@@ -275,14 +320,18 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
   ];
 
   let eyeShown = { axes: ['eyes.open'], keyforms: [[0], [0], [1], [1], [1]] };
-  // A drawn vowel mouth replaces the open one while the vowel shapes it: stepped, and the head below it is hidden,
-  // so two mouths never mix.
+  // A drawn vowel mouth replaces the open one while the vowel shapes it, and a closed mood mouth the closed one while
+  // the mood pulls the corners down: stepped, and the head below it is hidden, so two mouths never mix.
+  let shapeOf = (v) => {
+    if (v['mouth.open'] >= 0.15) return v['mouth.form'] >= 0.5 ? 'ee' : v['mouth.form'] <= -0.3 ? 'oh' : 'open';
+    if (parts['head.frown'] && v['brows.angle'] <= -0.5) return 'frown';
+    if (parts['head.flat'] && v['brows.angle'] >= 0.3) return 'flat';
+    return 'open';
+  };
+  let mouthAxes = closedMoodMouths && !hasBrows ? ['mouth.open', 'mouth.form', 'brows.angle'] : ['mouth.open', 'mouth.form'];
   let mouth = (shown) => ({
-    axes: ['mouth.open', 'mouth.form'],
-    keyforms: combinations(['mouth.open', 'mouth.form'], keysOf).map((v) => {
-      let vowel = v['mouth.open'] >= 0.15 && (v['mouth.form'] >= 0.5 ? 'ee' : v['mouth.form'] <= -0.3 && 'oh');
-      return [shown(vowel || 'open') ? 1 : 0];
-    }),
+    axes: mouthAxes,
+    keyforms: combinations(mouthAxes, keysOf).map((v) => [shown(shapeOf(v)) ? 1 : 0]),
   });
   // The shoulder turns rigidly about the middle of its round end; only the hand's end bends at the elbow.
   let skinned = (side) => {
@@ -319,7 +368,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
   let headLayer = { parent: jaw ? 'mouth.jaw' : 'mouth.corner' };
   // An arm in front of the torso joins it without a line; one behind it is separated by the torso's own outline.
   let [farArms, nearArms] = [true, false].map((far) => ['r', 'l']
-    .filter((side) => Boolean(anchors[`arm.${side}`].behind) === far)
+    .filter((side) => behind[side] === far)
     .map((side) => ({ id: `arm.${side}`, ...skinned(side) })));
   let torsoSkin = {
     parent: 'torso',
@@ -355,14 +404,16 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
     },
     { id: 'head.ee', ...headLayer, opacity: mouth((shape) => shape === 'ee') },
     { id: 'head.oh', ...headLayer, opacity: mouth((shape) => shape === 'oh') },
+    parts['head.flat'] && { id: 'head.flat', ...headLayer, opacity: mouth((shape) => shape === 'flat') },
+    parts['head.frown'] && { id: 'head.frown', ...headLayer, opacity: mouth((shape) => shape === 'frown') },
     { id: 'eye.whites', parent: 'eyes.blink', opacity: eyeShown },
     { id: 'eye.irises', parent: 'gaze', clip: 'eye.whites', opacity: eyeShown },
     parts['eye.glints'] && { id: 'eye.glints', parent: 'glint', clip: 'eye.whites', opacity: eyeShown },
     // The lid is nearer than the eyeball: the iris slides under its line.
     parts['eye.rim'] && { id: 'eye.rim', parent: 'eyes.blink', opacity: eyeShown },
     { id: 'eye.lids', parent: 'turn.eyes', opacity: { axes: ['eyes.open'], keyforms: [[1], [1], [0], [0], [0]] } },
-    { id: 'brow.r', parent: 'brow.r' },
-    { id: 'brow.l', parent: 'brow.l' },
+    hasBrows && { id: 'brow.r', parent: 'brow.r' },
+    hasBrows && { id: 'brow.l', parent: 'brow.l' },
     parts.eyewear && { id: 'eyewear', parent: 'turn.eyewear' },
     parts['eyewear.lens'] && { id: 'eyewear.lens', parent: 'turn.eyewear' },
     parts['eyewear.shine'] && { id: 'eyewear.shine', parent: 'shine', clip: 'eyewear.lens' },
@@ -378,6 +429,7 @@ export function bipedRig({ id, name, canvas, anchors, parts }) {
       id,
       name,
       canvas,
+      ...(!hasBrows && { absent: ['brows'] }),
       parameters,
       nodes: [body, neck, ...face, ...arms, ...tail],
       // Node, layer and physics ids share nothing: a layer is named after its role with an `art.` prefix.

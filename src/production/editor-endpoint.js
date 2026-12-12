@@ -25,6 +25,9 @@ export const READ_COMMANDS = new Set([
   'overrides.check',
   'check.run',
   'tour.check',
+  'base.report',
+  'issues.list',
+  'phrases.list',
 ]);
 
 /** Commands that write the character folder. */
@@ -41,6 +44,8 @@ export const WRITE_COMMANDS = new Set([
   'decision.grant',
   'tour.link',
   'tour.unlink',
+  'issue.add',
+  'issue.resolve',
 ]);
 
 /** Commands only a person may run: agent tools never offer them and the endpoint refuses an agent. */
@@ -91,7 +96,7 @@ export function createCommandEndpoint(folder, { person = userInfo().username, ..
     return {
       folder,
       ...(name === 'snapshot.take' ? { by } : {}),
-      ...(name === 'decision.waive' || name === 'decision.grant' || name === 'variant.judge' ? {
+      ...(['decision.waive', 'decision.grant', 'variant.judge', 'issue.add', 'issue.resolve'].includes(name) ? {
         by,
         role,
       } : {}),

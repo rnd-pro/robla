@@ -149,7 +149,7 @@ export function createUiTools(shell) {
     },
     panelType: {
       type: 'string',
-      description: 'A panel type from robla_ui_state (layers, viewport, inspector, passport, stages, snapshots, catalog, tours, settings)',
+      description: 'A panel type from robla_ui_state (layers, viewport, inspector, passport, stages, snapshots, catalog, tours, perform, issues, settings)',
     },
   };
   let panelOf = (input) => {

@@ -1,6 +1,7 @@
 // The production workspace of one character (`avatar.workspace.json`): the slots of its layer plan, the variants of
 // each slot with their passports, which variant each slot uses, snapshots of that selection, the catalog items the
-// project is pinned to, stage status, the tours that use the character, decisions (waivers, overrides) and lessons.
+// project is pinned to, stage status, the tours that use the character, decisions (waivers, overrides), lessons and the
+// issues people and agents recorded on it.
 // Pure functions over plain data; every change returns a new workspace, so the caller decides when to write it.
 
 import { STAGES, SEVERITIES, compareVersions, diffCatalogItem } from './catalog.js';
@@ -10,6 +11,7 @@ export const WORKSPACE_FILE = 'avatar.workspace.json';
 /** The stage status vocabulary of the ChatGPT executor profile (section 4): status stays apart from approval. */
 export const STAGE_STATUSES = Object.freeze(['NOT_STARTED', 'IN_PROGRESS', 'PASSED', 'FAILED', 'BLOCKED', 'AWAITING_OWNER']);
 export const VARIANT_STATUSES = Object.freeze(['candidate', 'accepted', 'rejected']);
+export const ISSUE_STATES = Object.freeze(['open', 'resolved']);
 /** The master slot: the parent of every layer that names no other. */
 export const MASTER_SLOT = 'master';
 
@@ -85,6 +87,11 @@ export function validateWorkspace(workspace) {
   }
   for (let tour of workspace.tours ?? []) {
     if (!isText(tour?.scenes) || typeof (tour.locale ?? '') !== 'string') errors.push('workspace: a tour needs a scenes folder and a locale (may be empty)');
+  }
+  for (let issue of workspace.issues ?? []) {
+    if (!isText(issue?.id) || !isText(issue.text) || !isText(issue.by) || !ISSUE_STATES.includes(issue.state)) {
+      errors.push(`issue "${issue?.id}": needs an id, a text, who raised it and a state (${ISSUE_STATES.join(', ')})`);
+    }
   }
   for (let decision of workspace.decisions ?? []) {
     if (!['waiver', 'override'].includes(decision.type) || !isText(decision.reason) || !isText(decision.by)) {
@@ -321,6 +328,56 @@ export function recordAttempt(workspace, attempt) {
     workspace: next,
     id,
   };
+}
+
+/**
+ * Records an open issue of the character: a defect or a gap someone saw that no check reports (as a layer drawn in the
+ * wrong order). It stays open until someone resolves it with a note.
+ *
+ * @param {{ text: string, subject?: string | null, by: string, role: 'owner' | 'human' | 'agent', at?: string }} issue
+ */
+export function recordIssue(workspace, { text, subject = null, by, role, at = new Date().toISOString() }) {
+  if (!isText(text)) throw new Error('workspace: an issue needs a text');
+  let next = clone(workspace);
+  next.issues ??= [];
+  let id = `iss-${String(next.issues.length + 1).padStart(3, '0')}`;
+  next.issues.push({
+    id,
+    text,
+    subject,
+    by,
+    role,
+    at,
+    state: 'open',
+  });
+  return {
+    workspace: next,
+    id,
+  };
+}
+
+/**
+ * Resolves an open issue with a note on what was done.
+ *
+ * @param {string} issueId
+ * @param {{ note: string, by: string, role: 'owner' | 'human' | 'agent', at?: string }} resolution
+ */
+export function resolveIssue(workspace, issueId, { note, by, role, at = new Date().toISOString() }) {
+  if (!isText(note)) throw new Error('workspace: resolving an issue needs a note');
+  let next = clone(workspace);
+  let issue = next.issues?.find((entry) => entry.id === issueId);
+  if (!issue) throw new Error(`workspace: no issue ${issueId}`);
+  if (issue.state !== 'open') throw new Error(`workspace: issue ${issueId} is already ${issue.state}`);
+  Object.assign(issue, {
+    state: 'resolved',
+    resolution: {
+      note,
+      by,
+      role,
+      at,
+    },
+  });
+  return next;
 }
 
 /** Files what production taught. A lesson never edits the catalog; it becomes a proposal for its maintainer. */

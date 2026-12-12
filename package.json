@@ -58,6 +58,7 @@
     "bin/",
     "catalog/",
     "docs/",
+    "examples/dialog-tour/audio/robot1/",
     "examples/minimal-tour/",
     "examples/zero-audio-tour/",
     "skills/",

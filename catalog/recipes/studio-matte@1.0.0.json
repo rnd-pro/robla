@@ -1,0 +1,25 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/studio-matte",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "removeWhiteBackground",
+  "summary": "Make a generated white studio background transparent, including white enclosed by curls, and un-mix it from hair edges.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal matte"
+    }
+  ],
+  "code": [
+    "avatars/tools/bust.mjs#removeWhiteBackground"
+  ],
+  "evidence": [
+    "avatars/cyberpunk-woman/build.mjs"
+  ]
+}

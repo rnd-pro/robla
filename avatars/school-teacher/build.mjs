@@ -1,7 +1,6 @@
-// School Teacher (school-teacher) - a photoreal single-master bust, built like the Cyberpunk Bust
-// (avatars/cyberpunk-woman/build-bust.mjs): one generated bust on a white studio background is the only art source,
-// and same-image edits supply closed eyes and the four extra mouth shapes. See cut.mjs for how they are cut. The
-// whole bust lies inside the canvas, cut only by the bottom edge.
+// School Teacher (school-teacher) - a photoreal single-master bust (skills/robla/photoreal-human.md): one generated
+// bust on a white studio background is the only art source, and same-image edits supply closed eyes and the four extra
+// mouth shapes, cut with avatars/tools/bust.mjs. The whole bust lies inside the canvas, cut only by the bottom edge.
 //   head      - the bust above the beard line; ears and hair travel with it
 //   torso     - the bust below the beard line; between the neck outlines it runs 60 px up under the head with the
 //               skin of a clean-shaven edit, so a turned or lifted head uncovers neck
@@ -18,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { packAvatar } from '../../src/avatar/pack.js';
 import { writeAvatar } from '../tools/atlas.mjs';
 import { bipedRig } from '../tools/biped.mjs';
-import { alignTo, compositeEdit, compositeMouth, findJaw, headAboveJaw, readSource, removeWhiteBackground, torsoBelowJaw } from './cut.mjs';
+import { alignTo, compositeEdit, compositeMouth, findJaw, headAboveJaw, readSource, removeWhiteBackground, torsoBelowJaw } from '../tools/bust.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SOURCES = process.env.TEACHER_SOURCES ?? join(ROOT, 'tmp/avatar-teacher/v2/sources-raw');
@@ -161,8 +160,8 @@ const { rig, skin } = bipedRig({
   },
 });
 
-// The engine keeps the bones of the dropped roles, but no empty layer is packed.
-const DROPPED = ['art.eye.whites', 'art.eye.irises', 'art.brow.r', 'art.brow.l', 'art.arm.r', 'art.arm.l'];
+// The engine keeps the bones of the dropped roles, but no empty layer is packed (the eye opening is the whites' shape).
+const DROPPED = ['art.eye.opening', 'art.eye.whites', 'art.eye.irises', 'art.brow.r', 'art.brow.l', 'art.arm.r', 'art.arm.l'];
 rig.layers = rig.layers.filter((layer) => !DROPPED.includes(layer.id));
 for (let id of DROPPED) delete skin[id];
 rig.layers.forEach((layer, index) => {

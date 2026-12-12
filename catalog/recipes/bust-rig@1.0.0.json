@@ -1,0 +1,25 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/bust-rig",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "bustRig",
+  "summary": "Rig a single-master bust: whole-head mouth frames, a blink of the lids only, mood faces that switch with their own closed mouths and blinks, and long hair bending from the head to the body.",
+  "stages": [
+    "S4"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal rig"
+    }
+  ],
+  "code": [
+    "avatars/tools/bust-rig.mjs#bustRig"
+  ],
+  "evidence": [
+    "avatars/cyberpunk-woman/build.mjs"
+  ]
+}

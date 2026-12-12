@@ -1,0 +1,78 @@
+# Photoreal human avatars
+
+How to build a realistic (photographic) human bust for robla: one generated master and same-image edits of it, cut and rigged by code. The editor serves each section below to agents through the catalog (`preset/human-photoreal-bust` and its recipes). Worked examples: `avatars/cyberpunk-woman/build.mjs` (moods with their own blinks, long hair, a neon effect, custom gestures) and `avatars/school-teacher/build.mjs` (beard, glasses). Tools: `avatars/tools/bust.mjs` (matte, cut, edit layers) and `avatars/tools/bust-rig.mjs` (the rig).
+
+## Photoreal method
+
+- One master is the only art source. Separately generated parts never share skin tone, light, grain and hair strands, so a photo is never redrawn per layer. Every pixel the rig shows is the master's or an edit's, on the master's pixel grid.
+- Generation paints, code cuts. The image model makes the master and edits of it on a flat white studio background (it gives no alpha); code removes the background, splits head from torso along the jaw, and composites each edit back only where it differs from the master.
+- What the rig is made of: the torso; five whole heads that differ only in the mouth (default, slight, a, ee, oh); closed lids for each face; an upper face and a closed mouth for each mood (happy, hint, wrong); optional effects drawn from the master. Eyes, brows and arms stay inside the images (see "Photoreal known limits").
+- Stages in the editor: S1 the master, S3 the edits and the cut, S4 the rig, S5 the checks, S6 the render review, S7 the owner's verdict.
+- Budget: about 15 generations for one character (2 to 4 masters, 11 edits); the image quota is about 15 a day, so plan the edits before generating.
+
+## Photoreal master brief
+
+- Ask for: a front-facing portrait bust looking into the lens; a relaxed neutral face, lips closed, eyes open; soft even studio light; a plain pure white background; 1024x1536 portrait; no text.
+- Framing (`check/framing.edges`, hard): the whole silhouette (hair, ears, both shoulders and sleeves) inside the canvas with white beyond it on the left, right and top (at least 6% of the width at each side, room above the hair); only the bottom edge cuts the figure. The workspace treats a flat background as empty, so `robla avatar-workspace` judges raw candidates directly.
+- A model that keeps cutting the shoulders: attach an earlier candidate scaled down on the canvas, with flat grey where it does not reach, and ask for the same person repainted to fill that layout. Never shrink or pad a cut candidate yourself.
+- Judge identity too: the face, implants, tattoos and hair streaks must stay those of the character brief. Keep the raw candidates in `candidates/`.
+- Freeze the master before the first edit: every edit is made from it, and a new master makes them all stale.
+
+## Photoreal edits
+
+- Slots (`layers/<slot>/v1.png`, the raw image as generated): `closed`, `mouth-slight`, `mouth-a`, `mouth-ee`, `mouth-oh`, `mood-happy`, `mood-hint`, `mood-wrong`, then `closed-happy`, `closed-hint`, `closed-wrong`, each an edit of its mood image.
+- One generation per dispatch, the reference image attached, the result saved without resizing or retouching.
+- Common preamble: the output is an edit of the attached photo, one frame of a facial animation, identical pixel for pixel outside the named region: same person, framing, head position and angle, hair strands, skin, makeup, accessories, clothes, light and white background; no sharpening or smoothing; same size; no text. Then: change ONLY this.
+- Mouths are conversational and graded: `slight` a lip gap; `a` a relaxed oval with the jaw dropping a little; `ee` a little wider with a small gap, never a grin; `oh` slightly rounded, never a pout. Nothing above the upper lip moves.
+- Moods change the face only: `happy` a closed-lip smile with the cheeks lifting and the eyes narrowing; `hint` one brow raised with a small half smile; `wrong` the inner brows lifted and drawn together, lips pressed with the corners down.
+- `closed-<mood>`: both eyes closed as in a blink, the brows exactly where the mood has them.
+- Review each edit before cutting: the face of the master, the edit and their difference side by side. Reject an edit whose difference reaches the hair or clothes, that drifts in identity, or that `alignTo` places off the master (expect scale 1 and an offset within 2 px).
+
+## Photoreal matte
+
+- `removeWhiteBackground(image, { gap, reach, edgeGap, pockets, seeThrough })` makes the white studio background transparent from the canvas border and un-mixes the white from the edge pixels within `reach`.
+- `pockets: { minArea, protect }` also clears white enclosed by the figure (between curls, beside the neck). Protect the face with an ellipse: eye whites, teeth and highlights are near white too.
+- `seeThrough` ellipses un-mix every light pixel inside them, for curly or wispy hair that lets the background through. Keep them off piercings, metal and white clothing.
+- Check the cut master on a saturated background (teal, magenta) at 100%: no white halos between curls, no holes in eyes, teeth or highlights.
+
+## Photoreal cut
+
+- The head is the bust above the jaw line plus a `fringe` (`headAboveJaw`). `findJaw` finds the jaw line between the neck's outlines from the shadow under the chin. Outside the neck pass the head's lower edge yourself (`line`, or a polyline per column): long hair that hangs to the shoulders, collar flaps.
+- The torso is the bust below it (`torsoBelowJaw`). Between the neck columns it runs up under the head with `under`, the neck skin below the jaw shadow carried upward, so a lifted or turned head uncovers neck, never a second jaw or a hole.
+- Beside the neck, `sideRunOn: [[fromX, toX, px], ...]` runs the torso up under the head's hair with the bust's own pixels (a collar, hair behind hair). Keep it short in the columns next to the face, where it would copy the cheek.
+- Find what each needs on renders of the extreme poses (yaw, pitch and roll at both ends, and all at once) on a saturated background: every background-coloured wedge at the neck or the collar is a run-on that is too short.
+
+## Photoreal edit layers
+
+- Mouth frames: `compositeEdit(master, edit, { near, threshold, grow, feather })` with `near` a lip-sized ellipse. The difference outside it must be zero; then cut the head from it. The upper face never changes with the mouth.
+- Mood faces: `editLayer(master, moodEdit, { near })` with `near` the upper face (brows, eyes, cheeks) ending above the upper lip. A band that reaches the lips shows the mood's mouth as a ghost over the speaking mouths.
+- Lids: `editLayer(open, closed, { near, threshold, keepOut })`, where `open` is the face the eyes close on (the master for `closed`, the mood edit for `closed-<mood>`). Use a low threshold where lashes differ only faintly (behind tinted glass), and keep the brows out with `keepOut: browMask([open, closed], { near, seedRows, below })`: a closed edit moves its brows slightly, and those would land under the different brows of a mood. Let `below` follow a rim (a function of the column) where hair seen through glass would lead the brow search into the lashes.
+- Effects drawn from the master (a glow over neon parts) go with the image they lie on: the part above the head's lower edge with the head, the rest with the torso.
+
+## Photoreal rig
+
+- `bustRig({ id, name, canvas, anchors, torso, head: { default, slight, a, ee, oh }, lids, moods: { happy, hint, wrong }, mouthMechanics, hair })` builds on `bipedRig` and leaves out the roles the bust keeps inside its images.
+- A blink draws the lids over the eyes only, so the speaking mouth goes on during a blink.
+- Each mood is `{ face, mouth, lids }`: the upper face over every mouth frame, the closed mood mouth while silent, and the mood's own closed eyes, which replace the neutral lids while the mood shows. Mood faces switch where their mouths do and never fade: the engine eases a mood over a few hundred milliseconds, and two photos half blended show doubled brows.
+- `hint` is keyed on the brow angle at 1 (the rig's own `moods`), since a bust has no brows of its own to angle.
+- `mouthMechanics: 'anatomical'`: the open frames drop the jaw a little (measure it: within 15% of the head height) and nothing above the eye line changes.
+- `hair: { near: [x, y, r0, r1] }` bends long hair from the head (within r0 of the point) to the body (beyond r1).
+- Optional extensions: effects as `add` layers on their own input, custom gestures (`gestures.custom`) such as a nod on `head.pitch` or a flare of the effect.
+
+## Photoreal checks
+
+- `robla avatar-check out/avatar.json`, then the workspace (`robla avatar-workspace <folder> --preset preset/human-photoreal-bust`) and the editor's `robla_base_report` and `robla_issues_list`: every viseme, emotion, blink and breath present.
+- The three anatomical mouth criteria are left to review for frame-swap mouths. Measure them: changed pixels above the eye line (zero), the chin's drop for `a` and `oh` as a share of the head height.
+- Render contact sheets with the WebGL renderer (`createAvatarRenderer` and `createRig`) on a saturated background, at 100% on the face:
+  - face: rest, half and full blink, each mouth, a blink while speaking, each mood silent, speaking and blinking, and each mood half way (the switch must not show two faces);
+  - body: yaw, pitch and roll at both ends, breath, each custom gesture, all inputs at once.
+- Look for: lashes or brows ghosting over closed lids, a band's edge, doubled lines or tattoos, a mood's mouth over a speaking one, holes at the neck and collar, halos.
+- Expected gate findings of the method: `input.unseen` for gaze and arms, and `head.depths`. Propose waivers with the reason; the owner grants them and gives the S7 verdict.
+
+## Photoreal known limits
+
+- Gaze: the eyes are part of the head image, so `gaze.x` and `gaze.y` change nothing. The face looks into the lens.
+- Arms: a bust's arms belong to the torso image; arm gestures change nothing.
+- Head turns: one image moves at one or two depths and reads flat (`head.depths`). The head stays subtle, which suits a photo.
+- Extreme combined poses (every input at its end, past what the runtime reaches) can show the torso's run-on copy under the moving head.
+- Moods switch faces at one point of their input; there is no cross-fade.

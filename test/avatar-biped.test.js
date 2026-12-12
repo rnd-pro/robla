@@ -214,7 +214,7 @@ test('a character without brows lists them as absent, and its closed mood mouths
       brows: true,
       moodMouths: true,
     }),
-  }), /head\.flat and head\.frown stand in for brows/);
+  }), /head\.flat, head\.frown and head\.smile stand in for brows/);
 });
 
 test('a blink closes the lids\' opening over the eye, the pupils keeping their size, and a part standing on the head turns with the head', () => {

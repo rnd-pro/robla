@@ -33,6 +33,7 @@ All notable changes to `robla` are documented in this file.
 - `robla/production`: the generator's baseline alpha noise is 20/255 (`ALPHA_NOISE_MAX`, was 8): the build tools clean alpha up to 20, and only faint specks over it, or noise visible in the assembled rig, are the gate finding `layer.alpha-noise@1.2.0`. Passports record the `noiseBaseline` they were measured on and are measured again on another one.
 
 ### Fixed
+- `bipedRig`: the pupils close with the eye whites (`irises.blink`), so a blinking eye no longer shows its pupil above the closing white; the optional `head.crown` anchor moves the head layers above it (an antenna, a hat's peak) rigidly with the head there, where the head turn does not reach. The Paper Robla Robot and the Felt Robla Robot builds declare their antenna's crown.
 - `robla/player/visual`: the presenters of one page no longer scroll it against each other (at a faster playback rate the page shook and went back): a new scroll ends the one under way, and a gesture to where the page is already heading waits for it instead of stopping it dead.
 - `robla rhythm --page` samples a frame after all its animation callbacks, so a smooth scroll is no longer reported as a jump.
 - `robla check` of a tour with a `@cast` counts the page's two hands, the robot's and the members' one wand, instead of a hand per performer, so it no longer misses members' gestures that overlap.

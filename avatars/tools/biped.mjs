@@ -16,9 +16,13 @@
 // snout (optional: the part of the head that stands in front of the eyewear).
 // "r" is the character's right: the left side of the screen.
 //
-// Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot }, mouthCorner (or null), eyes { top, shut },
+// Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot, crown (optional) }, mouthCorner (or null),
+// eyes { top, shut },
 // brow.r / brow.l { rect, inner: 'right' | 'left' } with brows, torso { center, half, chest, waist, feet }, arm.r / arm.l
 // { shoulder, elbow, hand, behind (optional: drawn behind the torso) }, tail { root, middle, tip, end } with a tail.
+//
+// `head.crown` [x, y] is where a part standing on the head (an antenna, a hat's peak) meets it: the head layers above
+// it move rigidly with the head at that point, since the head turn reaches only a little past the head's own circle.
 //
 // `master` (optional, the master image on the canvas): the rig follows it. Where an arm and the torso overlap, the
 // master shows which one is in front; that decides `behind`, and a `behind` that says otherwise is refused.
@@ -167,9 +171,9 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
   }));
 
   let headRect = [head.center[0] - head.half * 1.35, head.center[1] - head.half * 1.35, head.half * 2.7, head.half * 2.7];
-  let turn = (depth) => {
+  let turnOffset = (depth) => {
     let [slide, curve, muzzle] = DEPTHS[depth];
-    return warp(`turn.${depth}`, 'neck', headRect, 6, 6, ['head.yaw', 'head.pitch'], (x, y, v) => {
+    return (x, y, v) => {
       let u = (x - head.center[0]) / head.half;
       let w = (y - head.center[1]) / head.half;
       let front = muzzle * bell(x, y, head.muzzle, head.muzzle[2]);
@@ -177,8 +181,16 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
         unitX * v['head.yaw'] * (slide + curve * Math.max(0, 1 - 0.8 * u * u) + front),
         -unitX * v['head.pitch'] * 0.65 * (slide + curve * Math.max(0, 1 - 0.8 * w * w) + front),
       ];
-    });
+    };
   };
+  let turn = (depth) => warp(`turn.${depth}`, 'neck', headRect, 6, 6, ['head.yaw', 'head.pitch'], turnOffset(depth));
+  let crown = head.crown ? bone('head.crown', 'neck', head.crown, ['head.yaw', 'head.pitch'], (v) => {
+    let [x, y] = turnOffset('head')(...head.crown, v);
+    return {
+      x,
+      y,
+    };
+  }) : null;
   // A `null` mouth corner keeps drawn mouth pieces (paper, flat cartoon) unwarped: their shapes are the vowels.
   let corner = warp('mouth.corner', 'turn.head', headRect, 14, 14, ['mouth.form'], (x, y, v) => {
     let pull = mouthCorner ? (v['mouth.form'] - 0.2) * bell(x, y, mouthCorner, 75 * unitX) : 0;
@@ -226,18 +238,21 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
     return turn('eyewear');
   };
 
+  // The pupils close with the eye whites: squashed to the same line, they never show past the closing lid.
+  let blink = (v) => ({ scaleY: 0.15 + 0.85 * v['eyes.open'] });
   let face = [
-    turn('head'), corner, ...(jaw ? [jaw] : []),
+    turn('head'), ...(crown ? [crown] : []), corner, ...(jaw ? [jaw] : []),
     turn('eyes'),
     ...(gazeLiftNode ? [gazeLiftNode] : []),
     bone('eyes.smile', gazeLiftNode ? 'eyes.gazeLift' : 'turn.eyes', [eyeCentre, eyes.top], ['eyes.smile'], (v) => ({ scaleY: 1 - 0.3 * v['eyes.smile'] })),
-    bone('eyes.blink', 'eyes.smile', [eyeCentre, eyes.shut], ['eyes.open'], (v) => ({ scaleY: 0.15 + 0.85 * v['eyes.open'] })),
+    bone('eyes.blink', 'eyes.smile', [eyeCentre, eyes.shut], ['eyes.open'], blink),
     turn('irises'),
-    bone('gaze', 'turn.irises', [eyeCentre, eyes.top], ['gaze.x', 'gaze.y'], (v) => ({
+    bone('irises.blink', 'turn.irises', [eyeCentre, eyes.shut], ['eyes.open'], blink),
+    bone('gaze', 'irises.blink', [eyeCentre, eyes.top], ['gaze.x', 'gaze.y'], (v) => ({
       x: 11 * unitX * v['gaze.x'],
       y: 8 * unitX * v['gaze.y'],
     })),
-    bone('glint', 'turn.irises', [eyeCentre, eyes.top], ['gaze.x', 'gaze.y'], (v) => ({
+    bone('glint', 'irises.blink', [eyeCentre, eyes.top], ['gaze.x', 'gaze.y'], (v) => ({
       x: 3 * unitX * v['gaze.x'],
       y: 2 * unitX * v['gaze.y'],
     })),
@@ -365,7 +380,16 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
     };
   };
   // No inner parallax on the head base: its lines are mostly its outline, which parallax would double.
-  let headLayer = { parent: jaw ? 'mouth.jaw' : 'mouth.corner' };
+  let headParent = jaw ? 'mouth.jaw' : 'mouth.corner';
+  let headLayer = crown
+    ? {
+      parent: headParent,
+      bind: [
+        ['head.crown', { past: [...head.crown, 0, -1, 24 * unitX] }],
+        [headParent, 'rest'],
+      ],
+    }
+    : { parent: headParent };
   // An arm in front of the torso joins it without a line; one behind it is separated by the torso's own outline.
   let [farArms, nearArms] = [true, false].map((far) => ['r', 'l']
     .filter((side) => behind[side] === far)

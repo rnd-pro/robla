@@ -1,6 +1,7 @@
 // The standard rig follows its master: arm stacking measured on the master, parts the master does not show left out
 // and listed as absent, and closed mood mouths that keep a brow-less character's moods; and the base level it reaches.
-// Its face closes as one: the pupils with the eye whites, and a part standing on the head turns with the head.
+// A blink masks the eye as lids do, the pupils keeping their size; a part standing on the head turns with the head; a
+// gauge's needle turns about its hub for a custom gesture.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -216,7 +217,7 @@ test('a character without brows lists them as absent, and its closed mood mouths
   }), /head\.flat and head\.frown stand in for brows/);
 });
 
-test('the pupils close with the eye whites, and a part standing on the head turns with the head', () => {
+test('a blink closes the lids\' opening over the eye, the pupils keeping their size, and a part standing on the head turns with the head', () => {
   let antenna = [250, 40, 262, 150, [240, 120, 30]];
   let parts = partsOf();
   for (let frame of Object.keys(parts.head)) parts.head[frame] = draw(FACE, MOUTHS[frame], antenna);
@@ -248,10 +249,23 @@ test('the pupils close with the eye whites, and a part standing on the head turn
   let span = (points) => Math.max(...ys(points)) - Math.min(...ys(points));
 
   let rig = rigWith(true);
-  for (let open of [0.5, 0.3]) {
+  let layers = Object.fromEntries(rig.evaluate({}).map((out) => [out.id, out]));
+  assert.equal(layers['art.eye.opening'].opacity, 0, 'the opening is a mask, never drawn');
+  for (let id of ['art.eye.whites', 'art.eye.irises']) assert.equal(layers[id].clip, 'art.eye.opening', `${id} shows through the opening`);
+  for (let open of [0.5, 0.3, 0.21]) {
     let squash = (id) => span(positions(rig, id, { 'eyes.open': open })) / span(positions(rig, id, {}));
-    assert.ok(Math.abs(squash('art.eye.irises') - squash('art.eye.whites')) < 0.02, `pupils squash with the whites at eyes.open ${open}`);
+    assert.equal(squash('art.eye.irises'), 1, `the pupils keep their size at eyes.open ${open}`);
+    assert.equal(squash('art.eye.whites'), 1, `the whites keep their size at eyes.open ${open}`);
+    assert.ok(squash('art.eye.opening') < (open === 0.21 ? 0.1 : open + 0.1), `the opening closes at eyes.open ${open}`);
   }
+  // It closes to the shut line: the line stays where it is.
+  let shutRow = (values) => {
+    let ysOpening = ys(positions(rig, 'art.eye.opening', values));
+    let [top, bottom] = [Math.min(...ysOpening), Math.max(...ysOpening)];
+    let [restTop, restBottom] = [250, 270];
+    return top + ((ANCHORS.eyes.shut - restTop) / (restBottom - restTop)) * (bottom - top);
+  };
+  assert.ok(Math.abs(shutRow({ 'eyes.open': 0.3 }) - ANCHORS.eyes.shut) < 1);
 
   // Mean shift of the head layer's vertices whose rest point passes `pick`.
   let shift = (target, values, pick) => {
@@ -277,4 +291,61 @@ test('the pupils close with the eye whites, and a part standing on the head turn
   }
   let loose = rigWith(false);
   assert.ok(Math.abs(shift(loose, { 'head.pitch': 1 }, tip)[1]) < 0.5 * Math.abs(shift(loose, { 'head.pitch': 1 }, crownRow)[1]), 'without a crown the antenna lags the head');
+});
+
+test('a gauge\'s needle turns about its hub by its sweep, for the avatar\'s own gesture', () => {
+  let parts = {
+    ...partsOf({ moodMouths: true }),
+    'dial.needle': draw([256, 470, 300, 476, [20, 20, 20]]),
+  };
+  let { rig, skin } = bipedRig({
+    id: 'fixture',
+    name: 'Fixture',
+    canvas: CANVAS,
+    anchors: {
+      ...ANCHORS,
+      dial: {
+        pivot: [256, 473],
+        sweep: -90,
+      },
+    },
+    parts,
+  });
+  rig.gestures = {
+    custom: {
+      'needle-swing': {
+        durationMs: 1000,
+        tracks: {
+          'dial.needle': [
+            [0, 0],
+            [0.5, 1],
+            [1, 0],
+          ],
+        },
+      },
+    },
+  };
+  assert.ok(order(rig).indexOf('dial.needle') === order(rig).indexOf('torso') + 1, 'the needle lies on the torso');
+  let { avatar } = packAvatar({
+    rig,
+    skin,
+  });
+  assert.deepEqual(validateAvatar(avatar).errors, []);
+  let evaluated = createRig(avatar);
+  let tip = (values) => {
+    let points = Array.from(evaluated.evaluate(values).find((out) => out.id === 'art.dial.needle').positions);
+    let far = 0;
+    for (let i = 0; i < points.length; i += 2) if (Math.hypot(points[i] - 256, points[i + 1] - 473) > Math.hypot(points[far] - 256, points[far + 1] - 473)) far = i;
+    return [points[far] - 256, points[far + 1] - 473];
+  };
+  let [restX, restY] = tip({});
+  assert.ok(restX > 40 && Math.abs(restY) < 4, 'at rest the needle points as drawn');
+  let [upX, upY] = tip({ 'dial.needle': 1 });
+  assert.ok(Math.abs(upX) < 4 && upY < -40, 'a sweep of -90 turns it a quarter turn anticlockwise on screen');
+
+  let report = baseLevel(avatar);
+  assert.deepEqual(report.extensions.gestures, ['needle-swing']);
+  assert.equal(report.met, true, 'a gesture of its own does not change the base level');
+  assert.deepEqual(checkAvatar(avatar).gestures.map(({ name }) => name), ['needle-swing']);
+  assert.ok(!checkAvatar(avatar).findings.some((finding) => finding.check === 'gesture.flat'));
 });

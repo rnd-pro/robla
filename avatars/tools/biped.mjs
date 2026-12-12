@@ -13,13 +13,19 @@
 // torso.front (optional: the part of the body in front of the near arms and behind the head, as a scarf or a collar),
 // eyewear (optional) with eyewear.far (the far temple, drawn behind the head), eyewear.lens (the lens shapes) and
 // eyewear.shine (reflections reaching past the lenses),
-// snout (optional: the part of the head that stands in front of the eyewear).
+// snout (optional: the part of the head that stands in front of the eyewear),
+// dial.needle (optional: the needle of a gauge on the body, with its hub, drawn over the torso that shows the dial
+// without it).
 // "r" is the character's right: the left side of the screen.
 //
 // Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot, crown (optional) }, mouthCorner (or null),
 // eyes { top, shut },
 // brow.r / brow.l { rect, inner: 'right' | 'left' } with brows, torso { center, half, chest, waist, feet }, arm.r / arm.l
-// { shoulder, elbow, hand, behind (optional: drawn behind the torso) }, tail { root, middle, tip, end } with a tail.
+// { shoulder, elbow, hand, behind (optional: drawn behind the torso) }, tail { root, middle, tip, end } with a tail,
+// dial { pivot, sweep } with a needle.
+//
+// The needle turns about `dial.pivot` (its hub's centre) by `dial.sweep` degrees (clockwise on screen) as its own input
+// `dial.needle` goes from 0 (as drawn) to 1. Nothing in the engine moves it: a custom gesture of the avatar does.
 //
 // `head.crown` [x, y] is where a part standing on the head (an antenna, a hat's peak) meets it: the head layers above
 // it move rigidly with the head at that point, since the head turn reaches only a little past the head's own circle.
@@ -119,6 +125,7 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
     signed('arm.r.swing'),
     signed('arm.l.swing'),
     ...(parts.tail ? [0, 1, 2].map((n) => signed(`tail.sway${n}`)) : []),
+    ...(parts['dial.needle'] ? [unit('dial.needle')] : []),
   ];
   let keysOf = (param) => {
     let found = parameters.find((p) => p.id === param);
@@ -238,21 +245,21 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
     return turn('eyewear');
   };
 
-  // The pupils close with the eye whites: squashed to the same line, they never show past the closing lid.
-  let blink = (v) => ({ scaleY: 0.15 + 0.85 * v['eyes.open'] });
   let face = [
     turn('head'), ...(crown ? [crown] : []), corner, ...(jaw ? [jaw] : []),
     turn('eyes'),
     ...(gazeLiftNode ? [gazeLiftNode] : []),
     bone('eyes.smile', gazeLiftNode ? 'eyes.gazeLift' : 'turn.eyes', [eyeCentre, eyes.top], ['eyes.smile'], (v) => ({ scaleY: 1 - 0.3 * v['eyes.smile'] })),
-    bone('eyes.blink', 'eyes.smile', [eyeCentre, eyes.shut], ['eyes.open'], blink),
+    // The lids' opening: it closes to the shut line and is nearly shut when the closed lids take over (eyes.open 0.2).
+    bone('eyes.blink', 'eyes.smile', [eyeCentre, eyes.shut], ['eyes.open'], (v) => ({
+      scaleY: v['eyes.open'] <= 0.2 ? 0.06 : 0.06 + 0.94 * ((v['eyes.open'] - 0.2) / 0.8),
+    })),
     turn('irises'),
-    bone('irises.blink', 'turn.irises', [eyeCentre, eyes.shut], ['eyes.open'], blink),
-    bone('gaze', 'irises.blink', [eyeCentre, eyes.top], ['gaze.x', 'gaze.y'], (v) => ({
+    bone('gaze', 'turn.irises', [eyeCentre, eyes.top], ['gaze.x', 'gaze.y'], (v) => ({
       x: 11 * unitX * v['gaze.x'],
       y: 8 * unitX * v['gaze.y'],
     })),
-    bone('glint', 'irises.blink', [eyeCentre, eyes.top], ['gaze.x', 'gaze.y'], (v) => ({
+    bone('glint', 'turn.irises', [eyeCentre, eyes.top], ['gaze.x', 'gaze.y'], (v) => ({
       x: 3 * unitX * v['gaze.x'],
       y: 2 * unitX * v['gaze.y'],
     })),
@@ -307,6 +314,10 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
     bone('tail0', 'torso', anchors.tail.root, ['tail.sway0', 'breath'], (v) => ({ angle: 4 * v['tail.sway0'] + 1.5 * v.breath })),
     bone('tail1', 'tail0', anchors.tail.middle, ['tail.sway1'], (v) => ({ angle: 7 * v['tail.sway1'] })),
     bone('tail2', 'tail1', anchors.tail.tip, ['tail.sway2'], (v) => ({ angle: 9 * v['tail.sway2'] })),
+  ] : [];
+
+  let dial = parts['dial.needle'] ? [
+    bone('dial.needle', 'torso', anchors.dial.pivot, ['dial.needle'], (v) => ({ angle: anchors.dial.sweep * v['dial.needle'] })),
   ] : [];
 
   let chain = (key, inputs, settings, outputs) => ({
@@ -415,6 +426,7 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
       id: 'torso',
       ...torsoSkin,
     },
+    parts['dial.needle'] && { id: 'dial.needle', parent: 'dial.needle' },
     ...nearArms,
     parts['torso.front'] && { id: 'torso.front', ...torsoSkin },
     // Behind the head and the eyes: the head hides where the far temple runs back, and shows it past its edge.
@@ -430,9 +442,12 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
     { id: 'head.oh', ...headLayer, opacity: mouth((shape) => shape === 'oh') },
     parts['head.flat'] && { id: 'head.flat', ...headLayer, opacity: mouth((shape) => shape === 'flat') },
     parts['head.frown'] && { id: 'head.frown', ...headLayer, opacity: mouth((shape) => shape === 'frown') },
-    { id: 'eye.whites', parent: 'eyes.blink', opacity: eyeShown },
-    { id: 'eye.irises', parent: 'gaze', clip: 'eye.whites', opacity: eyeShown },
-    parts['eye.glints'] && { id: 'eye.glints', parent: 'glint', clip: 'eye.whites', opacity: eyeShown },
+    // A blink masks the eye, as lids do: the whites, pupils and glints keep their size and show only through the
+    // opening, the whites' own shape closing to the shut line, which is never drawn itself.
+    { id: 'eye.opening', source: 'eye.whites', parent: 'eyes.blink', opacity: { axes: ['eyes.open'], keyforms: [[0], [0], [0], [0], [0]] } },
+    { id: 'eye.whites', parent: 'eyes.smile', clip: 'eye.opening', opacity: eyeShown },
+    { id: 'eye.irises', parent: 'gaze', clip: 'eye.opening', opacity: eyeShown },
+    parts['eye.glints'] && { id: 'eye.glints', parent: 'glint', clip: 'eye.opening', opacity: eyeShown },
     // The lid is nearer than the eyeball: the iris slides under its line.
     parts['eye.rim'] && { id: 'eye.rim', parent: 'eyes.blink', opacity: eyeShown },
     { id: 'eye.lids', parent: 'turn.eyes', opacity: { axes: ['eyes.open'], keyforms: [[1], [1], [0], [0], [0]] } },
@@ -455,12 +470,12 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null }) {
       canvas,
       ...(!hasBrows && { absent: ['brows'] }),
       parameters,
-      nodes: [body, neck, ...face, ...arms, ...tail],
+      nodes: [body, neck, ...face, ...arms, ...tail, ...dial],
       // Node, layer and physics ids share nothing: a layer is named after its role with an `art.` prefix.
-      layers: layers.map((layer) => ({ ...layer, id: `art.${layer.id}`, ...(layer.clip && { clip: `art.${layer.clip}` }) })),
+      layers: layers.map(({ source, ...layer }) => ({ ...layer, id: `art.${layer.id}`, ...(layer.clip && { clip: `art.${layer.clip}` }) })),
       physics,
       parallax,
     },
-    skin: Object.fromEntries(layers.map((layer) => [`art.${layer.id}`, layer.id === 'head' ? parts.head : { default: parts[layer.id] }])),
+    skin: Object.fromEntries(layers.map((layer) => [`art.${layer.id}`, layer.id === 'head' ? parts.head : { default: parts[layer.source ?? layer.id] }])),
   };
 }

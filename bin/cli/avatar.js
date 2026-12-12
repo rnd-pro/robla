@@ -9,13 +9,14 @@ import { analyzeMusic, readWav } from '../../src/music.js';
 import { createProductionCommands } from '../../src/production/commands.js';
 import { checkOverrides } from '../../src/production/overrides.js';
 
-function formatAvatarReport({ inputs, depths, moods, features, problems }) {
+function formatAvatarReport({ inputs, depths, moods, gestures, features, problems }) {
   let share = (motion) => `${(motion * 100).toFixed(1)}%`;
   return [
     'inputs (farthest motion as a share of the canvas height, + layers that swap or fade):',
     ...inputs.map((input) => `  ${input.id.padEnd(12)} ${input.status.padEnd(8)} ${share(input.motion)} +${input.swapped}`),
     ...depths.map((turn) => `depths of ${turn.id}: ${turn.depths} across ${turn.layers} moving layers`),
     `state faces against idle: ${moods.map((mood) => `${mood.state} ${share(mood.motion)} +${mood.swapped}`).join(', ')}`,
+    ...(gestures.length ? [`own gestures against rest: ${gestures.map((gesture) => `${gesture.name} ${share(gesture.motion)} +${gesture.swapped}`).join(', ')}`] : []),
     `mouth positions ${features.mouthShapes}, physics chains ${features.physics}, inner parallax layers ${features.parallax}, `
       + `clipped layers ${features.clipped}`,
     problems.length ? `robla avatar-check: ${problems.length} problem(s)` : 'robla avatar-check OK',

@@ -1,13 +1,17 @@
 // Felt Robla Robot (felt-robla-robot) - a cut-and-stitched felt robot on the standard upright rig. Every part is its own
 // generated layer on the master's canvas (hidden parts drawn in), placed where `avatars/tools/register.mjs` finds it on
 // the master:
-//   torso     - body with the dial and a neck that runs up under the head
+//   torso     - body with the dial and a neck that runs up under the head; v2: the dial without its needle and with
+//               the end of its scale the needle hid, mirrored from the other end (the scale is symmetric)
+//   needle    - the dial's navy needle with its cream hub, cut from the torso: the gauge gesture swings it
 //   arm.r/l   - whole arms (shoulder end, upper arm, orange band at the elbow, mitten hand), behind the torso where the
 //               master shows them behind it
 //   head      - the head with antenna, ear discs and the screen panel, without eyes and mouth
 //   mouths    - five felt mouths from one sprite sheet laid over the mouthless screen, and the flat and frowning closed
 //               mouths of the hint and wrong moods from a second sheet
-//   eyes      - whites (clip), pupils and closed lids; no brows: the master has none, and the rig follows the master
+//   eyes      - whites, pupils and closed lids; no brows: the master has none, and the rig follows the master. A blink
+//               closes the eyes to the middle of the circles, through the pupils' centres; the closed lids' v2 has its
+//               stitched line moved up to that middle
 // Sources are read from tmp/avatar-felt-robot (or FELT_SOURCES): master.png and layers/*.png. avatar.json and the
 // atlases go to tmp/avatar-felt-robot/out (or FELT_OUT). FFMPEG names an ffmpeg with libwebp when it is not on the path.
 //   node avatars/felt-robla-robot/build.mjs
@@ -42,6 +46,23 @@ const IDENTITY = {
   y: 0,
 };
 
+/**
+ * The custom gesture of the gauge: the needle swings across the scale, settles at its far end and comes back. Times are
+ * shares of the gesture's length.
+ */
+const NEEDLE_SWING = {
+  durationMs: 2400,
+  tracks: {
+    'dial.needle': [
+      [0, 0],
+      [0.4, 1],
+      [0.5, 0.92],
+      [0.6, 1],
+      [1, 0],
+    ],
+  },
+};
+
 const { master, load, placed, toCanvas } = generatedLayers(SOURCES, CANVAS);
 
 /** The a mouth comes out too tall for the screen and the oh too small: each piece is scaled about its top centre. */
@@ -72,7 +93,8 @@ function mouthPieces(file, cells) {
   }));
 }
 
-const torso = placed('torso', IDENTITY);
+const torso = placed('torso/v2', IDENTITY);
+const needle = placed('dial-needle', IDENTITY);
 const armR = placed('arm-screen-left', IDENTITY);
 const armL = placed('arm-screen-right', IDENTITY);
 // v2: v1 without its one faint speck (alpha 12 at 547,388).
@@ -80,7 +102,8 @@ const head = placed('head/v2', IDENTITY);
 const whites = placed('eye-whites', IDENTITY);
 const whitesBox = opaqueBox(whites.image);
 const pupils = placed('eye-pupils', IDENTITY);
-const lids = placed('eyes-closed', IDENTITY);
+const pupilsBox = opaqueBox(pupils.image);
+const lids = placed('eyes-closed/v2', IDENTITY);
 const mouths = {
   ...mouthPieces('layers/mouths/v2.png', SHEET_CELLS),
   // The closed mouths of the doubtful and the worried moods: the base emotions on a face without brows.
@@ -107,7 +130,13 @@ const { rig, skin } = bipedRig({
     mouthCorner: null,
     eyes: {
       top: whitesBox[1],
-      shut: whitesBox[3],
+      // The lids close to the middle of the eye circles, through the pupils' centres.
+      shut: Math.round((pupilsBox[1] + pupilsBox[3]) / 2),
+    },
+    // The needle turns about the middle of its hub, from the end of the scale it points at to the other end.
+    dial: {
+      pivot: [491.5, 1213],
+      sweep: -102,
     },
     torso: {
       center: 497,
@@ -150,11 +179,17 @@ const { rig, skin } = bipedRig({
     'eye.whites': onCanvas(whites.image),
     'eye.irises': onCanvas(pupils.image),
     'eye.lids': onCanvas(lids.image),
+    'dial.needle': onCanvas(needle.image),
   },
   master,
 });
 rig.head = [108, 387, 792, 510];
 rig.eyeLine = Math.round((whitesBox[1] + whitesBox[3]) / 2);
+rig.gestures = {
+  custom: {
+    'needle-swing': NEEDLE_SWING,
+  },
+};
 
 const packed = packAvatar({
   rig,

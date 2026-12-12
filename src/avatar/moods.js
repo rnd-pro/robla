@@ -1,6 +1,7 @@
 // Moods and gestures of an avatar as data. The engine ships a default table; an avatar's `moods` entry changes the
 // values of a default state or adds its own states, and its `gestures` entry tunes the spoken greeting and the speech
-// beat of the hands. Shipped avatars without these entries look exactly as before. Pure: no DOM.
+// beat of the hands and adds its own gestures (`custom`): named motions of its own inputs over time, played on demand.
+// Shipped avatars without these entries look exactly as before. Pure: no DOM.
 
 /**
  * @typedef {object} AvatarMood
@@ -129,6 +130,12 @@ const GESTURE_BOUNDS = Object.freeze({
   }),
 });
 
+/** How long a custom gesture may last, ms. */
+const CUSTOM_DURATION = Object.freeze({
+  min: 100,
+  max: 20000,
+});
+
 const STATE_NAME = /^[a-z][a-z0-9-]*$/u;
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -182,17 +189,60 @@ export function validateMoods(moods, errors) {
 }
 
 /**
+ * Checks the avatar's own gestures: `{ [name]: { durationMs, tracks: { [input]: [[time, value], ...] } } }`, a time
+ * a share of the duration from 0 to 1 in order, a value within the input's bounds.
+ *
+ * @param {unknown} custom
+ * @param {string[]} errors
+ * @param {Map<string, { min: number, max: number }>} parameters the avatar's inputs by id
+ */
+function validateCustomGestures(custom, errors, parameters) {
+  if (!isObject(custom)) {
+    errors.push('gestures: custom must be an object of gestures');
+    return;
+  }
+  for (let [name, gesture] of Object.entries(custom)) {
+    let label = `gesture "${name}"`;
+    if (!STATE_NAME.test(name)) errors.push(`${label}: a gesture name is lower case letters, digits and dashes`);
+    if (!isObject(gesture)) {
+      errors.push(`${label}: must be an object with durationMs and tracks`);
+      continue;
+    }
+    let error = boundsError(gesture.durationMs, CUSTOM_DURATION);
+    if (error) errors.push(`${label}: durationMs ${error}`);
+    if (!isObject(gesture.tracks) || !Object.keys(gesture.tracks).length) {
+      errors.push(`${label}: tracks must name at least one input`);
+      continue;
+    }
+    for (let [input, keys] of Object.entries(gesture.tracks)) {
+      let bounds = parameters.get(input);
+      if (!bounds) {
+        errors.push(`${label}: ${input} is not an input of the avatar`);
+        continue;
+      }
+      let valid = Array.isArray(keys) && keys.length >= 2
+        && keys.every((key, i) => Array.isArray(key) && key.length === 2 && !boundsError(key[0], { min: 0, max: 1 })
+          && !boundsError(key[1], bounds) && (i === 0 || key[0] > keys[i - 1][0]))
+        && keys[0][0] === 0 && keys.at(-1)[0] === 1;
+      if (!valid) errors.push(`${label}: ${input} needs [time, value] keys from time 0 to 1 in order, values in ${bounds.min}..${bounds.max}`);
+    }
+  }
+}
+
+/**
  * Checks an avatar's `gestures` entry.
  *
  * @param {unknown} gestures
  * @param {string[]} errors
+ * @param {Map<string, { min: number, max: number }>} [parameters] the avatar's inputs by id, for its own gestures
  */
-export function validateGestures(gestures, errors) {
+export function validateGestures(gestures, errors, parameters = new Map()) {
   if (!isObject(gestures)) {
     errors.push('gestures must be an object');
     return;
   }
-  let { greeting, speechBeat } = /** @type {any} */ (gestures);
+  let { greeting, speechBeat, custom } = /** @type {any} */ (gestures);
+  if (custom !== undefined) validateCustomGestures(custom, errors, parameters);
   if (speechBeat !== undefined) {
     let error = boundsError(speechBeat, GESTURE_BOUNDS.speechBeat);
     if (error) errors.push(`gestures: speechBeat ${error}`);
@@ -230,10 +280,18 @@ export function resolveMoods(avatar) {
 }
 
 /**
- * The gestures an avatar makes: the defaults with the avatar's values over them.
+ * @typedef {{ durationMs: number, tracks: Record<string, Array<[number, number]>> }} CustomGesture
+ */
+
+/**
+ * The gestures an avatar makes: the defaults with the avatar's values over them, and its own gestures.
  *
  * @param {{ gestures?: any }} avatar
- * @returns {{ greeting: { words: readonly string[], holdMs: number, wave: number }, speechBeat: number }}
+ * @returns {{
+ *   greeting: { words: readonly string[], holdMs: number, wave: number },
+ *   speechBeat: number,
+ *   custom: Record<string, CustomGesture>,
+ * }}
  */
 export function resolveGestures(avatar) {
   let own = avatar?.gestures ?? {};
@@ -243,5 +301,25 @@ export function resolveGestures(avatar) {
       ...own.greeting,
     },
     speechBeat: own.speechBeat ?? AVATAR_GESTURES.speechBeat,
+    custom: own.custom ?? {},
   };
+}
+
+/**
+ * The inputs of a custom gesture at a moment: each track eased between its keys.
+ *
+ * @param {CustomGesture} gesture
+ * @param {number} elapsedMs since the gesture started
+ * @returns {Record<string, number>}
+ */
+export function gestureValues(gesture, elapsedMs) {
+  let t = Math.min(1, Math.max(0, elapsedMs / gesture.durationMs));
+  return Object.fromEntries(Object.entries(gesture.tracks).map(([input, keys]) => {
+    let next = keys.findIndex(([time]) => time >= t);
+    if (next <= 0) return [input, keys[Math.max(0, next)][1]];
+    let [t0, v0] = keys[next - 1];
+    let [t1, v1] = keys[next];
+    let share = (t - t0) / (t1 - t0);
+    return [input, v0 + (v1 - v0) * share * share * (3 - 2 * share)];
+  }));
 }

@@ -178,7 +178,7 @@ export function findBottomCuts(avatar, image, readAlpha) {
  * by the distance from the cut up to that edge, when the cut ends above it by at most `CUT_REACH` of the region's
  * height; otherwise 0.
  *
- * @param {Map<string, BottomCut>} cuts
+ * @param {Map<string, { bottom: number }>} cuts the bottom cuts, or their rest heights
  * @param {{ edge: number, height: number }} region the shown region's bottom and height, in canvas units
  */
 export function bottomCutDrop(cuts, { edge, height }) {

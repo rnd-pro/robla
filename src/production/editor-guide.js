@@ -19,7 +19,7 @@ export const GUIDE_RULES = [
   'A waiver you record stays proposed: only a person grants it, in the editor. Never ask a person to let you grant one.',
   'Judge variants yourself (robla_variant_judge) after looking at them (robla_ui_capture, passports, findings): your judgements are recorded as an agent\'s and a person can overrule them. The S7 verdict is the owner\'s: set S7 to AWAITING_OWNER when the avatar is complete; what waits for a person or the owner is listed apart from your next actions.',
   'Stages are guidance, not a sequence: only a stale or rejected parent blocks work on its children.',
-  'The rig follows the master: leave out a part the master does not show and list it in the avatar\'s absent; never add one. Before asking for the owner\'s review, read robla_issues_list: every required mouth and emotion present (robla_base_report), and each open issue settled or stated.',
+  'The rig follows the master: leave out a part the master does not show and list it in the avatar\'s absent; never add one. Every avatar meets the base standard, whatever its style: the speech states, the base emotions, blink, breath and a mouth that moves as its declared mouthMechanics allow (a realistic human declares anatomical, a mechanical robot jaw), plus the workspace criteria. Before asking for the owner\'s review, read robla_base_report (standard) and robla_issues_list: no criterion missing, and each open issue settled or stated.',
   'Interface tools (robla_ui_*) act on the editor page a person has open; without one they answer that the page is closed.',
   'Stop only the processes you started, by their pid; never kill by name or pattern (pkill, killall): other work on the machine runs the same programs.',
 ];

@@ -174,7 +174,7 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
   let tools = [
     {
       name: GUIDE_TOOL,
-      description: 'Start here. Where a character folder stands and what to do next: the workspace revision (and the writes of others since your last read), the stages with their status and tools, the stage to work on, the base level, your next actions (open issues, base-level gaps, blocking findings and the workflow, each with its tool when one settles it), what waits for a person or the owner, the stage\'s catalog items and the skill text they cite (or where to read it), the tools of that stage and the rules every agent keeps. Pass stage to read another stage\'s guide.',
+      description: 'Start here. Where a character folder stands and what to do next: the workspace revision (and the writes of others since your last read), the stages with their status and tools, the stage to work on, the base level (the avatar criteria of the base standard), your next actions (open issues, base-standard gaps, blocking findings and the workflow, each with its tool when one settles it), what waits for a person or the owner, the stage\'s catalog items and the skill text they cite (or where to read it), the tools of that stage and the rules every agent keeps. Pass stage to read another stage\'s guide.',
       inputSchema: {
         type: 'object',
         properties: {

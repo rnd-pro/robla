@@ -1,0 +1,24 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/mouth.mechanics",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "mouth.mechanics",
+  "summary": "The mouth moves against the mechanics the avatar declares in mouthMechanics: a mechanical jaw moves a jaw part (a bone keyed on mouth.open), a realistic face drops the lower jaw within 15% of the head height with the upper lip rising less; for both, nothing at or above the eye line moves with the mouth and the mouth stays inside the head rectangle. independent (stylized, the default) has no such criteria. What frame swaps draw is left to review.",
+  "severity": "gate",
+  "stages": [
+    "S4",
+    "S5"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:docs/avatars.md",
+      "anchor": "Base standard"
+    }
+  ],
+  "code": [
+    "src/avatar/mouth-mechanics.js#mouthMechanics"
+  ]
+}

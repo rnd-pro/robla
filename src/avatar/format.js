@@ -7,6 +7,7 @@
 
 import { validateEffect } from './effects.js';
 import { validateGestures, validateMoods } from './moods.js';
+import { MOUTH_MECHANICS } from './mouth-mechanics.js';
 
 import { checkGroove } from './groove.js';
 
@@ -20,7 +21,7 @@ export const ATLAS_PADDING = 2;
 /** A mesh indexes its vertices with 16-bit numbers. */
 export const MAX_VERTICES = 65535;
 
-const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'absent', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures', 'groove'];
+const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'absent', 'mouthMechanics', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures', 'groove'];
 /**
  * Parts a character may not have, and the engine inputs that only move them. The rig follows its master: a part the
  * master does not show is left out and listed in `absent`, so those inputs are not expected.
@@ -182,6 +183,9 @@ export function validateAvatar(avatar) {
   }
   if (avatar.absent !== undefined && !(Array.isArray(avatar.absent) && avatar.absent.every((part) => Object.hasOwn(OPTIONAL_PARTS, part)))) {
     errors.push(`absent lists parts the character does not have, of ${Object.keys(OPTIONAL_PARTS).join(', ')}`);
+  }
+  if (avatar.mouthMechanics !== undefined && !Object.hasOwn(MOUTH_MECHANICS, avatar.mouthMechanics)) {
+    errors.push(`mouthMechanics is one of ${Object.keys(MOUTH_MECHANICS).join(', ')}`);
   }
   if (avatar.groove !== undefined) errors.push(...checkGroove(avatar.groove));
   for (const key of ['parameters', 'nodes', 'layers']) {

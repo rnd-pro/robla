@@ -5,12 +5,12 @@ import { editor } from '../editor-session.js';
 import { EDITOR_TEXT } from '../editor-text.js';
 
 /**
- * @param {{ id: string, status: string, sounds?: string, reason: string }} entry
+ * @param {{ id: string, status: string, detail?: string, reason: string }} entry
  */
-function presenceRow({ id, status, sounds = '', reason }) {
+function presenceRow({ id, status, detail = '', reason }) {
   return {
     id,
-    sounds,
+    detail,
     reason,
     statusText: EDITOR_TEXT.presence[status] ?? status,
     severity: status === 'missing' ? 'blocking' : '',
@@ -18,15 +18,17 @@ function presenceRow({ id, status, sounds = '', reason }) {
 }
 
 /**
- * `<robla-editor-issues>`: where the character stands against the base level (`base.report`: each required mouth and
- * emotion present or missing), everything still open (`issues.list`) and the recorded issues resolved so far. A person
- * or an agent records an issue no check reports and resolves it with a note. Read again whenever the workspace is.
+ * `<robla-editor-issues>`: where the character stands against the base standard (`base.report`: each criterion met,
+ * missing or left to review, and each required mouth and emotion present or missing), everything still open
+ * (`issues.list`) and the recorded issues resolved so far. A person or an agent records an issue no check reports
+ * and resolves it with a note. Read again whenever the workspace is.
  */
 export class RoblaEditorIssues extends Symbiote {
   init$ = {
     'EDITOR/suggestions': [],
     'EDITOR/writable': false,
     'EDITOR/liveReady': 0,
+    standardRows: [],
     visemeRows: [],
     emotionRows: [],
     issueRows: [],
@@ -56,16 +58,26 @@ export class RoblaEditorIssues extends Symbiote {
       }));
     }).catch((error) => this.#notice(error));
     if (!session.state.hasRig) {
+      this.$.standardRows = [];
       this.$.visemeRows = [];
       this.$.emotionRows = [];
       this.$.baseText = '';
       return;
     }
-    session.client.call('base.report').then(({ visemes, emotions, met }) => {
-      this.$.visemeRows = visemes.map(presenceRow);
+    session.client.call('base.report').then(({ visemes, emotions, standard }) => {
+      this.$.standardRows = standard.criteria.map(({ id, status, text, reason }) => presenceRow({
+        id,
+        status,
+        detail: text,
+        reason,
+      }));
+      this.$.visemeRows = visemes.map(({ sounds, ...viseme }) => presenceRow({
+        ...viseme,
+        detail: sounds,
+      }));
       this.$.emotionRows = emotions.map(presenceRow);
-      this.$.baseText = met ? EDITOR_TEXT.baseMet : EDITOR_TEXT.baseNotMet;
-      this.$.baseSeverity = met ? '' : 'blocking';
+      this.$.baseText = standard.met ? EDITOR_TEXT.baseMet : EDITOR_TEXT.baseNotMet;
+      this.$.baseSeverity = standard.met ? '' : 'blocking';
     }).catch((error) => this.#notice(error));
   }
 
@@ -123,10 +135,16 @@ export class RoblaEditorIssues extends Symbiote {
 RoblaEditorIssues.template = html`
   <h3>${EDITOR_TEXT.baseLevel}</h3>
   <p ${{'@data-severity': 'baseSeverity'}}>{{baseText}}</p>
+  <h3>${EDITOR_TEXT.standard}</h3>
+  <ul itemize="standardRows">
+    <template>
+      <li><span><code>{{id}}</code> {{detail}} <small>{{reason}}</small></span><span ${{'@data-severity': 'severity'}}>{{statusText}}</span></li>
+    </template>
+  </ul>
   <h3>${EDITOR_TEXT.visemes}</h3>
   <ul itemize="visemeRows">
     <template>
-      <li><span><code>{{id}}</code> {{sounds}} <small>{{reason}}</small></span><span ${{'@data-severity': 'severity'}}>{{statusText}}</span></li>
+      <li><span><code>{{id}}</code> {{detail}} <small>{{reason}}</small></span><span ${{'@data-severity': 'severity'}}>{{statusText}}</span></li>
     </template>
   </ul>
   <h3>${EDITOR_TEXT.emotions}</h3>

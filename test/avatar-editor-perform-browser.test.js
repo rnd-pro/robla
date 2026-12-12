@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { BASE_STANDARD } from '../src/avatar/base-level.js';
 import { startEditorServer } from '../src/production/editor-server.js';
 import { addLiveAvatar, makeCharacter } from './helpers/character.js';
 import { CHROME, launchChrome, waitFor } from './helpers/chrome.js';
@@ -77,7 +78,10 @@ test('the live avatar plays emotions and speaks the base phrases, and the base l
     let base = (await tool('robla_base_report')).result;
     assert.deepEqual(base.visemes.map((viseme) => viseme.id), ['default', 'slight', 'a', 'ee', 'oh']);
     assert.deepEqual(base.emotions.map((emotion) => emotion.id), ['idle', 'listening', 'speaking', 'happy', 'hint', 'wrong']);
-    await waitFor(() => panel('robla-editor-issues', `.querySelectorAll('ul')[0].children.length === 5`), 'the mouths in the panel');
+    assert.deepEqual(base.motion.map((motion) => motion.status), ['present', 'present']);
+    assert.deepEqual(base.standard.criteria.map((criterion) => criterion.id), BASE_STANDARD.map((criterion) => criterion.id));
+    await waitFor(() => panel('robla-editor-issues', `.querySelectorAll('ul')[0].children.length === ${BASE_STANDARD.length}`), 'the base standard in the panel');
+    await waitFor(() => panel('robla-editor-issues', `.querySelectorAll('ul')[1].children.length === 5`), 'the mouths in the panel');
     let added = await tool('robla_issue_add', { text: 'the left hand flickers', subject: 'arm.l' });
     let { issues } = (await tool('robla_issues_list')).result;
     let recorded = issues.find((issue) => issue.kind === 'recorded');
@@ -90,8 +94,8 @@ test('the live avatar plays emotions and speaks the base phrases, and the base l
       [...document.querySelectorAll('robla-editor-issues li sn-button')].find((button) => !button.hidden).click();
     })()`);
     // The resolved issue leaves the open issues and stays listed with its resolution.
-    await waitFor(() => panel('robla-editor-issues', `.querySelectorAll('ul')[2].textContent.includes('the left hand flickers') === false`), 'the resolved issue');
-    await waitFor(() => panel('robla-editor-issues', `.querySelectorAll('ul')[3].textContent.includes('redrawn and checked in live mode')`), 'the resolved issue with its note');
+    await waitFor(() => panel('robla-editor-issues', `.querySelectorAll('ul')[3].textContent.includes('the left hand flickers') === false`), 'the resolved issue');
+    await waitFor(() => panel('robla-editor-issues', `.querySelectorAll('ul')[4].textContent.includes('redrawn and checked in live mode')`), 'the resolved issue with its note');
     assert.ok(!(await tool('robla_issues_list')).result.issues.some((issue) => issue.kind === 'recorded'));
     assert.deepEqual(browser.errors, []);
   } finally {

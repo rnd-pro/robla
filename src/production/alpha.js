@@ -122,3 +122,42 @@ export function noiseFindings({ file, alpha }, layer) {
     },
   ];
 }
+
+/** How far (in any channel) a pixel of a flat studio background may be from the colour of the top corners. */
+const STUDIO_GAP = 24;
+
+/**
+ * An opaque image on a flat studio background (image generators give photoreal busts no alpha), with that background
+ * made transparent as far as it reaches from the canvas border, so framing sees the figure; any other image as it is.
+ * The background is the colour of the two top corners, when they agree and something else is left.
+ *
+ * @param {{ width: number, height: number, data: Uint8Array }} image
+ */
+export function withoutStudioBackground(image) {
+  let { width, height, data } = image;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < ALPHA_SOLID) return image;
+  let right = (width - 1) * 4;
+  let near = (i) => Math.max(...[0, 1, 2].map((c) => Math.abs(data[i + c] - data[c]))) <= STUDIO_GAP;
+  if (!near(right)) return image;
+  let out = Uint8Array.from(data);
+  let stack = [];
+  for (let x = 0; x < width; x += 1) stack.push(x, (height - 1) * width + x);
+  for (let y = 0; y < height; y += 1) stack.push(y * width, y * width + width - 1);
+  while (stack.length) {
+    let p = stack.pop();
+    if (out[p * 4 + 3] === 0 || !near(p * 4)) continue;
+    out[p * 4 + 3] = 0;
+    let x = p % width;
+    if (x > 0) stack.push(p - 1);
+    if (x < width - 1) stack.push(p + 1);
+    if (p >= width) stack.push(p - width);
+    if (p < width * (height - 1)) stack.push(p + width);
+  }
+  let figure = false;
+  for (let i = 3; i < out.length && !figure; i += 4) figure = out[i] > 0;
+  return figure ? {
+    width,
+    height,
+    data: out,
+  } : image;
+}

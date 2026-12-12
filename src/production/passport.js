@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { decodePng } from '../avatar/png.js';
-import { ALPHA_NOISE_MAX, ALPHA_SOLID, alphaNoise, cleaned, noiseFindings, noiseMeasures } from './alpha.js';
+import { ALPHA_NOISE_MAX, ALPHA_SOLID, alphaNoise, cleaned, noiseFindings, noiseMeasures, withoutStudioBackground } from './alpha.js';
 import { landmarkResidual, registerLayer } from './register.js';
 import { MASTER_SLOT, createWorkspace } from './workspace.js';
 
@@ -142,7 +142,7 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
     });
   }
   let clean = cleaned(image);
-  let edges = edgeCuts(clean);
+  let edges = edgeCuts(framing ? withoutStudioBackground(clean) : clean);
   if (framing && (edges.left || edges.right || edges.top)) {
     findings.push({
       check: 'framing.edges',

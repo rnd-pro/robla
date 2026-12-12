@@ -1,0 +1,28 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/jaw-cut",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "Head and torso along the jaw",
+  "summary": "Split a single-master bust into head and torso along the jaw line, with the neck and the collar running up under the head so turns uncover them instead of holes.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal cut"
+    }
+  ],
+  "code": [
+    "avatars/tools/bust.mjs#findJaw",
+    "avatars/tools/bust.mjs#headAboveJaw",
+    "avatars/tools/bust.mjs#torsoBelowJaw"
+  ],
+  "evidence": [
+    "avatars/cyberpunk-woman/build.mjs",
+    "avatars/school-teacher/build.mjs"
+  ]
+}

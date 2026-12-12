@@ -1,0 +1,29 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/style-photoreal",
+  "itemVersion": "1.1.0",
+  "kind": "trait",
+  "status": "trial",
+  "title": "Photoreal",
+  "summary": "Photographic rendering: one master on a white studio background is the only art source; same-image edits supply the other states and are composited back only where they differ, so no layer is redrawn.",
+  "stages": [
+    "S1",
+    "S3"
+  ],
+  "method": "single-master-cut",
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal master brief"
+    },
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal edits"
+    }
+  ],
+  "evidence": [
+    "avatars/cyberpunk-woman/build.mjs"
+  ],
+  "supersedes": "trait/style-photoreal@1.0.0"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/edit-layer",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "Edit layers",
+  "summary": "Place a same-image edit on the master's grid and keep only where it differs inside a band: mouth frames composited into the head, mood faces and closed lids as layers of their own, with the brows kept out of the lids.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal edit layers"
+    }
+  ],
+  "code": [
+    "avatars/tools/bust.mjs#alignTo",
+    "avatars/tools/bust.mjs#compositeEdit",
+    "avatars/tools/bust.mjs#editLayer",
+    "avatars/tools/bust.mjs#browMask"
+  ],
+  "evidence": [
+    "avatars/cyberpunk-woman/build.mjs"
+  ]
+}

@@ -6,7 +6,8 @@
 // Roles (all required unless marked): torso (neck included), arm.r, arm.l (the torso's palette; an arm in front of
 // the torso has no outline at its shoulder end), head (frames default, slight, a), head.ee, head.oh (all of one palette),
 // head.flat, head.frown (optional, for a character without brows: the closed mouth of a doubtful and of a worried
-// mood, shown by the brows' angle that a brow would take, so the mood keeps its face),
+// mood, shown by the brows' angle that a brow would take, so the mood keeps its face), head.smile (optional, the same
+// for a happy mood: the closed smile shown while `eyes.smile` is at least 0.5),
 // eye.whites, eye.irises (no glint), eye.glints (optional), eye.rim (optional: the lid line of the open eye, drawn
 // over iris and glint), eye.lids (closed), brow.r, brow.l (optional together: the rig follows the master, so a
 // character without brows has none and its rig lists them as `absent`), tail (optional),
@@ -86,7 +87,7 @@ export function frontOnMaster(master, a, b) {
 }
 
 /** Every combination of the axes' keys, the first axis changing slowest, as the format stores keyforms. */
-const combinations = (axes, keysOf) => axes.reduce(
+export const combinations = (axes, keysOf) => axes.reduce(
   (all, id) => all.flatMap((values) => keysOf(id).map((key) => ({ ...values, [id]: key }))),
   [{}],
 );
@@ -104,18 +105,18 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     }
     return [side, front ? front === 'a' : Boolean(declared)];
   }));
-  let closedMoodMouths = Boolean(parts['head.flat'] || parts['head.frown']);
-  if (closedMoodMouths && hasBrows) throw new Error(`${id}: head.flat and head.frown stand in for brows; a character with brows shows its moods with them`);
+  let closedMoodMouths = Boolean(parts['head.flat'] || parts['head.frown'] || parts['head.smile']);
+  if (closedMoodMouths && hasBrows) throw new Error(`${id}: head.flat, head.frown and head.smile stand in for brows; a character with brows shows its moods with them`);
   let parameters = [
     unit('breath'),
     // Open and closed eyes swap in one narrow step: a cross-fade would show both, half transparent.
     unit('eyes.open', 1, [0, 0.199, 0.2, 0.35, 1]),
-    unit('eyes.smile'),
+    unit('eyes.smile', 0, parts['head.smile'] ? [0, 0.499, 0.5, 1] : undefined),
     unit('mouth.open', 0, [0, 0.149, 0.15, 1]),
     parameter('mouth.form', -1, 1, 0.2, [-1, -0.3, -0.299, 0, 0.499, 0.5, 1]),
     ...(hasBrows ? [signed('brows.y'), signed('brows.angle')] : []),
     // Without brows, the brows' angle of a mood picks its closed mouth: worried (-1..-0.5) frowns, doubtful (0.3..1) is flat.
-    ...(!hasBrows && closedMoodMouths ? [parameter('brows.angle', -1, 1, 0, [-1, -0.5, -0.499, 0.299, 0.3, 1])] : []),
+    ...(!hasBrows && (parts['head.flat'] || parts['head.frown']) ? [parameter('brows.angle', -1, 1, 0, [-1, -0.5, -0.499, 0.299, 0.3, 1])] : []),
     signed('head.yaw'),
     signed('head.pitch'),
     signed('head.roll'),
@@ -355,9 +356,15 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     if (v['mouth.open'] >= 0.15) return v['mouth.form'] >= 0.5 ? 'ee' : v['mouth.form'] <= -0.3 ? 'oh' : 'open';
     if (parts['head.frown'] && v['brows.angle'] <= -0.5) return 'frown';
     if (parts['head.flat'] && v['brows.angle'] >= 0.3) return 'flat';
+    if (parts['head.smile'] && v['eyes.smile'] >= 0.5) return 'smile';
     return 'open';
   };
-  let mouthAxes = closedMoodMouths && !hasBrows ? ['mouth.open', 'mouth.form', 'brows.angle'] : ['mouth.open', 'mouth.form'];
+  let mouthAxes = [
+    'mouth.open',
+    'mouth.form',
+    ...(parts['head.flat'] || parts['head.frown'] ? ['brows.angle'] : []),
+    ...(parts['head.smile'] ? ['eyes.smile'] : []),
+  ];
   let mouth = (shown) => ({
     axes: mouthAxes,
     keyforms: combinations(mouthAxes, keysOf).map((v) => [shown(shapeOf(v)) ? 1 : 0]),
@@ -445,6 +452,7 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     { id: 'head.oh', ...headLayer, opacity: mouth((shape) => shape === 'oh') },
     parts['head.flat'] && { id: 'head.flat', ...headLayer, opacity: mouth((shape) => shape === 'flat') },
     parts['head.frown'] && { id: 'head.frown', ...headLayer, opacity: mouth((shape) => shape === 'frown') },
+    parts['head.smile'] && { id: 'head.smile', ...headLayer, opacity: mouth((shape) => shape === 'smile') },
     // A blink masks the eye, as lids do: the whites, pupils and glints keep their size and show only through the
     // opening, the whites' own shape closing to the shut line, which is never drawn itself.
     { id: 'eye.opening', source: 'eye.whites', parent: 'eyes.blink', opacity: { axes: ['eyes.open'], keyforms: [[0], [0], [0], [0], [0]] } },

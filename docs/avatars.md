@@ -10,7 +10,7 @@ Custom tour characters can be generated layer-by-layer with an image model and r
 npx skills add rnd-pro/robla
 ```
 
-See [skills/robla/SKILL.md](../skills/robla/SKILL.md) (*Building a skeletal tour character*) for the full authoring and verification workflow.
+See [skills/robla/SKILL.md](../skills/robla/SKILL.md) (*Building a skeletal tour character*) for the full authoring and verification workflow, and [skills/robla/photoreal-human.md](../skills/robla/photoreal-human.md) for a realistic human cut from one photographic master.
 
 ## Runtime & Framing
 

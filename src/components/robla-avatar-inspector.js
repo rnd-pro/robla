@@ -279,11 +279,7 @@ RoblaAvatarInspector.template = html`
   <sn-segmented-control ref="mood" hidden></sn-segmented-control>
   <section ${{'@hidden': 'noGestures'}}>
     <h4 ${{textContent: '@label-gestures'}}></h4>
-    <div itemize="gestureRows">
-      <template>
-        <sn-button size="sm" process-inner-html="false" ${{onclick: 'onPlay'}}>{{name}}</sn-button>
-      </template>
-    </div>
+    <div itemize="gestureRows" item-tag="robla-avatar-inspector-gesture"></div>
   </section>
   <p ${{'@hidden': '!emptyText'}}>{{emptyText}}</p>
   <div itemize="groups" item-tag="robla-avatar-inspector-group"></div>

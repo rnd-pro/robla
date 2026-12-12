@@ -105,3 +105,12 @@ describe('robla components', () => {
     captions.remove();
   });
 });
+
+it('names the item component of every list of the avatar inspector, so another Symbiote copy on the page cannot hold its tag', () => {
+  for (let file of ['robla-avatar-inspector.js', 'robla-avatar-inspector-items.js']) {
+    let source = readFileSync(join(here, '../src/components', file), 'utf8');
+    let lists = source.match(/<[^>]*\bitemize=[^>]*>/g) ?? [];
+    assert.ok(lists.length, file);
+    for (let list of lists) assert.match(list, /\bitem-tag="[a-z-]+"/, `${file}: ${list}`);
+  }
+});

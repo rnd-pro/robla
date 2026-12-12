@@ -168,22 +168,26 @@ function parallaxWeights(images, imageWidth, bounds, vertices, parallax) {
   return vertices.map(([, , u, v]) => Math.round(field[Math.min(bh - 1, Math.round(v * bh)) * bw + Math.min(bw - 1, Math.round(u * bw))] * 1e3) / 1e3);
 }
 
-/** Shelf packing, tallest first: returns the [x, y] of every item and the atlas height. */
-function shelfPack(items, width, padding) {
+/**
+ * Shelf packing, tallest first: returns the [x, y] of every item and the atlas height. Every item starts at a multiple
+ * of `align` texels across and down (1: anywhere).
+ */
+function shelfPack(items, width, padding, align = 1) {
+  const snap = (value) => Math.ceil(value / align) * align;
   const order = items.map((_, i) => i).sort((a, b) => items[b].h - items[a].h);
   const placed = new Array(items.length);
-  let x = padding;
-  let y = padding;
+  let x = snap(padding);
+  let y = snap(padding);
   let rowHeight = 0;
   for (const i of order) {
     const { w, h } = items[i];
-    if (x + w + padding > width && x > padding) {
-      x = padding;
-      y += rowHeight + padding;
+    if (x + w + padding > width && x > snap(padding)) {
+      x = snap(padding);
+      y = snap(y + rowHeight + padding);
       rowHeight = 0;
     }
     placed[i] = [x, y];
-    x += w + padding;
+    x = snap(x + w + padding);
     rowHeight = Math.max(rowHeight, h);
   }
   return { placed, height: y + rowHeight + padding };
@@ -194,8 +198,10 @@ function shelfPack(items, width, padding) {
  * carries its own `placement` ({ origin, scale }, the same for every frame of its layer); the atlas is in the images'
  * pixels, the meshes in canvas units. Returns `{ avatar, atlas }`, atlas being RGBA `{ width, height,
  * data }` for encodePng. Throws when a frame is missing, an image has the wrong size or the result is invalid.
+ * `align` (texels, default 1) starts every frame at a multiple of it: frames that swap for one another (a head per
+ * mouth shape) then sample alike at every mip level and in atlas copies scaled by a matching factor.
  */
-export function packAvatar({ rig, skin, scale = 1, padding = 8, atlasWidth = 2048, atlasFile = 'atlas.png', cellSize }) {
+export function packAvatar({ rig, skin, scale = 1, padding = 8, align = 1, atlasWidth = 2048, atlasFile = 'atlas.png', cellSize }) {
   const width = Math.round(rig.canvas.width * scale);
   const height = Math.round(rig.canvas.height * scale);
   const items = [];
@@ -225,7 +231,7 @@ export function packAvatar({ rig, skin, scale = 1, padding = 8, atlasWidth = 204
   });
 
   const packWidth = Math.max(atlasWidth, ...items.map((item) => item.w + 2 * padding));
-  const { placed, height: packHeight } = shelfPack(items, packWidth, padding);
+  const { placed, height: packHeight } = shelfPack(items, packWidth, padding, align);
   const atlasHeight = Math.ceil(packHeight / 4) * 4;
   const data = new Uint8Array(packWidth * atlasHeight * 4);
   items.forEach(({ image, bounds: [bx, by, w, h] }, i) => {

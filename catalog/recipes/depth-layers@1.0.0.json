@@ -1,0 +1,28 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/depth-layers",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "Depth layers of a single-master bust",
+  "summary": "Cut a single-master bust into parts the head turn moves at their own depths (hair levels, ears, eyes, nose, clothes), with a neck that turns with the jaw inside its own outline instead of a column under the head.",
+  "stages": [
+    "S3",
+    "S4"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal depth layers"
+    }
+  ],
+  "code": [
+    "avatars/tools/bust-depth.mjs#depthWarp",
+    "avatars/tools/bust-depth.mjs#carrySkin",
+    "src/avatar/pack.js#packAvatar"
+  ],
+  "evidence": [
+    "avatars/school-teacher/build.mjs"
+  ]
+}

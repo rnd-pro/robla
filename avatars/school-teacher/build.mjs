@@ -10,12 +10,15 @@
 //   ears        - both ears, behind the face, nearer the turn's axis than the face
 //   head        - the face, beard and forehead, in five mouth frames (default, slight, a; head.ee, head.oh)
 //   hair.middle - the crown, over the head
-//   eyes        - both eyes with their lids, over the face; eye.lids, the closed-eye edit, blinks over them
+//   eyes        - both eyes with their lids and whites, over the face
+//   eye.irises  - the irises, moved by the gaze and shown through the openings (eye.opening, never drawn itself);
+//                 eye.lids, the closed-eye edit, blinks over them
 //   nose        - the nose, the nearest part of the face
 //   hair.front  - the curls of the front hairline
 // The face parts and the front hair are decals: they keep the master's pixels under them, and their depth warps fade to
 // no motion at their edges. The parts that end at the silhouette (rear hair, ears) move whole over a layer that reaches
-// under them by more than the shift between them.
+// under them by more than the shift between them. The irises are lifted off the master, which keeps the eye whites in
+// their place, and the face moves with the moods by warps (./face.mjs).
 // Sources are read from tmp/avatar-teacher/v2/sources-raw (or TEACHER_SOURCES): master.png, closed.png,
 // mouth-slight.png, mouth-a.png, mouth-ee.png, mouth-oh.png, shaved.png. avatar.json and the atlases go to
 // tmp/avatar-teacher/v2/out (or TEACHER_OUT); with TEACHER_LAYERS set, every layer frame as a canvas-sized PNG too,
@@ -32,7 +35,9 @@ import { writeAvatar } from '../tools/atlas.mjs';
 import { bipedRig } from '../tools/biped.mjs';
 import { alignTo, compositeMouth, editLayer, findJaw, headAboveJaw, readSource, removeWhiteBackground } from '../tools/bust.mjs';
 import { carrySkin, cutLayer, depthWarp, ellipseWeight, regionMask, soften } from '../tools/bust-depth.mjs';
+import { separateIrises } from '../tools/bust-face.mjs';
 import { insidePolygon } from '../tools/cut.mjs';
+import { cornerWarp, EYES as EYE_PARTS, gazeBone, irisLayers, moodWarp, mouthMoodWarp } from './face.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SOURCES = process.env.TEACHER_SOURCES ?? join(ROOT, 'tmp/avatar-teacher/v2/sources-raw');
@@ -117,6 +122,8 @@ const DEPTH = {
 };
 
 const master = removeWhiteBackground(readSource(SOURCES, 'master'));
+// The face is cut from the plate: the master with its irises lifted off, the whites carried over their place.
+const { plate, irises, opening } = separateIrises(master, EYE_PARTS);
 const jaw = findJaw(master, JAW);
 // Beside the neck there is no torso above the collar, only the face edge, the ears and background: those columns
 // belong to the head down to the collar, so a light beard edge the jaw scan misses still turns with the head.
@@ -239,7 +246,7 @@ const face = (image) => {
   }
   return cutLayer(head, masks.head);
 };
-const mouth = (name) => face(compositeMouth(master, aligned(name), {
+const mouth = (name) => face(compositeMouth(plate, aligned(name), {
   near: MOUTH_BAND,
   centre: MOUTH_CENTRE,
 }));
@@ -248,7 +255,7 @@ const lids = editLayer(master, aligned('closed'), {
   grow: 4,
   feather: 10,
 });
-const part = (id) => cutLayer(master, masks[id]);
+const part = (id) => cutLayer(plate, masks[id]);
 
 const { rig, skin } = bipedRig({
   id: 'school-teacher',
@@ -307,14 +314,14 @@ const { rig, skin } = bipedRig({
     torso: onCanvas(torso),
     'torso.front': onCanvas(clothes),
     head: {
-      default: onCanvas(face(master)),
+      default: onCanvas(face(plate)),
       slight: onCanvas(mouth('mouth-slight')),
       a: onCanvas(mouth('mouth-a')),
     },
     'head.ee': onCanvas(mouth('mouth-ee')),
     'head.oh': onCanvas(mouth('mouth-oh')),
-    // Roles the standard rig requires but a single-master bust does not separate: the eyes are one part with their
-    // lids (below), the brows stay on the forehead, and the arms are out of frame.
+    // Roles the standard rig requires but this bust has in parts of its own (the eyes and irises, below) or not at
+    // all: the brows stay on the forehead and move with it, and the arms are out of frame.
     'eye.whites': blank(),
     'eye.irises': blank(),
     'eye.lids': onCanvas(lids),
@@ -325,14 +332,25 @@ const { rig, skin } = bipedRig({
   },
 });
 
-// The engine keeps the bones of the dropped roles, but no empty layer is packed (the eye opening is the whites' shape).
+// No empty layer is packed: the eyes, irises and their opening come from the master below. The engine keeps the arms'
+// bones; the standard eye and brow nodes give way to the face's own (./face.mjs).
 const DROPPED = ['art.eye.opening', 'art.eye.whites', 'art.eye.irises', 'art.brow.r', 'art.brow.l', 'art.arm.r', 'art.arm.l'];
 rig.layers = rig.layers.filter((layer) => !DROPPED.includes(layer.id));
 for (let id of DROPPED) delete skin[id];
+const FACE_NODES = ['turn.eyes', 'eyes.smile', 'eyes.blink', 'turn.irises', 'gaze', 'glint', 'turn.brows', 'brow.r', 'brow.l'];
+rig.nodes = rig.nodes.filter((node) => !FACE_NODES.includes(node.id));
+const keysOf = (id) => {
+  let { keys, min, max } = rig.parameters.find((parameter) => parameter.id === id);
+  return keys ?? [min, max];
+};
+// The moods move the whole face (the head frames, its eyes and nose) on the head turn, and the corners of every mouth
+// frame; mouth.form moves both corners of the closed and open mouths.
+const nodeAt = (id) => rig.nodes.findIndex((node) => node.id === id);
+rig.nodes.splice(nodeAt('turn.head') + 1, 0, moodWarp('turn.head', keysOf), mouthMoodWarp('face.mood', keysOf, NOSE_BASE));
+rig.nodes[nodeAt('mouth.corner')] = cornerWarp('mouth.mood', keysOf, NOSE_BASE);
 
-// Anatomical mouth: nothing above the nose base moves with the mouth. The mood's corner warp pulls one corner only,
-// so the wide and round vowels, whose frames draw their own lip shapes, follow the jaw but not that warp: under it
-// their lips were dragged off-centre.
+// Anatomical mouth: nothing above the nose base moves with the mouth. The wide and round vowels, whose frames draw
+// their own lip shapes, follow the jaw but not the corners: under them their lips were dragged off-centre.
 const stillAboveNose = (node) => {
   let { rect, grid } = node;
   node.keyforms = node.keyforms.map((points) => points.map((value, index) => {
@@ -344,7 +362,7 @@ const jawNode = rig.nodes.find((node) => node.id === 'mouth.jaw');
 rig.nodes.splice(rig.nodes.indexOf(jawNode) + 1, 0, {
   ...jawNode,
   id: 'mouth.jaw.vowels',
-  parent: 'turn.head',
+  parent: 'mouth.mood',
 });
 rig.nodes.filter((node) => node.id.startsWith('mouth.')).forEach(stillAboveNose);
 for (let id of ['art.head.ee', 'art.head.oh']) rig.layers.find((layer) => layer.id === id).parent = 'mouth.jaw.vowels';
@@ -352,7 +370,7 @@ for (let id of ['art.head.ee', 'art.head.oh']) rig.layers.find((layer) => layer.
 // The depth layers: a warp per part on the head turn, moving it by its depth.
 const hairWeight = (x, y) => Math.min(1, Math.max(0, (hairline(x) - y) / 60));
 const depthNode = (id, rect, options) => depthWarp(`depth.${id}`, {
-  parent: 'turn.head',
+  parent: ['eyes', 'nose'].includes(id) ? 'face.mood' : 'turn.head',
   rect,
   yaw: DEPTH[id][0],
   pitch: DEPTH[id][1],
@@ -377,8 +395,17 @@ const depthNodes = [
   depthNode('hair.front', [360, 380, 320, 104], {
     weight: ellipseWeight(FRONT_HAIR, 0.35),
   }),
+  // The irises move whole at the eyes' depth, and not with the moods: the lids close over them, the eyeball stays.
+  depthWarp('depth.irises', {
+    parent: 'turn.head',
+    rect: [380, 556, 276, 76],
+    grid: 1,
+    yaw: DEPTH.eyes[0],
+    pitch: DEPTH.eyes[1],
+  }),
+  gazeBone('depth.irises', keysOf),
 ];
-rig.nodes.splice(rig.nodes.findIndex((node) => node.id === 'mouth.jaw.vowels') + 1, 0, ...depthNodes);
+rig.nodes.splice(nodeAt('mouth.jaw.vowels') + 1, 0, ...depthNodes);
 const depthLayer = (id) => {
   skin[`art.${id}`] = {
     default: onCanvas(part(id)),
@@ -396,6 +423,14 @@ const insertAt = (index, ...layers) => rig.layers.splice(index, 0, ...layers);
 const indexOf = (id) => rig.layers.findIndex((layer) => layer.id === id);
 insertAt(indexOf('art.head'), depthLayer('hair.rear'), depthLayer('ears'));
 insertAt(indexOf('art.head.oh') + 1, depthLayer('hair.middle'), depthLayer('eyes'));
+// The irises show through the openings (a clip, never drawn itself) while the eyes are open.
+skin['art.eye.opening'] = {
+  default: onCanvas(opening),
+};
+skin['art.eye.irises'] = {
+  default: onCanvas(irises),
+};
+insertAt(indexOf('art.eyes') + 1, ...irisLayers('depth.eyes', keysOf));
 insertAt(indexOf('art.eye.lids') + 1, depthLayer('nose'), depthLayer('hair.front'));
 // The closed eyes blink over the open ones and move with them.
 rig.layers.find((layer) => layer.id === 'art.eye.lids').parent = 'depth.eyes';
@@ -410,19 +445,24 @@ delete torsoLayer.parallax;
 rig.layers.forEach((layer, index) => {
   layer.order = index;
 });
-// Responsive head framing: the head silhouette with motion allowance, and the pupil line inside it.
-rig.head = [282, 270, 460, 640];
+// Responsive head framing: the head silhouette (hair from y 307, beard to 870) with the room its motion takes (a nod
+// and a breath lift the hair by up to 17 units), and the pupil line inside it.
+rig.head = [282, 288, 460, 622];
 rig.eyeLine = 594;
 
 // The head frames swap with the mouth, so they must sample alike: on one shelf, each starts at a multiple of 8 texels,
 // which stays a whole texel at the mip levels and in the smaller atlases. At odd offsets a swapped frame moved the
 // face's edges by half a texel.
 const HEAD_FRAME_ALIGN = 8;
+// The neck's turn fades out just above the collar tips, and the moods move the brows a few pixels above the lids: the
+// meshes are dense enough to follow both (canvas units per cell; the default cells of up to 48 stepped the collar).
+const MESH_CELL = 12;
 const packed = packAvatar({
   rig,
   skin,
   atlasWidth: 4096,
   align: HEAD_FRAME_ALIGN,
+  cellSize: MESH_CELL,
 });
 const headFrames = packed.avatar.layers
   .filter(({ id }) => id.startsWith('art.head'))

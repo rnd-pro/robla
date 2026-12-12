@@ -1,6 +1,6 @@
 # Photoreal human avatars
 
-How to build a realistic (photographic) human bust for robla: one generated master and same-image edits of it, cut and rigged by code. The editor serves each section below to agents through the catalog (`preset/human-photoreal-bust` and its recipes). Worked examples: `avatars/cyberpunk-woman/build.mjs` (moods with their own blinks, long hair, a neon effect, custom gestures) and `avatars/school-teacher/build.mjs` (beard, depth layers). Tools: `avatars/tools/bust.mjs` (matte, cut, edit layers), `avatars/tools/bust-depth.mjs` (depth layers) and `avatars/tools/bust-rig.mjs` (the rig).
+How to build a realistic (photographic) human bust for robla: one generated master and same-image edits of it, cut and rigged by code. The editor serves each section below to agents through the catalog (`preset/human-photoreal-bust` and its recipes). Worked examples: `avatars/cyberpunk-woman/build.mjs` (moods with their own blinks, long hair, a neon effect, custom gestures) and `avatars/school-teacher/build.mjs` (beard, depth layers, moving irises, mood warps). Tools: `avatars/tools/bust.mjs` (matte, cut, edit layers), `avatars/tools/bust-depth.mjs` (depth layers), `avatars/tools/bust-face.mjs` (irises and mood warps) and `avatars/tools/bust-rig.mjs` (the rig).
 
 ## Photoreal method
 
@@ -72,6 +72,18 @@ How to build a realistic (photographic) human bust for robla: one generated mast
 - Frames that swap (a head per mouth shape) start at the same multiple of 8 texels in the atlas (`packAvatar({ align: 8 })`), or the scaled atlas copies sample them differently and the hair edge flickers when the mouth moves.
 - Check: render yaw, pitch and roll at small (0.1) and full turns over two saturated backgrounds; count pixels opaque at rest that turn see-through inside the figure, and steps of the neck's outline; compare the rest render with the master (only the carried neck may differ).
 
+## Photoreal irises and mood warps
+
+- A bust cut into depth layers can move its face by warps of the master instead of switching mood faces (`avatars/tools/bust-face.mjs`). It needs no generation.
+- Irises: `separateIrises(master, eyes)` takes each eye's iris circle and the opening polygon just inside its lid lines, measured on the master. It returns the plate (the master with each iris replaced by a smooth fill of the white and lid lines around it, which every face part is cut from), the whole iris discs (the part under the lids taken from the same ring at the nearest shown angle, darker above the middle) and the openings.
+- Layers: the irises over the eyes on a `gaze` bone, clipped by the opening layer (opacity 0: a clip mask is drawn whatever its opacity), both hidden while the eyes are closed; the opening's edge fades over a few pixels, so an iris slides under the lid margin. The gaze moves the irises a little across and less up and down (about 0.7 and 0.25 of the iris radius); the lids cover the rest.
+- Moods: warps keyed on the engine's mood inputs (`faceWarp`), parent the head turn, the eye and nose depth warps under them:
+  - the brows and forehead on `brows.y` and `brows.angle`, the inner ends up for worry, down and together for doubt, fading out above the upper lid lines;
+  - the lower lids and cheeks up on `eyes.smile`;
+  - the mouth corners on every mouth frame (`eyes.smile` up and out, `brows.angle` below 0 down, above 0 one corner up), and `mouth.form` on both corners, all below the nose base, so the anatomical mouth rules hold.
+- Pack a dense mesh (`packAvatar({ cellSize })`, about 12 for a 1024 canvas): a warp's motion is sampled at the mesh's vertices, and coarse cells spread a brow lift into the lids and the neck's turn into the collar.
+- Check: gaze at each end and diagonal, blink while gazing (no iris over the lids), each mood input alone and each mood state with the head held; measure changed pixels per band (forehead, brows, eyes, cheeks, mouth) against idle and the iris centres; the speech checks must still show no change above the nose base.
+
 ## Photoreal checks
 
 - `robla avatar-check out/avatar.json`, then the workspace (`robla avatar-workspace <folder> --preset preset/human-photoreal-bust`) and the editor's `robla_base_report` and `robla_issues_list`: every viseme, emotion, blink and breath present.
@@ -84,8 +96,8 @@ How to build a realistic (photographic) human bust for robla: one generated mast
 
 ## Photoreal known limits
 
-- Gaze: the irises are part of the eye image (in the head or its own layer), so `gaze.x` and `gaze.y` change nothing. The face looks into the lens.
+- Gaze: unless the irises are lifted off the master ("Photoreal irises and mood warps"), they are part of the eye image, so `gaze.x` and `gaze.y` change nothing and the face looks into the lens. Lifted irises move only a few pixels: a photo carries no eyeball turn.
 - Arms: a bust's arms belong to the torso image; arm gestures change nothing.
 - Head turns: without depth layers one image moves at one or two depths and reads flat (`head.depths`). With them the turn stays subtle too: the parts show no sides the photo does not have.
 - Extreme combined poses (every input at its end, past what the runtime reaches) can show the torso's run-on copy under the moving head.
-- Moods switch faces at one point of their input; there is no cross-fade.
+- Mood faces switch at one point of their input; there is no cross-fade. Mood warps ease, but stay small: a warp bends the photo's skin, it adds no new wrinkles.

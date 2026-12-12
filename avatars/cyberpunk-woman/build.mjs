@@ -201,9 +201,14 @@ const { rig, skin } = humanRig({
         pivot: ARMS.r.shoulder,
         wrist: [300, 1660],
         hand: 370,
+        // Her raised fingertips reach her shoulder: the shoulder beside and above them stays with the arm.
+        hold: [
+          [245, 1300, -1, 0],
+          [300, 1282, 0, -1],
+        ],
         toward: [0, -1],
         lift: 10,
-        wave: 14,
+        wave: 10,
       },
     ],
     'arm.l': [

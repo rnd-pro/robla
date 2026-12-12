@@ -14,10 +14,11 @@ import { startEditorServer } from '../src/production/editor-server.js';
 import { addLiveAvatar, makeCharacter } from './helpers/character.js';
 import { CHROME, launchChrome, waitFor } from './helpers/chrome.js';
 
-test('the viewer loads a workspace, switches variants and modes, and draws the layer', { skip: !CHROME || typeof WebSocket === 'undefined' }, async () => {
+test('the viewer loads a workspace, switches variants and modes, and draws the layer', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
   let folder = makeCharacter();
   let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
   let { server, url } = await startEditorServer(folder);
+  t.after(() => server.close());
   let browser = await launchChrome(profile);
   try {
     let workspace = JSON.parse(readFileSync(join(folder, 'avatar.workspace.json'), 'utf8'));
@@ -58,7 +59,6 @@ test('the viewer loads a workspace, switches variants and modes, and draws the l
     assert.deepEqual(browser.errors, []);
   } finally {
     await browser.close();
-    server.close();
     rmSync(folder, {
       recursive: true,
       force: true,
@@ -73,7 +73,7 @@ test('the viewer loads a workspace, switches variants and modes, and draws the l
   }
 });
 
-test('the inspector tunes the live avatar within bounds, checks the overrides and exports them', { skip: !CHROME || typeof WebSocket === 'undefined' }, async () => {
+test('the inspector tunes the live avatar within bounds, checks the overrides and exports them', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
   let folder = makeCharacter();
   let avatar = addLiveAvatar(folder);
   let sha256 = sha256Hex(readFileSync(join(folder, 'out', 'avatar.json')));
@@ -88,6 +88,7 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
   }));
   let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
   let { server, url } = await startEditorServer(folder);
+  t.after(() => server.close());
   let browser = await launchChrome(profile, { webgl: true });
   let inspector = (expression) => browser.evaluate(`(() => {
     let inspector = document.querySelector('robla-avatar-inspector');
@@ -174,7 +175,6 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     assert.deepEqual(browser.errors, []);
   } finally {
     await browser.close();
-    server.close();
     rmSync(folder, {
       recursive: true,
       force: true,
@@ -189,12 +189,13 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
   }
 });
 
-test('the editor writes through its buttons and its WebMCP tools; an agent\'s waiver waits for a person', { skip: !CHROME || typeof WebSocket === 'undefined' }, async () => {
+test('the editor writes through its buttons and its WebMCP tools; an agent\'s waiver waits for a person', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
   let folder = makeCharacter();
   let file = join(folder, 'avatar.workspace.json');
   let disk = () => JSON.parse(readFileSync(file, 'utf8'));
   let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
   let { server, url } = await startEditorServer(folder, { person: 'owner' });
+  t.after(() => server.close());
   let browser = await launchChrome(profile);
   let tool = (name, input) => browser.evaluate(`navigator.modelContext.tools.get('${name}').execute(${JSON.stringify(input)})
     .then((result) => (result?.isError ? { error: result.content[0].text } : { result }), (error) => ({ error: error.message }))`);
@@ -254,6 +255,9 @@ test('the editor writes through its buttons and its WebMCP tools; an agent\'s wa
     await browser.evaluate(`${confirm}.click()`);
     await waitFor(() => disk().decisions.find((entry) => entry.id === waiver.result).state === 'granted', 'the granted waiver');
     assert.equal(disk().decisions.find((entry) => entry.id === waiver.result).grantedBy, 'owner');
+    // The page reads the workspace again after its write. A change by hand before that read becomes the page's
+    // revision: the snapshot is then not refused, or the page opens the workspace again and clears the refusal.
+    await waitFor(() => browser.evaluate(`!${confirm}`), 'the granted waiver in the page');
 
     let changed = disk();
     changed.name = 'changed by hand';
@@ -264,7 +268,6 @@ test('the editor writes through its buttons and its WebMCP tools; an agent\'s wa
     assert.deepEqual(browser.errors.filter((error) => !error.includes('412 (Precondition Failed)')), []);
   } finally {
     await browser.close();
-    server.close();
     rmSync(folder, {
       recursive: true,
       force: true,

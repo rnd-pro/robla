@@ -12,11 +12,12 @@ import { startEditorServer } from '../src/production/editor-server.js';
 import { makeCharacter } from './helpers/character.js';
 import { CHROME, launchChrome, waitFor } from './helpers/chrome.js';
 
-test('an agent arranges, scales, inspects, drives and captures the editor through its interface tools', { skip: !CHROME || typeof WebSocket === 'undefined' }, async () => {
+test('an agent arranges, scales, inspects, drives and captures the editor through its interface tools', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
   let folder = makeCharacter();
   let file = join(folder, 'avatar.workspace.json');
   let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
   let { server, url } = await startEditorServer(folder, { person: 'owner' });
+  t.after(() => server.close());
   // Chrome accepts the capture of its own tab without the picker; a person's click still has to ask for it.
   let browser = await launchChrome(profile, { args: ['--auto-accept-this-tab-capture'] });
   let tool = async (name, input = {}) => {
@@ -130,7 +131,6 @@ test('an agent arranges, scales, inspects, drives and captures the editor throug
     assert.deepEqual(browser.errors.filter((error) => !error.includes('403 (Forbidden)')), []);
   } finally {
     await browser.close();
-    server.close();
     rmSync(folder, {
       recursive: true,
       force: true,
@@ -142,7 +142,7 @@ test('an agent arranges, scales, inspects, drives and captures the editor throug
   }
 });
 
-test('each folder keeps its layout and view per workspace across tabs and reloads, until a reset', { skip: !CHROME || typeof WebSocket === 'undefined' }, async () => {
+test('each folder keeps its layout and view per workspace across tabs and reloads, until a reset', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
   let first = makeCharacter();
   let second = makeCharacter();
   let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
@@ -150,6 +150,7 @@ test('each folder keeps its layout and view per workspace across tabs and reload
     first,
     second,
   ]);
+  t.after(() => server.close());
   let browser = await launchChrome(profile);
   let tool = async (name, input = {}) => {
     let reply = await browser.evaluate(`Promise.resolve()
@@ -254,7 +255,6 @@ test('each folder keeps its layout and view per workspace across tabs and reload
     assert.deepEqual(browser.errors, []);
   } finally {
     await browser.close();
-    server.close();
     for (let path of [
       first,
       second,

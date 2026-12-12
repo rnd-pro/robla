@@ -15,6 +15,11 @@ const CHROME_CANDIDATES = [
 
 export const CHROME = CHROME_CANDIDATES.find((path) => existsSync(path)) ?? null;
 
+/** The longest a single DevTools command (an evaluated expression included) may take. */
+const COMMAND_TIMEOUT_MS = 60000;
+/** How long Chrome gets to end on SIGTERM before it is killed. */
+const STOP_TIMEOUT_MS = 5000;
+
 /**
  * @param {() => Promise<unknown> | unknown} probe
  * @param {string} what
@@ -31,7 +36,29 @@ export async function waitFor(probe, what, timeoutMs = 15000) {
 }
 
 /**
- * Headless Chrome with one page, and a minimal DevTools protocol client for it.
+ * Rejects when `promise` has not settled in `timeoutMs`, so a browser that stops answering fails the check instead of
+ * keeping it (and its test file) waiting forever.
+ *
+ * @template T
+ * @param {Promise<T>} promise
+ * @param {number} timeoutMs
+ * @param {string} what
+ * @returns {Promise<T>}
+ */
+function within(promise, timeoutMs, what) {
+  let timer;
+  let timeout = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer in ${timeoutMs / 1000} s: ${what}`)), timeoutMs);
+  });
+  return Promise.race([
+    promise,
+    timeout,
+  ]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Headless Chrome with one page, and a minimal DevTools protocol client for it. Chrome is ended again when it fails to
+ * start, so a failed launch leaves no process that keeps the test file running.
  *
  * @param {string} profile
  * @param {{ webgl?: boolean, args?: string[] }} [options] `webgl` renders WebGL in software (SwiftShader), for the live
@@ -53,25 +80,48 @@ export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
     // Its own process group, with the helpers Chrome starts, so close() ends them all.
     detached: true,
   });
-  let portFile = join(profile, 'DevToolsActivePort');
-  await waitFor(() => existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n'), 'DevToolsActivePort');
-  let port = readFileSync(portFile, 'utf8').split('\n')[0];
-  let page = await waitFor(async () => {
-    let targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    return targets.find((target) => target.type === 'page');
-  }, 'a page target');
-  let socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = reject;
-  });
+  // Listened for from the start: a Chrome that exits early has no exit event left for close() to wait on.
+  let exited = new Promise((resolve) => chrome.once('exit', resolve));
+  let signal = (name) => {
+    try {
+      process.kill(-chrome.pid, name);
+    } catch {
+      chrome.kill(name);
+    }
+  };
+  let stop = async () => {
+    // A helper that outlives the browser keeps writing to the profile, and removing the profile then fails.
+    signal('SIGTERM');
+    await within(exited, STOP_TIMEOUT_MS, 'Chrome ending on SIGTERM').catch(() => signal('SIGKILL'));
+    await exited;
+  };
+  let socket;
+  try {
+    let portFile = join(profile, 'DevToolsActivePort');
+    await waitFor(() => existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n'), 'DevToolsActivePort');
+    let port = readFileSync(portFile, 'utf8').split('\n')[0];
+    let page = await waitFor(async () => {
+      let targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS) })).json();
+      return targets.find((target) => target.type === 'page');
+    }, 'a page target');
+    socket = new WebSocket(page.webSocketDebuggerUrl);
+    await within(new Promise((resolve, reject) => {
+      socket.onopen = resolve;
+      socket.onerror = reject;
+    }), COMMAND_TIMEOUT_MS, 'the DevTools connection');
+  } catch (error) {
+    socket?.close();
+    await stop();
+    throw error;
+  }
   let nextId = 1;
+  /** @type {Map<number, { resolve: (message: any) => void, reject: (error: Error) => void }>} */
   let pending = new Map();
   let errors = [];
   socket.onmessage = ({ data }) => {
     let message = JSON.parse(data);
     if (message.id) {
-      pending.get(message.id)?.(message);
+      pending.get(message.id)?.resolve(message);
       pending.delete(message.id);
     } else if (message.method === 'Runtime.exceptionThrown') {
       errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
@@ -79,15 +129,26 @@ export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
       errors.push(`${message.params.entry.text} ${message.params.entry.url ?? ''}`);
     }
   };
-  let send = (method, params = {}) => new Promise((resolve) => {
+  socket.onclose = () => {
+    for (let { reject } of pending.values()) reject(new Error('the DevTools connection closed'));
+    pending.clear();
+  };
+  let send = (method, params = {}) => {
     let id = nextId++;
-    pending.set(id, resolve);
+    let answer = new Promise((resolve, reject) => {
+      pending.set(id, {
+        resolve,
+        reject,
+      });
+    });
     socket.send(JSON.stringify({
       id,
       method,
       params,
     }));
-  });
+    let what = method === 'Runtime.evaluate' ? `${method} ${params.expression.slice(0, 160)}` : method;
+    return within(answer, COMMAND_TIMEOUT_MS, what).finally(() => pending.delete(id));
+  };
   let evaluate = async (expression) => {
     let { result } = await send('Runtime.evaluate', {
       expression,
@@ -104,14 +165,7 @@ export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
     errors,
     close: () => {
       socket.close();
-      let exited = new Promise((resolve) => chrome.once('exit', resolve));
-      // A helper that outlives the browser keeps writing to the profile, and removing the profile then fails.
-      try {
-        process.kill(-chrome.pid, 'SIGTERM');
-      } catch {
-        chrome.kill();
-      }
-      return exited;
+      return stop();
     },
   };
 }

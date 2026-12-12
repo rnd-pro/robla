@@ -13,11 +13,12 @@ import { makeCharacter } from './helpers/character.js';
 import { CHROME, launchChrome, waitFor } from './helpers/chrome.js';
 import { makeTour } from './helpers/tour.js';
 
-test('the Tours panel runs the tour checks of a tour an agent linked, and a person waives a finding there', { skip: !CHROME || typeof WebSocket === 'undefined' }, async () => {
+test('the Tours panel runs the tour checks of a tour an agent linked, and a person waives a finding there', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
   let folder = makeCharacter();
   let tour = makeTour();
   let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
   let { server, url } = await startEditorServer(folder, { person: 'owner' });
+  t.after(() => server.close());
   let browser = await launchChrome(profile);
   let tool = (name, input = {}) => browser.evaluate(`Promise.resolve()
     .then(() => navigator.modelContext.tools.get('${name}').execute(${JSON.stringify(input)}))
@@ -69,7 +70,6 @@ test('the Tours panel runs the tour checks of a tour an agent linked, and a pers
     assert.deepEqual(browser.errors, []);
   } finally {
     await browser.close();
-    server.close();
     for (let path of [folder, tour, profile]) {
       rmSync(path, {
         recursive: true,

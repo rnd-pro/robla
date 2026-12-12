@@ -21,11 +21,17 @@ function encode(canvas) {
   };
 }
 
-/** The next frame the stream delivers, so a capture shows the page after the change that preceded it. */
+/** How long a capture waits for a new frame before it takes the last one. */
+const FRAME_WAIT_MS = 500;
+
+/**
+ * The next frame the stream delivers, so a capture shows the page after the change that preceded it. A tab that does
+ * not change delivers no new frame, so after a while the last frame is the current page.
+ */
 function nextFrame() {
   return new Promise((resolve) => {
-    if (video?.requestVideoFrameCallback) video.requestVideoFrameCallback(() => resolve(undefined));
-    else setTimeout(resolve, 100);
+    setTimeout(resolve, video?.requestVideoFrameCallback ? FRAME_WAIT_MS : 100);
+    video?.requestVideoFrameCallback?.(() => resolve(undefined));
   });
 }
 

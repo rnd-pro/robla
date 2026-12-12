@@ -159,11 +159,12 @@ export function createCommandEndpoint(folder, { person = userInfo().username, ..
       writable: Boolean(writer),
       holder: writer ? null : readLock(folder),
     }),
-    /** The commands on offer with their descriptions and input schemas, for the page and its agent tools. */
+    /** The commands on offer with their descriptions, input schemas and stages, for the page and its agent tools. */
     commands: () => [...READ_COMMANDS, ...WRITE_COMMANDS].map((name) => ({
       name,
       description: production.commands[name].description,
       input: COMMAND_INPUTS[name],
+      stages: production.commands[name].stages,
       write: WRITE_COMMANDS.has(name),
       person: PERSON_COMMANDS.has(name),
     })),

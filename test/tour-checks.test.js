@@ -101,5 +101,7 @@ test('the S8 guide offers the tour tools and the tour checks of the catalog', ()
   let checks = guide.catalog.filter((item) => item.id.startsWith('check/tour.')).map((item) => item.id);
   assert.ok(checks.includes('check/tour.valid'));
   assert.ok(checks.includes('check/tour.rhythm.short'));
-  assert.ok(guide.catalog.find((item) => item.id === 'check/tour.rhythm.short').knowledge[0].text?.includes('Rhythm audit'));
+  let [cited] = guide.catalog.find((item) => item.id === 'check/tour.rhythm.short').knowledge;
+  let skill = guide.skills.find((entry) => entry.doc === cited.doc && entry.anchor === cited.anchor);
+  assert.ok(skill.text?.includes('Rhythm audit'));
 });

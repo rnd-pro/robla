@@ -102,6 +102,7 @@ export const EDITOR_TEXT = {
   issueNote: 'What was done and how it was checked',
   addIssue: 'Record',
   resolveIssue: 'Resolve',
+  resolvedIssues: 'Resolved issues',
   noteNeeded: 'Resolving an issue needs a note',
   presence: {
     present: 'present',

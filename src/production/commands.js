@@ -1,6 +1,6 @@
 // One command module for every way into production: the editor UI, the local endpoint and agent tools (WebMCP)
 // call the same functions with the same arguments, so an agent and a person produce the same files. Each command
-// names the stage it serves, so a stage lens can rank them; none of them is locked behind another stage.
+// names the stages it serves (none: every stage), so a stage lens can rank them; none is locked behind a stage.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -76,7 +76,7 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
     };
   };
 
-  /** @type {Record<string, { stage: string | null, description: string, run: (args: any) => any }>} */
+  /** @type {Record<string, { stages: string[], description: string, run: (args: any) => any }>} */
   let commands = {
     ...reviewCommands({
       readWorkspace,
@@ -86,7 +86,7 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       liveAvatar: LIVE_AVATAR,
     }),
     'catalog.search': {
-      stage: null,
+      stages: [],
       description: 'Find catalog items by stage, kind, traits or words.',
       run: (query = {}) => searchCatalog(catalog, query).map(({ id, itemVersion, kind, status, title, summary, stages }) => ({
         id,
@@ -99,17 +99,19 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       })),
     },
     'catalog.get': {
-      stage: null,
+      stages: [],
       description: 'One catalog item, its newest version unless a version is given.',
       run: ({ id, version }) => catalog.get(id, version),
     },
     'catalog.diff': {
-      stage: null,
+      stages: [],
       description: 'What changes between two versions of a catalog item.',
       run: ({ id, from, to }) => diffCatalogItem(catalog, id, from, to),
     },
     'effect.list': {
-      stage: 'S4',
+      stages: [
+        'S4',
+      ],
       description: 'The effect kinds the engine draws.',
       run: () => Object.values(AVATAR_EFFECTS).map(({ kind, description }) => ({
         kind,
@@ -117,12 +119,16 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       })),
     },
     'effect.describe': {
-      stage: 'S4',
+      stages: [
+        'S4',
+      ],
       description: 'An effect kind with its parameters, bounds, defaults and tuning.',
       run: ({ kind }) => AVATAR_EFFECTS[kind] ?? null,
     },
     'overrides.check': {
-      stage: 'S4',
+      stages: [
+        'S4',
+      ],
       description: 'Check overrides (or out/overrides.json) against the packed out/avatar.json: its hash, the bounds, and the findings of the merged avatar with the project\'s severities. Writes nothing.',
       run: ({ folder, overrides }) => {
         let checked = checkOverrides({
@@ -141,7 +147,9 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       },
     },
     'overrides.save': {
-      stage: 'S4',
+      stages: [
+        'S4',
+      ],
       description: 'Save overrides to out/overrides.json after the same checks as overrides.check; refused overrides write nothing.',
       run: ({ folder, overrides }) => {
         let checked = checkOverrides({
@@ -159,7 +167,11 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       },
     },
     'workspace.inventory': {
-      stage: 'S3',
+      stages: [
+        'S1',
+        'S2',
+        'S3',
+      ],
       description: 'Build or refresh the workspace of a character folder: passports for every master, candidate and layer.',
       run: ({ folder, id, preset, parents = {}, at }) => {
         let previous = readWorkspace(folder);
@@ -182,17 +194,24 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       },
     },
     'workspace.get': {
-      stage: null,
+      stages: [],
       description: 'Read the workspace of a character folder.',
       run: ({ folder }) => readWorkspace(folder),
     },
     'variant.select': {
-      stage: 'S3',
+      stages: [
+        'S1',
+        'S3',
+      ],
       description: 'Pick the variant a slot draws with.',
       run: ({ folder, slot, variant }) => change(folder, (workspace) => ws.selectVariant(workspace, slot, variant)).workspace.slots[slot],
     },
     'variant.judge': {
-      stage: 'S3',
+      stages: [
+        'S1',
+        'S2',
+        'S3',
+      ],
       description: 'Accept or reject a variant, with a note on what was looked at. An agent\'s judgement is recorded as the agent\'s, and a person can overrule it.',
       run: ({ folder, slot, variant, status, note, by, role }) => change(folder, (workspace) => ws.judgeVariant(workspace, slot, variant, status, note, by ? {
         by,
@@ -200,17 +219,17 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       } : null)).workspace.slots[slot].variants[variant],
     },
     'snapshot.take': {
-      stage: null,
+      stages: [],
       description: 'Record the current selection of every slot.',
       run: ({ folder, label, by, pinned }) => change(folder, (workspace) => ws.takeSnapshot(workspace, { label, by, pinned })).id,
     },
     'snapshot.pin': {
-      stage: null,
+      stages: [],
       description: 'Pin a snapshot (a selection to keep) or unpin it.',
       run: ({ folder, id, pinned }) => change(folder, (workspace) => ws.pinSnapshot(workspace, id, pinned)).workspace.snapshots.find((entry) => entry.id === id),
     },
     'snapshot.restore': {
-      stage: null,
+      stages: [],
       description: 'Select every variant a snapshot names.',
       run: ({ folder, id }) => {
         change(folder, (workspace) => ws.restoreSnapshot(workspace, id));
@@ -218,17 +237,17 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       },
     },
     'snapshot.compare': {
-      stage: null,
+      stages: [],
       description: 'The slots two snapshots select differently.',
       run: ({ folder, a, b }) => ws.compareSnapshots(readWorkspace(folder), a, b),
     },
     'stage.set': {
-      stage: null,
+      stages: [],
       description: 'Set the status of a stage.',
       run: ({ folder, stage, status, note }) => change(folder, (workspace) => ws.setStage(workspace, stage, status, note)).workspace.stages[stage],
     },
     'stage.suggest': {
-      stage: null,
+      stages: [],
       description: 'Ranked next actions: stale artifacts first, then blocking findings, then stages in progress. Suggestions only.',
       run: ({ folder }) => {
         let workspace = readWorkspace(folder);
@@ -236,12 +255,17 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       },
     },
     'check.run': {
-      stage: 'S5',
+      stages: [
+        'S4',
+        'S5',
+      ],
       description: 'Validate and check a packed avatar, with the project\'s severities and waivers.',
       run: ({ avatarFile, folder }) => checkResults(JSON.parse(readFileSync(avatarFile, 'utf8')), folder ? readWorkspace(folder) : null),
     },
     'tour.link': {
-      stage: 'S8',
+      stages: [
+        'S8',
+      ],
       description: 'Link a tour that uses this character (its ShowMD scenes folder, absolute or relative to the character folder, and a locale) for the tour checks.',
       run: ({ folder, scenes, locale = '' }) => {
         let { root, recorded } = tourPath(folder, scenes);
@@ -253,12 +277,16 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       },
     },
     'tour.unlink': {
-      stage: 'S8',
+      stages: [
+        'S8',
+      ],
       description: 'Remove a linked tour; its scenes folder as robla_workspace_get lists it under tours.',
       run: ({ folder, scenes }) => change(folder, (workspace) => ws.unlinkTour(workspace, scenes)).workspace.tours,
     },
     'tour.check': {
-      stage: 'S8',
+      stages: [
+        'S8',
+      ],
       description: 'Run the tour checks on every linked tour (or one): the ShowMD check (syntax, audio, alignment, gesture budget and overlaps) and the static rhythm analysis, judged with the project\'s severities and waivers. Writes nothing.',
       run: ({ folder, scenes }) => {
         let workspace = readWorkspace(folder);
@@ -287,7 +315,7 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       },
     },
     'decision.waive': {
-      stage: null,
+      stages: [],
       description: 'Record a waiver of a check with a reason. A waiver an agent records stays proposed until a person grants it.',
       run: ({ folder, check, ...waiver }) => change(folder, (workspace) => ws.recordWaiver(workspace, {
         ...waiver,
@@ -295,7 +323,7 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       })).id,
     },
     'decision.grant': {
-      stage: null,
+      stages: [],
       description: 'Grant a proposed waiver (people only).',
       run: ({ folder, id, by, role }) => {
         change(folder, (workspace) => ws.grantWaiver(workspace, id, { by, role }));
@@ -303,7 +331,7 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       },
     },
     'lesson.propose': {
-      stage: null,
+      stages: [],
       description: 'File a lesson from production and queue it as a catalog proposal; the catalog itself is not changed.',
       run: ({ folder, observation, evidence, proposal, by }) => {
         let { id, workspace } = change(folder, (current) => ws.recordLesson(current, { observation, evidence, proposal, by }));
@@ -318,7 +346,7 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       },
     },
     'project.upgradeItem': {
-      stage: null,
+      stages: [],
       description: 'Move a pinned catalog item to another version; returns the diff, and writes only with confirm: true.',
       run: ({ folder, id, version, by, confirm = false }) => {
         let workspace = readWorkspace(folder);

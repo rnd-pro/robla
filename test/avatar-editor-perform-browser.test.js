@@ -89,7 +89,9 @@ test('the live avatar plays emotions and speaks the base phrases, and the base l
       note.value = 'redrawn and checked in live mode';
       [...document.querySelectorAll('robla-editor-issues li sn-button')].find((button) => !button.hidden).click();
     })()`);
-    await waitFor(() => panel('robla-editor-issues', `.textContent.includes('the left hand flickers') === false`), 'the resolved issue');
+    // The resolved issue leaves the open issues and stays listed with its resolution.
+    await waitFor(() => panel('robla-editor-issues', `.querySelectorAll('ul')[2].textContent.includes('the left hand flickers') === false`), 'the resolved issue');
+    await waitFor(() => panel('robla-editor-issues', `.querySelectorAll('ul')[3].textContent.includes('redrawn and checked in live mode')`), 'the resolved issue with its note');
     assert.ok(!(await tool('robla_issues_list')).result.issues.some((issue) => issue.kind === 'recorded'));
     assert.deepEqual(browser.errors, []);
   } finally {

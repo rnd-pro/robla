@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { BASE_EMOTIONS, BASE_VISEMES, baseLevel } from '../avatar/base-level.js';
-import { openIssues } from './issues.js';
+import { openIssues, resolvedIssues } from './issues.js';
 import { listPhrases } from './phrases.js';
 import * as ws from './workspace.js';
 
@@ -26,7 +26,11 @@ export function reviewCommands({ readWorkspace, change, checkResults, suggestion
   };
   return {
     'base.report': {
-      stage: 'S5',
+      stages: [
+        'S4',
+        'S5',
+        'S7',
+      ],
       description: `The character's base level, read from the packed ${liveAvatar}: each required mouth (the visemes ${BASE_VISEMES.map((viseme) => viseme.id).join(', ')}, with the sounds each one covers) and each base emotion (${BASE_EMOTIONS.join(', ')}) present or missing, and the optional extensions (custom moods). met is true when every required one is present.`,
       run: ({ folder }) => {
         let avatar = packed(folder);
@@ -35,22 +39,25 @@ export function reviewCommands({ readWorkspace, change, checkResults, suggestion
       },
     },
     'issues.list': {
-      stage: null,
-      description: 'The open issues of the character: recorded issues, missing base-level mouths and emotions, blocking findings of the packed avatar, the workflow\'s next actions, waivers a person has to decide and the look at the assembled rig that the noise baseline asks for. Each has a kind, a subject, a message and the action that settles it.',
-      run: ({ folder }) => {
+      stages: [],
+      description: 'The open issues of the character: recorded issues, missing base-level mouths and emotions, blocking findings of the packed avatar, the workflow\'s next actions, waivers a person has to decide and the look at the assembled rig that the noise baseline asks for. Each has a kind, a subject, a message, the action that settles it and who settles it (agent, person or owner). With resolved: true, also the resolved recorded issues with their resolution.',
+      run: ({ folder, resolved = false }) => {
         let workspace = readWorkspace(folder);
         if (!workspace) throw new Error(`no ${ws.WORKSPACE_FILE} in ${folder}; run workspace.inventory first`);
         let avatar = packed(folder);
-        return openIssues({
-          workspace,
-          avatar,
-          avatarResults: avatar ? checkResults(avatar, workspace).results : [],
-          actions: suggestions(workspace),
-        });
+        return {
+          ...openIssues({
+            workspace,
+            avatar,
+            avatarResults: avatar ? checkResults(avatar, workspace).results : [],
+            actions: suggestions(workspace),
+          }),
+          ...(resolved ? { resolved: resolvedIssues(workspace) } : {}),
+        };
       },
     },
     'issue.add': {
-      stage: null,
+      stages: [],
       description: 'Record an open issue of the character that no check reports (a defect seen in the rig, a gap in the plan), with what it is about.',
       run: ({ folder, text, subject, by, role }) => change(folder, (workspace) => ws.recordIssue(workspace, {
         text,
@@ -60,7 +67,7 @@ export function reviewCommands({ readWorkspace, change, checkResults, suggestion
       })).id,
     },
     'issue.resolve': {
-      stage: null,
+      stages: [],
       description: 'Resolve an open recorded issue with a note on what was done and how it was checked.',
       run: ({ folder, id, note, by, role }) => {
         change(folder, (workspace) => ws.resolveIssue(workspace, id, {
@@ -72,7 +79,9 @@ export function reviewCommands({ readWorkspace, change, checkResults, suggestion
       },
     },
     'phrases.list': {
-      stage: 'S6',
+      stages: [
+        'S6',
+      ],
       description: 'The phrases to check the character\'s speech with: its own recorded lines (voice/index.json), else the base phrases (the robot\'s recorded tour lines), each with its text, length, word times and the base visemes it makes the mouth take. Play one in the editor page with robla_ui_avatar_speak.',
       run: ({ folder }) => listPhrases(folder),
     },

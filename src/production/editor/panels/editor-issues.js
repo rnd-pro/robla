@@ -19,8 +19,8 @@ function presenceRow({ id, status, sounds = '', reason }) {
 
 /**
  * `<robla-editor-issues>`: where the character stands against the base level (`base.report`: each required mouth and
- * emotion present or missing) and everything still open (`issues.list`). A person or an agent records an issue no
- * check reports and resolves it with a note. Read again whenever the workspace is.
+ * emotion present or missing), everything still open (`issues.list`) and the recorded issues resolved so far. A person
+ * or an agent records an issue no check reports and resolves it with a note. Read again whenever the workspace is.
  */
 export class RoblaEditorIssues extends Symbiote {
   init$ = {
@@ -30,6 +30,7 @@ export class RoblaEditorIssues extends Symbiote {
     visemeRows: [],
     emotionRows: [],
     issueRows: [],
+    resolvedRows: [],
     baseText: '',
     baseSeverity: '',
     noIssues: true,
@@ -40,13 +41,19 @@ export class RoblaEditorIssues extends Symbiote {
     let session = editor.active;
     if (!session) return;
     let writable = this.$['EDITOR/writable'];
-    session.client.call('issues.list').then(({ issues }) => {
+    session.client.call('issues.list', {
+      resolved: true,
+    }).then(({ issues, resolved }) => {
       this.$.issueRows = issues.map((issue) => ({
         ...issue,
         canResolve: writable && Boolean(issue.id),
         onResolve: () => this.#resolve(issue.id),
       }));
       this.$.noIssues = !issues.length;
+      this.$.resolvedRows = resolved.map((issue) => ({
+        ...issue,
+        note: `${issue.resolution.note} (${issue.resolution.by}, ${issue.resolution.at})`,
+      }));
     }).catch((error) => this.#notice(error));
     if (!session.state.hasRig) {
       this.$.visemeRows = [];
@@ -148,6 +155,12 @@ RoblaEditorIssues.template = html`
         <span><code>{{kind}}</code> {{subject}}: {{message}} <small>{{action}}</small></span>
         <sn-button size="sm" ${{onclick: 'onResolve', '@hidden': '!canResolve'}}>${EDITOR_TEXT.resolveIssue}</sn-button>
       </li>
+    </template>
+  </ul>
+  <h3>${EDITOR_TEXT.resolvedIssues}</h3>
+  <ul itemize="resolvedRows">
+    <template>
+      <li><span><code>{{id}}</code> {{subject}}: {{text}} <small>{{note}}</small></span></li>
     </template>
   </ul>
 `;

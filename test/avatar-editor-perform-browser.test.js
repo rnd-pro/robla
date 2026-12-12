@@ -12,11 +12,12 @@ import { startEditorServer } from '../src/production/editor-server.js';
 import { addLiveAvatar, makeCharacter } from './helpers/character.js';
 import { CHROME, launchChrome, waitFor } from './helpers/chrome.js';
 
-test('the live avatar plays emotions and speaks the base phrases, and the base level and issues show for a person and an agent', { skip: !CHROME || typeof WebSocket === 'undefined' }, async () => {
+test('the live avatar plays emotions and speaks the base phrases, and the base level and issues show for a person and an agent', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
   let folder = makeCharacter();
   addLiveAvatar(folder);
   let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
   let { server, url } = await startEditorServer(folder, { person: 'owner' });
+  t.after(() => server.close());
   // The live avatar draws with WebGL2: in software here.
   let browser = await launchChrome(profile, { webgl: true });
   let tool = (name, input = {}) => browser.evaluate(`Promise.resolve()
@@ -93,7 +94,6 @@ test('the live avatar plays emotions and speaks the base phrases, and the base l
     assert.deepEqual(browser.errors, []);
   } finally {
     await browser.close();
-    server.close();
     rmSync(profile, {
       recursive: true,
       force: true,

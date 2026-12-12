@@ -8,6 +8,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # A backstop: the suite takes about a minute, and a stuck browser check fails on its own well before this.
+    timeout-minutes: 15
     strategy:
       matrix:
         node-version: [20, 22]

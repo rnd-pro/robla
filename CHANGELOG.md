@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/avatar`: the greeting wave on demand, without speech: `wave()` and `canWave()` of `createSkeletalAvatar`, and `wave()` of `<robla-avatar>`.
 - `robla/avatar`: overrides of a finished avatar (`robla-avatar-overrides` v1): `applyOverrides`, `validateOverrides`, `describeOverrides`, `setOverride`, `createOverrides` and `avatarSha256`, with the bounds in `CHAIN_TUNING`, `PARALLAX_TUNING`, `MOOD_FIELDS` and the runtime effect parameters. Overrides are pinned to the avatar.json hash and refused on a mismatch or a value out of bounds. The physics bounds follow the published avatars: `gravity` 0..1800, `stiffness` 0..600, `damping` 0.01..0.3, `wind` 0..80. `createSkeletalAvatar` takes `sha256` and tunes live with `applyOverrides`; `loadAvatar` returns `sha256`.
 - `robla/avatar`: moods and gestures as avatar data (`moods`, `gestures` in `robla-avatar-v2`, over `AVATAR_MOODS` and `AVATAR_GESTURES`); an avatar may add its own states, and `checkAvatar` checks them.
 - `<robla-avatar>`: the `overrides` attribute, `applyOverrides()`, `avatar`, `avatarSha256` and the `robla-overrides` event.
@@ -44,6 +45,7 @@ All notable changes to `robla` are documented in this file.
 
 ### Fixed
 - `robla/avatar`: layers whose opacities add up to 1 (a head per mouth shape) cross-fade, the lowest shown one drawn opaque, so a frame inside a mouth or mood step no longer draws two heads at half opacity and flashes the page through the whole head.
+- `robla/avatar`: the layers that share one fade (an open eye: its whites, pupils and rim, whatever their clips) cross-fade as one set against the other alternatives (the closed lids), so a frame inside the blink step draws the open eye whole under the lids at their share and no longer lights the eye up with the whites showing through the pupils.
 - `robla/production`: the master's framing check (`framing.edges`) sees a flat studio background as empty, so a candidate generated on white is judged by its figure instead of always touching every edge.
 - The school teacher build drops the empty eye-opening layer the blink added to `bipedRig`.
 - `robla avatar-check`: `mouth.shapes` counts a mouth position that a warp shapes as well as one drawn in a frame (`check/mouth.shapes@1.1.0`), so a warp-shaped mouth, as the round robot's, is no longer reported with 1 position.

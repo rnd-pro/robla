@@ -134,7 +134,8 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  * top of all that. With reduced motion it does not breathe, blink, drift, dance or simulate physics; the mouth still
  * follows speech and the head still follows `lookAt`. The frame loop runs only while the canvas is on screen; a
  * parameter override redraws at once even while paused. Moods, the greeting and the speech beat come from the
- * avatar's own `moods` and `gestures` over the engine defaults; `playGesture` plays one of its own gestures. `applyOverrides`
+ * avatar's own `moods` and `gestures` over the engine defaults; `playGesture` plays one of its own gestures and `wave`
+ * the greeting without speech. `applyOverrides`
  * tunes physics, parallax, effects and moods live (see overrides.js); it needs `sha256`, the hash of the avatar.json.
  *
  * @param {{
@@ -180,16 +181,27 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
   let hidden = new Set();
   /** The custom gesture in progress: its name and start time (set on its first frame). */
   let performing = null;
+  /** The greeting wave asked for with `wave`: its start time (set on its first frame), or null. */
+  let waving = null;
+
+  /** Whether the greeting hand is up: on a spoken greeting word, or while a wave asked for lasts. */
+  const raisedAt = (clock, timeMs) => {
+    if (waving) {
+      waving.startMs ??= timeMs;
+      if (timeMs - waving.startMs >= gestures.greeting.holdMs) waving = null;
+    }
+    return Boolean(waving) || greets(clock, gestures.greeting);
+  };
 
   const arm = (mood, clock, timeMs) => {
-    const raised = greets(clock, gestures.greeting);
+    const raised = raisedAt(clock, timeMs);
     const beat = (periodMs, phase) => (clock?.playing && !reducedMotion ? gestures.speechBeat * Math.sin(timeMs / periodMs + phase) : 0);
     const [left, right] = mood.arms;
     return {
       'arm.r': raised ? 1 : 0,
       'arm.l.wave': left + beat(430, 0),
       // A raised hand keeps waving on the wrist.
-      'arm.r.wave': right + (raised && !reducedMotion ? Math.sin(timeMs / 320) * gestures.greeting.wave : beat(510, 1.7)),
+      'arm.r.wave': right + (raised && (!reducedMotion || waving) ? Math.sin(timeMs / 320) * gestures.greeting.wave : beat(510, 1.7)),
     };
   };
 
@@ -228,7 +240,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     }
     if (musicClock && !reducedMotion) {
       // Added after the easing, which would carry a landing past its beat.
-      const raised = greets(clock, gestures.greeting);
+      const raised = Boolean(waving) || greets(clock, gestures.greeting);
       for (const [id, offset] of Object.entries(groove.at(musicClock(), { singing: Boolean(clock?.playing), dtMs: dt }))) {
         if (id in next && !(raised && id === 'arm.r.wave')) next[id] += offset;
       }
@@ -358,6 +370,18 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       const gesture = Object.hasOwn(gestures.custom, name) ? gestures.custom[name] : null;
       performing = gesture ? { name, startMs: null } : null;
       return gesture ? gesture.durationMs : 0;
+    },
+    /** Whether it can wave: its rig raises the hand of the spoken greeting (`arm.r`). */
+    canWave: () => declared.has('arm.r'),
+    /**
+     * Raises and waves the hand of the spoken greeting for its `holdMs`, as a greeting word does, without speech; from
+     * the start again when it already waves. Returns its length in ms, or 0 for a rig without `arm.r`. Like a gesture
+     * asked for, it waves even with reduced motion.
+     */
+    wave() {
+      if (!declared.has('arm.r')) return 0;
+      waving = { startMs: null };
+      return gestures.greeting.holdMs;
     },
     setSpeechClock(clockFn) {
       speechClock = clockFn;

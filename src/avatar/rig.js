@@ -1,8 +1,8 @@
 // Evaluates a `robla-avatar-v2` rig. Parameter values pick the keyform of every node (multilinear over the
 // node's axes); bones, warp deformers and turn nodes form a tree that moves the vertices of each layer; layers come out in
-// draw order with their opacity, blend mode and frame (alternatives, whose opacities add up to 1, cross-fade without
-// the background showing through); inner parallax shifts a layer's rest vertices by their weights before the tree
-// moves them. Pure functions: no DOM; the buffers are reused.
+// draw order with their opacity, blend mode and frame (alternatives, sets of layers whose opacities add up to 1,
+// cross-fade without the background or a lower layer of a set showing through); inner parallax shifts a layer's rest
+// vertices by their weights before the tree moves them. Pure functions: no DOM; the buffers are reused.
 import { BONE_CHANNELS, parameterKeys, validateAvatar } from './format.js';
 
 /** Finds the two keys around `value` on axis `k` and the share of the second one, clamped to the keys' range. */
@@ -257,45 +257,48 @@ function compileLayer(layer, ctx) {
 /** Below this share a layer of a cross-fade is not drawn: rounding never lifts a hidden alternative to full opacity. */
 const HIDDEN_SHARE = 1e-6;
 
+/** Draw order: by `order`, then by place in `layers`. */
+const drawOrder = (a, b) => a.order - b.order || a.index - b.index;
+
 /**
- * Alternatives: layers that fade over the same inputs, with one blend and one clip, whose opacities add up to 1 at
- * every keyform (a head per mouth shape, say). Interpolation keeps that sum between keyforms too.
+ * Alternatives: sets of layers that fade over the same inputs with one blend, whose opacities add up to 1 at every
+ * keyform (a head per mouth shape; an open eye, its whites, pupils and rim, against the closed lids). The layers of a
+ * set share one opacity keyform and show together, whatever their clips. Interpolation keeps the sum between keyforms.
  */
 function alternativeGroups(layers) {
   let byInputs = new Map();
   for (let layer of layers) {
     let { opacity, out } = layer;
-    if (!opacity || out.effect) continue;
-    let key = `${opacity.axes.join(',')}|${out.blend}|${out.clip ?? ''}`;
-    if (!byInputs.has(key)) byInputs.set(key, []);
-    byInputs.get(key).push(layer);
+    if (!opacity?.axes.length || out.effect) continue;
+    let key = `${opacity.axes.join(',')}|${out.blend}`;
+    if (!byInputs.has(key)) byInputs.set(key, new Map());
+    let sets = byInputs.get(key);
+    let fade = opacity.data.join(',');
+    if (!sets.has(fade)) sets.set(fade, { data: opacity.data, outs: [] });
+    sets.get(fade).outs.push(out);
   }
-  let splitsOne = (group) => {
-    let count = group[0].opacity.data.length;
-    for (let i = 0; i < count; i += 1) {
-      let sum = group.reduce((total, layer) => total + layer.opacity.data[i], 0);
-      if (Math.abs(sum - 1) > 1e-6) return false;
-    }
-    return true;
-  };
+  let splitsOne = (sets) => sets[0].data.every((_, i) => Math.abs(sets.reduce((total, set) => total + set.data[i], 0) - 1) <= 1e-6);
   return [...byInputs.values()]
-    .filter((group) => group.length > 1 && splitsOne(group))
-    .map((group) => group.map((layer) => layer.out));
+    .map((sets) => [...sets.values()])
+    .filter((sets) => sets.length > 1 && splitsOne(sets))
+    .map((sets) => sets.map((set) => set.outs));
 }
 
 /**
  * Turns the opacities of alternatives into a cross-fade. Drawn each at its own share, two alternatives half-way
  * through a change cover only 0.75 (0.5 over 0.5) and the page shows through them: a flash of the background over the
- * whole part. Drawn bottom up, each at its share of the alternatives drawn so far, the lowest shown one covers fully
- * and the result is the same mix with nothing showing through.
+ * whole part; the layers of one set, each half transparent, show the lower ones through the upper (the whites through
+ * the pupils). Drawn bottom up, each set at its share of the sets drawn so far, the lowest shown one is drawn whole and
+ * the result is the same mix with nothing showing through.
  */
 function crossFade(group) {
-  group.sort((a, b) => a.order - b.order || a.index - b.index);
+  for (let set of group) set.sort(drawOrder);
+  group.sort((a, b) => drawOrder(a[0], b[0]));
   let drawn = 0;
-  for (let out of group) {
-    let share = out.opacity > HIDDEN_SHARE ? out.opacity : 0;
+  for (let set of group) {
+    let share = set[0].opacity > HIDDEN_SHARE ? set[0].opacity : 0;
     drawn += share;
-    out.opacity = share ? share / drawn : 0;
+    for (let out of set) out.opacity = share ? share / drawn : 0;
   }
 }
 
@@ -370,7 +373,6 @@ export function createRig(avatar) {
   const outputs = layers.map((layer) => layer.out);
   const alternatives = alternativeGroups(layers);
   const reorders = layers.some((layer) => layer.orderSwitch);
-  const byOrder = (a, b) => a.order - b.order || a.index - b.index;
 
   function evaluate(values = {}) {
     for (let i = 0; i < params.length; i += 1) {
@@ -447,7 +449,7 @@ export function createRig(avatar) {
       }
     }
     for (let group of alternatives) crossFade(group);
-    if (reorders) outputs.sort(byOrder);
+    if (reorders) outputs.sort(drawOrder);
     return outputs;
   }
 

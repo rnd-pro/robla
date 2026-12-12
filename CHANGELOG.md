@@ -32,6 +32,8 @@ All notable changes to `robla` are documented in this file.
 - `robla/music`: `analyzeMusic` finds the tempo, the bars and the low, mid and high hits of a track; `robla beats <track.wav> --out <file>` writes them to a file.
 - `robla/avatar`: `setMusicClock` lets an avatar dance to those beats in the `groove` of its `avatar.json` (`nod`, `bounce`, `sway`, `hands`, `lift`), on top of its speech, gaze and mood. `<robla-avatar>` takes the clock too.
 - `robla/player/visual`: a way longer than 1.5 heights of the scrolled box is flicked: the hand pushes the page once, lets go at full speed, and the page glides to the target and stops softly (`planFlick`). Shorter ways are still pushed by hand. `robla rhythm --page` does not take such a glide for a jump.
+- Photoreal humans: [skills/robla/photoreal-human.md](skills/robla/photoreal-human.md), the method of a realistic bust from one generated master and same-image edits, served by the editor's guide through the catalog (`preset/human-photoreal-bust@0.2.0`, `trait/style-photoreal@1.1.0`, recipes `studio-matte`, `jaw-cut`, `edit-layer` and `bust-rig`). `avatars/tools/bust.mjs` (the school teacher's cut tools, shared) adds enclosed-white and see-through matting, run-on of the torso beside the neck, edit layers with a brow keep-out (`editLayer`, `browMask`); `avatars/tools/bust-rig.mjs` (`bustRig`) rigs a bust with a blink of the lids only, mood faces that switch with their own closed mouths and blinks, and long hair bending to the body. `bipedRig` takes an optional `head.smile` closed mood mouth.
+- Cyberpunk Woman (`avatars/cyberpunk-woman/build.mjs`): a photoreal bust built that way, with a neon flare and a nod of her own.
 
 ### Changed
 - `bipedRig` blink: the lids close over the eyes through their opening, a mask the whites, pupils and glints are clipped to, and the pupils keep their size; the felt robot's lids close to the middle of its eyes.
@@ -41,6 +43,8 @@ All notable changes to `robla` are documented in this file.
 - `robla/production`: the generator's baseline alpha noise is 20/255 (`ALPHA_NOISE_MAX`, was 8): the build tools clean alpha up to 20, and only faint specks over it, or noise visible in the assembled rig, are the gate finding `layer.alpha-noise@1.2.0`. Passports record the `noiseBaseline` they were measured on and are measured again on another one.
 
 ### Fixed
+- `robla/production`: the master's framing check (`framing.edges`) sees a flat studio background as empty, so a candidate generated on white is judged by its figure instead of always touching every edge.
+- The school teacher build drops the empty eye-opening layer the blink added to `bipedRig`.
 - `robla avatar-check`: `mouth.shapes` counts a mouth position that a warp shapes as well as one drawn in a frame (`check/mouth.shapes@1.1.0`), so a warp-shaped mouth, as the round robot's, is no longer reported with 1 position.
 - `bipedRig`: the pupils close with the eye whites (`irises.blink`), so a blinking eye no longer shows its pupil above the closing white; the optional `head.crown` anchor moves the head layers above it (an antenna, a hat's peak) rigidly with the head there, where the head turn does not reach. The Paper Robla Robot and the Felt Robla Robot builds declare their antenna's crown.
 - `robla/player/visual`: the presenters of one page no longer scroll it against each other (at a faster playback rate the page shook and went back): a new scroll ends the one under way, and a gesture to where the page is already heading waits for it instead of stopping it dead.

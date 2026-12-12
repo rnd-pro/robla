@@ -216,7 +216,9 @@ const skinKept = regionMask(CANVAS, keptSkin);
 const underCollar = soften(skinKept, UNDER_COLLAR, 1);
 const skinArea = regionMask(CANVAS, (x, y) => neckArea(x, y) || keptSkin(x, y) || (at(underCollar, x, y) && at(shirt, x, y)));
 // Under the collar, the beard and its hair tips the skin runs on; elsewhere below the head it is the master's.
-const body = carrySkin(bodySource, skinArea, isSkin);
+const body = carrySkin(bodySource, skinArea, isSkin, {
+  blur: 16,
+});
 for (let y = 0; y < CANVAS.height; y += 1) {
   for (let x = 0; x < CANVAS.width; x += 1) {
     if (keptSkin(x, y)) body.data.set(rgbaAt(master, x, y), (y * CANVAS.width + x) * 4);

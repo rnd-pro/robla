@@ -434,6 +434,9 @@ function compileScene(item, fail, media, estimated, ctx) {
       persona: frontmatter.persona ?? ctx.persona,
       // The performer's emotion while it says the scene; an avatar shows it on its face and hands.
       ...(frontmatter.mood ? { mood: frontmatter.mood } : {}),
+      // One of the performer's own gestures (`gestures.custom` of its avatar), played as the line starts; an avatar
+      // without it plays nothing.
+      ...(frontmatter.gesture ? { gesture: frontmatter.gesture } : {}),
       ...(item.parent ? { replyTo: item.parent } : {}),
       sourceRefs: [],
       text,

@@ -4,8 +4,8 @@ import { createPhraseCaptions } from './phrase-captions.js';
 /**
  * The performers of a narrated tour. Each line names its performer (`persona` of its scene): a member,
  * `robot` (the tour's own presenter) or `all` (the whole cast and the robot). A line of anyone else is the
- * lead's. The cast hands speech, moods and music to its avatars, shows each line in its performer's caption
- * box and steers where they look.
+ * lead's. The cast hands speech, moods, music and each line's `gesture` to its avatars, shows each line in its
+ * performer's caption box and steers where they look.
  *
  * ```js
  * let members = { host: { avatar, place, captions }, crow: { avatar: crow, captions: crowCaptions } };
@@ -25,6 +25,9 @@ export function createCast({ project, members, lead = project.cast?.find((member
   let personas = new Map(project.cells
     .filter((cell) => cell.turn)
     .map((cell) => [cell.turn.id, cell.turn.persona]));
+  let gestures = new Map(project.cells
+    .filter((cell) => cell.turn?.gesture)
+    .map((cell) => [cell.turn.id, cell.turn.gesture]));
   let performerOf = (turnId) => {
     let persona = personas.get(turnId);
     if (persona === 'robot' || members[persona]) return persona;
@@ -107,6 +110,12 @@ export function createCast({ project, members, lead = project.cast?.find((member
         // A new line may pass between performers while the playback state stays the same.
         setStates();
         robotCloud(turnId);
+        // Its performers play the line's gesture as it starts, those who have it.
+        let gesture = gestures.get(turnId);
+        if (!gesture) return;
+        for (let [name, { avatar }] of Object.entries(members)) {
+          if (sings(turnId, name)) avatar.playGesture(gesture);
+        }
       });
       let stopGaze = startCastGaze({ tour, members, lead, performerOf, sings });
       return () => {

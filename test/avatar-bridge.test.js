@@ -103,6 +103,31 @@ describe('createAvatarBridge', () => {
     });
   });
 
+  it('plays the gesture of a line of its own once, as the line starts', () => {
+    const played = [];
+    const adapter = {
+      ...fakeAdapter(),
+      playGesture: (name) => played.push(name),
+    };
+    let line = { id: 'hello', gesture: 'needle-swing' };
+    let listening = false;
+    const bridge = createAvatarBridge({ adapter, speechClock: () => null, lineOf: () => line, listens: () => listening });
+    bridge.time(0);
+    assert.deepEqual(played, [], 'not while paused');
+    bridge.state(true);
+    bridge.time(100);
+    bridge.state(false);
+    bridge.state(true);
+    assert.deepEqual(played, ['needle-swing'], 'once per line, also after a pause');
+    line = { id: 'question', gesture: 'needle-swing' };
+    listening = true;
+    bridge.time(200);
+    line = { id: 'plain' };
+    listening = false;
+    bridge.time(300);
+    assert.deepEqual(played, ['needle-swing'], 'not on a line it listens to, nor on a line without a gesture');
+  });
+
   it('works without an avatar', () => {
     const bridge = createAvatarBridge({ adapter: null, speechClock: () => null });
     assert.doesNotThrow(() => {

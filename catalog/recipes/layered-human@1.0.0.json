@@ -1,0 +1,32 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/layered-human",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "Layered photoreal human",
+  "summary": "Cut a photographic master into every part a real head and body keep apart (eyes, brows, nose, mouth, ears and earrings, eyewear, hair masses and strands, neck, torso, arms and gesture poses), each filled underneath by a same-frame edit, and rig them with their own depths, physics chains and gesture poses.",
+  "stages": [
+    "S1",
+    "S3",
+    "S4",
+    "S5"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Layered human"
+    }
+  ],
+  "code": [
+    "avatars/tools/human-cut.mjs#placeEdit",
+    "avatars/tools/human-cut.mjs#eyeParts",
+    "avatars/tools/human-cut.mjs#unmixLayer",
+    "avatars/tools/human-cut.mjs#matchTone",
+    "avatars/tools/human-rig.mjs#humanRig"
+  ],
+  "evidence": [
+    "avatars/cyberpunk-woman/build.mjs"
+  ]
+}

@@ -4,8 +4,9 @@
 // transparent pixels, so raster parts get no dark or light fringes) and mipmapped (a large atlas drawn small stays
 // smooth). Pure GL: no timers, no DOM beyond the canvas it is given.
 
-import { CUT_OVERLAP_PX, bottomCutDrop, pinBottomCut } from './cut.js';
+import { CUT_OVERLAP_PX, pinBottomCut } from './cut.js';
 import { effectParams } from './effects.js';
+import { placeAvatar } from './layout.js';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec2 a_position;
@@ -253,34 +254,19 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
     gl.blendFuncSeparate(gl[sr], gl[dr], gl[sa], gl[da]);
   }
 
-  /** Drawing-buffer pixels per canvas unit. */
-  const fitScale = () => Math.min(width / view.width, height / view.height);
-  /**
-   * The bottom edge of the drawing buffer and the height it shows, in canvas units: the view's bottom and height when
-   * the view fills the buffer, lower and taller when it is centred in a taller one.
-   */
-  const shownBottom = () => {
-    const scale = fitScale();
-    return {
-      edge: view.y + (view.height + height / scale) / 2,
-      height: height / scale,
-    };
-  };
-  /** How far a partial-body figure is lowered onto the drawing buffer's bottom edge, in canvas units. */
-  const drop = () => bottomCutDrop(cuts, shownBottom());
+  /** Where the avatar is drawn in the drawing buffer (see placeAvatar): the same for every layer of a frame. */
+  const placement = () => placeAvatar(view, { width, height }, cuts);
+  let xform = [1, 0, 1, 0];
 
-  function transform() {
-    // Fit the shown region of the avatar into the drawing buffer, centred, and map pixels to clip space (y down).
-    const scale = fitScale();
-    const ox = (width - view.width * scale) / 2 - view.x * scale;
-    const oy = (height - view.height * scale) / 2 - (view.y - drop()) * scale;
-    return [(2 * scale) / width, (2 * ox) / width - 1, (-2 * scale) / height, 1 - (2 * oy) / height];
+  /** Maps the placement's buffer pixels to clip space (y down). */
+  function clipTransform({ scale, x, y }) {
+    return [(2 * scale) / width, (2 * x) / width - 1, (-2 * scale) / height, 1 - (2 * y) / height];
   }
 
   function drawLayer(index, program, opacity, blend, maskIndex) {
     const state = layers[index];
     gl.useProgram(program);
-    gl.uniform4fv(gl.getUniformLocation(program, 'u_xform'), transform());
+    gl.uniform4fv(gl.getUniformLocation(program, 'u_xform'), xform);
     gl.uniform1f(gl.getUniformLocation(program, 'u_opacity'), opacity);
     gl.uniform1i(gl.getUniformLocation(program, 'u_atlas'), 0);
     if (maskIndex !== null) {
@@ -362,7 +348,7 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
 
     const col = cfg.color;
     gl.useProgram(steam);
-    gl.uniform4fv(gl.getUniformLocation(steam, 'u_xform'), transform());
+    gl.uniform4fv(gl.getUniformLocation(steam, 'u_xform'), xform);
     gl.uniform1f(gl.getUniformLocation(steam, 'u_opacity'), out.opacity);
     gl.uniform1f(gl.getUniformLocation(steam, 'u_time'), time + cfg.seed);
     gl.uniform4f(gl.getUniformLocation(steam, 'u_uvRect'), u0, v0, u1 - u0, v1 - v0);
@@ -375,24 +361,25 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
   }
 
   /** A layer's positions to draw: a bottom cut reaches past the drawing buffer's bottom edge. */
-  function positionsOf(out) {
+  function positionsOf(out, place) {
     const cut = cuts.get(out.id);
     if (!cut?.frames.has(out.frame)) return out.positions;
-    const shown = shownBottom();
     return pinBottomCut(cut, out.positions, {
-      edge: shown.edge - drop(),
-      height: shown.height,
-      overlap: CUT_OVERLAP_PX / fitScale(),
+      edge: place.edge - place.drop,
+      height: place.height,
+      overlap: CUT_OVERLAP_PX / place.scale,
     });
   }
 
   function draw(outputs, time = 0) {
     if (lost || !plain) return;
+    const place = placement();
+    xform = clipTransform(place);
     // Upload first: a clipping layer may come after the layer it clips in draw order.
     outputs.forEach((out) => {
       const state = layers[out.index];
       gl.bindBuffer(gl.ARRAY_BUFFER, state.position);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, positionsOf(out));
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, positionsOf(out, place));
       if (state.frame !== out.frame) {
         gl.bindBuffer(gl.ARRAY_BUFFER, state.uv);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, out.uvs);
@@ -454,6 +441,8 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
     setView(next) {
       view = next;
     },
+    /** Where the avatar is drawn in the drawing buffer now (see placeAvatar). */
+    placement,
     draw,
     dispose() {
       lost = true;

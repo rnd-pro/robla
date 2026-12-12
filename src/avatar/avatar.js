@@ -1,5 +1,6 @@
 // A living skeletal avatar on a canvas: rig + idle life + look-at + physics + lip movement from the speech clock,
 // drawn with WebGL2. The returned object fits `createShowMdRuntime({ avatarAdapter })`. Node-safe at import.
+import { createAvatarCoordinates } from './coordinates.js';
 import { findBottomCuts } from './cut.js';
 import { createGrooveDriver } from './groove.js';
 import { createIdleDriver } from './idle.js';
@@ -137,6 +138,8 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  * avatar's own `moods` and `gestures` over the engine defaults; `playGesture` plays one of its own gestures and `wave`
  * the greeting without speech. `applyOverrides`
  * tunes physics, parallax, effects and moods live (see overrides.js); it needs `sha256`, the hash of the avatar.json.
+ * `toClient`, `eyes` and `aimAt` give its coordinates in the viewport through the renderer's own placement (see
+ * placeAvatar), so they follow the view, the element's size and a partial-body figure lowered onto the bottom edge.
  *
  * @param {{
  *   canvas: HTMLCanvasElement,
@@ -158,6 +161,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     height: image.naturalHeight || image.height,
   }, atlasAlpha(atlas));
   const renderer = createAvatarRenderer({ canvas, rig, size: avatar.canvas, atlas, view, cuts });
+  const coordinates = createAvatarCoordinates({ canvas, avatar, rig, renderer });
   const idle = createIdleDriver({ random });
   let physics = createPhysics(avatar);
   let moods = resolveMoods(avatar);
@@ -323,9 +327,9 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
     },
     /**
-     * Turns the head and eyes towards a point: `x` and `y` in -1..1 from the avatar's centre (y down);
-     * `null` returns to looking ahead. `gaze` gives the eyes their own point `[x, y]`, for a caller that moves
-     * the head slowly while the eyes go straight to what they watch.
+     * Turns the head and eyes towards a point: `x` and `y` in -1..1 from its eyes (y down), in `GAZE_REACH` units
+     * (`aimAt` gives them for a point of the viewport); `null` returns to looking ahead. `gaze` gives the eyes their
+     * own point `[x, y]`, for a caller that moves the head slowly while the eyes go straight to what they watch.
      */
     lookAt(x, y, gaze) {
       look = x == null ? null : [within(x), within(y ?? 0)];
@@ -393,14 +397,18 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     setMusicClock(clockFn) {
       musicClock = clockFn;
     },
-    /** A cue points at a control: the avatar looks at the control's centre, in the avatar's own frame. */
+    toClient: coordinates.toClient,
+    eyes: coordinates.eyes,
+    aimAt: coordinates.aimAt,
+    /** A cue points at a control: the avatar looks at the control's centre. */
     onCue(cue) {
       const rect = cue?.rect;
-      const box = canvas.getBoundingClientRect?.();
-      if (!rect || !box?.width || !box?.height) return;
-      const x = ((rect.left + rect.width / 2) - (box.left + box.width / 2)) / (box.width / 2);
-      const y = ((rect.top + rect.height / 2) - (box.top + box.height / 2)) / (box.height / 2);
-      look = [within(x), within(y)];
+      const aim = rect && coordinates.aimAt({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      });
+      if (!aim) return;
+      look = [aim.x, aim.y];
       eyes = null;
     },
     onCueEnd() {

@@ -498,8 +498,7 @@
 
   // Either character can lead the tour: the lead takes the stage and speaks the host's lines, the other is the guest
   // inside the page as a portrait. `view` is the region of a character's canvas that stands on the stage, where
-  // `headroom` adds room above it, and `face` is the height of its face in it; `portraitView` is the square
-  // around its head and shoulders.
+  // `headroom` adds room above it; `portraitView` is the square around its head and shoulders.
   let params = new URLSearchParams(location.search);
   // The default host is the bundled generated bust. ?host=classic loads the example avatar.
   let classicHost = params.get('host') === 'classic';
@@ -523,7 +522,6 @@
         : { x: 66, y: -12, width: 380, height: 380 }),
       headroom: 0,
       anchor: 'bottom',
-      face: 0.25,
     },
     dino: {
       avatar: './assets/dino/avatar.json',
@@ -538,7 +536,6 @@
       // The robot waits above the stage's right edge, clear of the crest.
       headroom: 200,
       anchor: 'bottom',
-      face: 0.27,
     },
     rocker: {
       avatar: './assets/rocker/avatar.json',
@@ -551,7 +548,6 @@
       portraitView: () => ({ x: 200, y: 340, width: 620, height: 620 }),
       headroom: 140,
       anchor: 'bottom',
-      face: 0.36,
     },
   };
   const exportFrames = params.has('export-frames');
@@ -841,7 +837,7 @@
   });
 
   // Where she looks: while the tour plays, at her wand's tip when it is out, otherwise at the robot while it
-  // performs; at rest, at the mouse pointer. The point is measured from her face, a quarter of the way down the canvas.
+  // performs; at rest, at the mouse pointer. The point is measured from her eyes, where the avatar draws them.
   let pointer = null;
   addEventListener('pointermove', (event) => { pointer = { x: event.clientX, y: event.clientY }; });
   document.documentElement.addEventListener('pointerleave', () => { pointer = null; });
@@ -924,17 +920,13 @@
   const follow = (now) => {
     const dt = lastFrame === null ? 0 : Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
-    const box = stand.getBoundingClientRect();
     const clock = tour.player.state().playing ? tour.getSpeechClock() : null;
     const turn = clock?.turnId ?? null;
     const hers = Boolean(turn) && !robotPerforms(turn) && !GUEST_TURNS.has(turn);
     const phrase = hers ? gazePlan(clock) : null;
     const point = phrase?.toViewer ? null : watched();
     const { reach, springS } = hers ? LOOK_ACTIVE : LOOK_WAITING;
-    const clamp = (value) => Math.max(-1, Math.min(1, value));
-    const seen = point
-      ? { x: clamp((point.x - (box.left + box.width / 2)) / (box.width * 0.8)), y: clamp((point.y - (box.top + box.height * lead.face)) / (box.height * 0.6)) }
-      : { x: 0, y: 0 };
+    const seen = point ? hostAvatar.aim(point) : { x: 0, y: 0 };
     const goal = phrase?.toViewer
       ? { x: phrase.side, y: phrase.nod }
       : { x: reach * seen.x, y: reach * seen.y + (phrase?.nod ?? 0) };
@@ -960,18 +952,16 @@
   // The guest talks to the viewer and nods along; otherwise it turns to whoever has the floor, and at rest to the
   // pointer.
   const followGuest = () => {
-    const box = guestAvatar.getBoundingClientRect();
     const clock = tour.player.state().playing ? tour.getSpeechClock() : null;
     const speaking = GUEST_TURNS.has(clock?.turnId);
-    const clamp = (value) => Math.max(-1, Math.min(1, value));
     let point = pointer;
     if (clock) point = speaking ? null : centreOf(robotPerforms(clock.turnId) ? document.querySelector('.pc-rig-body') : stand);
     if (speaking) {
       const phrase = gazePlan(clock);
       guestAvatar.adapter.lookAt(phrase.toViewer ? phrase.side * 0.5 : -phrase.side, phrase.nod);
     } else if (point) {
-      guestAvatar.adapter.lookAt(clamp((point.x - (box.left + box.width / 2)) / (box.width * 1.5)),
-        clamp((point.y - (box.top + box.height / 2)) / box.height));
+      const seen = guestAvatar.aim(point);
+      guestAvatar.adapter.lookAt(0.55 * seen.x, 0.55 * seen.y);
     } else {
       guestAvatar.adapter.lookAt(null);
     }

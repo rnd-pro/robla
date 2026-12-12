@@ -3,8 +3,10 @@
 // rarely meets it exactly: a cut may end a little above the region's bottom, its last rows of texels fade out,
 // texture filtering softens them further and breathing lifts the body. A thin gap opens under the body. A cut is
 // found from the atlas alpha once. While the region's bottom edge is near it, a cut that ends above that edge lowers
-// the whole figure onto it, and on every frame the cut's bottom band is stretched a little down past the edge. Layers
-// that are not cuts, and cuts far from the bottom edge, are drawn as packed.
+// the whole figure onto it, and on every frame the cut is stretched a little down past the edge: a fixed overlap in a
+// short band above the cut, and what breathing and turning lift it by over the whole height of its layer, so a breath
+// stretches the body by a fraction of a percent and never squeezes the band at its bottom. Layers that are not cuts,
+// and cuts far from the bottom edge, are drawn as packed.
 // Pure functions: no DOM.
 
 /** Alpha from which a texel belongs to the edge of the art, and from which it is solid. */
@@ -22,7 +24,7 @@ const MIN_WIDTH_SHARE = 0.15;
 export const CUT_REACH = 0.05;
 /** How far past the shown region's bottom the solid art of a cut reaches, in device pixels. */
 export const CUT_OVERLAP_PX = 2;
-/** The stretched band is this many times taller than the pull, so the art in it lengthens by at most a quarter. */
+/** The band that holds the fixed overlap is this many times taller than it, so its art lengthens by a quarter. */
 const BAND_PER_PULL = 4;
 
 /**
@@ -38,12 +40,13 @@ const BAND_PER_PULL = 4;
  *   vertices: Int32Array,
  *   restY: Float64Array,
  *   bottom: number,
+ *   height: number,
  *   fade: number,
  *   scratch: Float32Array,
  * }} BottomCut `frames`: the layer's frames that end in the cut; `vertices`: the vertices of the cut (its bottom
  *   row under the straight part); `restY`: every vertex's rest height; `bottom`: the cut's rest height in canvas
- *   units; `fade`: how many canvas units its art takes to fade out under its last solid row, with the texel that
- *   texture filtering blends with the empty atlas.
+ *   units; `height`: the layer's rest height above the cut; `fade`: how many canvas units its art takes to fade out
+ *   under its last solid row, with the texel that texture filtering blends with the empty atlas.
  */
 
 /**
@@ -156,11 +159,13 @@ export function findBottomCuts(avatar, image, readAlpha) {
     let to = Math.max(...spans.map((span) => span[1]));
     let under = bottomRow.filter((index) => vertices[index][0] >= from - 1e-6 && vertices[index][0] <= to + 1e-6);
     if (!under.length) continue;
+    let bottom = Math.max(...under.map((index) => vertices[index][1]));
     cuts.set(layer.id, {
       frames,
       vertices: Int32Array.from(under),
       restY: Float64Array.from(vertices, (vertex) => vertex[1]),
-      bottom: Math.max(...under.map((index) => vertices[index][1])),
+      bottom,
+      height: bottom - Math.min(...vertices.map((vertex) => vertex[1])),
       fade,
       scratch: new Float32Array(2 * vertices.length),
     });
@@ -183,9 +188,11 @@ export function bottomCutDrop(cuts, { edge, height }) {
 }
 
 /**
- * The positions of a cut layer for this frame, with its bottom band stretched down so the solid art of the cut
- * reaches `overlap` canvas units past `edge` (the bottom of the shown region, less the figure's drop); the layer's own
- * positions when the cut already does, or when it ends more than `CUT_REACH` of the region's height above that edge.
+ * The positions of a cut layer for this frame, stretched down so the solid art of the cut reaches `overlap` canvas
+ * units past `edge` (the bottom of the shown region, less the figure's drop); the layer's own positions when the cut
+ * already does, or when it ends more than `CUT_REACH` of the region's height above that edge. The pull the cut needs
+ * at rest is spread over a band `BAND_PER_PULL` times its height, the same on every frame; what the pose adds to it
+ * (a breath, a turn) over the layer's whole height, as a body that breathes stands on its hips.
  *
  * @param {BottomCut} cut
  * @param {Float32Array} positions the layer's evaluated positions, in canvas units
@@ -200,12 +207,16 @@ export function pinBottomCut(cut, positions, { edge, height, overlap }) {
   for (let index of cut.vertices) pull = Math.max(pull, target - positions[2 * index + 1]);
   if (pull <= 0) return positions;
   pull = Math.min(pull, CUT_REACH * height + overlap + 2 * cut.fade);
-  let band = BAND_PER_PULL * pull;
+  let rest = Math.min(pull, Math.max(0, target - cut.bottom));
+  let band = BAND_PER_PULL * rest;
+  let posed = pull - rest;
   let out = cut.scratch;
   out.set(positions);
   for (let i = 0; i < cut.restY.length; i += 1) {
-    let above = cut.bottom - cut.restY[i];
-    if (above < band) out[2 * i + 1] += pull * Math.min(1, 1 - above / band);
+    let above = Math.max(0, cut.bottom - cut.restY[i]);
+    let shift = posed * Math.max(0, 1 - above / cut.height);
+    if (above < band) shift += rest * (1 - above / band);
+    out[2 * i + 1] += shift;
   }
   return out;
 }

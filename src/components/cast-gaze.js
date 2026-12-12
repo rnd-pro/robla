@@ -11,8 +11,8 @@ const NOD = Object.freeze({ everyWords: 3, ms: 220, down: 0.45 });
 const TILT_RANGE = 25;
 /** Seconds over which the resting tilt of the device is learned, so only a change of tilt turns the head. */
 const TILT_REST_S = 4;
-/** Height of the eyes as a share of a place, for an avatar without an `eyeLine`. */
-const DEFAULT_FACE = 0.3;
+/** The others turn this share of the way to what they watch, less than the lead. */
+const OTHERS_TURN = 0.55;
 
 const clamp = (value) => Math.max(-1, Math.min(1, value));
 
@@ -93,7 +93,8 @@ let createTilt = () => {
  * @param {Object} options
  * @param {any} options.tour A narrated tour.
  * @param {Record<string, { avatar: any, place?: Element }>} options.members
- *   `avatar` is a `<robla-avatar>`; `place` is where it stands, when the element covers more than that.
+ *   `avatar` is a `<robla-avatar>`, which turns to a point through its own drawing (`aim`); `place` is where it
+ *   stands, when the element covers more than that, and shows whether it is on screen.
  * @param {string} options.lead The member who holds the wand.
  * @param {(turnId: string) => string} options.performerOf The member who has a turn, or `robot`.
  * @param {(turnId: string, name: string) => boolean} options.sings
@@ -113,16 +114,18 @@ export function startCastGaze({ tour, members, lead, performerOf, sings }) {
   let look = { x: 0, y: 0, vx: 0, vy: 0 };
   let placeOf = (name) => members[name].place ?? members[name].avatar;
   let robotPoint = () => centreOf(document.querySelector('.pc-rig-body'));
+  // A performer is watched in the eyes, while it shows.
   let performerPoint = (turnId) => {
     let name = performerOf(turnId);
-    return name === 'robot' ? robotPoint() : centreOf(placeOf(name));
+    if (name === 'robot') return robotPoint();
+    let place = centreOf(placeOf(name));
+    return place && (members[name].avatar.eyes?.() ?? place);
   };
 
   let followLead = (clock, dt) => {
     let { avatar } = members[lead];
     let adapter = avatar.adapter;
     if (!adapter) return;
-    let box = placeOf(lead).getBoundingClientRect();
     let turnId = clock?.turnId;
     let own = Boolean(turnId) && sings(turnId, lead);
     let phrase = own ? phrasePlan(clock) : null;
@@ -130,15 +133,11 @@ export function startCastGaze({ tour, members, lead, performerOf, sings }) {
     if (tour.player.state().playing) {
       let name = turnId ? performerOf(turnId) : null;
       watched = name && name !== lead && name !== 'robot'
-        ? centreOf(placeOf(name))
+        ? performerPoint(turnId)
         : centreOf(document.querySelector('[data-wand-tip]')) ?? robotPoint();
     }
     let point = phrase?.toViewer ? null : watched;
-    let eyes = avatar.eyeLevel() ?? box.top + box.height * DEFAULT_FACE;
-    let seen = point ? {
-      x: clamp((point.x - (box.left + box.width / 2)) / (box.width * 0.8)),
-      y: clamp((point.y - eyes) / (box.height * 0.6)),
-    } : { x: 0, y: 0 };
+    let seen = point ? avatar.aim(point) : { x: 0, y: 0 };
     let goal = phrase?.toViewer
       ? { x: phrase.side, y: phrase.nod }
       : { x: seen.x, y: seen.y + (phrase?.nod ?? 0) };
@@ -173,9 +172,8 @@ export function startCastGaze({ tour, members, lead, performerOf, sings }) {
       adapter.lookAt(null);
       return;
     }
-    let box = placeOf(name).getBoundingClientRect();
-    adapter.lookAt(clamp((point.x - (box.left + box.width / 2)) / (box.width * 1.5)),
-      clamp((point.y - (box.top + box.height / 2)) / box.height));
+    let seen = members[name].avatar.aim(point);
+    adapter.lookAt(seen.x * OTHERS_TURN, seen.y * OTHERS_TURN);
   };
 
   let others = Object.keys(members).filter((name) => name !== lead);

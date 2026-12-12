@@ -11,14 +11,13 @@ const clamp = (value) => Math.max(-1, Math.min(1, value));
  * Turns an avatar towards the pointer (the head on a spring, the eyes straight at it) and, at rest on a device with
  * an orientation sensor, along the device's tilt. Returns a function that stops it.
  * @param {{
- *   canvas: HTMLCanvasElement,
  *   adapter: { lookAt: (x: number | null, y?: number, gaze?: number[]) => void },
- *   face: () => number,
+ *   aim: (point: { x: number, y: number }) => { x: number, y: number },
  *   held: () => boolean,
- * }} options `face` is the height of the eyes as a share of the canvas height; while `held` is true the gaze is left
+ * }} options `aim` gives the `lookAt` coordinates of a point of the viewport; while `held` is true the gaze is left
  *   to someone else (a cue gesture).
  */
-export function followGaze({ canvas, adapter, face, held }) {
+export function followGaze({ adapter, aim, held }) {
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let pointer = null;
   let look = {
@@ -80,11 +79,7 @@ export function followGaze({ canvas, adapter, face, held }) {
     last = now;
     frame = requestAnimationFrame(step);
     if (held()) return;
-    let box = canvas.getBoundingClientRect();
-    let seen = pointer && box.width && box.height ? {
-      x: clamp((pointer.x - (box.left + box.width / 2)) / (box.width * 0.8)),
-      y: clamp((pointer.y - (box.top + box.height * face())) / (box.height * 0.6)),
-    } : {
+    let seen = pointer ? aim(pointer) : {
       x: 0,
       y: 0,
     };

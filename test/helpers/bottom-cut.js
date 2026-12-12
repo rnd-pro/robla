@@ -1,6 +1,7 @@
 // Small packed avatars for the bottom cut checks: a partial-body figure whose torso ends in a straight cut with a soft
 // fade a little above the canvas bottom, and a full-body figure of the same rig whose body ends in a rounded bottom.
-// Breathing lifts the body and turning tilts it, as the shipped avatars do.
+// Breathing lifts the body and turning tilts it, as the shipped avatars do; the eyes, two discs around `EYES`, move
+// with the gaze.
 
 import { packAvatar } from '../../src/avatar/pack.js';
 
@@ -10,6 +11,11 @@ export const HEIGHT = 300;
 export const CUT_BOTTOM = 297;
 export const CUT_LEFT = 40;
 export const CUT_RIGHT = 160;
+/** The point between the eyes at rest. */
+export const EYES = Object.freeze([
+  100,
+  88,
+]);
 
 /**
  * @param {(x: number, y: number) => number} alphaAt 0..255 at a pixel centre
@@ -32,6 +38,12 @@ function image(alphaAt, colour) {
     data,
   };
 }
+
+const eyes = image((x, y) => ([-18, 18].some((dx) => (x - EYES[0] - dx) ** 2 + (y - EYES[1]) ** 2 <= 7 ** 2) ? 255 : 0), [
+  30,
+  30,
+  40,
+]);
 
 const head = image((x, y) => ((x - 100) ** 2 + (y - 90) ** 2 <= 50 ** 2 ? 255 : 0), [
   230,
@@ -84,6 +96,18 @@ function rig() {
         max: 1,
         default: 0,
       },
+      {
+        id: 'gaze.x',
+        min: -1,
+        max: 1,
+        default: 0,
+      },
+      {
+        id: 'gaze.y',
+        min: -1,
+        max: 1,
+        default: 0,
+      },
     ],
     // Breath lifts the body by 8 units; a turn tilts it by 2 degrees around its bottom centre.
     nodes: [
@@ -103,6 +127,24 @@ function rig() {
           [2, 6, 0, 1, 1],
           [-2, -6, -8, 1, 1],
           [2, 6, -8, 1, 1],
+        ],
+      },
+      {
+        id: 'gaze',
+        type: 'bone',
+        parent: 'body',
+        pivot: [
+          ...EYES,
+        ],
+        axes: [
+          'gaze.x',
+          'gaze.y',
+        ],
+        keyforms: [
+          [0, -6, -4, 1, 1],
+          [0, -6, 4, 1, 1],
+          [0, 6, -4, 1, 1],
+          [0, 6, 4, 1, 1],
         ],
       },
     ],
@@ -137,6 +179,21 @@ function rig() {
           default: [0, 0, 10, 10],
         },
       },
+      {
+        id: 'eyes',
+        parent: 'gaze',
+        order: 2,
+        mesh: {
+          grid: {
+            cols: 1,
+            rows: 1,
+          },
+        },
+        rect: [0, 0, WIDTH, HEIGHT],
+        frames: {
+          default: [0, 0, 10, 10],
+        },
+      },
     ],
   };
 }
@@ -154,6 +211,9 @@ export function bottomCutAvatar(body) {
       },
       head: {
         default: head,
+      },
+      eyes: {
+        default: eyes,
       },
     },
   });

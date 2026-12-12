@@ -70,12 +70,8 @@
     }
 
     addEventListener('pointermove', (event) => {
-      let box = canvas.getBoundingClientRect();
-      let clamp = (v) => Math.max(-1, Math.min(1, v));
-      avatar.lookAt(
-        clamp((event.clientX - box.x - box.width / 2) / (innerWidth / 3)),
-        clamp((event.clientY - box.y - box.height / 3) / (innerHeight / 3)),
-      );
+      let aim = avatar.aimAt({ x: event.clientX, y: event.clientY });
+      if (aim) avatar.lookAt(aim.x, aim.y);
     });
     document.documentElement.addEventListener('pointerleave', () => avatar.lookAt(0, 0));
   } catch (error) {

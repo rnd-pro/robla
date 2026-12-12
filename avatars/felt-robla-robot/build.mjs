@@ -100,6 +100,8 @@ const { rig, skin } = bipedRig({
       half: 300,
       muzzle: [505, 760, 110],
       pivot: [497, 930],
+      // The antenna's stem meets the head's top here; the ball's top stands above the head turn's reach.
+      crown: [510, 388],
     },
     // The felt mouths are drawn shapes: no corner warp bends them.
     mouthCorner: null,

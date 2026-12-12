@@ -1,11 +1,12 @@
 // The standard rig follows its master: arm stacking measured on the master, parts the master does not show left out
 // and listed as absent, and closed mood mouths that keep a brow-less character's moods; and the base level it reaches.
+// Its face closes as one: the pupils with the eye whites, and a part standing on the head turns with the head.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { bipedRig, frontOnMaster } from '../avatars/tools/biped.mjs';
-import { baseLevel, checkAvatar, validateAvatar } from '../src/avatar/index.js';
+import { baseLevel, checkAvatar, createRig, validateAvatar } from '../src/avatar/index.js';
 import { packAvatar } from '../src/avatar/pack.js';
 
 const CANVAS = {
@@ -213,4 +214,67 @@ test('a character without brows lists them as absent, and its closed mood mouths
       moodMouths: true,
     }),
   }), /head\.flat and head\.frown stand in for brows/);
+});
+
+test('the pupils close with the eye whites, and a part standing on the head turns with the head', () => {
+  let antenna = [250, 40, 262, 150, [240, 120, 30]];
+  let parts = partsOf();
+  for (let frame of Object.keys(parts.head)) parts.head[frame] = draw(FACE, MOUTHS[frame], antenna);
+  parts['head.ee'] = draw(FACE, MOUTHS.ee, antenna);
+  parts['head.oh'] = draw(FACE, MOUTHS.oh, antenna);
+  let rigWith = (crown) => {
+    let { rig, skin } = bipedRig({
+      id: 'fixture',
+      name: 'Fixture',
+      canvas: CANVAS,
+      anchors: {
+        ...ANCHORS,
+        head: {
+          ...ANCHORS.head,
+          ...(crown && { crown: [256, 150] }),
+        },
+      },
+      parts,
+    });
+    let { avatar } = packAvatar({
+      rig,
+      skin,
+    });
+    assert.deepEqual(validateAvatar(avatar).errors, []);
+    return createRig(avatar);
+  };
+  let positions = (rig, id, values) => Array.from(rig.evaluate(values).find((out) => out.id === id).positions);
+  let ys = (points) => points.filter((_, i) => i % 2 === 1);
+  let span = (points) => Math.max(...ys(points)) - Math.min(...ys(points));
+
+  let rig = rigWith(true);
+  for (let open of [0.5, 0.3]) {
+    let squash = (id) => span(positions(rig, id, { 'eyes.open': open })) / span(positions(rig, id, {}));
+    assert.ok(Math.abs(squash('art.eye.irises') - squash('art.eye.whites')) < 0.02, `pupils squash with the whites at eyes.open ${open}`);
+  }
+
+  // Mean shift of the head layer's vertices whose rest point passes `pick`.
+  let shift = (target, values, pick) => {
+    let rest = positions(target, 'art.head', {});
+    let moved = positions(target, 'art.head', values);
+    let sum = [0, 0];
+    let count = 0;
+    for (let i = 0; i < rest.length; i += 2) {
+      if (!pick(rest[i], rest[i + 1])) continue;
+      sum[0] += moved[i] - rest[i];
+      sum[1] += moved[i + 1] - rest[i + 1];
+      count += 1;
+    }
+    assert.ok(count > 0);
+    return sum.map((value) => value / count);
+  };
+  let tip = (x, y) => y < 100;
+  let crownRow = (x, y) => y >= 150 && y <= 175 && Math.abs(x - 256) <= 20;
+  for (let values of [{ 'head.yaw': 1 }, { 'head.pitch': 1 }, { 'head.yaw': -1, 'head.pitch': -1 }]) {
+    let [tipX, tipY] = shift(rig, values, tip);
+    let [rowX, rowY] = shift(rig, values, crownRow);
+    assert.ok(Math.abs(tipX - rowX) < 1 && Math.abs(tipY - rowY) < 1, `the antenna moves with the head's top at ${JSON.stringify(values)}`);
+  }
+  let loose = rigWith(false);
+  assert.ok(Math.abs(shift(loose, { 'head.pitch': 1 }, tip)[1]) < 0.5 * Math.abs(shift(loose, { 'head.pitch': 1 }, crownRow)[1]), 'without a crown the antenna lags the head');
 });

@@ -153,6 +153,12 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     await slide('moods/wrong/brows.angle', 0.5);
     await waitFor(async () => Math.abs(await inspector('live.adapter.getRendererInfo().values["brows.angle"]') - 0.5) < 0.05, 'the tuned mood on the avatar');
 
+    // The greeting wave on demand: the hand rises without speech, for the greeting's hold, then comes down.
+    assert.equal(await inspector('live.adapter.canWave()'), true);
+    assert.equal(await inspector('live.wave()'), 1800);
+    await waitFor(async () => await inspector('live.adapter.getRendererInfo().values["arm.r"]') > 0.9, 'the raised hand');
+    await waitFor(async () => await inspector('live.adapter.getRendererInfo().values["arm.r"]') < 0.05, 'the lowered hand', 6000);
+
     let refused = await inspector(`live.applyOverrides({ ...inspector.overrides, avatarSha256: '${'0'.repeat(64)}' })`);
     assert.equal(refused.valid, false);
     assert.match(refused.errors[0], /^avatar hash mismatch/);

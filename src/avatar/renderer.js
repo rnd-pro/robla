@@ -4,6 +4,7 @@
 // transparent pixels, so raster parts get no dark or light fringes) and mipmapped (a large atlas drawn small stays
 // smooth). Pure GL: no timers, no DOM beyond the canvas it is given.
 
+import { CUT_OVERLAP_PX, bottomCutDrop, pinBottomCut } from './cut.js';
 import { effectParams } from './effects.js';
 
 const VERTEX = `#version 300 es
@@ -158,12 +159,14 @@ function link(gl, fragmentSource) {
  *   size: { width: number, height: number },
  *   atlas: TexImageSource,
  *   view?: { x: number, y: number, width: number, height: number },
+ *   cuts?: Map<string, import('./cut.js').BottomCut>,
  * }} options `size` is the avatar's own canvas size in its units. `view` is the region shown, in the same units
  * (default: the whole canvas); it is fitted into the canvas, centred. A view larger than the avatar's canvas keeps
  * a pose that reaches past its edges from being cut; one that ends above the bottom sinks the figure into the
- * page's edge.
+ * page's edge. `cuts` are the layers that end in a bottom cut (see cut.js): near the bottom edge of the canvas the
+ * figure stands on it and the cut is drawn reaching past it, so no gap opens under the body.
  */
-export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) {
+export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cuts = new Map() }) {
   let view = shown ?? { x: 0, y: 0, width: size.width, height: size.height };
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
   if (!gl) throw new Error('avatar: WebGL2 is not available');
@@ -250,11 +253,27 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
     gl.blendFuncSeparate(gl[sr], gl[dr], gl[sa], gl[da]);
   }
 
+  /** Drawing-buffer pixels per canvas unit. */
+  const fitScale = () => Math.min(width / view.width, height / view.height);
+  /**
+   * The bottom edge of the drawing buffer and the height it shows, in canvas units: the view's bottom and height when
+   * the view fills the buffer, lower and taller when it is centred in a taller one.
+   */
+  const shownBottom = () => {
+    const scale = fitScale();
+    return {
+      edge: view.y + (view.height + height / scale) / 2,
+      height: height / scale,
+    };
+  };
+  /** How far a partial-body figure is lowered onto the drawing buffer's bottom edge, in canvas units. */
+  const drop = () => bottomCutDrop(cuts, shownBottom());
+
   function transform() {
     // Fit the shown region of the avatar into the drawing buffer, centred, and map pixels to clip space (y down).
-    const scale = Math.min(width / view.width, height / view.height);
+    const scale = fitScale();
     const ox = (width - view.width * scale) / 2 - view.x * scale;
-    const oy = (height - view.height * scale) / 2 - view.y * scale;
+    const oy = (height - view.height * scale) / 2 - (view.y - drop()) * scale;
     return [(2 * scale) / width, (2 * ox) / width - 1, (-2 * scale) / height, 1 - (2 * oy) / height];
   }
 
@@ -355,13 +374,25 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown }) 
     gl.drawElements(gl.TRIANGLES, state.count, gl.UNSIGNED_SHORT, 0);
   }
 
+  /** A layer's positions to draw: a bottom cut reaches past the drawing buffer's bottom edge. */
+  function positionsOf(out) {
+    const cut = cuts.get(out.id);
+    if (!cut?.frames.has(out.frame)) return out.positions;
+    const shown = shownBottom();
+    return pinBottomCut(cut, out.positions, {
+      edge: shown.edge - drop(),
+      height: shown.height,
+      overlap: CUT_OVERLAP_PX / fitScale(),
+    });
+  }
+
   function draw(outputs, time = 0) {
     if (lost || !plain) return;
     // Upload first: a clipping layer may come after the layer it clips in draw order.
     outputs.forEach((out) => {
       const state = layers[out.index];
       gl.bindBuffer(gl.ARRAY_BUFFER, state.position);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, out.positions);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, positionsOf(out));
       if (state.frame !== out.frame) {
         gl.bindBuffer(gl.ARRAY_BUFFER, state.uv);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, out.uvs);

@@ -62,13 +62,14 @@ test('a breathing, turning cut is pinned past the region bottom; cuts far below 
     height: 300,
     overlap: 1,
   };
+  let top = Math.min(...cut.restY);
   for (let values of [{}, { breath: 1 }, { breath: 1, 'body.yaw': -1 }, { breath: 1, 'body.yaw': 1 }]) {
     let positions = rig.evaluate(values).find((out) => out.id === 'torso').positions;
     let pinned = pinBottomCut(cut, positions, region);
     assert.ok(highest(cut, pinned) >= region.edge + region.overlap + 2 * cut.fade - 1e-3, JSON.stringify(values));
-    // Only the band above the cut moves: the top of the torso stays.
+    // The pin moves the body down only: the top of the torso stays.
     for (let i = 0; i < cut.restY.length; i += 1) {
-      if (cut.restY[i] < 200) assert.equal(pinned[2 * i + 1], positions[2 * i + 1]);
+      if (cut.restY[i] === top) assert.equal(pinned[2 * i + 1], positions[2 * i + 1]);
       assert.equal(pinned[2 * i], positions[2 * i]);
     }
   }
@@ -84,6 +85,36 @@ test('a breathing, turning cut is pinned past the region bottom; cuts far below 
     height: 400,
     overlap: 1,
   }), positions);
+});
+
+test('a breath stretches the pinned body evenly over its height: the pin never squeezes a band at its bottom', () => {
+  let { rig, cut } = partial();
+  let region = {
+    edge: 300,
+    height: 300,
+    overlap: 1,
+  };
+  // What the pin adds to each vertex in a pose.
+  let shifts = (values) => {
+    let positions = Float32Array.from(rig.evaluate(values).find((out) => out.id === 'torso').positions);
+    let pinned = pinBottomCut(cut, positions, region);
+    return Array.from(cut.restY, (_, i) => pinned[2 * i + 1] - positions[2 * i + 1]);
+  };
+  let rest = shifts({});
+  for (let values of [{ breath: 0.5 }, { breath: 1 }, { breath: 1, 'body.yaw': 1 }]) {
+    let posed = shifts(values);
+    let lift = Math.max(...posed) - Math.max(...rest);
+    assert.ok(lift > 0, 'the pose lifts the cut');
+    // The change from rest is linear in the height above the cut, at most lift / height per canvas unit.
+    for (let i = 0; i < cut.restY.length; i += 1) {
+      for (let j = 0; j < cut.restY.length; j += 1) {
+        let apart = cut.restY[i] - cut.restY[j];
+        if (Math.abs(apart) < 1e-6) continue;
+        let strain = ((posed[i] - rest[i]) - (posed[j] - rest[j])) / apart;
+        assert.ok(Math.abs(strain) <= lift / cut.height + 1e-4, `${JSON.stringify(values)} strain ${strain}`);
+      }
+    }
+  }
 });
 
 test('a figure whose cut ends a little above the region bottom is lowered onto it; others are not moved', () => {

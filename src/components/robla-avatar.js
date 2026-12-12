@@ -4,9 +4,6 @@ import { createAvatarBridge } from '../player/avatar-bridge.js';
 import { defaultResolveTarget } from '../player/presenter.js';
 import { followGaze } from './avatar-gaze.js';
 
-/** Height of the eyes as a share of the canvas when neither `face` nor the avatar's `eyeLine` gives it. */
-const DEFAULT_FACE = 0.35;
-
 /**
  * @param {string} text `x y width height` in the avatar's canvas units
  */
@@ -24,8 +21,9 @@ function parseView(text) {
  * `<robla-avatar>`: a living skeletal avatar on a WebGL2 canvas, sized by the page's CSS.
  * Attributes: `src` (avatar.json), `view` (the region shown, `x y width height` in the avatar's canvas units; default
  * the whole canvas), `mood` (its state while no tour drives it), `gaze` (follows the pointer, and the device's tilt),
- * `face` (height of the eyes as a share of the element, when the avatar has no `eyeLine`), `still` (held at rest: no
- * breath, blinks, drift or physics) and `label-avatar`. `hiddenLayers` leaves layers out by id.
+ * `face` (height of the eyes as a share of the element, for an avatar whose rig gives no eyes), `still` (held at
+ * rest: no breath, blinks, drift or physics) and `label-avatar`. `hiddenLayers` leaves layers out by id. `eyes()`,
+ * `eyeLevel()` and `aim(point)` give where its eyes are drawn and how it turns to a point of the viewport.
  * The `framing` property, `(avatar, { width, height }) => view`, frames it from its own size instead, again on every
  * resize, or when `reframe()` is called. The atlas is loaded at the density the element shows it at, or the densest
  * with `full-atlas` (for a recording). With a `ctx` shared with a `<robla-player>`
@@ -201,24 +199,34 @@ export class RoblaAvatar extends Symbiote {
   }
 
   /**
-   * Height of its eyes in the viewport, from the avatar's `eyeLine`; `null` before it is drawn or without one.
+   * The point between its eyes in the viewport, where it is drawn now (see `avatarEyes`); `null` before it is loaded,
+   * or for a rig that gives no eyes.
+   * @returns {{ x: number, y: number } | null}
+   */
+  eyes() {
+    return this.#adapter?.eyes() ?? null;
+  }
+
+  /**
+   * Height of its eyes in the viewport; `null` before it is loaded, or for a rig that gives no eyes.
    * @returns {number | null}
    */
   eyeLevel() {
-    let eyeLine = this.#avatar?.eyeLine;
-    let view = this.#view;
-    let box = this.ref.canvas.getBoundingClientRect();
-    if (eyeLine == null || !box.height) return null;
-    let scale = Math.min(box.width / view.width, box.height / view.height);
-    return box.top + (box.height - view.height * scale) / 2 + (eyeLine - view.y) * scale;
+    return this.eyes()?.y ?? null;
   }
 
-  #face() {
-    if (this.$.face) return Number(this.$.face);
-    let eyes = this.eyeLevel();
-    if (eyes === null) return DEFAULT_FACE;
-    let box = this.ref.canvas.getBoundingClientRect();
-    return (eyes - box.top) / box.height;
+  /**
+   * The `lookAt` coordinates that turn it to a point of the viewport (see `aimAt` of `createSkeletalAvatar`); straight
+   * ahead before it is loaded.
+   * @param {{ x: number, y: number }} point
+   * @returns {{ x: number, y: number }}
+   */
+  aim(point) {
+    let face = this.$.face ? Number(this.$.face) : undefined;
+    return this.#adapter?.aimAt(point, face) ?? {
+      x: 0,
+      y: 0,
+    };
   }
 
   /** @param {string} url */
@@ -309,9 +317,8 @@ export class RoblaAvatar extends Symbiote {
     this.#stopGaze = null;
     if (!this.#adapter || !this.hasAttribute('gaze')) return;
     this.#stopGaze = followGaze({
-      canvas: this.ref.canvas,
       adapter: this.#adapter,
-      face: () => this.#face(),
+      aim: (point) => this.aim(point),
       held: () => this.#cueHeld,
     });
   }

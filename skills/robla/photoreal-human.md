@@ -1,6 +1,6 @@
 # Photoreal human avatars
 
-How to build a realistic (photographic) human bust for robla: one generated master and same-image edits of it, cut and rigged by code. The editor serves each section below to agents through the catalog (`preset/human-photoreal-bust` and its recipes). Worked examples: `avatars/cyberpunk-woman/build.mjs` (moods with their own blinks, long hair, a neon effect, custom gestures) and `avatars/school-teacher/build.mjs` (beard, depth layers, moving irises, mood warps). Tools: `avatars/tools/bust.mjs` (matte, cut, edit layers), `avatars/tools/bust-depth.mjs` (depth layers), `avatars/tools/bust-face.mjs` (irises and mood warps) and `avatars/tools/bust-rig.mjs` (the rig).
+How to build a realistic (photographic) human for robla: one generated master and same-image edits of it, cut and rigged by code. The editor serves each section below to agents through the catalog (`preset/human-photoreal-bust` and its recipes). Worked examples: `avatars/cyberpunk-woman/` (a layered human: half figure with hands and gesture poses, separate eyes, brows, nose, mouth, ear and earring, hair masses and coloured strands, a neon effect) and `avatars/school-teacher/build.mjs` (beard, depth layers, moving irises, mood warps). Tools: `avatars/tools/bust.mjs` (matte, cut, edit layers), `avatars/tools/bust-depth.mjs` (depth layers), `avatars/tools/bust-face.mjs` (irises and mood warps), `avatars/tools/bust-rig.mjs` (the bust rig), `avatars/tools/human-cut.mjs` and `avatars/tools/human-rig.mjs` (the layered human).
 
 ## Photoreal method
 
@@ -8,7 +8,7 @@ How to build a realistic (photographic) human bust for robla: one generated mast
 - Generation paints, code cuts. The image model makes the master and edits of it on a flat white studio background (it gives no alpha); code removes the background, splits head from torso along the jaw, and composites each edit back only where it differs from the master.
 - What the rig is made of: the torso; five whole heads that differ only in the mouth (default, slight, a, ee, oh); closed lids for each face; an upper face and a closed mouth for each mood (happy, hint, wrong); optional effects drawn from the master. Eyes, brows and arms stay inside the images (see "Photoreal known limits"), unless the bust is cut into depth layers (see "Photoreal depth layers").
 - Stages in the editor: S1 the master, S3 the edits and the cut, S4 the rig, S5 the checks, S6 the render review, S7 the owner's verdict.
-- Budget: about 15 generations for one character (2 to 4 masters, 11 edits); the image quota is about 15 a day, so plan the edits before generating.
+- Generations follow the parts, never a fixed count: a bust needs about 15 (2 to 4 masters, 11 edits), a layered human one edit for each thing a moving part hides (see "Layered human"). Plan the edits before generating; image quotas are daily.
 
 ## Photoreal master brief
 
@@ -84,6 +84,18 @@ How to build a realistic (photographic) human bust for robla: one generated mast
 - Pack a dense mesh (`packAvatar({ cellSize })`, about 12 for a 1024 canvas): a warp's motion is sampled at the mesh's vertices, and coarse cells spread a brow lift into the lids and the neck's turn into the collar.
 - Check: gaze at each end and diagonal, blink while gazing (no iris over the lids), each mood input alone and each mood state with the head held; measure changed pixels per band (forehead, brows, eyes, cheeks, mouth) against idle and the iris centres; the speech checks must still show no change above the nose base.
 
+## Layered human
+
+- When the character needs more than a bust (hands and gestures, eyes that look around, hair that moves apart from the head), cut every part a real head and body keep apart into its own layer: the face base, eyes (whites, irises, glints, the rim of lashes, the closed lids), brows, nose, mouth frames, ears and earrings, eyewear, hair behind the body, hair masses over the head and coloured strands, neck, torso, each arm at rest and each gesture pose. Choose the parts from the character, not from a template: there is no layer limit.
+- The master: widen an approved master to the hands by sending it back to the model pasted 1:1 on a larger white canvas and asking for the figure continued to the waist, unchanged where it shows; compare the pasted area to the original (it must match to the pixel grid) before any edit.
+- Edits paint what each part hides, never what shows: every visible pixel stays the master's. One edit per hidden area: the face with eyes closed, without the brows and nose (`face-bare`), without the hair (the scalp under it), without the ear and its jewellery, the hair seen from behind (what a swinging lock uncovers), the hair without the coloured strands, the eyewear taken off, each mouth shape, the torso without arms (the jacket under the hands), each gesture pose. Ask for the edit on a crop of the canvas when the part is small; `placeEdit` puts it back on whole canvas pixels.
+- Register every edit to its input before use and record the match; a low match on a crop is expected where the edit changes most of it (a pose), so judge those by eye on the master.
+- Cut by geometry measured on the master (polygons for brows, ears, the jaw, the arms and poses), never by an edit's difference alone, which reaches into hair and clothes. `human-cut.mjs` holds the tools: `eyeParts` (whites with the iris painted out and smoothed, iris, glints), `unmixLayer` (a part over what an edit shows without it: eyewear frames, earrings, brow hairs), `blurLayer`, `matchTone` (an edit's skin toned to the master's light where it runs on under hair), `strandMasks` (coloured strands as their own layers), `carryUp` (neck skin carried up under the jaw).
+- Under every part that moves lies what is really behind it: more hair under hair, forehead skin under the fringe, the jacket under a hand, the background beside a raised arm. Where an edit invents something that would show (a hand hanging beside a sleeveless vest), cut it away instead.
+- `humanRig` (`human-rig.mjs`) builds on `bipedRig`: each part turns with the head at its own depth (`head.depths`, `HUMAN_DEPTHS`) on a warp that covers the head and the whole part; hair masses, strands and earrings swing on their own physics chains, long hair hangs from the head to the body; gesture poses are separate arm layers switched in on `arm.r` (the greeting) and `arm.l.raise`, each swinging in about its shoulder with its hand (`hand` long from `wrist`) turning on the arm's wave. Measure the hand's length: a shorter one bends the fingers.
+- Depths of a photo stay small: the eyes, irises, brows and eyewear a little ahead of the face, the nose most, the ears and back hair behind it. A part far ahead slides over its neighbours at a full turn.
+- Check every part at its extremes over a saturated background: head yaw, pitch and roll at both ends; gaze left, right and up; blink half and shut; every mouth and mood; each hair chain at plus and minus one; each pose with its wave at both ends; all at once. Look for skin or background uncovered under a moving part, a hand that bends, a part sliding off its place, a seam where an edit meets the master.
+
 ## Photoreal checks
 
 - `robla avatar-check out/avatar.json`, then the workspace (`robla avatar-workspace <folder> --preset preset/human-photoreal-bust`) and the editor's `robla_base_report` and `robla_issues_list`: every viseme, emotion, blink and breath present.
@@ -96,8 +108,10 @@ How to build a realistic (photographic) human bust for robla: one generated mast
 
 ## Photoreal known limits
 
-- Gaze: unless the irises are lifted off the master ("Photoreal irises and mood warps"), they are part of the eye image, so `gaze.x` and `gaze.y` change nothing and the face looks into the lens. Lifted irises move only a few pixels: a photo carries no eyeball turn.
-- Arms: a bust's arms belong to the torso image; arm gestures change nothing.
+These are limits of the bust and depth-layer methods, not of a photoreal character: a layered human removes the first two.
+
+- Gaze: unless the irises are lifted off the master ("Photoreal irises and mood warps") or cut as their own layer (a layered human), they are part of the eye image, so `gaze.x` and `gaze.y` change nothing and the face looks into the lens. Lifted irises move only a few pixels: a photo carries no eyeball turn.
+- Arms: a bust's arms belong to the torso image; arm gestures change nothing. A layered human's arms and gesture poses are their own layers.
 - Head turns: without depth layers one image moves at one or two depths and reads flat (`head.depths`). With them the turn stays subtle too: the parts show no sides the photo does not have.
 - Extreme combined poses (every input at its end, past what the runtime reaches) can show the torso's run-on copy under the moving head.
 - Mood faces switch at one point of their input; there is no cross-fade. Mood warps ease, but stay small: a warp bends the photo's skin, it adds no new wrinkles.

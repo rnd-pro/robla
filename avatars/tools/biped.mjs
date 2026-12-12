@@ -19,10 +19,17 @@
 // without it).
 // "r" is the character's right: the left side of the screen.
 //
-// Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot, crown (optional) }, mouthCorner (or null),
-// eyes { top, shut },
-// brow.r / brow.l { rect, inner: 'right' | 'left' } with brows, torso { center, half, chest, waist, feet }, arm.r / arm.l
-// { shoulder, elbow, hand, behind (optional: drawn behind the torso) }, tail { root, middle, tip, end } with a tail,
+// Anchors, canvas units: head { center, half, muzzle: [x, y, radius], pivot, crown (optional), turn (optional: scales
+// every depth of the head turn, 1 by default, for a head larger or smaller than the canvas suggests), rect (optional:
+// the rectangle the head's warps cover, 1.35 half around the centre by default; a point outside it does not move),
+// depths (optional: { head, eyes, irises, brows, eyewear } replacing DEPTHS, for a face whose parts sit at other
+// depths, as a photo's eyes on the face's surface) },
+// mouthCorner (or null),
+// eyes { top, shut, squint (optional: how much a smile narrows the eyes, 0.3 by default) }, mouthPull (optional: scales
+// how far the mouth's form pulls its corners, 1 by default),
+// brow.r / brow.l { rect, inner: 'right' | 'left', reach (optional: scales how far the brow moves, 1 by default) }
+// with brows, torso { center, half, chest, waist, feet }, arm.r / arm.l { shoulder, elbow, hand, behind (optional:
+// drawn behind the torso) }, tail { root, middle, tip, end } with a tail,
 // dial { pivot, sweep } with a needle.
 //
 // The needle turns about `dial.pivot` (its hub's centre) by `dial.sweep` degrees (clockwise on screen) as its own input
@@ -36,6 +43,13 @@
 //
 // `mouthMechanics` (optional) is written into the rig as given. This rig draws its mouths as head frames, as a
 // stylized (`independent`) mouth does; for `jaw` or `anatomical` the frames are left to a person's review.
+//
+// `parameterKeys` (optional, parameter id to key values) replaces the keys of a declared parameter, for a rig built on
+// this one that switches layers at more values of it (as several arm poses along `arm.r`).
+
+import { bell, combinations, headTurnOffset, nodeBuilders, round, smooth } from './rig-nodes.mjs';
+
+export { combinations, headTurnOffset, nodeBuilders } from './rig-nodes.mjs';
 
 /** The head turn by depth, canvas units on a 1024 wide canvas at a full turn: shift of the whole layer, extra shift
  * of its middle, extra shift at the muzzle. */
@@ -52,12 +66,6 @@ const SHINE = { head: -34, body: -14, nod: 18 };
 const parameter = (id, min, max, rest, keys) => ({ id, min, max, default: rest, ...(keys && { keys }) });
 const signed = (id, rest = 0) => parameter(id, -1, 1, rest, [-1, 0, 1]);
 const unit = (id, rest = 0, keys) => parameter(id, 0, 1, rest, keys);
-const round = (value) => Math.round(value * 100) / 100;
-const smooth = (from, to, v) => {
-  let t = Math.min(1, Math.max(0, (v - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
-const bell = (x, y, [cx, cy], radius) => Math.exp(-(((x - cx) ** 2 + (y - cy) ** 2) / radius ** 2));
 
 /** Pixels where both layers are solid, under this count, say nothing about which one is in front. */
 const MIN_OVERLAP = 200;
@@ -86,13 +94,8 @@ export function frontOnMaster(master, a, b) {
   return votes > 0 ? 'a' : 'b';
 }
 
-/** Every combination of the axes' keys, the first axis changing slowest, as the format stores keyforms. */
-export const combinations = (axes, keysOf) => axes.reduce(
-  (all, id) => all.flatMap((values) => keysOf(id).map((key) => ({ ...values, [id]: key }))),
-  [{}],
-);
 
-export function bipedRig({ id, name, canvas, anchors, parts, master = null, mouthMechanics }) {
+export function bipedRig({ id, name, canvas, anchors, parts, master = null, mouthMechanics, parameterKeys = {} }) {
   let { head, mouthCorner, eyes, torso } = anchors;
   let unitX = canvas.width / 1024;
   let hasBrows = Boolean(parts['brow.r'] || parts['brow.l']);
@@ -131,38 +134,10 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     ...(parts.tail ? [0, 1, 2].map((n) => signed(`tail.sway${n}`)) : []),
     ...(parts['dial.needle'] ? [unit('dial.needle')] : []),
   ];
-  let keysOf = (param) => {
-    let found = parameters.find((p) => p.id === param);
-    return found.keys ?? [found.min, found.max];
-  };
-  let bone = (node, parent, pivot, axes, pose) => ({
-    id: node,
-    type: 'bone',
-    ...(parent && { parent }),
-    pivot,
-    axes,
-    keyforms: combinations(axes, keysOf).map((values) => {
-      let { angle = 0, x = 0, y = 0, scaleX = 1, scaleY = 1 } = pose(values);
-      return [angle, x, y, scaleX, scaleY].map(round);
-    }),
-  });
-  let warp = (node, parent, rect, cols, rows, axes, offset) => ({
-    id: node,
-    type: 'warp',
-    ...(parent && { parent }),
-    rect,
-    grid: { cols, rows },
-    axes,
-    keyforms: combinations(axes, keysOf).map((values) => {
-      let points = [];
-      for (let r = 0; r <= rows; r += 1) {
-        for (let c = 0; c <= cols; c += 1) {
-          points.push(...offset(rect[0] + (rect[2] * c) / cols, rect[1] + (rect[3] * r) / rows, values).map(round));
-        }
-      }
-      return points;
-    }),
-  });
+  for (let declared of parameters) {
+    if (parameterKeys[declared.id]) declared.keys = parameterKeys[declared.id];
+  }
+  let { keysOf, bone, warp } = nodeBuilders(parameters);
 
   let margin = 120 * unitX;
   let whole = [-margin, -margin, canvas.width + 2 * margin, canvas.height + 2 * margin];
@@ -181,19 +156,10 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     x: 7 * unitX * v['head.yaw'],
   }));
 
-  let headRect = [head.center[0] - head.half * 1.35, head.center[1] - head.half * 1.35, head.half * 2.7, head.half * 2.7];
-  let turnOffset = (depth) => {
-    let [slide, curve, muzzle] = DEPTHS[depth];
-    return (x, y, v) => {
-      let u = (x - head.center[0]) / head.half;
-      let w = (y - head.center[1]) / head.half;
-      let front = muzzle * bell(x, y, head.muzzle, head.muzzle[2]);
-      return [
-        unitX * v['head.yaw'] * (slide + curve * Math.max(0, 1 - 0.8 * u * u) + front),
-        -unitX * v['head.pitch'] * 0.65 * (slide + curve * Math.max(0, 1 - 0.8 * w * w) + front),
-      ];
-    };
-  };
+  let headRect = head.rect ?? [head.center[0] - head.half * 1.35, head.center[1] - head.half * 1.35, head.half * 2.7, head.half * 2.7];
+  let turnUnit = unitX * (head.turn ?? 1);
+  let depthOf = (depth) => head.depths?.[depth] ?? DEPTHS[depth];
+  let turnOffset = (depth) => headTurnOffset(head, turnUnit, depthOf(depth));
   let turn = (depth) => warp(`turn.${depth}`, 'neck', headRect, 6, 6, ['head.yaw', 'head.pitch'], turnOffset(depth));
   let crown = head.crown ? bone('head.crown', 'neck', head.crown, ['head.yaw', 'head.pitch'], (v) => {
     let [x, y] = turnOffset('head')(...head.crown, v);
@@ -204,7 +170,7 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
   }) : null;
   // A `null` mouth corner keeps drawn mouth pieces (paper, flat cartoon) unwarped: their shapes are the vowels.
   let corner = warp('mouth.corner', 'turn.head', headRect, 14, 14, ['mouth.form'], (x, y, v) => {
-    let pull = mouthCorner ? (v['mouth.form'] - 0.2) * bell(x, y, mouthCorner, 75 * unitX) : 0;
+    let pull = mouthCorner ? (anchors.mouthPull ?? 1) * (v['mouth.form'] - 0.2) * bell(x, y, mouthCorner, 75 * unitX) : 0;
     return [-9 * unitX * pull, -28 * unitX * pull];
   });
   let jaw = anchors.jawLift ? warp('mouth.jaw', 'mouth.corner', headRect, 10, 10, ['mouth.open'], (x, y, v) => {
@@ -214,13 +180,13 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
   }) : null;
 
   let brows = !hasBrows ? [] : ['r', 'l'].map((side) => {
-    let { rect, inner } = anchors[`brow.${side}`];
+    let { rect, inner, reach = 1 } = anchors[`brow.${side}`];
     let axes = eyes.gazeLift > 0 ? ['brows.y', 'brows.angle', 'gaze.y'] : ['brows.y', 'brows.angle'];
     return warp(`brow.${side}`, 'turn.brows', rect, 2, 1, axes, (x, y, v) => {
       let along = Math.min(1, Math.max(0, (x - rect[0]) / rect[2]));
       let near = inner === 'right' ? along : 1 - along;
       let gazeFollow = eyes.gazeLift > 0 ? 0.4 * eyes.gazeLift * Math.min(0, v['gaze.y']) : 0;
-      return [0, unitX * (-22 * v['brows.y'] + v['brows.angle'] * (24 * near - 8) + gazeFollow)];
+      return [0, reach * unitX * (-22 * v['brows.y'] + v['brows.angle'] * (24 * near - 8) + gazeFollow)];
     });
   });
 
@@ -239,11 +205,11 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     },
   ) : null;
   let eyewearNode = () => {
-    let [slide, curve] = DEPTHS.eyewear;
+    let [slide, curve] = depthOf('eyewear');
     if (anchors.eyewear?.rigid) {
       return bone('turn.eyewear', 'neck', head.center, ['head.yaw', 'head.pitch'], (v) => ({
-        x: unitX * (slide + curve) * v['head.yaw'],
-        y: -unitX * 0.65 * (slide + curve) * v['head.pitch'],
+        x: turnUnit * (slide + curve) * v['head.yaw'],
+        y: -turnUnit * 0.65 * (slide + curve) * v['head.pitch'],
       }));
     }
     return turn('eyewear');
@@ -253,7 +219,7 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     turn('head'), ...(crown ? [crown] : []), corner, ...(jaw ? [jaw] : []),
     turn('eyes'),
     ...(gazeLiftNode ? [gazeLiftNode] : []),
-    bone('eyes.smile', gazeLiftNode ? 'eyes.gazeLift' : 'turn.eyes', [eyeCentre, eyes.top], ['eyes.smile'], (v) => ({ scaleY: 1 - 0.3 * v['eyes.smile'] })),
+    bone('eyes.smile', gazeLiftNode ? 'eyes.gazeLift' : 'turn.eyes', [eyeCentre, eyes.top], ['eyes.smile'], (v) => ({ scaleY: 1 - (eyes.squint ?? 0.3) * v['eyes.smile'] })),
     // The lids' opening: it closes to the shut line and is nearly shut when the closed lids take over (eyes.open 0.2).
     bone('eyes.blink', 'eyes.smile', [eyeCentre, eyes.shut], ['eyes.open'], (v) => ({
       scaleY: v['eyes.open'] <= 0.2 ? 0.06 : 0.06 + 0.94 * ((v['eyes.open'] - 0.2) / 0.8),

@@ -111,3 +111,32 @@ test('an inner parallax layer can sample an explicit depth map instead of contra
   assert.ok(at(15, 45).every(([, , w]) => w === 1), 'bright depth region gets full weight');
   assert.ok(at(55, 85).every(([, , w]) => w === 0), 'dark depth region stays pinned');
 });
+
+test('aligned packing starts every frame at a multiple of the alignment', () => {
+  const rig = {
+    schemaVersion: 'robla-avatar-v2', id: 't', name: 't', canvas: { width: 100, height: 100 },
+    atlas: { file: 'atlas.svg', width: 10, height: 10 },
+    parameters: [{ id: 'mouth.open', min: 0, max: 1, default: 0 }],
+    nodes: [{ id: 'root', type: 'bone', pivot: [0, 0], axes: [], keyforms: [[0, 0, 0, 1, 1]] }],
+    layers: [
+      {
+        id: 'head', parent: 'root', order: 0, mesh: { grid: { cols: 1, rows: 1 } }, rect: [0, 0, 100, 100],
+        frames: { default: [0, 0, 10, 10], a: [0, 0, 10, 10] }, frameSwitch: { parameter: 'mouth.open', steps: [[0, 'default'], [0.5, 'a']] },
+      },
+      { id: 'dot', parent: 'root', order: 1, mesh: { grid: { cols: 1, rows: 1 } }, rect: [0, 0, 100, 100], frames: { default: [0, 0, 10, 10] } },
+    ],
+  };
+  const skin = {
+    head: {
+      default: disc(100, 50, 50, 37, [200, 150, 120, 255]),
+      a: disc(100, 50, 50, 37, [190, 140, 110, 255]),
+    },
+    dot: {
+      default: disc(100, 20, 20, 5, [10, 10, 10, 255]),
+    },
+  };
+  const { avatar } = packAvatar({ rig, skin, padding: 3, align: 8, atlasWidth: 256, cellSize: 10 });
+  for (const layer of avatar.layers) {
+    for (const [x, y] of Object.values(layer.frames)) assert.deepEqual([x % 8, y % 8], [0, 0], `${layer.id} at ${x}, ${y}`);
+  }
+});

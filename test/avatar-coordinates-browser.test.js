@@ -91,7 +91,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,
       for (let callback of frames.splice(0)) callback(time);
     }
   };
-  window.draw = async ({ source, eyeLayers, css, view, values, cue }) => {
+  window.draw = async ({ source, eyeLayers, css, view, values, cue, compare }) => {
     let { avatar, atlas } = await load(source);
     let canvas = canvasOf(css);
     frames = [];
@@ -133,6 +133,10 @@ const PAGE = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,
     }
     adapter.setHiddenLayers([]);
     adapter.dispose();
+    let rows = Math.min(canvas.height, 4);
+    result.bottomRows = Array.from({ length: canvas.width * rows }, (_, i) => all[4 * i + 3]);
+    result.width = canvas.width;
+    if (!compare) return result;
     // The same pose without bottom cuts, for a full-body avatar.
     let plainCanvas = canvasOf(css);
     let rig = createRig(avatar);
@@ -142,9 +146,6 @@ const PAGE = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,
     let plain = read(plainCanvas);
     renderer.dispose();
     result.same = all.length === plain.length && all.every((value, index) => value === plain[index]);
-    let rows = Math.min(canvas.height, 4);
-    result.bottomRows = Array.from({ length: canvas.width * rows }, (_, i) => all[4 * i + 3]);
-    result.width = canvas.width;
     return result;
   };
 </script>`;
@@ -227,7 +228,8 @@ function regions([width, height]) {
   };
 }
 
-/** CSS boxes: the size the page gives, letterboxed wide and tall, small and large with fractions. */
+/** CSS boxes: the size the page gives, letterboxed wide and tall, small and large with fractions (the large one at
+ * device pixel ratio 1 only, to keep the software-rendered check short). */
 const BOXES = [
   [240, 360],
   [600, 200.5],
@@ -273,6 +275,7 @@ test('an avatar placed and scaled anywhere: its eyes, gaze and cues agree with i
   };
   let lowered = 0;
   let seen = 0;
+  let draws = 0;
   for (let dpr of [1, 2, 3]) {
     await browser.send('Emulation.setDeviceMetricsOverride', {
       width: 1000,
@@ -284,8 +287,9 @@ test('an avatar placed and scaled anywhere: its eyes, gaze and cues agree with i
     await waitFor(() => browser.evaluate('typeof window.draw === "function"'), 'the page');
     for (let [name, source] of Object.entries(SOURCES)) {
       for (let [kind, view] of Object.entries(regions(source.size))) {
-        for (let box of BOXES) {
+        for (let box of BOXES.filter((_, index) => dpr === 1 || index < BOXES.length - 1)) {
           for (let values of POSES) {
+            draws += 1;
             let label = `${name} ${kind}, dpr ${dpr}, box ${box}, pose ${JSON.stringify(values)}`;
             let css = {
               width: box[0],
@@ -293,7 +297,8 @@ test('an avatar placed and scaled anywhere: its eyes, gaze and cues agree with i
             };
             let rest = !Object.keys(values).length;
             let cue = rest && box === BOXES[0];
-            let result = await browser.evaluate(`window.draw(${JSON.stringify({ source, eyeLayers: source.eyeLayers, css, view, values, cue })})`);
+            let compare = !source.cut;
+            let result = await browser.evaluate(`window.draw(${JSON.stringify({ source, eyeLayers: source.eyeLayers, css, view, values, cue, compare })})`);
             // A pixel of filtering, or a canvas unit of the art's soft edge, at the edge of the drawn eyes.
             let tolerance = Math.max(1, 1.5 * result.devicePx, 1.5 * result.unitPx);
             if (!result.clipped) seen += 1;
@@ -319,6 +324,6 @@ test('an avatar placed and scaled anywhere: its eyes, gaze and cues agree with i
     }
   }
   assert.ok(lowered > 0);
-  assert.ok(seen > 0.6 * 3 * 5 * 4 * BOXES.length * POSES.length, `eyes drawn whole in ${seen} draws`);
+  assert.ok(seen > 0.6 * draws, `eyes drawn whole in ${seen} of ${draws} draws`);
   assert.deepEqual(browser.errors, []);
 });

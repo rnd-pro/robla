@@ -8,6 +8,7 @@ import { AVATAR_CHECKS } from '../src/avatar/check.js';
 import { AVATAR_EFFECTS } from '../src/avatar/effects.js';
 import { encodePng } from '../src/avatar/png.js';
 import {
+  ALPHA_NOISE_MAX,
   checkSeverities,
   createProductionCommands,
   createWorkspace,
@@ -114,12 +115,17 @@ test('a passport records canvas, framing, alpha noise and the colour match on it
   assert.equal(passport.registration.colourMatch, 1);
   assert.deepEqual(passport.bounds, [10, 10, 10, 10]);
   assert.equal(passport.alpha.noiseMax, 3);
-  assert.deepEqual(passport.findings, [], 'faint alpha up to 8/255 is the generator\'s baseline, not a finding');
+  assert.equal(passport.alpha.noiseBaseline, ALPHA_NOISE_MAX);
+  assert.deepEqual(passport.findings, [], 'faint alpha up to 20/255 is the generator\'s baseline, not a finding');
+  let faint = card(40, 60, [10, 10, 20, 20], [200, 10, 10, 255], 2);
+  faint.data[4 * (50 * 40 + 30) + 3] = 20;
+  let baseline = passportFor(faint, { file: 'f.png', sha256: '6'.repeat(64), canvas: { width: 40, height: 60 } });
+  assert.deepEqual([baseline.alpha.noiseMax, baseline.alpha.noiseSpecks, baseline.findings], [20, 0, []], 'alpha 20 is still the baseline');
   let specked = card(40, 60, [10, 10, 20, 20], [200, 10, 10, 255], 2);
-  specked.data[4 * (50 * 40 + 30) + 3] = 12;
+  specked.data[4 * (50 * 40 + 30) + 3] = 21;
   specked.data[4 * (2 * 40 + 2) + 3] = 200;
   let noisy = passportFor(specked, { file: 'n.png', sha256: '4'.repeat(64), canvas: { width: 40, height: 60 } });
-  assert.deepEqual([noisy.alpha.noiseMax, noisy.alpha.noiseSpecks], [12, 1], 'a faint speck counts, a solid dot is drawn content');
+  assert.deepEqual([noisy.alpha.noiseMax, noisy.alpha.noiseSpecks], [21, 1], 'a faint speck counts, a solid dot is drawn content');
   assert.deepEqual(noisy.findings.map((finding) => finding.check), ['layer.alpha-noise']);
   let reference = passportFor(specked, { file: 'master.png', sha256: '5'.repeat(64), canvas: { width: 40, height: 60 }, layer: false });
   assert.deepEqual(reference.findings, [], 'a master is a reference the rig does not draw');
@@ -200,6 +206,33 @@ test('the inventory is reproducible for a fixed time, and a passport keeps the c
     let mixed = JSON.parse(first);
     mixed.slots.head.variants.v1.registration.landmarkResidualPx = -1;
     assert.match(validateWorkspace(mixed).errors[0], /landmarkResidualPx/);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('a passport measured on an older noise baseline is measured again and keeps its judgement', () => {
+  let folder = mkdtempSync(join(tmpdir(), 'robla-character-'));
+  try {
+    mkdirSync(join(folder, 'layers'));
+    writeFileSync(join(folder, 'master.png'), encodePng(card(40, 60, [5, 5, 35, 60], [200, 10, 10, 255])));
+    let head = card(40, 60, [10, 10, 30, 30], [200, 10, 10, 255]);
+    head.data[4 * (50 * 40 + 30) + 3] = 12;
+    writeFileSync(join(folder, 'layers', 'head.png'), encodePng(head));
+    let production = createProductionCommands();
+    production.run('workspace.inventory', { folder, id: 'old-baseline' });
+    production.run('variant.judge', { folder, slot: 'head', variant: 'v1', status: 'accepted', note: 'ok' });
+    let file = join(folder, 'avatar.workspace.json');
+    let older = JSON.parse(readFileSync(file, 'utf8'));
+    let passport = older.slots.head.variants.v1;
+    passport.alpha = { ...passport.alpha, noiseSpecks: 1, noiseMax: 12, noiseBaseline: 8 };
+    passport.findings.push({ check: 'layer.alpha-noise', subject: passport.file, message: 'over the baseline of 8/255' });
+    writeFileSync(file, JSON.stringify(older));
+    production.run('workspace.inventory', { folder });
+    let again = production.run('workspace.get', { folder }).slots.head.variants.v1;
+    assert.deepEqual([again.alpha.noiseBaseline, again.alpha.noiseMax, again.alpha.noiseSpecks], [ALPHA_NOISE_MAX, 12, 0]);
+    assert.deepEqual(again.findings.filter((finding) => finding.check === 'layer.alpha-noise'), [], 'alpha 12 is within the baseline of 20');
+    assert.equal(again.status, 'accepted');
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

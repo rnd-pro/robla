@@ -100,6 +100,28 @@ function opaqueBounds({ width, height, data }) {
 }
 
 /**
+ * The shares of solid and partial alpha and the noise of an image as it comes from the generator, on the current
+ * noise baseline.
+ *
+ * @param {{ width: number, height: number, data: Uint8Array }} image
+ */
+function alphaMeasures(image) {
+  let pixels = image.width * image.height;
+  let solid = 0;
+  let partial = 0;
+  for (let i = 3; i < image.data.length; i += 4) {
+    let alpha = image.data[i];
+    if (alpha >= ALPHA_SOLID) solid += 1;
+    else if (alpha > ALPHA_NOISE_MAX) partial += 1;
+  }
+  return {
+    solid: round(solid / pixels),
+    partial: round(partial / pixels),
+    ...noiseMeasures(alphaNoise(image)),
+  };
+}
+
+/**
  * Measures one image. Alpha noise is measured on the file as it is, and judged only on a `layer` the rig draws (a
  * master is a reference); everything else is measured on the alpha the build loads. `parent` registers it on its parent image (the colour match is a share of its opaque pixels, not a
  * distance), unless `register` is false (a sprite sheet is not on its parent's canvas); `canvas` is the size it
@@ -111,15 +133,6 @@ function opaqueBounds({ width, height, data }) {
  * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, layer?: boolean, layerClass?: 'base' | 'feature' | 'alternate', at?: string }} options
  */
 export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, layer = true, layerClass = 'feature', at = new Date().toISOString() }) {
-  let pixels = image.width * image.height;
-  let solid = 0;
-  let partial = 0;
-  for (let i = 3; i < image.data.length; i += 4) {
-    let alpha = image.data[i];
-    if (alpha >= ALPHA_SOLID) solid += 1;
-    else if (alpha > ALPHA_NOISE_MAX) partial += 1;
-  }
-  let noise = alphaNoise(image);
   let findings = [];
   if (canvas && (image.width !== canvas.width || image.height !== canvas.height)) {
     findings.push({
@@ -143,11 +156,7 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
     width: image.width,
     height: image.height,
     bounds: opaqueBounds(clean),
-    alpha: {
-      solid: round(solid / pixels),
-      partial: round(partial / pixels),
-      ...noiseMeasures(noise),
-    },
+    alpha: alphaMeasures(image),
     edges,
     parent: null,
     registration: null,
@@ -358,11 +367,9 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
         ...(old?.judgedBy ? { judgedBy: old.judgedBy } : {}),
       };
       if (passport === old) {
-        // A passport from before the noise baseline gets its noise measured again on the unchanged file.
-        let alpha = old.alpha?.noiseMax === undefined ? {
-          ...old.alpha,
-          ...noiseMeasures(alphaNoise(image)),
-        } : old.alpha;
+        // A passport measured on another noise baseline, or before there was one, gets its alpha measured again on the
+        // unchanged file.
+        let alpha = old.alpha?.noiseBaseline === ALPHA_NOISE_MAX ? old.alpha : alphaMeasures(image);
         let kept = {
           ...old,
           alpha,

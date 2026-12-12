@@ -132,6 +132,8 @@ const { rig, skin } = humanRig({
       top: EYES.top,
       shut: EYES.shut,
       squint: 0.12,
+      // Her upper lids follow the irises up, so a look upward never rolls the eyes under the lids.
+      gazeLift: 5,
     },
     'brow.r': BROWS.r,
     'brow.l': BROWS.l,

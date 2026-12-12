@@ -93,6 +93,12 @@ export const FACE = [
   [760, 990], [680, 930], [620, 860], [560, 780], [505, 640], [520, 400],
 ];
 
+/** Her shaved temple and the implant down her cheek: skin and metal of the face, never hair. */
+export const IMPLANT = [
+  [575, 345], [740, 345], [755, 380], [675, 465], [670, 550], [695, 670], [712, 790], [730, 950], [620, 950],
+  [600, 810], [610, 580], [570, 490],
+];
+
 /** Where her forehead runs on under the crown's hair: the only skin a swinging lock uncovers. */
 export const FOREHEAD = [[700, 330], [850, 230], [1010, 290], [1020, 520], [700, 520]];
 

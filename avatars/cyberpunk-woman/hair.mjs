@@ -1,7 +1,7 @@
 // The hair of the Cyberpunk Woman: the back hair (behind head, neck and body), the masses in front of the face (crown,
 // her right side swept back, her left side down past the cheek) and every pink strand of them as its own layer.
 import { blendIn, cutLayer, differs, ellipseMask, maskMath, polygonMask, regionMask, soften, strandMasks } from '../tools/human-cut.mjs';
-import { BODY, EAR, HAIR, HEAD } from './geometry.mjs';
+import { BODY, EAR, HAIR, HEAD, IMPLANT } from './geometry.mjs';
 
 /** The face inside its outline, where dark pixels are eyes, brows and lashes, never hair. */
 const FACE_CORE = [846, 690, 200, 285];
@@ -33,7 +33,7 @@ const MASSES = {
 
 /**
  * Where her hair is: what the hairless edit changed, and her dark and pink locks outside the face; never the ear, the
- * hoop or the body.
+ * hoop, the shaved temple with the implant or the body.
  * @param {any} plain the master without the visor
  * @param {Record<string, any>} edits
  */
@@ -44,6 +44,8 @@ export function hairMask(plain, edits) {
   let core = ellipseMask(size, FACE_CORE);
   let ear = maskMath(Math.max, soften(polygonMask(size, EAR.shape), 4, 0), ellipseMask(size, EAR.hoop));
   let body = polygonMask(size, BODY);
+  // The hair fades out over the temple's edge instead of ending in a straight cut.
+  let implant = soften(polygonMask(size, IMPLANT), 0, 40);
   let hard = regionMask(size, (x, y) => {
     let i = (y * size.width + x) * 4;
     if (!region.data[i] || ear.data[i] || body.data[i] || plain.data[i + 3] < 128) return false;
@@ -52,7 +54,7 @@ export function hairMask(plain, edits) {
   });
   // Closed over the small gaps where her dark hair matches the shaved scalp under it.
   let closed = soften(soften(hard, 5, 0), -5, 0);
-  return soften(closed, 0, 3);
+  return maskMath((h, t) => h * (1 - t), soften(closed, 0, 3), implant);
 }
 
 const pointsOf = (mask) => {

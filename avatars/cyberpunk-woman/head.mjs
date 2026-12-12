@@ -74,7 +74,9 @@ export function cutHead(master, edits, hair) {
   let silhouette = soften(regionMask(size, (x, y) => {
     let i = (y * size.width + x) * 4;
     return Math.min(edits.hairless.data[i], edits.hairless.data[i + 1], edits.hairless.data[i + 2]) < 236;
-  }), -1, 3);
+  }), 0, 0);
+  // Closed over the implant's highlights, as light as the studio.
+  silhouette = soften(soften(silhouette, 6, 0), -7, 3);
   let faceMask = maskMath((a, b, c) => a * b * (1 - c), soften(polygonMask(size, FACE), 0, 6), silhouette, soften(belowLine(size, jaw, 1), 0, 3));
 
   // Eyes: the right one from the master, the left one from under the visor.

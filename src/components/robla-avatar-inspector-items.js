@@ -85,3 +85,17 @@ class InspectorNote extends Symbiote {
 InspectorNote.template = html`<code ${{'@hidden': '!check'}}>{{check}}</code> {{message}}`;
 
 InspectorNote.reg('robla-avatar-inspector-note');
+
+/** A button that plays one of the avatar's own gestures. */
+class InspectorGesture extends Symbiote {
+  init$ = {
+    name: '',
+    onPlay: () => {},
+  };
+}
+
+InspectorGesture.template = html`
+  <sn-button size="sm" process-inner-html="false" ${{onclick: 'onPlay'}}>{{name}}</sn-button>
+`;
+
+InspectorGesture.reg('robla-avatar-inspector-gesture');

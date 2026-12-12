@@ -294,11 +294,13 @@ export function createNarratedTour({
     (kind, value, detail) => sound.sustain(kind, value, detail),
     (kind, detail) => sound.release(kind, detail),
   ));
+  const lineSaid = () => timeline.turns.find((turn) => turn.id === clock.speechSnapshot()?.turnId);
   const bridge = createAvatarBridge({
     adapter: avatarAdapter,
     speechClock: speechOf(false),
     listens: () => duet && Boolean(robotPerforms(clock.speechSnapshot()?.turnId ?? '')),
-    moodOf: () => timeline.turns.find((turn) => turn.id === clock.speechSnapshot()?.turnId)?.mood,
+    moodOf: () => lineSaid()?.mood,
+    lineOf: lineSaid,
     resolveTarget,
   });
   player = createTourPlayer({

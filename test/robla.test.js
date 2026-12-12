@@ -26,6 +26,7 @@ import {
   validateAudioManifest,
 } from '../src/index.js';
 import { findScrollFaults } from '../src/rhythm-live.js';
+import { buildTimeline } from '../src/player/schedule.js';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_BIN = join(REPO_ROOT, 'bin', 'robla.js');
@@ -454,6 +455,69 @@ describe('robla ShowMD v1 toolchain', () => {
       assert.ok(brokenCheck.errors.length >= 1);
     } finally {
       rmSync(brokenDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('scene gestures', () => {
+  it('carries a scene\'s gesture into its compiled turn and the timeline', () => {
+    let root = mkdtempSync(join(tmpdir(), 'robla-gesture-'));
+    try {
+      let scene = (id, extra) => [
+        '---',
+        `id: ${id}`,
+        'lang: en-US',
+        'showmd: v1',
+        'narration: text',
+        'chat: Hi.',
+        ...extra,
+        '---',
+        '',
+        `## [${id} | mode=read] ${id}`,
+        '<!-- @show title -->Hello there, everyone.',
+      ].join('\n');
+      for (let [folder, id, extra] of [
+        [
+          '010-hello',
+          'hello',
+          [
+            'mood: happy',
+            'gesture: needle-swing',
+          ],
+        ],
+        [
+          '020-plain',
+          'plain',
+          [],
+        ],
+      ]) {
+        mkdirSync(join(root, 'en', folder), { recursive: true });
+        writeFileSync(join(root, 'en', folder, 'main.show.md'), scene(id, extra));
+      }
+      let compiled = compileShowCatalog({ root, locale: 'en' });
+      assert.deepEqual(compiled.errors, []);
+      let turns = compiled.project.cells.filter((cell) => cell.turn).map((cell) => cell.turn);
+      assert.equal(turns.find((turn) => turn.id === 'hello').gesture, 'needle-swing');
+      assert.ok(!('gesture' in turns.find((turn) => turn.id === 'plain')));
+      let timeline = buildTimeline(compiled.project);
+      assert.deepEqual(timeline.turns.map(({ id, mood, gesture }) => ({
+        id,
+        mood,
+        gesture,
+      })), [
+        {
+          id: 'hello',
+          mood: 'happy',
+          gesture: 'needle-swing',
+        },
+        {
+          id: 'plain',
+          mood: null,
+          gesture: null,
+        },
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

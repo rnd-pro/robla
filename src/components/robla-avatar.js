@@ -31,7 +31,7 @@ function parseView(text) {
  * with `full-atlas` (for a recording). With a `ctx` shared with a `<robla-player>`
  * (or its `player` property set to an engine player) it speaks the tour's lines, takes its moods and turns to each
  * gesture's target. It is also an `avatarAdapter` for a narrated tour (`setState`, `setSpeechClock`, `onCue`,
- * `onCueEnd`): once a tour performs with it, it stops following a player itself. When drawn it gets the `ready`
+ * `onCueEnd`, `playGesture`): once a tour performs with it, it stops following a player itself. When drawn it gets the `ready`
  * attribute and dispatches `robla-ready`. `overrides` (a `robla-avatar-overrides` file) tunes the loaded avatar's
  * physics, parallax, effects and moods; the `robla-overrides` event tells whether they were applied or refused (a
  * hash or bounds mismatch, with the reasons). `applyOverrides(overrides)` does the same live.
@@ -150,6 +150,16 @@ export class RoblaAvatar extends Symbiote {
   onCueEnd() {
     this.#cueHeld = false;
     this.#adapter?.onCueEnd();
+  }
+
+  /**
+   * Plays one of the avatar's own gestures (`gestures.custom`); an unknown name, or an avatar not loaded yet, plays
+   * nothing.
+   * @param {string} name
+   * @returns {number} Its length in ms, or 0.
+   */
+  playGesture(name) {
+    return this.#adapter?.playGesture(name) ?? 0;
   }
 
   /** A tour drives the avatar from now on: what it set so far, to give an avatar that loads later. */

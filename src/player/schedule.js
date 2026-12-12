@@ -138,6 +138,7 @@ export function buildTimeline(project, {
       id: turnId,
       persona: cell.turn?.persona ?? null,
       mood: cell.turn?.mood ?? null,
+      gesture: cell.turn?.gesture ?? null,
       startMs,
       leadInMs,
       durationMs: timed.durationMs,

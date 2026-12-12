@@ -56,9 +56,9 @@ const video = await recordNarratedTour(tour);
 
 ### Robot + Avatar Duet Mode
 
-Pass an `avatarAdapter` (a `<robla-avatar>`, `createSkeletalAvatar` or any `{ setState, setSpeechClock, onCue, onCueEnd }` object) to have an avatar perform the tour:
+Pass an `avatarAdapter` (a `<robla-avatar>`, `createSkeletalAvatar` or any `{ setState, setSpeechClock, onCue, onCueEnd, playGesture? }` object) to have an avatar perform the tour:
 
-- **Solo avatar:** The robot's arm becomes a free wand, and the avatar receives the speech clock, state (`speaking` / `idle`), and cues (`scroll`, `focus`, `click`, `select`, `marker`), followed by `onCueEnd`. The host page owns the avatar, renders captions from `tour.player.subtitle()`, and disposes the avatar.
+- **Solo avatar:** The robot's arm becomes a free wand, and the avatar receives the speech clock, state (`speaking` / `idle`), and cues (`scroll`, `focus`, `click`, `select`, `marker`), followed by `onCueEnd`. As a line of its own starts, it plays the scene's `gesture` with `playGesture(name)`. The host page owns the avatar, renders captions from `tour.player.subtitle()`, and disposes the avatar.
 - **Alternating or duet (`robotPerforms`, `together`):** `robotPerforms: (turnId) => boolean` alternates performers and notifies `onPerformer`. With `together: true`, both stay on stage: the active performer draws on the top layer while the waiting robot rests at its dock (counting wait time on its face, or showing a play icon when paused).
 - **Repeated focus:** A focus frame on a target that the gesture before it framed, marked or selected is skipped: the viewer is already looking there. After a seek it is drawn as usual, so every line can name its own target.
 - **Scrolling:** The robot's hand pushes the page to a target, so the page moves as far as the hand does. A way longer than 1.5 heights of the scrolled box takes one flick: the hand lets go at full speed and the page glides to the target and stops softly.

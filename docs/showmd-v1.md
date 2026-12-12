@@ -48,6 +48,9 @@ chat: Reviewing the service topology.
 | `title`, `period`, `projectId` | no | Card metadata for host UI |
 | `actionLabel` | when `details.show.md` exists | Button label for opening the detail branch |
 | `act` | no | Dialogue act tag (`explain` by default) |
+| `persona` | no | The scene's performer (see `@cast` below) |
+| `mood` | no | The performer's state while it says the scene (`happy`, `hint`, `wrong` or one of its avatar's own `moods`) |
+| `gesture` | no | One of the performer's own gestures (`gestures.custom` of its avatar), played as the line starts; an avatar without it plays nothing |
 | `draft` | no | `true` excludes the scene from compilation |
 
 ## `show.md`: Shared Settings and a Track

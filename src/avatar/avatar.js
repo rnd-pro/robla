@@ -1,5 +1,6 @@
 // A living skeletal avatar on a canvas: rig + idle life + look-at + physics + lip movement from the speech clock,
 // drawn with WebGL2. The returned object fits `createShowMdRuntime({ avatarAdapter })`. Node-safe at import.
+import { findBottomCuts } from './cut.js';
 import { createGrooveDriver } from './groove.js';
 import { createIdleDriver } from './idle.js';
 import { gestureValues, resolveGestures, resolveMoods } from './moods.js';
@@ -97,6 +98,32 @@ export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
   return { avatar, atlas, sha256 };
 }
 
+/**
+ * Reads the alpha of an atlas image through a 2D canvas (see cut.js); null where it cannot be read: without a canvas,
+ * or for an image from another origin without CORS.
+ *
+ * @param {TexImageSource} atlas
+ * @returns {import('./cut.js').AlphaReader}
+ */
+function atlasAlpha(atlas) {
+  let canvas = globalThis.OffscreenCanvas ? new globalThis.OffscreenCanvas(1, 1) : globalThis.document?.createElement('canvas');
+  let context = canvas?.getContext('2d', { willReadFrequently: true });
+  if (!context) return () => null;
+  return (x, y, width, height) => {
+    canvas.width = width;
+    canvas.height = height;
+    try {
+      context.drawImage(atlas, x, y, width, height, 0, 0, width, height);
+      return {
+        data: context.getImageData(0, 0, width, height).data,
+        stride: 4,
+      };
+    } catch {
+      return null;
+    }
+  };
+}
+
 const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /**
@@ -124,7 +151,12 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
 export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), random }) {
   // Overrides keep the topology, so the renderer keeps its buffers; the rig, physics and moods are rebuilt.
   let rig = createRig(avatar);
-  const renderer = createAvatarRenderer({ canvas, rig, size: avatar.canvas, atlas, view });
+  const image = /** @type {any} */ (atlas);
+  const cuts = findBottomCuts(avatar, {
+    width: image.naturalWidth || image.width,
+    height: image.naturalHeight || image.height,
+  }, atlasAlpha(atlas));
+  const renderer = createAvatarRenderer({ canvas, rig, size: avatar.canvas, atlas, view, cuts });
   const idle = createIdleDriver({ random });
   let physics = createPhysics(avatar);
   let moods = resolveMoods(avatar);

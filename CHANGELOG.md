@@ -41,6 +41,7 @@ All notable changes to `robla` are documented in this file.
 - `robla/production`: the generator's baseline alpha noise is 20/255 (`ALPHA_NOISE_MAX`, was 8): the build tools clean alpha up to 20, and only faint specks over it, or noise visible in the assembled rig, are the gate finding `layer.alpha-noise@1.2.0`. Passports record the `noiseBaseline` they were measured on and are measured again on another one.
 
 ### Fixed
+- `robla/avatar`: layers whose opacities add up to 1 (a head per mouth shape) cross-fade, the lowest shown one drawn opaque, so a frame inside a mouth or mood step no longer draws two heads at half opacity and flashes the page through the whole head.
 - `robla avatar-check`: `mouth.shapes` counts a mouth position that a warp shapes as well as one drawn in a frame (`check/mouth.shapes@1.1.0`), so a warp-shaped mouth, as the round robot's, is no longer reported with 1 position.
 - `bipedRig`: the pupils close with the eye whites (`irises.blink`), so a blinking eye no longer shows its pupil above the closing white; the optional `head.crown` anchor moves the head layers above it (an antenna, a hat's peak) rigidly with the head there, where the head turn does not reach. The Paper Robla Robot and the Felt Robla Robot builds declare their antenna's crown.
 - `robla/player/visual`: the presenters of one page no longer scroll it against each other (at a faster playback rate the page shook and went back): a new scroll ends the one under way, and a gesture to where the page is already heading waits for it instead of stopping it dead.

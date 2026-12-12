@@ -38,6 +38,7 @@ Use `robla` when authoring, checking, aligning, exporting captions for, or compi
 - Lessons (`robla/lesson`): https://github.com/rnd-pro/robla/blob/main/src/lesson/index.js
 - Voice (`robla/voice`): https://github.com/rnd-pro/robla/blob/main/src/voice/index.js
 - 2D Avatars (`robla/avatar`): https://github.com/rnd-pro/robla/blob/main/src/avatar/index.js
+- Avatar placement (`robla/avatar/layout`): https://github.com/rnd-pro/robla/blob/main/src/avatar/layout.js
 - Avatar packer (`robla/avatar/pack`): https://github.com/rnd-pro/robla/blob/main/src/avatar/pack.js
 - Avatar PNG (`robla/avatar/png`): https://github.com/rnd-pro/robla/blob/main/src/avatar/png.js
 - Dynamic logo (`robla/logo`): https://github.com/rnd-pro/robla/blob/main/src/logo/index.js

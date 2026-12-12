@@ -74,6 +74,40 @@ test('one placement fits and centres the view in the buffer and lowers a partial
   assert.ok(Math.abs(full.y - (-view.y * scale)) < 1e-9);
 });
 
+test('a still is placed from the cut heights alone, as the avatar is drawn with its cuts', async () => {
+  let { placeAvatar: placeStill } = await import('robla/avatar/layout');
+  let { avatar, atlas } = bottomCutAvatar('partial');
+  let cuts = findBottomCuts(avatar, atlas, atlasReader(atlas));
+  let heights = new Map([...cuts].map(([id, cut]) => [
+    id,
+    {
+      bottom: cut.bottom,
+    },
+  ]));
+  let view = {
+    x: 0,
+    y: 0,
+    width: 200,
+    height: CUT_BOTTOM + 6,
+  };
+  for (let buffer of [
+    {
+      width: 900,
+      height: 566,
+    },
+    {
+      width: 200,
+      height: CUT_BOTTOM + 12,
+    },
+    {
+      width: 180,
+      height: 400,
+    },
+  ]) {
+    assert.deepEqual(placeStill(view, buffer, heights), placeAvatar(view, buffer, cuts));
+  }
+});
+
 test('the eyes are the middle of what the gaze moves, else the head middle on its eye line', () => {
   let { avatar } = bottomCutAvatar('full');
   assert.deepEqual(avatarEyes(avatar, createRig(avatar)), [...EYES]);

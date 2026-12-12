@@ -34,11 +34,13 @@ export function fitAvatarHead(avatar, { width, height, area }) {
  * Where an avatar is drawn in a drawing buffer: the one mapping from its canvas units to buffer pixels (y down), used
  * by the renderer and by every coordinate the avatar gives out, so what it draws and where it looks agree. The shown
  * region (`view`) is fitted into the buffer and centred; a partial-body figure whose bottom cut ends a little above
- * the buffer's bottom edge is lowered onto it by `drop` (see cut.js).
+ * the buffer's bottom edge is lowered onto it by `drop` (see cut.js). Only each cut's rest height (`bottom`) is read,
+ * so a page can place a still of the avatar before its atlas is loaded, from the cut heights `findBottomCuts` gives
+ * (`robla/avatar/layout` carries this module alone, for such a page).
  *
  * @param {{ x: number, y: number, width: number, height: number }} view in canvas units
- * @param {{ width: number, height: number }} buffer in pixels
- * @param {Map<string, import('./cut.js').BottomCut>} [cuts]
+ * @param {{ width: number, height: number }} buffer in pixels, or any unit: the placement follows its proportions
+ * @param {Map<string, { bottom: number }>} [cuts] the avatar's bottom cuts, or their rest heights
  * @returns {{ scale: number, x: number, y: number, drop: number, edge: number, height: number }} a point is drawn at
  *   `unit * scale + (x, y)`; `edge` and `height` are the buffer's bottom edge and the height it shows, in canvas
  *   units before the drop

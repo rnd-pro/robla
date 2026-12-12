@@ -44,6 +44,7 @@
     "./voice": "./src/voice/index.js",
     "./music": "./src/music.js",
     "./avatar": "./src/avatar/index.js",
+    "./avatar/layout": "./src/avatar/layout.js",
     "./avatar/pack": "./src/avatar/pack.js",
     "./avatar/png": "./src/avatar/png.js",
     "./logo": "./src/logo/index.js",

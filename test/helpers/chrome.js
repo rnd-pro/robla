@@ -48,7 +48,11 @@ export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
     '--window-size=1400,900',
     ...args,
     'about:blank',
-  ], { stdio: 'ignore' });
+  ], {
+    stdio: 'ignore',
+    // Its own process group, with the helpers Chrome starts, so close() ends them all.
+    detached: true,
+  });
   let portFile = join(profile, 'DevToolsActivePort');
   await waitFor(() => existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n'), 'DevToolsActivePort');
   let port = readFileSync(portFile, 'utf8').split('\n')[0];
@@ -101,7 +105,12 @@ export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
     close: () => {
       socket.close();
       let exited = new Promise((resolve) => chrome.once('exit', resolve));
-      chrome.kill();
+      // A helper that outlives the browser keeps writing to the profile, and removing the profile then fails.
+      try {
+        process.kill(-chrome.pid, 'SIGTERM');
+      } catch {
+        chrome.kill();
+      }
       return exited;
     },
   };

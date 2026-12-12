@@ -2,11 +2,13 @@
 // sources, plus the reverse-harness guide. Command tools come from each workspace's command endpoint (the list the
 // page gets in /editor.json) and run in this server, so an agent and the person at the editor share one writer and
 // one revision check. Interface tools come from editor-ui-tools.js, defined once; they run in the open editor page,
-// reached through the page relay. Person-only commands are never offered.
+// reached through the page relay. Person-only commands are never offered. The guide is also a resource per workspace
+// and per stage, which a client may subscribe to (editor-mcp.js tells it when the workspace changes).
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { STAGES } from './catalog.js';
 import { buildGuide, GUIDE_RULES } from './editor-guide.js';
 import { createUiTools } from './editor/editor-ui-tools.js';
 import { PERFORM_TOOLS } from './editor/perform-tools.js';
@@ -14,6 +16,10 @@ import { toolName } from './tool-names.js';
 
 const SKILL_FILE = fileURLToPath(new URL('../../skills/robla/SKILL.md', import.meta.url));
 const GUIDE_TOOL = 'robla_guide';
+const GUIDE_URI = 'robla://guide/';
+const SKILL_URI = 'robla://skill/robla';
+/** How many recent writes per workspace a guide can report. */
+const RECENT_CHANGES = 50;
 const BRIEF_PROMPT = 'robla_stage_brief';
 const READ_HINT = 'Read the workspace again (robla_workspace_get or robla_guide), then redo the change on the state you read.';
 
@@ -31,6 +37,7 @@ const STATE_READS = new Set([
 
 /**
  * @typedef {Object} McpSession
+ * @property {string} id
  * @property {Map<string, string>} revisions the workspace revision this session last read, per workspace id
  */
 
@@ -92,8 +99,10 @@ function pageResult(answer) {
 /**
  * @param {McpWorkspace[]} workspaces
  * @param {{ attached: boolean, call: (name: string, input: Record<string, unknown>) => Promise<unknown> }} relay
+ * @param {{ knowledge?: ReturnType<typeof import('./knowledge.js').createKnowledgeReader> }} [options] reads the skill
+ *   text the guide cites
  */
-export function createMcpCatalog(workspaces, relay) {
+export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
   let ids = workspaces.map((entry) => entry.id);
   let workspaceInput = {
     workspace: {
@@ -118,11 +127,54 @@ export function createMcpCatalog(workspaces, relay) {
 
   let commands = workspaces[0].endpoint.commands().filter((command) => !command.person);
 
+  /**
+   * The guide of a workspace for this session, which then bases its writes on the revision it read.
+   *
+   * @param {McpWorkspace} workspace
+   * @param {McpSession} session
+   * @param {string} [stage]
+   */
+  let guideFor = (workspace, session, stage) => {
+    let guide = buildGuide(workspace.endpoint, {
+      stage,
+      knowledge,
+    });
+    let read = session.revisions.get(workspace.id);
+    session.revisions.set(workspace.id, guide.revision);
+    return {
+      workspace: workspace.id,
+      ...guide,
+      ...(read && read !== guide.revision ? { changesSinceYourRead: changesSince(workspace.id, read, session.id) } : {}),
+    };
+  };
+
+  /** @type {Map<string, Array<import('./editor-mcp.js').WorkspaceChange & { revision: string, at: string }>>} */
+  let changes = new Map();
+
+  /**
+   * The writes of others after a revision a session read, oldest first (all the recent ones when it is older).
+   *
+   * @param {string} workspace
+   * @param {string} revision
+   * @param {string} session
+   */
+  let changesSince = (workspace, revision, session) => {
+    let log = changes.get(workspace) ?? [];
+    return log.slice(log.findIndex((entry) => entry.revision === revision) + 1)
+      .filter((entry) => entry.session !== session)
+      .map(({ by, command, revision: after, at }) => ({
+        by,
+        command,
+        revision: after,
+        at,
+      }));
+  };
+
   /** @type {Array<{ name: string, description: string, inputSchema: any, annotations: object, call: (input: any, session: McpSession) => Promise<any> | any }>} */
   let tools = [
     {
       name: GUIDE_TOOL,
-      description: 'Start here. Where a character folder stands and what to do next: the stages with their status, the stage to work on, the ranked next actions with the tool for each, the stage\'s catalog items with the skill text they cite, the tools of that stage and the rules every agent keeps. Pass stage to read another stage\'s guide.',
+      description: 'Start here. Where a character folder stands and what to do next: the workspace revision (and the writes of others since your last read), the stages with their status and tools, the stage to work on, the base level, your next actions (open issues, base-level gaps, blocking findings and the workflow, each with its tool when one settles it), what waits for a person or the owner, the stage\'s catalog items and the skill text they cite (or where to read it), the tools of that stage and the rules every agent keeps. Pass stage to read another stage\'s guide.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -138,14 +190,7 @@ export function createMcpCatalog(workspaces, relay) {
       },
       call: (input, session) => {
         let { workspace, rest } = pick(input);
-        let guide = buildGuide(workspace.endpoint, {
-          stage: /** @type {string | undefined} */ (rest.stage),
-        });
-        session.revisions.set(workspace.id, guide.revision);
-        return textResult({
-          workspace: workspace.id,
-          ...guide,
-        });
+        return textResult(guideFor(workspace, session, /** @type {string | undefined} */ (rest.stage)));
       },
     },
     ...commands.map((command) => ({
@@ -170,10 +215,18 @@ export function createMcpCatalog(workspaces, relay) {
         if (status === 412 || status === 428) return errorResult(`${body.error}. ${READ_HINT}`);
         if (status !== 200) return errorResult(body.error);
         if (command.write || STATE_READS.has(command.name)) session.revisions.set(workspace.id, body.revision);
-        if (command.write) catalog.onWrite(workspace.id, body.revision);
+        if (command.write) {
+          catalog.onWrite(workspace.id, body.revision, {
+            by: 'agent',
+            command: command.name,
+            session: session.id,
+          });
+        }
+        // A client that reads only the structured content gets the result there too.
         return textResult(body.result, {
           workspace: workspace.id,
           revision: body.revision,
+          result: body.result,
         });
       },
     })),
@@ -192,15 +245,24 @@ export function createMcpCatalog(workspaces, relay) {
   ];
 
   let resources = () => [
-    ...workspaces.map((workspace) => ({
-      uri: `robla://guide/${workspace.id}`,
-      name: `guide-${workspace.id}`,
-      title: `Guide for ${workspace.id}`,
-      description: `The ${GUIDE_TOOL} answer for ${workspace.folder}`,
-      mimeType: 'application/json',
-    })),
+    ...workspaces.flatMap((workspace) => [
+      {
+        uri: `${GUIDE_URI}${workspace.id}`,
+        name: `guide-${workspace.id}`,
+        title: `Guide for ${workspace.id}`,
+        description: `The ${GUIDE_TOOL} answer for ${workspace.folder}, at its current stage; subscribe to hear when the workspace changes`,
+        mimeType: 'application/json',
+      },
+      ...Object.entries(STAGES).map(([stage, title]) => ({
+        uri: `${GUIDE_URI}${workspace.id}/${stage}`,
+        name: `guide-${workspace.id}-${stage}`,
+        title: `${stage} ${title}: guide for ${workspace.id}`,
+        description: `The ${GUIDE_TOOL} answer for stage ${stage} of ${workspace.folder}: its tools, catalog items and skill text`,
+        mimeType: 'application/json',
+      })),
+    ]),
     {
-      uri: 'robla://skill/robla',
+      uri: SKILL_URI,
       name: 'skill-robla',
       title: 'Robla skill',
       description: 'The robla skill the catalog items cite: stages, catalog, decisions and conventions',
@@ -208,15 +270,51 @@ export function createMcpCatalog(workspaces, relay) {
     },
   ];
 
+  let resourceTemplates = [
+    {
+      uriTemplate: `${GUIDE_URI}{workspace}/{stage}`,
+      name: 'guide-stage',
+      title: 'Guide for a stage',
+      description: `The ${GUIDE_TOOL} answer for a stage (S1-S8) of a workspace (${ids.join(', ')})`,
+      mimeType: 'application/json',
+    },
+  ];
+
   /**
+   * A guide resource's workspace and stage, or null.
+   *
    * @param {string} uri
    */
-  let readResource = (uri) => {
-    if (uri === 'robla://skill/robla') return readFileSync(SKILL_FILE, 'utf8');
-    let id = /^robla:\/\/guide\/(.+)$/.exec(uri)?.[1];
-    let workspace = workspaces.find((entry) => entry.id === id);
-    if (!workspace) return null;
-    return JSON.stringify(buildGuide(workspace.endpoint), null, 2);
+  let guideTarget = (uri) => {
+    let match = new RegExp(`^${GUIDE_URI}([^/]+)(?:/(S\\d))?$`).exec(String(uri));
+    let workspace = match && workspaces.find((entry) => entry.id === match[1]);
+    if (!workspace || (match[2] && !Object.hasOwn(STAGES, match[2]))) return null;
+    return {
+      workspace,
+      stage: match[2],
+    };
+  };
+
+  /**
+   * A resource's content; reading a guide sets the revision this session bases its writes on.
+   *
+   * @param {string} uri
+   * @param {McpSession} session
+   * @returns {{ mimeType: string, text: string } | null}
+   */
+  let readResource = (uri, session) => {
+    if (uri === SKILL_URI) {
+      return {
+        mimeType: 'text/markdown',
+        text: readFileSync(SKILL_FILE, 'utf8'),
+      };
+    }
+    let target = guideTarget(uri);
+    if (!target) return null;
+    return {
+      mimeType: 'application/json',
+      text: JSON.stringify(guideFor(target.workspace, session, target.stage), null, 2),
+    };
   };
 
   let prompts = [
@@ -248,11 +346,21 @@ export function createMcpCatalog(workspaces, relay) {
     let { workspace } = pick(args);
     let guide = buildGuide(workspace.endpoint, {
       stage: args.stage || undefined,
+      knowledge,
     });
     let text = [
       `Work on stage ${guide.stage.id} (${guide.stage.title}) of the character folder ${workspace.id}.`,
-      `Call ${GUIDE_TOOL} with workspace "${workspace.id}" first and follow its next actions with the tools it names.`,
-      `Tools of this stage: ${guide.tools.stage.join(', ') || 'none'}.`,
+      `Call ${GUIDE_TOOL} with workspace "${workspace.id}" first: it sets the revision your writes are based on. Follow its next actions with the tools it names.`,
+      `Tools of this stage: ${guide.tools.stage.join(', ') || 'none'}; at every stage: ${guide.tools.any.join(', ')}.`,
+      `Base level met: ${guide.baseLevelMet ?? 'unknown (no packed avatar)'}.`,
+      'Next actions:',
+      ...(guide.next.length ? guide.next.map((entry) => `- ${entry.target}: ${entry.reason} -> ${entry.tool ?? entry.action}`) : ['- none']),
+      ...(guide.waiting.length ? [
+        'Waiting for a person or the owner (not yours to do):',
+        ...guide.waiting.map((entry) => `- ${entry.who}: ${entry.target}: ${entry.reason}`),
+      ] : []),
+      'Skill text this stage cites:',
+      ...guide.skills.map((entry) => `### ${entry.doc} ${entry.anchor}\n${entry.text ?? entry.read}`),
       'Rules:',
       ...GUIDE_RULES.map((rule) => `- ${rule}`),
     ].join('\n');
@@ -273,14 +381,37 @@ export function createMcpCatalog(workspaces, relay) {
   let catalog = {
     tools,
     resources,
+    resourceTemplates,
     readResource,
+    /** Whether a URI names a resource of this catalog. */
+    knowsResource: (/** @type {string} */ uri) => uri === SKILL_URI || Boolean(guideTarget(uri)),
+    /**
+     * Keep a write in the recent changes a guide reports to the sessions that read before it.
+     *
+     * @param {string} workspace
+     * @param {string} revision
+     * @param {import('./editor-mcp.js').WorkspaceChange} change
+     */
+    recordChange: (workspace, revision, change) => {
+      if (!changes.has(workspace)) changes.set(workspace, []);
+      let log = changes.get(workspace);
+      log.push({
+        ...change,
+        revision,
+        at: new Date().toISOString(),
+      });
+      log.splice(0, log.length - RECENT_CHANGES);
+    },
+    /** The guide resource of a workspace. */
+    guideUri: (/** @type {string} */ workspace) => `${GUIDE_URI}${workspace}`,
     prompts,
     getPrompt,
     /** Called after every write an agent makes here; the server tells the open pages. */
-    onWrite: (/** @type {string} */ workspace, /** @type {string} */ revision) => {},
+    onWrite: (/** @type {string} */ workspace, /** @type {string} */ revision, /** @type {import('./editor-mcp.js').WorkspaceChange} */ change) => {},
     instructions: [
       `Robla production editor for the character folders ${ids.join(', ')}. A person may have the same folders open in the editor; you share their state.`,
       `Call ${GUIDE_TOOL} first: it tells you the stage to work on, the next actions and the tools for them.`,
+      `When a workspace changes, the editor tells connected sessions on their event stream: notifications/resources/updated for a subscribed ${GUIDE_URI}<workspace> resource and a notifications/message entry (workspace.changed). Read the guide again before building on the old state.`,
       ...GUIDE_RULES,
     ].join('\n'),
   };

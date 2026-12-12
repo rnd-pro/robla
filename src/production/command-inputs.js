@@ -29,7 +29,15 @@ export const COMMAND_INPUTS = Object.freeze({
   'workspace.get': noInput,
   'stage.suggest': noInput,
   'base.report': noInput,
-  'issues.list': noInput,
+  'issues.list': {
+    type: 'object',
+    properties: {
+      resolved: {
+        type: 'boolean',
+        description: 'Also list the resolved recorded issues with their resolution.',
+      },
+    },
+  },
   'phrases.list': noInput,
   'issue.add': {
     type: 'object',

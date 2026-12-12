@@ -157,6 +157,8 @@ export const AVATAR_COMMANDS = {
     let { server, url, mcpUrl } = await startEditorServer(folders, {
       port: Number(flags['--port'] ?? process.env.ROBLA_EDITOR_PORT ?? EDITOR_PORT),
       token: flags['--token'] || editorToken(),
+      teamMemory: flags['--team-memory'] ?? process.env.ROBLA_TEAM_MEMORY,
+      teamMemoryEntry: flags['--team-memory-entry'] ?? process.env.ROBLA_TEAM_MEMORY_ENTRY,
       announce: true,
     });
     let { workspaces } = await (await fetch(`${url}editor.json`)).json();

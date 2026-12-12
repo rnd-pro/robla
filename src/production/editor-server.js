@@ -5,7 +5,8 @@
 // Commands go through the command endpoint (editor-endpoint.js); they are POST requests with a JSON body from the
 // editor's own origin, so another site the browser has open cannot send them. Agents outside the browser connect to
 // `/mcp` (editor-mcp.js) with the bearer token the server makes at start; the page listens on `/relay/` for the
-// interface tools they call and for writes made outside it (editor-relay.js).
+// interface tools they call and for writes made outside it (editor-relay.js). Every accepted write is told to both: the
+// open pages and the agents' MCP event streams.
 
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
@@ -20,6 +21,7 @@ import { announceEditor } from './editor-discovery.js';
 import { ACTOR_HEADER, createCommandEndpoint, WRITE_COMMANDS } from './editor-endpoint.js';
 import { createMcpHandler } from './editor-mcp.js';
 import { createEditorRelay } from './editor-relay.js';
+import { createKnowledgeReader } from './knowledge.js';
 import { BASE_VOICE_DIR } from './phrases.js';
 
 const ROBLA_ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -95,9 +97,12 @@ function workspaceIds(folders) {
  * @param {string} [options.catalogFolder]
  * @param {string} [options.person] the name a person's decisions are recorded with
  * @param {string} [options.token] the MCP bearer token (default: a new random one)
+ * @param {string} [options.teamMemory] a local folder of Team Memory documents by their paths, for the skill text the
+ *   guide cites
+ * @param {string} [options.teamMemoryEntry] the Team Memory entry point the guide names when it has no local copy
  * @returns {((request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>)
  *   & { release: () => void, closePages: () => void, token: string }} `release` gives up the folders' writer locks;
- *   `closePages` ends the open pages' event streams
+ *   `closePages` ends the open pages' and agents' event streams
  */
 export function createEditorHandler(folders, options = {}) {
   let roots = [folders].flat().map((folder) => resolve(folder));
@@ -110,11 +115,24 @@ export function createEditorHandler(folders, options = {}) {
   let packages = Object.fromEntries(BROWSER_PACKAGES.map((name) => [name, packageRoot(name)]));
   let token = options.token ?? randomBytes(24).toString('hex');
   let relay = createEditorRelay();
+  /**
+   * @param {string} workspace
+   * @param {string} revision
+   * @param {import('./editor-mcp.js').WorkspaceChange} change
+   */
+  let changed = (workspace, revision, change) => {
+    relay.changed(workspace, revision);
+    handleMcp.changed(workspace, revision, change);
+  };
   let handleMcp = createMcpHandler(workspaces, {
     token,
     relay,
-    onWrite: (workspace, revision) => relay.changed(workspace, revision),
+    onWrite: changed,
     version: ROBLA_VERSION,
+    knowledge: createKnowledgeReader({
+      teamMemory: options.teamMemory,
+      teamMemoryEntry: options.teamMemoryEntry,
+    }),
   });
 
   /**
@@ -200,7 +218,7 @@ export function createEditorHandler(folders, options = {}) {
     let target = route(pathname);
     if (target?.inner.startsWith('/api/')) {
       let { workspace } = target;
-      await runCommand(workspace.endpoint, target.inner.slice('/api/'.length), request, response, (revision) => relay.changed(workspace.id, revision));
+      await runCommand(workspace.endpoint, target.inner.slice('/api/'.length), request, response, (revision, change) => changed(workspace.id, revision, change));
       return;
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -228,7 +246,10 @@ export function createEditorHandler(folders, options = {}) {
   };
   return Object.assign(handler, {
     release: () => workspaces.forEach((workspace) => workspace.endpoint.release()),
-    closePages: () => relay.close(),
+    closePages: () => {
+      relay.close();
+      handleMcp.close();
+    },
     token,
   });
 }
@@ -260,7 +281,8 @@ function sameOrigin(request) {
  * @param {string} name
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
- * @param {(revision: string) => void} changed called after an accepted write
+ * @param {(revision: string, change: import('./editor-mcp.js').WorkspaceChange) => void} changed called after an
+ *   accepted write
  */
 async function runCommand(endpoint, name, request, response, changed) {
   if (request.method !== 'POST') {
@@ -280,12 +302,18 @@ async function runCommand(endpoint, name, request, response, changed) {
     send(response, 400, { error: `the body is not JSON: ${error.message}` });
     return;
   }
+  let actor = request.headers[ACTOR_HEADER] === 'person' ? 'person' : 'agent';
   let { status, body: result } = endpoint.run(name, input, {
-    actor: request.headers[ACTOR_HEADER] === 'person' ? 'person' : 'agent',
+    actor,
     revision: request.headers['if-match'] ?? null,
   });
   send(response, status, result);
-  if (status === 200 && WRITE_COMMANDS.has(name)) changed(String(result.revision));
+  if (status === 200 && WRITE_COMMANDS.has(name)) {
+    changed(String(result.revision), {
+      by: actor,
+      command: name,
+    });
+  }
 }
 
 /**
@@ -310,6 +338,8 @@ function send(response, status, body) {
  * @param {string} [options.catalogFolder]
  * @param {string} [options.person]
  * @param {string} [options.token]
+ * @param {string} [options.teamMemory]
+ * @param {string} [options.teamMemoryEntry]
  * @param {boolean} [options.announce] write the discovery file agents find the editor by (editor-discovery.js)
  * @param {boolean} [options.fallback] when `port` is taken, listen on a free port instead of failing
  * @returns {Promise<{ server: import('node:http').Server, url: string, mcpUrl: string, token: string,

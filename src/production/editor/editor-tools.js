@@ -36,7 +36,7 @@ export function registerEditorTools(commands, execute, shell) {
       execute: (input) => execute(command.name, input ?? {}, command.write),
     });
   }
-  for (let { readOnly, ...tool } of [...createUiTools(shell), ...createPerformTools()]) {
+  for (let { readOnly, stages, ...tool } of [...createUiTools(shell), ...createPerformTools()]) {
     tools[tool.name] = new ToolDescriptor({
       ...tool,
       annotations: {

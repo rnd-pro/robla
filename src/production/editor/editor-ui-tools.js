@@ -4,7 +4,8 @@ import { captureCanvas, tabCapture } from './editor-capture.js';
 // character tab, arrange and size panels, scale the interface and the viewport, inspect elements and their state,
 // act on them, and take screenshots. They change only the interface; the workspace files change through the command
 // tools (editor-tools.js). An agent acting through the interface is still an agent: writes it causes are sent as the
-// agent's, so a person-only command (granting a waiver) is refused for it.
+// agent's, so a person-only command (granting a waiver) is refused for it. A tool's `stages` names the production
+// stages it serves; without them it serves every stage.
 
 /** Elements an agent can act on or read state from. */
 const INTERACTIVE = [
@@ -285,6 +286,11 @@ export function createUiTools(shell) {
     },
     {
       name: 'robla_ui_inspect',
+      stages: [
+        'S2',
+        'S3',
+        'S4',
+      ],
       description: 'The elements an agent can act on or read, in the page, a panel or under a selector: for each its selector, tag, role, accessible name, text, state (disabled, pressed, selected, expanded, open, value, focused...) and rectangle in CSS pixels. Hidden elements are left out.',
       inputSchema: {
         type: 'object',

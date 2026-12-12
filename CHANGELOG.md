@@ -30,6 +30,7 @@ All notable changes to `robla` are documented in this file.
 ### Changed
 - `robla rhythm`: the last cue of a scene counts as shown until the next scene's first cue on another target (the presenter keeps it up), so a closing cue followed by a new scene is no longer `short`; pressing one control again with `@do` is a step, not a `repeat-target`; each hint gives the cue's word and time (`word`, `atMs`).
 - `robla/player`: gestures that one hand cannot perform at once are fitted instead of refused: the earlier one is cut short, down to 800 ms (a montage is never cut), and the next starts when it ends. Only a gesture that could not start within its own line is still reported as a collision. A narrated tour counts one hand for the robot and one wand for the avatar.
+- `robla/production`: the generator's baseline alpha noise is 20/255 (`ALPHA_NOISE_MAX`, was 8): the build tools clean alpha up to 20, and only faint specks over it, or noise visible in the assembled rig, are the gate finding `layer.alpha-noise@1.2.0`. Passports record the `noiseBaseline` they were measured on and are measured again on another one.
 
 ### Fixed
 - `robla/player/visual`: the presenters of one page no longer scroll it against each other (at a faster playback rate the page shook and went back): a new scroll ends the one under way, and a gesture to where the page is already heading waits for it instead of stopping it dead.

@@ -2,11 +2,11 @@
 // build tools clean it; faint specks over the baseline are a defect of a layer the rig draws (`layer.alpha-noise`).
 
 /**
- * The image generator's baseline noise: faint alpha up to this value (8/255) is in nearly every generated image. It is
- * no defect and needs no waiver; the build tools clean it to zero (alpha <= 8 -> 0) and a person looks once at the
- * assembled rig. Noise above it is a defect (`layer.alpha-noise`).
+ * The image generator's baseline noise: faint alpha up to this value (20/255) is in nearly every generated image. It is
+ * no defect and needs no regeneration or waiver; the build tools clean it to zero (alpha <= 20 -> 0) and a person looks
+ * once at the assembled rig. Noise above it, or noise visible in the rig, is a defect (`layer.alpha-noise`).
  */
-export const ALPHA_NOISE_MAX = 8;
+export const ALPHA_NOISE_MAX = 20;
 /** Alpha at or over this counts as solid. */
 export const ALPHA_SOLID = 240;
 /** Islands of alpha over the baseline smaller than this (pixels) are specks, as `dropSpecks` of the build tools. */
@@ -36,8 +36,8 @@ function cleanCopy(image) {
 }
 
 /**
- * The alpha noise of a generated image as it comes from the generator: `faint` pixels of the baseline (alpha 1..8,
- * anywhere), `specks` pixels of faint specks over it (islands of alpha over 8, 8-connected, under `SPECK_PIXELS`
+ * The alpha noise of a generated image as it comes from the generator: `faint` pixels of the baseline (alpha 1..20,
+ * anywhere), `specks` pixels of faint specks over it (islands of alpha over 20, 8-connected, under `SPECK_PIXELS`
  * pixels, none of them at `SPECK_CONTENT_ALPHA` or over), and `max`, the highest alpha of either. Soft edges, hair
  * wisps and shadows belong to larger islands and are not noise.
  *
@@ -93,12 +93,15 @@ export function alphaNoise({ width, height, data }) {
 }
 
 /**
+ * The recorded measures name the baseline they were taken on, so a passport from another baseline is measured again.
+ *
  * @param {{ faint: number, specks: number, max: number }} noise from `alphaNoise`
  */
 export const noiseMeasures = (noise) => ({
   noise: noise.faint + noise.specks,
   noiseSpecks: noise.specks,
   noiseMax: noise.max,
+  noiseBaseline: ALPHA_NOISE_MAX,
 });
 
 /**

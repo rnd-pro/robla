@@ -1,13 +1,14 @@
 // Paper Robla Robot (paper-robla-robot) - a torn-paper robot on the standard upright rig. Every part is its own
 // generated layer on the master's canvas, with real alpha and its hidden areas drawn in, placed where
 // `avatars/tools/register.mjs` finds it on the master:
-//   torso     - the body with its dial, and a neck that runs up under the head
+//   torso     - the body with its dial, and a neck that runs up under the head; v2: the dial without its needle
+//   needle    - the dial's orange needle with its hub, cut from the torso: the gauge gesture swings it
 //   arm.r/l   - whole arms in front of the body: shoulder disc, upper arm, elbow disc, forearm and claw; each joint
 //               turns about the middle of its disc, so the round disc hides the turn
 //   head      - the oval head with the antenna, the ear ports, the visor rim and the visor, without eyes or mouth
 //   mouths    - five paper mouth pieces from one sprite sheet laid over the mouthless visor, so the face is the same
 //               pixels in every mouth frame
-//   eyes      - eye whites (the clip for the pupils), full round pupils, closed lids, and the two brows; the lids and
+//   eyes      - eye whites, full round pupils, closed lids, and the two brows; the lids and
 //               brows are new pieces with nothing on the master to register on
 // Sources are read from tmp/avatar-paper-robla-robot (or ROBOT_SOURCES): master.png and layers/*.png. avatar.json and
 // the atlases go to tmp/avatar-paper-robla-robot/out (or ROBOT_OUT).
@@ -39,6 +40,23 @@ const MOUTH = {
 const SHEET_CELLS = ['default', 'slight', 'a', 'ee', 'oh'];
 /** The brows come out touching the eye whites: lifted, they have room to lower for a frown. */
 const BROW_LIFT = 15;
+
+/**
+ * The custom gesture of the gauge: the needle swings across the scale, settles at its far end and comes back. Times are
+ * shares of the gesture's length.
+ */
+const NEEDLE_SWING = {
+  durationMs: 2400,
+  tracks: {
+    'dial.needle': [
+      [0, 0],
+      [0.4, 1],
+      [0.5, 0.92],
+      [0.6, 1],
+      [1, 0],
+    ],
+  },
+};
 
 const { load, placed, toCanvas } = generatedLayers(SOURCES, CANVAS);
 
@@ -81,7 +99,8 @@ function boxOnto(layer, target) {
   };
 }
 
-const torso = placed('torso');
+const torso = placed('torso/v2');
+const needle = placed('dial-needle', torso.placement);
 const armR = placed('arm-screen-left');
 const armL = placed('arm-screen-right');
 const head = placed('head');
@@ -131,6 +150,11 @@ const { rig, skin } = bipedRig({
       rect: [540, 565, 157, 64],
       inner: 'left',
     },
+    // The needle turns about the middle of its hub, from where it points across the half dial to the mirrored angle.
+    dial: {
+      pivot: [509.5, 1244],
+      sweep: -79,
+    },
     torso: {
       center: 511,
       half: 185,
@@ -170,6 +194,7 @@ const { rig, skin } = bipedRig({
     'eye.whites': onCanvas(whites.image),
     'eye.irises': onCanvas(centredPupils),
     'eye.lids': onCanvas(lids.image),
+    'dial.needle': onCanvas(needle.image),
     'brow.r': onCanvas(columns(brows.image, 0, MIDDLE)),
     'brow.l': onCanvas(columns(brows.image, MIDDLE, CANVAS.width)),
   },
@@ -178,6 +203,11 @@ const { rig, skin } = bipedRig({
 // above it. The eye line runs through the middle of the eye whites.
 rig.head = [80, 420, 864, 610];
 rig.eyeLine = Math.round((whitesBox[1] + whitesBox[3]) / 2);
+rig.gestures = {
+  custom: {
+    'needle-swing': NEEDLE_SWING,
+  },
+};
 
 const packed = packAvatar({
   rig,

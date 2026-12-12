@@ -2,7 +2,7 @@
 // drawn with WebGL2. The returned object fits `createShowMdRuntime({ avatarAdapter })`. Node-safe at import.
 import { createGrooveDriver } from './groove.js';
 import { createIdleDriver } from './idle.js';
-import { resolveGestures, resolveMoods } from './moods.js';
+import { gestureValues, resolveGestures, resolveMoods } from './moods.js';
 import { mouthFormForState, mouthOpenForClock } from './mouth.js';
 import { applyOverrides, avatarSha256 } from './overrides.js';
 import { createPhysics } from './physics.js';
@@ -107,8 +107,8 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  * top of all that. With reduced motion it does not breathe, blink, drift, dance or simulate physics; the mouth still
  * follows speech and the head still follows `lookAt`. The frame loop runs only while the canvas is on screen; a
  * parameter override redraws at once even while paused. Moods, the greeting and the speech beat come from the
- * avatar's own `moods` and `gestures` over the engine defaults. `applyOverrides` tunes physics, parallax, effects and
- * moods live (see overrides.js); it needs `sha256`, the hash of the avatar.json.
+ * avatar's own `moods` and `gestures` over the engine defaults; `playGesture` plays one of its own gestures. `applyOverrides`
+ * tunes physics, parallax, effects and moods live (see overrides.js); it needs `sha256`, the hash of the avatar.json.
  *
  * @param {{
  *   canvas: HTMLCanvasElement,
@@ -146,6 +146,8 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
   let disposed = false;
   let region = view;
   let hidden = new Set();
+  /** The custom gesture in progress: its name and start time (set on its first frame). */
+  let performing = null;
 
   const arm = (mood, clock, timeMs) => {
     const raised = greets(clock, gestures.greeting);
@@ -198,6 +200,15 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       for (const [id, offset] of Object.entries(groove.at(musicClock(), { singing: Boolean(clock?.playing), dtMs: dt }))) {
         if (id in next && !(raised && id === 'arm.r.wave')) next[id] += offset;
       }
+    }
+    const gesture = performing && gestures.custom[performing.name];
+    if (gesture) {
+      performing.startMs ??= timeMs;
+      const elapsed = timeMs - performing.startMs;
+      Object.assign(next, gestureValues(gesture, elapsed));
+      if (elapsed >= gesture.durationMs) performing = null;
+    } else {
+      performing = null;
     }
     values = Object.assign(next, overrides);
     if (!reducedMotion) physics.step(values, dt, held);
@@ -303,6 +314,19 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     },
     /** The states the avatar can show: the engine's and its own. */
     states: () => Object.keys(moods),
+    /** The avatar's own gestures (`gestures.custom`), by name. */
+    gestures: () => Object.keys(gestures.custom),
+    /**
+     * Plays one of the avatar's own gestures from its start, in place of one in progress; an unknown name plays nothing.
+     * Returns its length in ms, or 0. It moves the avatar even with reduced motion, since it is asked for.
+     *
+     * @param {string} name
+     */
+    playGesture(name) {
+      const gesture = Object.hasOwn(gestures.custom, name) ? gestures.custom[name] : null;
+      performing = gesture ? { name, startMs: null } : null;
+      return gesture ? gesture.durationMs : 0;
+    },
     setSpeechClock(clockFn) {
       speechClock = clockFn;
     },

@@ -1,11 +1,13 @@
 import { createAvatarBridge } from '../../player/avatar-bridge.js';
 import { createMediaClock } from '../../player/clock.js';
 import { editor, editorContext } from './editor-session.js';
+import { PERFORM_TOOLS } from './perform-tools.js';
 
-// The live avatar performs: it takes an emotion (a mood of its own, `AVATAR_MOODS` and the avatar's `moods`) and speaks
-// a phrase (phrases.list: its own recorded lines or the base phrases) through the tour runtime, a media clock on the
-// recorded clip and the avatar bridge, so it moves as it would in a tour. The person's buttons (perform panel) and an
-// agent's tools (`robla_ui_avatar_mood`, `robla_ui_avatar_speak`) both act here.
+// The live avatar performs: it takes an emotion (a mood of its own, `AVATAR_MOODS` and the avatar's `moods`), plays one
+// of its own gestures (`gestures.custom`) and speaks a phrase (phrases.list: its own recorded lines or the base phrases)
+// through the tour runtime, a media clock on the recorded clip and the avatar bridge, so it moves as it would in a
+// tour. The person's buttons (perform panel) and an agent's tools (`robla_ui_avatar_mood`, `robla_ui_avatar_gesture`,
+// `robla_ui_avatar_speak`) both act here.
 
 const LIVE_WAIT_MS = 8000;
 const LIVE_POLL_MS = 50;
@@ -51,6 +53,29 @@ export async function playMood(mood) {
   return {
     mood,
     moods,
+  };
+}
+
+/** The avatar's own gestures (`gestures.custom`); the engine has none of its own. */
+export function avatarGestures() {
+  return liveAvatar()?.adapter.gestures() ?? [];
+}
+
+/**
+ * @param {string} gesture
+ */
+export async function playGesture(gesture) {
+  let element = await showLive();
+  let gestures = element.adapter.gestures();
+  if (!gestures.includes(gesture)) {
+    throw new Error(gestures.length ? `no gesture ${gesture}; the avatar has ${gestures.join(', ')}` : 'the avatar has no gestures of its own (gestures.custom in avatar.json)');
+  }
+  let durationMs = element.adapter.playGesture(gesture);
+  editorContext.pub('performGesture', gesture);
+  return {
+    gesture,
+    durationMs,
+    gestures,
   };
 }
 
@@ -224,56 +249,26 @@ export async function speakPhrase(id, { mood } = {}) {
   };
 }
 
-/** The agent tools of the performance, beside the interface tools (editor-ui-tools.js). */
+/** The agent tools of the performance (perform-tools.js) with what each does in the page. */
 export function createPerformTools() {
-  return [
-    {
-      name: 'robla_ui_avatar_mood',
-      description: 'Show an emotion on the live avatar in the viewport (it switches to live mode): one of its moods, the engine\'s idle, listening, speaking, happy, hint and wrong and any the avatar adds. Returns the mood and the moods it has. robla_base_report tells which base emotions the rig really shows; take a screenshot (robla_ui_capture, target viewport) to see it.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          mood: {
-            type: 'string',
-            description: 'A mood of the avatar, such as happy, hint or wrong',
-          },
-        },
-        required: ['mood'],
-      },
-      execute: ({ mood }) => playMood(mood),
+  let execute = {
+    robla_ui_avatar_mood: ({ mood }) => playMood(mood),
+    robla_ui_avatar_gesture: ({ gesture }) => playGesture(gesture),
+    robla_ui_avatar_speak: ({ phrase, mood, stop }) => {
+      if (stop) {
+        stopSpeaking();
+        return {
+          stopped: true,
+        };
+      }
+      if (!phrase) throw new Error('name a phrase, or stop: true');
+      return speakPhrase(phrase, {
+        mood,
+      });
     },
-    {
-      name: 'robla_ui_avatar_speak',
-      description: 'The live avatar speaks a phrase (robla_phrases_list: the character\'s own recorded lines, else the base phrases) with its recorded clip and aligned word times, as in a tour; optionally with an emotion. Resolves when it starts, with the phrase, its length, the base visemes it covers and heard: false when the browser refused to play sound (the mouth then follows the words silently). Speaking again stops the phrase in progress; stop: true only stops it.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          phrase: {
-            type: 'string',
-            description: 'A phrase id from robla_phrases_list',
-          },
-          mood: {
-            type: 'string',
-            description: 'An emotion to speak with (robla_ui_avatar_mood lists them)',
-          },
-          stop: {
-            type: 'boolean',
-            description: 'Stop the phrase in progress instead',
-          },
-        },
-      },
-      execute: ({ phrase, mood, stop }) => {
-        if (stop) {
-          stopSpeaking();
-          return {
-            stopped: true,
-          };
-        }
-        if (!phrase) throw new Error('name a phrase, or stop: true');
-        return speakPhrase(phrase, {
-          mood,
-        });
-      },
-    },
-  ];
+  };
+  return PERFORM_TOOLS.map((tool) => ({
+    ...tool,
+    execute: execute[tool.name],
+  }));
 }

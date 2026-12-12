@@ -3,7 +3,7 @@
 // its own face. Pure: no DOM.
 import { AVATAR_INPUTS } from './avatar.js';
 import { OPTIONAL_PARTS } from './format.js';
-import { resolveMoods } from './moods.js';
+import { gestureValues, resolveGestures, resolveMoods } from './moods.js';
 import { createRig } from './rig.js';
 
 /** A motion below this share of the canvas height is not seen on screen (1.5 px on a 768 px avatar). */
@@ -32,6 +32,7 @@ export const AVATAR_CHECKS = Object.freeze({
   'input.unseen': 'An input is declared but moving it changes nothing visible.',
   'head.depths': 'A head turn separates the layers into too few depths and reads flat.',
   'mood.flat': 'A state shows the same face as idle.',
+  'gesture.flat': 'A custom gesture of the avatar moves nothing visible.',
   'mouth.shapes': 'Speech has fewer distinct mouth positions than it needs.',
   'physics.none': 'No physics chain: nothing swings after a movement.',
   'parallax.none': 'No inner parallax: parts move as flat cut-outs.',
@@ -97,12 +98,14 @@ function countSteps(values, step) {
  *   inputs: Array<{ id: string, status: 'ok' | 'missing' | 'unseen' | 'absent', motion: number, swapped: number }>,
  *   depths: Array<{ id: string, layers: number, depths: number }>,
  *   moods: Array<{ state: string, motion: number, swapped: number }>,
+ *   gestures: Array<{ name: string, motion: number, swapped: number }>,
  *   features: { mouthShapes: number, physics: number, parallax: number, clipped: number },
  *   problems: string[],
  *   findings: Array<{ check: string, subject: string | null, message: string }>,
  * }} `findings` repeats `problems` with the id of each check (see `AVATAR_CHECKS`) and what it is about; `motion` is the farthest visible vertex as a share of the canvas height; `depths` counts the clearly different
  *   motions of the layers a head turn moves (by each layer's median vertex); `moods` compares the face of each state
- *   (the engine's and the avatar's own) with the idle face, without the arms and the head tilt.
+ *   (the engine's and the avatar's own) with the idle face, without the arms and the head tilt; `gestures` the rest pose
+ *   with each key moment of the avatar's own gestures, keeping the largest change.
  */
 export function checkAvatar(avatar) {
   let rig = createRig(avatar);
@@ -162,6 +165,15 @@ export function checkAvatar(avatar) {
     return { state, motion: change.motion / size, swapped: change.swapped.length };
   });
 
+  let rest = rigSnapshot(rig, {});
+  let gestures = Object.entries(resolveGestures(avatar).custom).map(([name, gesture]) => {
+    let moments = [...new Set(Object.values(gesture.tracks).flatMap((keys) => keys.map(([time]) => time)))];
+    let change = moments.map((time) => poseDifference(rest, rigSnapshot(rig, gestureValues(gesture, time * gesture.durationMs))))
+      .sort((a, b) => b.motion + b.swapped.length - a.motion - a.swapped.length)[0];
+    if (!seen(change)) report('gesture.flat', name, `gesture ${name}: nothing visible moves`);
+    return { name, motion: change.motion / size, swapped: change.swapped.length };
+  });
+
   let shapes = new Set(MOUTH_OPENINGS.flatMap((open) => MOUTH_FORMS.map((form) => {
     let drawn = rig.evaluate({ 'mouth.open': open, 'mouth.form': form });
     return drawn.filter((layer) => layer.opacity >= 0.5).map((layer) => `${layer.id}@${layer.frame}`).sort().join();
@@ -177,5 +189,5 @@ export function checkAvatar(avatar) {
   if (!features.physics) report('physics.none', null, 'no physics chain: nothing swings after a movement');
   if (!features.parallax) report('parallax.none', null, 'no inner parallax: parts move as flat cut-outs');
 
-  return { inputs, depths, moods, features, problems, findings };
+  return { inputs, depths, moods, gestures, features, problems, findings };
 }

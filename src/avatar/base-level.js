@@ -1,7 +1,7 @@
 // The base level of a character: mouths for every sound, so it can speak any word, and
-// the base emotions. Anything more (more mouths, custom moods) is an optional extension. Pure: no DOM.
+// the base emotions. Anything more (more mouths, custom moods, custom gestures) is an optional extension. Pure: no DOM.
 import { poseDifference, rigSnapshot, visibleChange } from './check.js';
-import { AVATAR_MOODS, resolveMoods } from './moods.js';
+import { AVATAR_MOODS, resolveGestures, resolveMoods } from './moods.js';
 import { createRig } from './rig.js';
 
 /**
@@ -96,13 +96,13 @@ export function textVisemes(text) {
 /**
  * Which base visemes and emotions a valid `robla-avatar-v2` avatar draws. A viseme is present when its pose draws
  * differently from each position it must differ from; an emotion when its face differs from idle (the quiet states
- * are present by definition). Custom moods are listed as extensions.
+ * are present by definition). Custom moods and gestures are listed as extensions.
  *
  * @param {any} avatar
  * @returns {{
  *   visemes: Array<{ id: string, sounds: string, status: 'present' | 'missing', reason: string }>,
  *   emotions: Array<{ id: string, status: 'present' | 'missing', reason: string }>,
- *   extensions: { moods: string[] },
+ *   extensions: { moods: string[], gestures: string[] },
  *   met: boolean,
  * }}
  */
@@ -143,6 +143,7 @@ export function baseLevel(avatar) {
     emotions,
     extensions: {
       moods: Object.keys(faces).filter((state) => !BASE_EMOTIONS.includes(state)),
+      gestures: Object.keys(resolveGestures(avatar).custom),
     },
     met: [...visemes, ...emotions].every((entry) => entry.status === 'present'),
   };

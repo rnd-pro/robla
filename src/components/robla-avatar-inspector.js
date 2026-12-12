@@ -58,7 +58,8 @@ function inspectorGroups(described, section, state, thumbOf) {
  * moods), within the engine's bounds, and exports them as overrides.json. It knows only the public avatar runtime,
  * and builds on symbiote-ui controls (an optional peer dependency) and their `--sn-*` theme tokens. The page around
  * it may check each change (the `robla-overrides-change` event, `detail: { overrides }`) and show the result through
- * `showCheck`; with `savable` set it offers to save them (the `robla-overrides-save` event). Its text comes from
+ * `showCheck`; with `savable` set it offers to save them (the `robla-overrides-save` event). Beside the moods it plays
+ * the avatar's own gestures (`gestures.custom`), which are not tuned. Its text comes from
  * `label-<key>` attributes (`ROBLA_INSPECTOR_LABELS_EN`).
  */
 export class RoblaAvatarInspector extends Symbiote {
@@ -67,6 +68,7 @@ export class RoblaAvatarInspector extends Symbiote {
     '@label-parallax': '',
     '@label-effects': '',
     '@label-moods': '',
+    '@label-gestures': '',
     '@label-no-physics': '',
     '@label-no-parallax': '',
     '@label-no-effects': '',
@@ -77,6 +79,8 @@ export class RoblaAvatarInspector extends Symbiote {
     '@label-none-added': '',
     '@label-not-loaded': '',
     section: 'physics',
+    gestureRows: [],
+    noGestures: true,
     groups: [],
     emptyText: '',
     errors: [],
@@ -158,6 +162,11 @@ export class RoblaAvatarInspector extends Symbiote {
       textContent: state,
     })));
     this.ref.mood.value = this.#state;
+    let adapter = this.#target.adapter;
+    this.$.gestureRows = adapter.gestures().map((name) => ({
+      name,
+      onPlay: () => adapter.playGesture(name),
+    }));
   }
 
   /**
@@ -189,6 +198,7 @@ export class RoblaAvatarInspector extends Symbiote {
     let section = this.$.section;
     let moods = section === 'moods';
     this.ref.mood.hidden = !moods;
+    this.$.noGestures = !moods || !this.$.gestureRows.length;
     this.#target.setAttribute('mood', moods ? this.#state : 'idle');
     this.$.groups = inspectorGroups(describeOverrides(this.#target.avatar, this.#overrides), section, this.#state, (layerId) => this.#thumbOf(layerId));
     // sn-slider gives its native input the value before min, max and step, so a value outside 0..100 or finer than
@@ -267,6 +277,14 @@ RoblaAvatarInspector.template = html`
     <button type="button" value="moods" ${{textContent: '@label-moods'}}></button>
   </sn-segmented-control>
   <sn-segmented-control ref="mood" hidden></sn-segmented-control>
+  <section ${{'@hidden': 'noGestures'}}>
+    <h4 ${{textContent: '@label-gestures'}}></h4>
+    <div itemize="gestureRows">
+      <template>
+        <sn-button size="sm" process-inner-html="false" ${{onclick: 'onPlay'}}>{{name}}</sn-button>
+      </template>
+    </div>
+  </section>
   <p ${{'@hidden': '!emptyText'}}>{{emptyText}}</p>
   <div itemize="groups" item-tag="robla-avatar-inspector-group"></div>
   <ul itemize="errors" item-tag="robla-avatar-inspector-note"></ul>
@@ -294,6 +312,17 @@ RoblaAvatarInspector.rootStyles = css`
     & h4 {
       margin: var(--sn-space-sm) 0 0;
       font-size: var(--sn-text-sm);
+    }
+
+    & section > div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sn-space-sm);
+      margin-top: var(--sn-space-sm);
+    }
+
+    & section[hidden] {
+      display: none;
     }
 
     & p,

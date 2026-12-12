@@ -82,6 +82,7 @@ export const EDITOR_TEXT = {
   },
   performPanel: 'Perform',
   emotions: 'Emotions',
+  gestures: 'Gestures',
   phrases: 'Phrases',
   speak: 'Speak',
   stopSpeaking: 'Stop',

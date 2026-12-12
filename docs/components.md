@@ -102,7 +102,7 @@ applyTheme(panel, DEFAULT_PROVIDER_THEME); // the --sn-* tokens of its controls,
 inspector.attach(document.querySelector('robla-avatar'), overrides); // overrides: optional, null for none
 ```
 
-- **Labels:** `ROBLA_INSPECTOR_LABELS_EN` (`physics`, `parallax`, `effects`, `moods`, `no-physics`, `no-parallax`, `no-effects`, `export`, `save`, `reset`, `added`, `none-added`, `not-loaded`).
+- **Labels:** `ROBLA_INSPECTOR_LABELS_EN` (`physics`, `parallax`, `effects`, `moods`, `gestures`, `no-physics`, `no-parallax`, `no-effects`, `export`, `save`, `reset`, `added`, `none-added`, `not-loaded`).
 - **Use:** one collapsed group per chain, parallax entry or effect, with a thumbnail of the layer it tunes cut from the avatar's atlas and a mark when changed; each change applies at once; `overrides` holds the current overrides, and Export downloads them as `overrides.json` for the avatar's folder (`out/overrides.json` next to its avatar.json).
 - **Events and methods:** `robla-overrides-change` (`detail: { overrides }`) after each change, so a page may check them and show the result with `showCheck({ errors, added })`. With `savable` set it shows Save and dispatches `robla-overrides-save`.
 

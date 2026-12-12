@@ -26,6 +26,7 @@ export const ROBLA_INSPECTOR_LABELS_EN = Object.freeze({
   'parallax': 'Parallax',
   'effects': 'Effects',
   'moods': 'Moods',
+  'gestures': 'Gestures',
   'no-physics': 'No physics chains',
   'no-parallax': 'No inner parallax',
   'no-effects': 'No effects',

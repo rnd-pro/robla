@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
+import { PERFORM_TOOLS } from '../src/production/editor/perform-tools.js';
 import { startEditorServer } from '../src/production/editor-server.js';
 import { toolName } from '../src/production/tool-names.js';
 import { makeCharacter } from './helpers/character.js';
@@ -110,6 +111,8 @@ test('MCP offers the page\'s command tools without the person-only ones, the gui
   for (let command of commands) assert.equal(names.has(toolName(command.name)), !command.person, command.name);
   assert.ok(names.has('robla_guide'));
   assert.ok(names.has('robla_ui_state'));
+  // The live avatar's performance runs in the page too, and an agent outside it reaches it the same way.
+  for (let { name } of PERFORM_TOOLS) assert.ok(names.has(name), name);
 });
 
 test('an MCP write is based on the revision the session read, and a change in between asks for a new read', async () => {

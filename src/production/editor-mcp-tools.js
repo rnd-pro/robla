@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { buildGuide, GUIDE_RULES } from './editor-guide.js';
 import { createUiTools } from './editor/editor-ui-tools.js';
+import { PERFORM_TOOLS } from './editor/perform-tools.js';
 import { toolName } from './tool-names.js';
 
 const SKILL_FILE = fileURLToPath(new URL('../../skills/robla/SKILL.md', import.meta.url));
@@ -176,7 +177,7 @@ export function createMcpCatalog(workspaces, relay) {
         });
       },
     })),
-    ...createUiTools(/** @type {any} */ ({})).map(({ name, description, inputSchema, readOnly }) => ({
+    ...[...createUiTools(/** @type {any} */ ({})), ...PERFORM_TOOLS].map(({ name, description, inputSchema, readOnly }) => ({
       name,
       description: `${description} Acts on the editor page a person has open.`,
       inputSchema,

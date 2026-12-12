@@ -2,13 +2,14 @@ import Symbiote, { html } from '@symbiotejs/symbiote';
 import 'symbiote-ui/control/button';
 import 'symbiote-ui/display/EmptyState/EmptyState.js';
 import { editor } from '../editor-session.js';
-import { avatarMoods, listPhrases, playMood, speakPhrase, stopSpeaking } from '../editor-perform.js';
+import { avatarGestures, avatarMoods, listPhrases, playGesture, playMood, speakPhrase, stopSpeaking } from '../editor-perform.js';
 import { EDITOR_TEXT } from '../editor-text.js';
 
 /**
- * `<robla-editor-perform>`: the live avatar's emotions and phrases. An emotion button shows that mood; a phrase plays
- * its recorded clip and the mouth follows its aligned words, as in a tour, with the emotion chosen. Agents do the same
- * with `robla_ui_avatar_mood` and `robla_ui_avatar_speak`.
+ * `<robla-editor-perform>`: the live avatar's emotions, its own gestures and phrases. An emotion button shows that
+ * mood; a gesture button plays it; a phrase plays its recorded clip and the mouth follows its aligned words, as in a
+ * tour, with the emotion chosen. Agents do the same with `robla_ui_avatar_mood`, `robla_ui_avatar_gesture` and
+ * `robla_ui_avatar_speak`.
  */
 export class RoblaEditorPerform extends Symbiote {
   init$ = {
@@ -17,6 +18,8 @@ export class RoblaEditorPerform extends Symbiote {
     'EDITOR/performMood': 'idle',
     'EDITOR/performSpeaking': '',
     moodRows: [],
+    gestureRows: [],
+    noGestures: true,
     phraseRows: [],
     voiceText: '',
     noPhrases: true,
@@ -35,6 +38,14 @@ export class RoblaEditorPerform extends Symbiote {
       pressed: mood === current,
       onPlay: () => playMood(mood).catch((error) => this.#notice(error)),
     }));
+  }
+
+  #renderGestures() {
+    this.$.gestureRows = avatarGestures().map((gesture) => ({
+      gesture,
+      onPlay: () => playGesture(gesture).catch((error) => this.#notice(error)),
+    }));
+    this.$.noGestures = !this.$.gestureRows.length;
   }
 
   #renderPhrases() {
@@ -77,6 +88,7 @@ export class RoblaEditorPerform extends Symbiote {
   renderCallback() {
     this.sub('EDITOR/liveReady', () => {
       this.#renderMoods();
+      this.#renderGestures();
       this.#loadPhrases().catch((error) => this.#notice(error));
     });
     this.sub('EDITOR/performMood', () => this.#renderMoods(), false);
@@ -91,6 +103,12 @@ RoblaEditorPerform.template = html`
     <div class="actions" itemize="moodRows">
       <template>
         <sn-button size="sm" process-inner-html="false" ${{onclick: 'onPlay', '@pressed': 'pressed'}}>{{mood}}</sn-button>
+      </template>
+    </div>
+    <h3 ${{'@hidden': 'noGestures'}}>${EDITOR_TEXT.gestures}</h3>
+    <div class="actions" itemize="gestureRows" ${{'@hidden': 'noGestures'}}>
+      <template>
+        <sn-button size="sm" process-inner-html="false" ${{onclick: 'onPlay'}}>{{gesture}}</sn-button>
       </template>
     </div>
     <h3>${EDITOR_TEXT.phrases}</h3>

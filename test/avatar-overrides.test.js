@@ -9,10 +9,12 @@ import {
   applyOverrides,
   AVATAR_MOODS,
   avatarSha256,
+  baseLevel,
   CHAIN_TUNING,
   checkAvatar,
   createOverrides,
   describeOverrides,
+  gestureValues,
   PARALLAX_TUNING,
   resolveGestures,
   resolveMoods,
@@ -280,6 +282,84 @@ test('moods and gestures are avatar data over the engine defaults', () => {
     'mood "Happy": eyes.smile must be a number in 0..1',
     'mood "Happy": blush unknown mood value "blush", known: eyes.smile, brows.y, brows.angle, mouth.form, roll, arms, lean',
     'gestures: speechBeat must be a number in 0..0.5',
+  ]);
+});
+
+test('an avatar\'s own gestures are timed motions of its inputs: checked against them, eased between keys, listed as extensions', () => {
+  let avatar = JSON.parse(readFileSync(VECTOR_AVATAR, 'utf8'));
+  let input = avatar.parameters.find((parameter) => parameter.id === 'head.yaw');
+  let nod = {
+    durationMs: 1000,
+    tracks: {
+      'head.yaw': [
+        [0, 0],
+        [0.5, input.max],
+        [1, 0],
+      ],
+    },
+  };
+  let own = {
+    ...avatar,
+    gestures: {
+      custom: {
+        nod,
+      },
+    },
+  };
+  assert.deepEqual(validateAvatar(own).errors, []);
+  assert.deepEqual(resolveGestures(own).custom, { nod });
+  assert.deepEqual(resolveGestures(avatar).custom, {});
+  assert.equal(gestureValues(nod, 0)['head.yaw'], 0);
+  assert.equal(gestureValues(nod, 250)['head.yaw'], input.max / 2, 'half way between keys, eased');
+  assert.equal(gestureValues(nod, 500)['head.yaw'], input.max);
+  assert.ok(gestureValues(nod, 100)['head.yaw'] < input.max / 5, 'it eases out of a key');
+  assert.equal(gestureValues(nod, 5000)['head.yaw'], 0, 'it ends where it started');
+  assert.deepEqual(baseLevel(own).extensions.gestures, ['nod']);
+  let report = checkAvatar(own);
+  assert.ok(report.gestures.some((gesture) => gesture.name === 'nod' && gesture.motion > 0));
+  assert.ok(!report.findings.some((finding) => finding.check === 'gesture.flat'));
+  let still = checkAvatar({
+    ...avatar,
+    gestures: {
+      custom: {
+        still: {
+          durationMs: 500,
+          tracks: {
+            'head.yaw': [
+              [0, 0],
+              [1, 0],
+            ],
+          },
+        },
+      },
+    },
+  });
+  assert.ok(still.findings.some((finding) => finding.check === 'gesture.flat' && finding.subject === 'still'));
+  let invalid = validateAvatar({
+    ...avatar,
+    gestures: {
+      custom: {
+        Wave: {
+          durationMs: 50,
+          tracks: {
+            tail: [
+              [0, 0],
+              [1, 1],
+            ],
+            'head.yaw': [
+              [0.2, 0],
+              [1, 9],
+            ],
+          },
+        },
+      },
+    },
+  });
+  assert.deepEqual(invalid.errors, [
+    'gesture "Wave": a gesture name is lower case letters, digits and dashes',
+    'gesture "Wave": durationMs must be a number in 100..20000',
+    'gesture "Wave": tail is not an input of the avatar',
+    `gesture "Wave": head.yaw needs [time, value] keys from time 0 to 1 in order, values in ${input.min}..${input.max}`,
   ]);
 });
 

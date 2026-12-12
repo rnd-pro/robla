@@ -1,0 +1,23 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/gesture.flat",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "gesture.flat",
+  "summary": "A custom gesture of the avatar moves nothing visible.",
+  "severity": "gate",
+  "stages": [
+    "S5"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Custom gestures"
+    }
+  ],
+  "code": [
+    "src/avatar/check.js#checkAvatar"
+  ]
+}

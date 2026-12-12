@@ -169,6 +169,9 @@ test('a layered human turns its parts apart, swings its hair and switches gestur
           pivot: [70, 250],
           wrist: [110, 320],
           toward: [1, 0],
+          hold: [
+            [100, 262, 0, -1],
+          ],
         },
       ],
       'arm.l': [
@@ -192,6 +195,8 @@ test('a layered human turns its parts apart, swings its hair and switches gestur
   assert.ok(turns.size >= 8, `every part on its own node (${turns.size})`);
   assert.ok(rig.physics.some((chain) => chain.id === 'hair.side.sway'));
   assert.ok(rig.physics.some((chain) => chain.id === 'hoop.swing'));
+  let [held, waved] = rig.layers.find((entry) => entry.id === 'art.arm.r.chest').bind;
+  assert.ok(held[1].past && !waved[1].past, 'a hold plane keeps the pose arm still before its hand turns');
 
   let avatar = packAvatar({
     rig,

@@ -14,11 +14,12 @@
 //   the back hair behind the body and every hair part in front of the face; `root` and `tip` [x, y] give the line the
 //   part bends along, `hangs` [r0, r1] lets a long part follow the head within r0 of the head's centre and the body past r1;
 // - pendants [{ id, image, pivot, swing }] (an earring on its piercing, in front of the ears and hair);
-// - poses { 'arm.r': [{ id, image, from, pivot, wrist, toward, hand, lift, wave }], 'arm.l': [...] }: hand gestures
-//   drawn as their own arms, shown while the arm's input is at least `from` (and under the next pose's); each swings
-//   into place about its `pivot` (the shoulder) from `lift` degrees out while the input rises past `from`, and its hand
-//   (`hand` canvas units long from `wrist`, pointing `toward`) turns by `wave` degrees with the arm's wave. The right
-//   arm's input is `arm.r` (the greeting), the left arm's `arm.l.raise`, which the avatar's own gestures drive.
+// - poses { 'arm.r': [{ id, image, from, pivot, wrist, toward, hand, hold, lift, wave }], 'arm.l': [...] }: hand
+//   gestures drawn as their own arms, shown while the arm's input is at least `from` (and under the next pose's); each
+//   swings into place about its `pivot` (the shoulder) from `lift` degrees out while the input rises past `from`, and
+//   its hand (`hand` canvas units long from `wrist`, pointing `toward`) turns by `wave` degrees with the arm's wave;
+//   `hold` planes [x, y, dx, dy] keep what lies past them still with the arm (a shoulder beside a raised hand). The
+//   right arm's input is `arm.r` (the greeting), the left arm's `arm.l.raise`, which the avatar's own gestures drive.
 // Anchors as for bipedRig; `head.depths` may also replace HUMAN_DEPTHS.
 
 import { bipedRig } from './biped.mjs';
@@ -237,7 +238,12 @@ export function humanRig({ id, name, canvas, anchors, parts, ears = [], hair = {
         parent: arm.id,
         // The hand: around its middle, a hand's length past the wrist; a plane through the wrist would also take an
         // arm that folds back past it (a raised palm, an offered hand beside the elbow).
-        bind: [[hand.id, { near: [wrist[0] + dx * size * 0.5, wrist[1] + dy * size * 0.5, size * 0.9, size * 1.35] }], [arm.id, 'rest']],
+        // `hold` planes [x, y, dx, dy] keep what lies past them with the arm (a shoulder beside a raised hand).
+        bind: [
+          ...(pose.hold ?? []).map(([px, py, hx, hy]) => [arm.id, { past: [px, py, hx, hy, 16 * unitX] }]),
+          [hand.id, { near: [wrist[0] + dx * size * 0.5, wrist[1] + dy * size * 0.5, size * 0.9, size * 1.35] }],
+          [arm.id, 'rest'],
+        ],
         opacity: { axes: [input], keyforms: keysOf(input).map((v) => [v >= pose.from && v < froms[n + 1] ? 1 : 0]) },
       }, 'arm.near', pose.image);
     });

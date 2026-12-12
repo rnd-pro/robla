@@ -2,7 +2,7 @@
 // and the neon glows.
 import { featherMask, insidePolygon, keep } from '../tools/cut.mjs';
 import { blendIn, carryUp, cutLayer, maskMath, polygonMask, regionMask, soften } from '../tools/human-cut.mjs';
-import { ARMS, BODY, GLOW, NECK } from './geometry.mjs';
+import { ARMS, BODY, GLOW, NECK, TORSO } from './geometry.mjs';
 
 /** The jacket's body between the sleeves, reaching a little under them: the torso keeps it when an arm moves. */
 const CORE = [[300, 1140], [1428, 1140], [1405, 1700], [1415, 2592], [313, 2592], [323, 1700]];
@@ -29,6 +29,8 @@ const POSES = {
 
 /** Above this row the vest's bare arms lie under her sleeves; below it, under her hands. */
 const SLEEVE_END = 1750;
+/** Below this row the sleeves' cuffs hang beside the jacket's hem. */
+const HEM_TOP = 1900;
 
 const alphaOf = (image) => regionMask(image, (x, y) => image.data[(y * image.width + x) * 4 + 3] > 250);
 const isNeon = ([r, g, b, a]) => a > 0 && r > 200 && b > 110 && g < 140 && r - g > 110;
@@ -54,9 +56,12 @@ export function cutBody(master, edits, jaw) {
     });
     return soften(soften(maskMath((p, t) => p * (1 - t), polygonMask(size, shape), onTop), 4, 0), -4, 0);
   };
-  let arms = Object.fromEntries(['r', 'l'].map((side) => [side, armOf(master, ARMS[side].shape)]));
-  let armsHard = maskMath(Math.max, arms.r, arms.l);
+  // What the master shows beside the jacket's hem where the edit without arms shows the studio (a cuff's zipper pull
+  // past the sleeve's outline) belongs to the arm: it moves with it and leaves with it.
   let core = polygonMask(size, CORE);
+  let besideHem = soften(maskMath((w, c, a) => (1 - w) * (1 - c) * a, notWhite(bare), soften(core, -60, 0), regionMask(size, (x, y) => master.data[(y * size.width + x) * 4 + 3] > 8)), 2, 0);
+  let arms = Object.fromEntries(['r', 'l'].map((side) => [side, maskMath(Math.max, armOf(master, ARMS[side].shape), regionMask(size, (x, y) => y > HEM_TOP && (side === 'r' ? x < TORSO.center : x >= TORSO.center) && besideHem.data[(y * size.width + x) * 4] > 0))]));
+  let armsHard = maskMath(Math.max, arms.r, arms.l);
 
   // Under the hands and forearms the edit without arms shows the jacket, top and belt. Its vest is sleeveless: where it
   // shows a bare upper arm the torso keeps the master's sleeve, so an arm that moves never uncovers skin at the
@@ -68,7 +73,7 @@ export function cutBody(master, edits, jaw) {
   };
   let bareSkin = soften(regionMask(size, (x, y) => y < SLEEVE_END && skinOfBare(x, y)), 12, 8);
   // Lower down its hands hang beside the jacket: with an arm raised there is nothing there but the background.
-  let bareHands = soften(regionMask(size, (x, y) => y >= SLEEVE_END && (x < 480 || x > 1248) && skinOfBare(x, y)), 6, 4);
+  let bareHands = soften(regionMask(size, (x, y) => y >= SLEEVE_END && (x < 480 || x > 1248) && skinOfBare(x, y)), 12, 4);
   // Inside the jacket's body nothing is studio white (a zipper's teeth may be as light).
   let under = maskMath((a, w, c, k) => a * Math.max(w, c) * (1 - k), soften(maskMath((a, c) => a * c, armsHard, core), 6, 12), soften(notWhite(bare), -6, 6), soften(core, -150, 0), bareSkin);
   let torso = blendIn(master, bare, under);

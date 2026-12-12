@@ -10,7 +10,7 @@ Custom tour characters can be generated layer-by-layer with an image model and r
 npx skills add rnd-pro/robla
 ```
 
-See [skills/robla/SKILL.md](../skills/robla/SKILL.md) (*Building a skeletal tour character*) for the full authoring and verification workflow.
+See [skills/robla/SKILL.md](../skills/robla/SKILL.md) (*Building a skeletal tour character*) for the full authoring and verification workflow, and [skills/robla/photoreal-human.md](../skills/robla/photoreal-human.md) for a realistic human cut from one photographic master.
 
 ## Runtime & Framing
 
@@ -46,7 +46,7 @@ An avatar consists of `avatar.json` and an atlas image:
 - **`moods`** (optional): `{ [state]: { 'eyes.smile', 'brows.y', 'brows.angle', 'mouth.form', roll, arms: [left, right], lean } }` over the engine's `AVATAR_MOODS`; a partial state changes only the values it names, a new state starts from `idle`. **`gestures`** (optional): `{ greeting: { words, holdMs, wave }, speechBeat, custom? }` over `AVATAR_GESTURES`; `custom` names the avatar's own timed motions, `{ [name]: { durationMs, tracks: { [input]: [[time, value], ...] } } }`, times from 0 to 1 of the duration, eased between keys. Avatars without them behave as before.
 - **`absent`** (optional): parts the character does not have because its master does not show them (`brows`), so the checks do not ask for their inputs.
 - **`mouthMechanics`** (optional): how the mouth may move, `independent` (default), `jaw` or `anatomical`; see [Base standard](#base-standard).
-- **`layers`:** `{ id, parent, order, mesh, rect, frames, bind?, frameSwitch?, orderSwitch?, opacity?, blend?, clip?, parallax? }` supporting `normal`/`multiply`/`screen`/`add` blend modes, soft alpha `clip` masks, and multi-bone `bind` skinning (including `{ fade }`, `{ grow }`, `{ near }`, and `'rest'` weight gradients for `robla avatar-pack`).
+- **`layers`:** `{ id, parent, order, mesh, rect, frames, bind?, frameSwitch?, orderSwitch?, opacity?, blend?, clip?, parallax? }` supporting `normal`/`multiply`/`screen`/`add` blend modes, soft alpha `clip` masks, and multi-bone `bind` skinning (including `{ fade }`, `{ grow }`, `{ near }`, and `'rest'` weight gradients for `robla avatar-pack`). Layers whose `opacity` keyforms over the same `axes`, with one blend and one clip, add up to 1 at every keyform are alternatives (a head per mouth shape): they cross-fade, each drawn over the ones below it at its share, so the page never shows through them half-way through a change.
 - **Validation & headless evaluation:** `validateAvatar(avatar)` returns `{ valid, errors, warnings }`; `createRig` and `createPhysics` run without a DOM.
 
 ## Base standard

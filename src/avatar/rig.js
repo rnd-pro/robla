@@ -1,7 +1,8 @@
 // Evaluates a `robla-avatar-v2` rig. Parameter values pick the keyform of every node (multilinear over the
 // node's axes); bones, warp deformers and turn nodes form a tree that moves the vertices of each layer; layers come out in
-// draw order with their opacity, blend mode and frame; inner parallax shifts a layer's rest vertices by their weights
-// before the tree moves them. Pure functions: no DOM; the buffers are reused.
+// draw order with their opacity, blend mode and frame (alternatives, whose opacities add up to 1, cross-fade without
+// the background showing through); inner parallax shifts a layer's rest vertices by their weights before the tree
+// moves them. Pure functions: no DOM; the buffers are reused.
 import { BONE_CHANNELS, parameterKeys, validateAvatar } from './format.js';
 
 /** Finds the two keys around `value` on axis `k` and the share of the second one, clamped to the keys' range. */
@@ -253,6 +254,51 @@ function compileLayer(layer, ctx) {
   };
 }
 
+/** Below this share a layer of a cross-fade is not drawn: rounding never lifts a hidden alternative to full opacity. */
+const HIDDEN_SHARE = 1e-6;
+
+/**
+ * Alternatives: layers that fade over the same inputs, with one blend and one clip, whose opacities add up to 1 at
+ * every keyform (a head per mouth shape, say). Interpolation keeps that sum between keyforms too.
+ */
+function alternativeGroups(layers) {
+  let byInputs = new Map();
+  for (let layer of layers) {
+    let { opacity, out } = layer;
+    if (!opacity || out.effect) continue;
+    let key = `${opacity.axes.join(',')}|${out.blend}|${out.clip ?? ''}`;
+    if (!byInputs.has(key)) byInputs.set(key, []);
+    byInputs.get(key).push(layer);
+  }
+  let splitsOne = (group) => {
+    let count = group[0].opacity.data.length;
+    for (let i = 0; i < count; i += 1) {
+      let sum = group.reduce((total, layer) => total + layer.opacity.data[i], 0);
+      if (Math.abs(sum - 1) > 1e-6) return false;
+    }
+    return true;
+  };
+  return [...byInputs.values()]
+    .filter((group) => group.length > 1 && splitsOne(group))
+    .map((group) => group.map((layer) => layer.out));
+}
+
+/**
+ * Turns the opacities of alternatives into a cross-fade. Drawn each at its own share, two alternatives half-way
+ * through a change cover only 0.75 (0.5 over 0.5) and the page shows through them: a flash of the background over the
+ * whole part. Drawn bottom up, each at its share of the alternatives drawn so far, the lowest shown one covers fully
+ * and the result is the same mix with nothing showing through.
+ */
+function crossFade(group) {
+  group.sort((a, b) => a.order - b.order || a.index - b.index);
+  let drawn = 0;
+  for (let out of group) {
+    let share = out.opacity > HIDDEN_SHARE ? out.opacity : 0;
+    drawn += share;
+    out.opacity = share ? share / drawn : 0;
+  }
+}
+
 function writeUvs(layer, name, ctx) {
   const [fx, fy, fw, fh] = layer.frames[name];
   for (let i = 0; i < layer.vertexCount; i += 1) {
@@ -322,6 +368,7 @@ export function createRig(avatar) {
     return compileLayer(layer, ctx);
   });
   const outputs = layers.map((layer) => layer.out);
+  const alternatives = alternativeGroups(layers);
   const reorders = layers.some((layer) => layer.orderSwitch);
   const byOrder = (a, b) => a.order - b.order || a.index - b.index;
 
@@ -399,6 +446,7 @@ export function createRig(avatar) {
         out.positions[2 * i + 1] = layer.accY[i];
       }
     }
+    for (let group of alternatives) crossFade(group);
     if (reorders) outputs.sort(byOrder);
     return outputs;
   }

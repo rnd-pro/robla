@@ -215,3 +215,24 @@ test('inner parallax moves each vertex by its own weight times the offset its pa
   assert.ok(errors.some((error) => error.includes('parallax.id must name a parallax entry')));
   assert.ok(errors.some((error) => error.includes('parallax.weights needs a weight in 0..1 for each of its 4 vertices')));
 });
+
+test('alternatives cross-fade without the background showing through them half-way', () => {
+  // Two heads, one per mouth shape, keyed as a step that is 0.001 wide: a frame inside the step used to draw both at
+  // 0.5, which covers only 0.75, and the page flashed through the whole head.
+  const quad = (id, order, keyforms) => ({ id, parent: 'root', order, mesh: { grid: { cols: 1, rows: 1 } }, rect: [0, 0, 10, 10], frames: { default: [0, 0, 10, 10] }, opacity: { axes: ['form'], keyforms } });
+  const avatar = tiny({
+    parameters: [{ id: 'form', min: 0, max: 1, default: 0, keys: [0, 0.499, 0.5, 1] }],
+    nodes: [{ id: 'root', type: 'bone', pivot: [0, 0], axes: [], keyforms: [[0, 0, 0, 1, 1]] }],
+  });
+  const layers = [quad('head', 0, [[1], [1], [0], [0]]), quad('head.ee', 1, [[0], [0], [1], [1]]), { ...quad('shine', 2, [[0], [0], [1], [1]]), blend: 'screen' }];
+  const rig = createRig({ ...avatar, layers });
+  const opacities = (form) => Object.fromEntries(rig.evaluate({ form }).map((layer) => [layer.id, layer.opacity]));
+  const covered = ({ head, 'head.ee': ee }) => 1 - (1 - head) * (1 - ee);
+  for (const form of [0, 0.499, 0.4993, 0.4995, 0.4998, 0.5, 1]) near(covered(opacities(form)), 1, `covered at ${form}`);
+  const half = opacities(0.4995);
+  near(half.head, 1, 'the lower alternative draws opaque');
+  near(half['head.ee'], 0.5, 'the upper one at its share');
+  near(half.shine, 0.5, 'a layer of another blend is not an alternative');
+  assert.deepEqual(opacities(0), { head: 1, 'head.ee': 0, shine: 0 });
+  assert.deepEqual(opacities(1), { head: 0, 'head.ee': 1, shine: 1 });
+});

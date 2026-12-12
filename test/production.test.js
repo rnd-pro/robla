@@ -131,6 +131,13 @@ test('a passport records canvas, framing, alpha noise and the colour match on it
   assert.deepEqual(reference.findings, [], 'a master is a reference the rig does not draw');
   let cut = passportFor(card(40, 50, [0, 0, 40, 50], [1, 2, 3, 255]), { file: 'm.png', sha256: '2'.repeat(64), canvas: { width: 40, height: 60 }, framing: true });
   assert.deepEqual(cut.findings.map((finding) => finding.check), ['layer.canvas', 'framing.edges']);
+  let studio = (rect) => {
+    let image = card(40, 60, rect, [30, 30, 30, 255]);
+    for (let i = 0; i < image.data.length; i += 4) if (!image.data[i + 3]) image.data.set([250, 250, 250, 255], i);
+    return passportFor(image, { file: 'master.png', sha256: '7'.repeat(64), framing: true, layer: false });
+  };
+  assert.deepEqual(studio([5, 5, 35, 60]).findings, [], 'a flat studio background is not the figure; the bottom may cut');
+  assert.deepEqual(studio([0, 5, 35, 60]).findings.map((finding) => finding.check), ['framing.edges'], 'a figure on a studio background cut by a side');
   let other = passportFor(card(40, 60, [10, 10, 20, 20], [10, 200, 10, 255]), { file: 'o.png', sha256: '3'.repeat(64), parent: { slot: 'master', sha256: '1'.repeat(64), image: master } });
   assert.deepEqual(other.findings.map((finding) => finding.check), ['registration.not-on-master'], 'a part the master does not show');
   let onCandidate = passportFor(card(40, 60, [10, 10, 20, 20], [10, 200, 10, 255]), { file: 'o.png', sha256: '3'.repeat(64), parent: { slot: 'head', sha256: '1'.repeat(64), image: master } });

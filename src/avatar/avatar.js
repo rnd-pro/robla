@@ -142,7 +142,8 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  * placeAvatar), so they follow the view, the element's size and a partial-body figure lowered onto the bottom edge.
  *
  * @param {{
- *   canvas: HTMLCanvasElement,
+ *   canvas?: HTMLCanvasElement,
+ *   gl?: WebGL2RenderingContext,
  *   avatar: any,
  *   atlas: TexImageSource,
  *   reducedMotion?: boolean,
@@ -150,9 +151,14 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  *   view?: { x: number, y: number, width: number, height: number },
  *   sha256?: string | null,
  * }} options `view` is the region of the avatar shown, in its canvas units (default: its whole canvas); see
- *   createAvatarRenderer. `setView` shows another region later, for a page that lays the avatar out anew.
+ *   createAvatarRenderer. `setView` shows another region later, for a page that lays the avatar out anew. `gl` hosts
+ *   the avatar in a context shared with a scene (see createAvatarRenderer): it then runs no frame loop and no observers
+ *   of its own, and its host calls `drawFrame(timeMs)` at the avatar's place in the scene's draw order and
+ *   `setBufferSize(width, height)` with the size of its drawing buffer; a change shows at the host's next frame.
  */
-export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), random }) {
+export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), random }) {
+  const hosted = Boolean(gl);
+  const canvas = own ?? /** @type {HTMLCanvasElement} */ (gl.canvas);
   // Overrides keep the topology, so the renderer keeps its buffers; the rig, physics and moods are rebuilt.
   let rig = createRig(avatar);
   const image = /** @type {any} */ (atlas);
@@ -160,7 +166,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     width: image.naturalWidth || image.width,
     height: image.naturalHeight || image.height,
   }, atlasAlpha(atlas));
-  const renderer = createAvatarRenderer({ canvas, rig, size: avatar.canvas, atlas, view, cuts });
+  const renderer = createAvatarRenderer({ canvas, gl, rig, size: avatar.canvas, atlas, view, cuts });
   const coordinates = createAvatarCoordinates({ canvas, avatar, rig, renderer });
   const idle = createIdleDriver({ random });
   let physics = createPhysics(avatar);
@@ -272,7 +278,11 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     frame = globalThis.requestAnimationFrame(loop);
   };
   const start = () => {
-    if (!frame && !disposed && visible) frame = globalThis.requestAnimationFrame(loop);
+    if (!hosted && !frame && !disposed && visible) frame = globalThis.requestAnimationFrame(loop);
+  };
+  /** Shows a change at once while no frame loop runs. */
+  const redraw = () => {
+    if (!hosted && !frame && !disposed) render(globalThis.performance?.now() ?? 0);
   };
   const stop = () => {
     if (frame) globalThis.cancelAnimationFrame(frame);
@@ -288,10 +298,10 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     const height = Math.max(1, Math.round((canvas.clientHeight || shown.height) * dpr));
     renderer.resize(width, height);
   };
-  sizeTo();
-  const resizeObserver = globalThis.ResizeObserver ? new globalThis.ResizeObserver(sizeTo) : null;
+  if (!hosted) sizeTo();
+  const resizeObserver = !hosted && globalThis.ResizeObserver ? new globalThis.ResizeObserver(sizeTo) : null;
   resizeObserver?.observe(canvas);
-  const visibility = globalThis.IntersectionObserver ? new globalThis.IntersectionObserver(([entry]) => {
+  const visibility = !hosted && globalThis.IntersectionObserver ? new globalThis.IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     if (visible) start();
     else stop();
@@ -306,12 +316,12 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     setView(next) {
       region = next;
       renderer.setView(next);
-      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+      redraw();
     },
     /** Hides layers by id, for a person looking through the rig; an empty list shows them all again. */
     setHiddenLayers(ids) {
       hidden = new Set(ids);
-      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+      redraw();
     },
     /**
      * Holds the avatar at rest (as with reduced motion: no breath, blinks, drift, dance or physics) or lets it live;
@@ -324,7 +334,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     setParameter(id, value) {
       if (value == null) delete overrides[id];
       else overrides[id] = value;
-      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+      redraw();
     },
     /**
      * Turns the head and eyes towards a point: `x` and `y` in -1..1 from its eyes (y down), in `GAZE_REACH` units
@@ -357,7 +367,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       moods = resolveMoods(result.avatar);
       gestures = resolveGestures(result.avatar);
       if (!Object.hasOwn(moods, state)) state = 'idle';
-      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+      redraw();
       return { valid: true, errors: [] };
     },
     /** The states the avatar can show: the engine's and its own. */
@@ -416,6 +426,23 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       eyes = null;
     },
     getRendererInfo: () => ({ renderer: 'webgl2', state, values: { ...values } }),
+    /**
+     * A hosted avatar (see `gl`): steps its life to `timeMs` and draws it into the shared context now.
+     *
+     * @param {number} timeMs
+     */
+    drawFrame(timeMs) {
+      if (hosted && !disposed) render(timeMs);
+    },
+    /**
+     * A hosted avatar: the size of its host's drawing buffer, in pixels.
+     *
+     * @param {number} width
+     * @param {number} height
+     */
+    setBufferSize(width, height) {
+      if (hosted) renderer.resize(width, height);
+    },
     dispose() {
       disposed = true;
       stop();

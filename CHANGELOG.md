@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/avatar`: an avatar hosted in a shared WebGL2 context (`gl` of `createSkeletalAvatar` and `createAvatarRenderer`), drawn by its host's frame loop with `drawFrame` and sized with `setBufferSize`, so a scene draws its plates and avatars in one context. Avatars on their own canvas draw exactly as before.
 - `robla/avatar/layout`: `placeAvatar` (and `fitAvatarHead`, `avatarEyes`) without the rest of the engine, for a page that places a still of an avatar before it loads. `placeAvatar` and `bottomCutDrop` read only each cut's rest height, so they take `{ bottom }` per cut as well as the cuts `findBottomCuts` returns.
 - `robla/avatar`: the greeting wave on demand, without speech: `wave()` and `canWave()` of `createSkeletalAvatar`, and `wave()` of `<robla-avatar>`.
 - `robla/avatar`: overrides of a finished avatar (`robla-avatar-overrides` v1): `applyOverrides`, `validateOverrides`, `describeOverrides`, `setOverride`, `createOverrides` and `avatarSha256`, with the bounds in `CHAIN_TUNING`, `PARALLAX_TUNING`, `MOOD_FIELDS` and the runtime effect parameters. Overrides are pinned to the avatar.json hash and refused on a mismatch or a value out of bounds. The physics bounds follow the published avatars: `gravity` 0..1800, `stiffness` 0..600, `damping` 0.01..0.3, `wind` 0..80. `createSkeletalAvatar` takes `sha256` and tunes live with `applyOverrides`; `loadAvatar` returns `sha256`.

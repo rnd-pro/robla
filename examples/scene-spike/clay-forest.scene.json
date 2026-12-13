@@ -1,0 +1,200 @@
+{
+  "schemaVersion": "robla-scene-v0",
+  "id": "clay-forest-spike",
+  "title": "Clay Forest (spike)",
+  "durationMs": 24000,
+  "layers": [
+    {
+      "id": "sky",
+      "src": "layers/placeholder-sky.png",
+      "placeholder": true,
+      "depth": 200,
+      "x": -100,
+      "y": -60,
+      "width": 1800
+    },
+    {
+      "id": "far-trees",
+      "src": "layers/placeholder-far-trees.png",
+      "placeholder": true,
+      "depth": 14,
+      "x": -300,
+      "y": 60,
+      "width": 2200
+    },
+    {
+      "id": "mid-trees",
+      "src": "layers/placeholder-mid-trees.png",
+      "placeholder": true,
+      "depth": 6,
+      "x": -320,
+      "y": -60,
+      "width": 2240
+    },
+    {
+      "id": "ground",
+      "src": "layers/placeholder-ground.png",
+      "placeholder": true,
+      "depth": 2.7,
+      "x": -200,
+      "y": 560,
+      "width": 2000
+    },
+    {
+      "id": "foreground",
+      "src": "layers/placeholder-foreground.png",
+      "placeholder": true,
+      "depth": 1.4,
+      "x": 900,
+      "y": 420,
+      "width": 1400,
+      "crossing": "crow",
+      "keys": [
+        {
+          "atMs": 0,
+          "dx": 0
+        },
+        {
+          "atMs": 12000,
+          "dx": -1700
+        },
+        {
+          "atMs": 24000,
+          "dx": 0
+        }
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "crow",
+      "avatar": "clay-crow-01",
+      "src": "avatars/clay-crow-01/avatar.json",
+      "depth": 3,
+      "x": 1040,
+      "bottom": 880,
+      "height": 640
+    }
+  ],
+  "atmosphere": {
+    "clear": [0.84, 0.72, 0.6],
+    "haze": {
+      "colour": [0.86, 0.78, 0.68],
+      "perDepth": 0.035,
+      "max": 0.55
+    },
+    "fog": [
+      {
+        "id": "fog-far",
+        "depth": 10,
+        "colour": [0.9, 0.84, 0.76],
+        "band": [0.6, 0.16, 0.85]
+      },
+      {
+        "id": "fog-near",
+        "depth": 4,
+        "colour": [0.92, 0.88, 0.82],
+        "band": [0.8, 0.1, 0.6]
+      }
+    ]
+  },
+  "interaction": {
+    "pointer": {
+      "reach": 40
+    }
+  },
+  "compositions": {
+    "desktop": {
+      "stage": {
+        "width": 1600,
+        "height": 900
+      },
+      "restAtMs": 0,
+      "camera": {
+        "focusDepth": 3,
+        "keys": [
+          {
+            "atMs": 0,
+            "x": -120,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "atMs": 12000,
+            "x": 120,
+            "y": -10,
+            "z": 0.8
+          },
+          {
+            "atMs": 24000,
+            "x": -120,
+            "y": 0,
+            "z": 0
+          }
+        ]
+      }
+    },
+    "portrait": {
+      "stage": {
+        "width": 900,
+        "height": 1600
+      },
+      "restAtMs": 0,
+      "camera": {
+        "focusDepth": 3,
+        "keys": [
+          {
+            "atMs": 0,
+            "x": -60,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "atMs": 12000,
+            "x": 60,
+            "y": -10,
+            "z": 0.6
+          },
+          {
+            "atMs": 24000,
+            "x": -60,
+            "y": 0,
+            "z": 0
+          }
+        ]
+      },
+      "place": {
+        "sky": {
+          "x": -450,
+          "y": -50,
+          "width": 2900
+        },
+        "far-trees": {
+          "x": -700,
+          "y": 380,
+          "width": 2400
+        },
+        "mid-trees": {
+          "x": -900,
+          "y": 160,
+          "width": 2600
+        },
+        "ground": {
+          "x": -700,
+          "y": 1080,
+          "width": 2300
+        },
+        "foreground": {
+          "x": 300,
+          "y": 960,
+          "width": 1500
+        },
+        "crow": {
+          "x": 470,
+          "bottom": 1460,
+          "height": 980
+        }
+      }
+    }
+  }
+}

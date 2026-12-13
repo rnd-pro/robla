@@ -35,6 +35,11 @@ const VALUE_FLAGS = new Set([
   '--voice',
   '--catalog',
   '--scale',
+  '--scene',
+]);
+/** Value options that may be given more than once; they collect their values in a list. */
+const LIST_FLAGS = new Set([
+  '--scene',
 ]);
 const BOOL_FLAGS = new Set([
   '--json',
@@ -78,7 +83,7 @@ function parseCliArgs(rawArgs) {
       if (next === undefined || next.startsWith('-')) {
         throw new Error(`Option ${token} requires a value.`);
       }
-      flags[token] = next;
+      flags[token] = LIST_FLAGS.has(token) ? [...(flags[token] ?? []), next] : next;
       i += 1;
       continue;
     }
@@ -87,7 +92,7 @@ function parseCliArgs(rawArgs) {
       let name = token.slice(0, eq);
       let value = token.slice(eq + 1);
       if (VALUE_FLAGS.has(name)) {
-        flags[name] = value;
+        flags[name] = LIST_FLAGS.has(name) ? [...(flags[name] ?? []), value] : value;
         continue;
       }
     }
@@ -140,10 +145,12 @@ function printHelp() {
     '                                        Build or refresh avatar.workspace.json: passports for the master, candidates',
     '                                        and layers, stale variants and suggested next actions; --sheets names',
     '                                        sprite-sheet slots, which are not registered or held to the canvas',
-    '  avatar-editor <characterDir>... [--port <n>] [--token <t>] [--team-memory <dir>] [--team-memory-entry <url>] [--json]',
+    '  avatar-editor <characterDir>... [--scene <dir>]... [--port <n>] [--token <t>] [--team-memory <dir>] [--team-memory-entry <url>] [--json]',
     '                                        Serve the production editor of character folders on 127.0.0.1 (port 47817',
     '                                        unless taken): one writer per folder, WebMCP tools in the page and an MCP',
     '                                        endpoint for agents; points at the editor already serving the folders',
+    '                                        A folder with a scene.json opens in the Scene workspace; --scene opens a',
+    '                                        scene folder that has none yet (made when missing), to start a blank scene',
     '                                        --team-memory: a local folder of Team Memory documents by their paths, for',
     '                                        the skill text the guide cites (ROBLA_TEAM_MEMORY; --team-memory-entry or',
     '                                        ROBLA_TEAM_MEMORY_ENTRY names the entry point agents read it from otherwise)',

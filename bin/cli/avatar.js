@@ -132,6 +132,9 @@ export const AVATAR_COMMANDS = {
       process.exitCode = 1;
       return;
     }
+    let scenes = (flags['--scene'] ?? []).map((folder) => resolve(folder));
+    // A scene folder the person names is theirs to start in, so it is made when missing.
+    for (let folder of scenes) mkdirSync(folder, { recursive: true });
     let folders = positionals.map((folder) => resolve(folder));
     let { EDITOR_PORT, editorFor } = await import('../../src/production/editor-discovery.js');
     let report = (entry) => process.stdout.write(flags['--json']
@@ -143,7 +146,10 @@ export const AVATAR_COMMANDS = {
         '',
       ].join('\n'));
     // One editor per folder: a second launch points at the one already running.
-    let running = editorFor(folders);
+    let running = editorFor([
+      ...folders,
+      ...scenes,
+    ]);
     if (running) {
       report({
         ...running,
@@ -157,6 +163,7 @@ export const AVATAR_COMMANDS = {
       import('symbiote-ui/desktop/node'),
     ]);
     let { server, url, mcpUrl } = await startEditorServer(folders, {
+      scenes,
       port: Number(flags['--port'] ?? process.env.ROBLA_EDITOR_PORT ?? EDITOR_PORT),
       token: flags['--token'] || editorToken(),
       teamMemory: flags['--team-memory'] ?? process.env.ROBLA_TEAM_MEMORY,
@@ -172,7 +179,10 @@ export const AVATAR_COMMANDS = {
       url,
       mcpUrl,
       pid: process.pid,
-      folders,
+      folders: [
+        ...folders,
+        ...scenes,
+      ],
       existing: false,
       states: states.join('; '),
     });

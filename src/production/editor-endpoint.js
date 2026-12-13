@@ -153,7 +153,10 @@ export function createCommandEndpoint(folder, { person = userInfo().username, ..
   };
 
   return {
+    kind: 'character',
     run,
+    /** Whether a command writes the folder. */
+    writes: (/** @type {string} */ name) => WRITE_COMMANDS.has(name),
     /** Whether this endpoint may write, and the live holder of the lock when it may not. */
     writer: () => ({
       writable: Boolean(writer),

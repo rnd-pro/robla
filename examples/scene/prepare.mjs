@@ -1,7 +1,7 @@
-// Prepares the Clay Forest spike's local assets, which stay out of Git: placeholder plates drawn by this script (flat
+// Prepares the placeholder scene's local assets, which stay out of Git: placeholder plates drawn by this script (flat
 // shapes with alpha at the resolution a real plate would have; every one is marked `placeholder` in the scene) and a
 // copy of the Clay Crow's packed avatar.
-//   CROW_OUT=<folder with avatar.json and its atlases> node examples/scene-spike/prepare.mjs
+//   CROW_OUT=<folder with avatar.json and its atlases> node examples/scene/prepare.mjs
 // CROW_OUT defaults to tmp/avatar-clay-crow/out, where avatars/clay-crow/build.mjs writes the crow.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

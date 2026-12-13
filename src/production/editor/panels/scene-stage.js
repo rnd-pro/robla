@@ -148,7 +148,8 @@ export class RoblaSceneStage extends Symbiote {
     this.#build += 1;
     cancelAnimationFrame(this.#frame);
     this.#player?.dispose();
-    if (this.#session) this.#session.player = null;
+    // A stage made again for the same scene may have given the session its own player already.
+    if (this.#session?.player === this.#player) this.#session.player = null;
     this.#player = null;
     this.#session = null;
   }

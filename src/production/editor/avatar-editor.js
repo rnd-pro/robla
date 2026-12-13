@@ -347,9 +347,11 @@ export class RoblaAvatarEditor extends Symbiote {
       ...sessions[0].commands,
       ...(scenes[0]?.commands ?? []),
     ], (name, input, write) => {
-      let session = name.startsWith('scene.') ? sceneEditor.active : editor.active;
+      let scene = name.startsWith('scene.');
+      let session = scene ? sceneEditor.active : editor.active;
       if (!session) throw new Error(`no tab for ${name}`);
-      return write ? session.write(name, input, 'agent') : session.client.call(name, input, { actor: 'agent' });
+      if (!write) return session.client.call(name, input, { actor: 'agent' });
+      return scene ? session.command(name, input) : session.write(name, input, 'agent');
     }, this);
     this.#relay = connectRelay({
       run: runEditorTool,

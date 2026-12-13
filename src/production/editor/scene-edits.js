@@ -27,6 +27,29 @@ const FOG = {
   ],
 };
 
+const DUST = {
+  depth: 2.2,
+  count: 120,
+  size: [
+    2,
+    6,
+  ],
+  colour: [
+    1,
+    0.95,
+    0.82,
+  ],
+  drift: [
+    0.01,
+    -0.02,
+  ],
+};
+const ATMOSPHERE_CLEAR = [
+  0.8,
+  0.76,
+  0.7,
+];
+
 /** @param {number} ms */
 export const frameOf = (ms) => Math.round((ms * TIMELINE_FPS) / 1000);
 /** @param {number} frame */
@@ -197,11 +220,7 @@ export function shiftDepth(doc, layerId, direction) {
  */
 export function addFog(doc) {
   doc.atmosphere ??= {
-    clear: [
-      0.8,
-      0.76,
-      0.7,
-    ],
+    clear: [...ATMOSPHERE_CLEAR],
   };
   let fog = (doc.atmosphere.fog ??= []);
   let id = freeId(fog.map((item) => item.id), 'fog');
@@ -212,6 +231,24 @@ export function addFog(doc) {
     band: [...FOG.band],
   });
   return `fog:${id}`;
+}
+
+/**
+ * Adds a dust pass of floating motes (and the atmosphere it needs); returns its key.
+ *
+ * @param {any} doc
+ */
+export function addDust(doc) {
+  doc.atmosphere ??= {
+    clear: [...ATMOSPHERE_CLEAR],
+  };
+  let dust = (doc.atmosphere.dust ??= []);
+  let id = freeId(dust.map((item) => item.id), 'dust');
+  dust.push(structuredClone({
+    id,
+    ...DUST,
+  }));
+  return `dust:${id}`;
 }
 
 /**

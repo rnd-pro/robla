@@ -136,6 +136,11 @@ export function sceneTreeItems(doc, hidden, text) {
           icon: 'add',
           label: text.addFog,
         },
+        {
+          id: 'add-dust',
+          icon: 'grain',
+          label: text.addDust,
+        },
       ],
     },
   ];

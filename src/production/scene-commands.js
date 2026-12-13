@@ -9,7 +9,7 @@ import { basename, dirname, extname, join, relative, sep } from 'node:path';
 
 import { resolveGestures, resolveMoods } from '../avatar/moods.js';
 import { sha256Hex } from '../hash.js';
-import { SCENE_SCHEMA, validateScene } from '../scene/validate.js';
+import { SCENE_COMPOSITIONS, SCENE_SCHEMA, validateScene } from '../scene/validate.js';
 import { LIVE_AVATAR, LIVE_OVERRIDES } from './commands.js';
 import { assertWriter, writeAtomic } from './lock.js';
 import { checkSceneFolder, imageSize, SCENE_FILE } from './scene-check.js';
@@ -18,6 +18,7 @@ import { checkSceneFolder, imageSize, SCENE_FILE } from './scene-check.js';
 export const SCENE_LOCK = 'scene.lock';
 const LAYERS_DIR = 'layers';
 const AVATARS_DIR = 'avatars';
+const POSTERS_DIR = 'posters';
 const IMAGE_TYPES = new Set([
   '.png',
   '.webp',
@@ -182,6 +183,17 @@ export function createSceneCommands({ characters = () => [] } = {}) {
       overrides: existsSync(overrides) ? `${AVATARS_DIR}/${idFrom(packed.avatar.id)}/${basename(LIVE_OVERRIDES)}` : null,
     };
   };
+  /** A smaller copy of an asset's image, already in layers/, as the asset's variant. */
+  let variantOf = (folder, src) => {
+    let target = typeof src === 'string' && src.startsWith(`${LAYERS_DIR}/`) ? inside(folder, src) : null;
+    if (!target) throw new Error(`variant ${src} is not inside ${LAYERS_DIR}/`);
+    let size = existsSync(target) ? imageSize(readFileSync(target)) : null;
+    if (!size) throw new Error(`variant ${src} is not a PNG or WebP image in the folder`);
+    return {
+      src,
+      ...size,
+    };
+  };
   let images = (folder) => {
     let root = join(folder, LAYERS_DIR);
     if (!existsSync(root)) return [];
@@ -229,7 +241,7 @@ export function createSceneCommands({ characters = () => [] } = {}) {
       ],
     },
     'scene.assets': {
-      description: 'The images under the scene folder\'s layers/: size, bytes, hash and the asset that registers each (null for none yet).',
+      description: 'The images under the scene folder\'s layers/: size, bytes, hash and the asset that registers each, as its image or a variant (null for none yet).',
       run: ({ folder }) => {
         let scene = readScene(folder);
         return images(folder).map((file) => {
@@ -239,7 +251,7 @@ export function createSceneCommands({ characters = () => [] } = {}) {
             ...(imageSize(bytes) ?? {}),
             bytes: bytes.length,
             sha256: sha256Hex(bytes),
-            asset: scene?.assets.find((asset) => asset.src === file)?.id ?? null,
+            asset: scene?.assets.find((asset) => asset.src === file || asset.variants?.some((variant) => variant.src === file))?.id ?? null,
           };
         });
       },
@@ -274,8 +286,8 @@ export function createSceneCommands({ characters = () => [] } = {}) {
       }),
     },
     'scene.asset.add': {
-      description: 'Register an image as an asset: an unregistered file of layers/, or an upload (name and base64 data) written to layers/. Place it with scene.save.',
-      run: ({ folder, file, name, data, id, origin, note }) => {
+      description: 'Register an image as an asset: an unregistered file of layers/, or an upload (name and base64 data) written to layers/, with smaller copies already in layers/ as its variants. Place it with scene.save.',
+      run: ({ folder, file, name, data, id, origin, note, variants = [] }) => {
         let scene = sceneOf(folder);
         let upload = null;
         let src = file;
@@ -302,6 +314,7 @@ export function createSceneCommands({ characters = () => [] } = {}) {
           src,
           ...size,
           sha256: sha256Hex(bytes),
+          ...(variants.length ? { variants: variants.map((variant) => variantOf(folder, variant)) } : {}),
           origin,
           ...(note ? { note } : {}),
         };
@@ -321,6 +334,37 @@ export function createSceneCommands({ characters = () => [] } = {}) {
         }
         return {
           asset,
+          sha256: writeScene(folder, next),
+        };
+      },
+    },
+    'scene.poster.save': {
+      description: 'Save a composition\'s poster, the rest frame shown before the stage plays and in its place without WebGL2: a WebP written to posters/<composition>.webp and named in the scene\'s fallback.',
+      run: ({ folder, composition, data }) => {
+        let scene = sceneOf(folder);
+        if (!SCENE_COMPOSITIONS.includes(composition)) throw new Error(`composition is one of ${SCENE_COMPOSITIONS.join(', ')}`);
+        let bytes = Buffer.from(data, 'base64');
+        if (bytes.length > MAX_UPLOAD_BYTES) throw new Error(`the image is over ${MAX_UPLOAD_BYTES} bytes`);
+        if (!imageSize(bytes) || bytes.subarray(8, 12).toString('latin1') !== 'WEBP') throw new Error('a poster is a WebP image');
+        let src = `${POSTERS_DIR}/${composition}.webp`;
+        let next = {
+          ...scene,
+          fallback: {
+            ...scene.fallback,
+            posters: {
+              ...scene.fallback?.posters,
+              [composition]: src,
+            },
+          },
+        };
+        let { valid, errors } = validateScene(next);
+        if (!valid) throw new Error(`scene invalid: ${errors.join('; ')}`);
+        assertWriter(folder, SCENE_LOCK);
+        mkdirSync(join(folder, POSTERS_DIR), { recursive: true });
+        writeAtomic(join(folder, src), bytes);
+        return {
+          poster: src,
+          ...imageSize(bytes),
           sha256: writeScene(folder, next),
         };
       },

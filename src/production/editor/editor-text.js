@@ -200,6 +200,7 @@ export const EDITOR_TEXT = {
     nearer: 'Nearer',
     farther: 'Farther',
     addFog: 'Add fog',
+    addDust: 'Add dust',
     remove: 'Remove',
     nothingSelected: 'Choose an item in the scene layers or on the stage',
     filter: 'Filter the scene',
@@ -238,6 +239,8 @@ export const EDITOR_TEXT = {
       density: 'Density',
       drift: 'Drift',
       count: 'Motes',
+      pointerReach: 'Pointer sway',
+      tiltReach: 'Tilt sway (0 for none)',
     },
     none: 'none',
     gazes: {

@@ -24,6 +24,7 @@ export const SCENE_WRITES = new Set([
   'scene.create',
   'scene.save',
   'scene.asset.add',
+  'scene.poster.save',
   'scene.actor.add',
   'scene.actor.refresh',
 ]);

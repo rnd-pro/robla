@@ -32,6 +32,7 @@ export class RoblaSceneLayers extends Symbiote {
       farther: () => session.shiftDepth(id, 1),
       nearer: () => session.shiftDepth(id, -1),
       'add-fog': () => session.addFog(),
+      'add-dust': () => session.addDust(),
     };
     actions[action]?.();
   }

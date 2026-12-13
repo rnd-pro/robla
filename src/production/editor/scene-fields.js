@@ -96,6 +96,18 @@ const KINDS = {
   scene: (session) => {
     let { doc } = session.state;
     let set = (field) => (value) => session.setField('scene', field, value);
+    // A reach of 0 turns the sway off; tilt stays optional, asked of the reader where the browser needs it.
+    let sway = (input) => (value) => session.edit((next) => {
+      let interaction = (next.interaction ??= {});
+      if (value > 0) interaction[input] = input === 'tilt' ? {
+        reach: value,
+        optional: true,
+      } : {
+        reach: value,
+      };
+      else delete interaction[input];
+      if (!Object.keys(interaction).length) delete next.interaction;
+    });
     return {
       title: doc.title || doc.id,
       rows: [
@@ -106,6 +118,8 @@ const KINDS = {
         row('loop', doc.loop, set('loop'), {
           type: 'flag',
         }),
+        row('pointerReach', doc.interaction?.pointer?.reach ?? 0, sway('pointer')),
+        row('tiltReach', doc.interaction?.tilt?.reach ?? 0, sway('tilt')),
       ],
     };
   },

@@ -35,6 +35,18 @@ function png(width, height) {
   });
 }
 
+/** The header of a lossless WebP of this size: all the commands read of a poster. */
+function webp(width, height) {
+  let bytes = Buffer.alloc(30);
+  bytes.write('RIFF', 0, 'latin1');
+  bytes.writeUInt32LE(22, 4);
+  bytes.write('WEBPVP8L', 8, 'latin1');
+  bytes.writeUInt32LE(9, 16);
+  bytes[20] = 0x2f;
+  bytes.writeUInt32LE((width - 1) | ((height - 1) << 14), 21);
+  return bytes;
+}
+
 /**
  * @param {string} name
  * @param {unknown} [input]
@@ -191,6 +203,29 @@ test('scene.asset.add registers an image of layers/ or an upload, and refuses pa
   assert.deepEqual((await post('scene.get')).body.result.scene.assets.map((asset) => asset.id), ['far-sky', 'grass']);
   assert.equal((await fetch(`${base}scene/layers/grass.png`)).status, 200);
   assert.equal((await fetch(`${base}scene/..%2Foutside.png`)).status, 404);
+});
+
+test('scene.asset.add takes smaller copies in layers/ as variants, and scene.poster.save names a WebP poster', async () => {
+  writeFileSync(join(scene, 'layers', 'hills.png'), png(8, 4));
+  writeFileSync(join(scene, 'layers', 'hills-half.png'), png(4, 2));
+  assert.match((await write('scene.asset.add', { file: 'layers/hills.png', origin: 'generated', variants: ['../outside.png'] })).body.error, /not inside layers/);
+  assert.match((await write('scene.asset.add', { file: 'layers/hills.png', origin: 'generated', variants: ['layers/none.png'] })).body.error, /not a PNG or WebP/);
+  let added = await write('scene.asset.add', { file: 'layers/hills.png', origin: 'generated', variants: ['layers/hills-half.png'] });
+  assert.equal(added.status, 200, added.body.error);
+  assert.deepEqual(added.body.result.asset.variants, [{
+    src: 'layers/hills-half.png',
+    width: 4,
+    height: 2,
+  }]);
+
+  assert.match((await write('scene.poster.save', { composition: 'desktop', data: png(16, 9).toString('base64') })).body.error, /WebP/);
+  assert.equal((await write('scene.poster.save', { composition: 'square', data: webp(16, 9).toString('base64') })).status, 400);
+  let saved = await write('scene.poster.save', { composition: 'portrait', data: webp(9, 16).toString('base64') });
+  assert.equal(saved.status, 200, saved.body.error);
+  assert.deepEqual(readFileSync(join(scene, 'posters', 'portrait.webp')), webp(9, 16));
+  let doc = (await post('scene.get')).body.result.scene;
+  assert.deepEqual(doc.fallback.posters, { portrait: 'posters/portrait.webp' });
+  assert.equal((await fetch(`${base}scene/posters/portrait.webp`)).status, 200);
 });
 
 test('scene.actor.add copies the packed avatar only and leaves the character folder byte-identical', async () => {

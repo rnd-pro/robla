@@ -3,7 +3,7 @@ import { validateScene } from '../../scene/validate.js';
 import { createEditorClient } from './editor-client.js';
 import { editor } from './editor-session.js';
 import { EDITOR_TEXT } from './editor-text.js';
-import { addCue, addFog, itemOf, moveItem, moveTimed, placeAsset, previewOf, removeItem, scaleItem, setField, setKeyAt, shiftDepth } from './scene-edits.js';
+import { addCue, addDust, addFog, itemOf, moveItem, moveTimed, placeAsset, previewOf, removeItem, scaleItem, setField, setKeyAt, shiftDepth } from './scene-edits.js';
 
 /**
  * What the Scene workspace's panels show for the scene tab in front, published as the `SCENE` named context: each
@@ -56,6 +56,8 @@ export class SceneSession {
   commands = [];
   /** @type {any} the stage's player (robla/scene), while the stage panel shows this scene */
   player = null;
+  /** Counts the edits of the page's copy, so a save answered after later edits does not undo them. */
+  #edits = 0;
 
   /**
    * @param {{ id: string, name: string, folder: string, base: string }} entry a workspace the server lists
@@ -133,6 +135,7 @@ export class SceneSession {
    * @param {'person' | 'agent'} [actor]
    */
   async write(name, input, actor = editor.agentDriving ? 'agent' : 'person') {
+    let edits = this.#edits;
     try {
       let result = await this.client.call(name, input, {
         actor,
@@ -141,7 +144,9 @@ export class SceneSession {
       this.set({
         notice: `${EDITOR_TEXT.done} ${name}`,
       });
-      await this.load();
+      // Edits made while a save was on its way stay in the copy, still to be saved.
+      if (name === 'scene.save' && edits !== this.#edits) await this.#refreshFiles();
+      else await this.load();
       return result;
     } catch (error) {
       this.set({
@@ -160,10 +165,34 @@ export class SceneSession {
     if (!this.state.doc) return;
     let doc = structuredClone(this.state.doc);
     change(doc);
+    this.#edits += 1;
     this.set({
       doc,
       dirty: true,
       errors: validateScene(doc).errors,
+    });
+  }
+
+  /**
+   * Run a write command for an agent's tool: unsaved edits of the copy are saved first, as they are before the
+   * interface's own writes, so the scene the command leaves does not drop them.
+   *
+   * @param {string} name
+   * @param {Record<string, unknown>} input
+   */
+  async command(name, input) {
+    if (name !== 'scene.save') await this.#flush('agent');
+    return this.write(name, input, 'agent');
+  }
+
+  async #refreshFiles() {
+    let [files, avatars] = await Promise.all([
+      this.client.call('scene.assets'),
+      this.client.call('scene.avatars'),
+    ]);
+    this.set({
+      files,
+      avatars,
     });
   }
 
@@ -329,6 +358,14 @@ export class SceneSession {
     let key = '';
     this.edit((doc) => {
       key = addFog(doc);
+    });
+    this.select(key);
+  }
+
+  addDust() {
+    let key = '';
+    this.edit((doc) => {
+      key = addDust(doc);
     });
     this.select(key);
   }

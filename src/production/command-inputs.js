@@ -2,7 +2,7 @@
 // (the subset `checkInput` reads: object properties, types, enums, required keys, no other keys). The character
 // folder is never an input: the endpoint supplies its own.
 
-import { SCENE_ASSET_ORIGINS } from '../scene/validate.js';
+import { SCENE_ASSET_ORIGINS, SCENE_COMPOSITIONS } from '../scene/validate.js';
 import { STAGES } from './catalog.js';
 import { STAGE_STATUSES, VARIANT_STATUSES } from './workspace.js';
 
@@ -334,8 +334,30 @@ export const COMMAND_INPUTS = Object.freeze({
         type: 'string',
         description: 'Provenance in words, without secrets or local paths.',
       },
+      variants: {
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+        description: 'Smaller copies of the image with the same proportions, already in layers/ (paths as robla_scene_assets lists them); the player loads the smallest that is sharp enough.',
+      },
     },
     required: ['origin'],
+  },
+  'scene.poster.save': {
+    type: 'object',
+    properties: {
+      composition: {
+        type: 'string',
+        enum: [...SCENE_COMPOSITIONS],
+        description: 'The composition the poster shows.',
+      },
+      data: {
+        ...text,
+        description: 'The poster, a WebP of the composition\'s rest frame, in base64.',
+      },
+    },
+    required: ['composition', 'data'],
   },
   'scene.actor.add': {
     type: 'object',

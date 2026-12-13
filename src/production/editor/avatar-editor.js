@@ -358,8 +358,9 @@ export class RoblaAvatarEditor extends Symbiote {
       on: {
         revision: ({ workspace, revision }) => {
           let session = editor.sessions.get(workspace) ?? sceneEditor.sessions.get(workspace);
-          // Opened again, not only reloaded: a write outside the page may come with a newly packed avatar.
-          if (session && session.client.revision !== revision) session.open();
+          // Opened again, not only reloaded: a write outside the page may come with a newly packed avatar. The news of
+          // the page's own write can arrive before its answer, and opening then would drop edits made meanwhile.
+          if (session && !session.client.writing && session.client.revision !== revision) session.open();
         },
       },
     });

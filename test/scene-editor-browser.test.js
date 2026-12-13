@@ -102,6 +102,14 @@ test('a scene is built in the Scene workspace, saved, and reopens as saved after
     assert.equal(added.error, undefined);
     await click('scene-assets', 'Place as a layer');
     await waitFor(() => browser.evaluate(`document.querySelector('robla-scene-stage .status').textContent === 'Unsaved changes'`), 'the unsaved layer');
+    // An agent's write saves the person's unsaved edit first, so the folder keeps the layer.
+    let second = await tool('robla_scene_asset_add', {
+      name: 'mist.png',
+      data: plate(),
+      origin: 'placeholder',
+    });
+    assert.equal(second.error, undefined);
+    assert.equal(JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8')).layers.length, 1);
     await click('scene-assets', 'Add to the scene');
     let actorId = await waitFor(() => JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8')).actors[0]?.id, 'the actor');
     await click('scene-inspector', 'Add cue at the playhead');
@@ -127,6 +135,19 @@ test('a scene is built in the Scene workspace, saved, and reopens as saved after
     assert.deepEqual(reopened.scene, saved);
     assert.deepEqual(reopened.errors, []);
     await waitFor(() => browser.evaluate(`document.querySelectorAll('robla-scene-layers [role="treeitem"]').length > 0`), 'the scene tree');
+
+    // An edit made while a save is on its way stays in the page's copy, also once the news of that save arrives.
+    let session = `import('/robla/src/production/editor/scene-session.js').then((m) => m.sceneEditor.active)`;
+    await browser.evaluate(`${session}.then(async (s) => {
+      let key = 'layer:' + s.state.doc.layers[0].id;
+      s.setField(key, 'depth', 20);
+      let saving = s.save();
+      s.setField(key, 'depth', 21);
+      await saving;
+    })`);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    assert.equal(await browser.evaluate(`${session}.then((s) => s.state.doc.layers[0].depth)`), 21);
+    assert.equal(JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8')).layers[0].depth, 20);
 
     // An avatar workspace brings the character tab back.
     let back = (await tool('robla_ui_workspace_select', { workspace: 'overview' })).result;

@@ -20,6 +20,8 @@ const STATE_READS = new Set([
 export function createEditorClient(base = '/') {
   let revision = null;
   let writing = Promise.resolve();
+  /** Writes sent or waiting their turn; the revision they leave is not known until each answers. */
+  let pending = 0;
 
   /**
    * @param {string} name
@@ -52,7 +54,10 @@ export function createEditorClient(base = '/') {
    */
   let call = (name, input = {}, { actor = 'person', write = false } = {}) => {
     if (!write) return send(name, input, actor, false);
-    let result = writing.then(() => send(name, input, actor, true));
+    pending += 1;
+    let result = writing.then(() => send(name, input, actor, true)).finally(() => {
+      pending -= 1;
+    });
     writing = result.catch(() => {});
     return result;
   };
@@ -61,6 +66,10 @@ export function createEditorClient(base = '/') {
     call,
     get revision() {
       return revision;
+    },
+    /** True while a write of this page has not answered yet. */
+    get writing() {
+      return pending > 0;
     },
   };
 }

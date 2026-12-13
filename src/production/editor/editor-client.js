@@ -1,12 +1,18 @@
 // The editor page's transport to its command endpoint. The page acts as a person; its agent tools act as an agent.
 // A write carries the revision of the workspace the page shows (`if-match`), so a change on disk in between is
-// refused; the revision moves with each person's workspace read and each accepted write. Writes leave the page one
-// at a time, each with the revision the one before it left, so a person's click and an agent's tool call made
-// together are serialized instead of refusing each other.
+// refused; the revision moves with each person's workspace (or scene) read and each accepted write. Writes leave the
+// page one at a time, each with the revision the one before it left, so a person's click and an agent's tool call
+// made together are serialized instead of refusing each other.
 
 /**
  * @typedef {'person' | 'agent'} Actor
  */
+
+/** The reads whose answer is the state a person's next write is based on: a character's workspace, a scene. */
+const STATE_READS = new Set([
+  'workspace.get',
+  'scene.get',
+]);
 
 /**
  * @param {string} [base] where the workspace's routes start (`/w/<id>/`)
@@ -33,7 +39,7 @@ export function createEditorClient(base = '/') {
     });
     let body = await response.json();
     if (!response.ok) throw new Error(body.error ?? `${name} failed`);
-    if (write || (name === 'workspace.get' && actor === 'person')) revision = body.revision;
+    if (write || (STATE_READS.has(name) && actor === 'person')) revision = body.revision;
     return body.result;
   };
 

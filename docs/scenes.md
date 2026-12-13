@@ -79,6 +79,10 @@ player.pause();
 
 `<robla-scene src="scene.json" label-scene="...">` (in `robla/components`) shows the poster of the composition that fits, then the live stage after its first frame (`live`), and keeps the poster without WebGL2, when loading fails or after a lost context that does not return (`fallback`). It honours `prefers-reduced-motion`, and `still` forces reduced motion. `player` and `scene` give the loaded player and document; `voice` speaks its lines.
 
+## Editing a scene
+
+`robla avatar-editor <character folder>... --scene <scene folder>` opens a scene folder (created when missing) beside the characters; a folder that has a `scene.json` opens as a scene too. Its tab opens the Scene workspace: the stage (the player above, with the safe area and the selection outlined; drag moves, the wheel scales), the scene layers, the inspector (fields for the composition in front, keys at the playhead, the folder checks), the assets (uploads, registration, avatars to add) and the timeline (camera and layer keys, cues, the rest frame). Edits change the page's copy and show at once; Save writes `scene.json` through the `scene.*` commands, which are also the agent tools `robla_scene_*`. Adding an actor copies the packed avatar (`avatar.json`, atlases, overrides) into `avatars/<id>/`, so the folder plays on any static server.
+
 ## In a tour
 
 `@scene <path to scene.json>` in a locale's `show.md` names the tour's stage (see [showmd-v1.md](showmd-v1.md)). The compiler writes `scene: { src, sha256 }` into the compiled project and refuses a missing or invalid scene, a `line` cue whose turn is not in the tour or is spoken by another persona, a speaking actor that is not a `@cast` member, and an actor whose local `@cast` avatar is another avatar or build.

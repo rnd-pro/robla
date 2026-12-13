@@ -150,7 +150,7 @@ export function createUiTools(shell) {
     },
     panelType: {
       type: 'string',
-      description: 'A panel type from robla_ui_state (layers, viewport, inspector, passport, stages, snapshots, catalog, tours, perform, issues, settings)',
+      description: 'A panel type from robla_ui_state (layers, viewport, inspector, passport, stages, snapshots, catalog, tours, perform, issues, settings; in the Scene workspace scene-stage, scene-layers, scene-inspector, scene-assets, scene-timeline)',
     },
   };
   let panelOf = (input) => {
@@ -189,7 +189,7 @@ export function createUiTools(shell) {
     },
     {
       name: 'robla_ui_tab_select',
-      description: 'Bring a character folder\'s tab to the front; the workspace stays.',
+      description: 'Bring a character or scene folder\'s tab to the front; the workspace stays, unless the tab is of the other kind: then the workspace last used for that kind comes back.',
       inputSchema: {
         type: 'object',
         properties: {

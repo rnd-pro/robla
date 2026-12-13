@@ -242,7 +242,7 @@ test('crop enlarges a standing figure around its eyes while its head reach stays
 });
 
 test('a standing figure follows a free region, a size cap and its eyes', async () => {
-  let { standAvatar } = await import('robla/avatar/layout');
+  let { STAND_CLEARANCE, standAvatar } = await import('robla/avatar/layout');
   let box = {
     width: 1200,
     height: 800,
@@ -275,6 +275,15 @@ test('a standing figure follows a free region, a size cap and its eyes', async (
     ...options,
     floor: 1000,
   }), view, 'a floor below the eyes changes nothing');
+  // A line allowed to rise lets the figure up into the room above its head, at its size.
+  let risen = standAvatar(STANCE, box, {
+    ...options,
+    rise: 500,
+  });
+  let [, risenTop] = drawnAt(risen, box, [0, STANCE.reach.top]);
+  let [, risenBottom] = drawnAt(risen, box, [0, 1536]);
+  assert.ok(Math.abs(risenTop - (100 + 600 * STAND_CLEARANCE)) < 1e-9 && risenBottom > 500, 'up to the clearance');
+  assert.ok(Math.abs(box.width / risen.width - 0.3) < 1e-9, 'at its size');
   assert.deepEqual(standAvatar(STANCE, {
     width: 0,
     height: 0,

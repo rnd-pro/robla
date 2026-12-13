@@ -87,11 +87,13 @@ export const STAND_MAX_ZOOM = 2;
  * the head turns, nods or tilts. The horizontal fit is chosen apart from that. `contain` keeps the whole width of the
  * region in the box, centred on `centre` (or its eyes there, with `align: 'eyes'`). `crop` then enlarges the figure
  * around its eyes, up to `maxZoom` times, as long as its head's reach stays `margin` of the box width inside `left`
- * and `right` and below `top` as before, then raises it into the room left above the head while its region's bottom
- * stays at or below `bottom`: the shoulders and body may pass the sides, and the body the bottom. `scale`,
- * in box units per canvas unit, caps the size in either fit (a page that fits the head into an area of its own).
- * `floor` is the lowest the eyes may be: a figure whose eyes would fall below it is lifted off its line until they
- * meet it (and made smaller if its head would then pass `top`), for a page whose line is hidden behind its content.
+ * and `right` and below `top` as before: the shoulders and body may pass the sides, and the body the bottom. In
+ * either fit the figure then rises into the room left above its head's reach, while its region's bottom stays at or
+ * below `rise` (by default `bottom`, so a cropped figure rises only as far as it passed the line). `scale`, in box
+ * units per canvas unit, caps the size in either fit (a page that fits the head into an area of its own). `floor` is
+ * the lowest the eyes may be: a figure whose eyes would fall below it is lifted off its line until they meet it (and
+ * made smaller if its head would then pass `top`). `floor` and a `rise` above `bottom` are for a page whose line is
+ * hidden behind its content.
  * A box without a size shows the region itself.
  *
  * @param {AvatarStance} stance
@@ -106,11 +108,12 @@ export const STAND_MAX_ZOOM = 2;
  *   align?: 'view' | 'eyes',
  *   scale?: number,
  *   floor?: number,
+ *   rise?: number,
  *   clearance?: number,
  *   margin?: number,
  *   maxZoom?: number,
- * }} [options] `bottom`, `top`, `left`, `right`, `centre` and `floor` in box units from its top left corner: by
- *   default its edges and its middle
+ * }} [options] `bottom`, `top`, `left`, `right`, `centre`, `floor` and `rise` in box units from its top left
+ *   corner: by default its edges and its middle (`rise`: `bottom`)
  * @returns {{ x: number, y: number, width: number, height: number }} in canvas units
  */
 export function standAvatar({ view, eyes, reach }, box, {
@@ -123,6 +126,7 @@ export function standAvatar({ view, eyes, reach }, box, {
   align = 'view',
   scale: largest = Infinity,
   floor = Infinity,
+  rise = bottom,
   clearance = STAND_CLEARANCE,
   margin = STAND_MARGIN,
   maxZoom = STAND_MAX_ZOOM,
@@ -152,10 +156,10 @@ export function standAvatar({ view, eyes, reach }, box, {
       scale *= zoom;
       x = eyeX - eyes[0] * scale;
       y = eyeY - eyes[1] * scale;
-      // The body now reaches past its line: it rises into the room left above the head, as far as the line allows.
-      y -= Math.max(0, Math.min(y + reach.top * scale - limit, y + base * scale - bottom));
     }
   }
+  // Into the room left above the head, as far as the region's bottom may rise.
+  y -= Math.max(0, Math.min(y + reach.top * scale - limit, y + base * scale - rise));
   return {
     x: -x / scale,
     y: -y / scale,

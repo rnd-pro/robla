@@ -9,6 +9,11 @@ import { createRig } from './rig.js';
 const CARRIERS = ['head.yaw', 'head.pitch', 'head.roll', 'body.yaw'];
 /** How far a vertex must move with `head.pitch` for its layer to belong to the head, in canvas units. */
 const MOVED_UNITS = 0.5;
+/**
+ * The share of the furthest move under `head.pitch` a layer must reach to belong to the head: a rig may carry the
+ * body a little with the head (its arms and clothes then move a fraction of what the face does).
+ */
+const HEAD_SHARE = 0.4;
 /** Steps along each gesture at which its values are sampled. */
 const GESTURE_STEPS = 20;
 
@@ -31,8 +36,8 @@ function extend(outputs, ids, bounds) {
 }
 
 /**
- * The layers of the head: those `head.pitch` moves (the face, its features, hair, hats and anything worn on the head),
- * effect layers left out.
+ * The layers of the head: those `head.pitch` moves furthest (the face, its features, hair, hats and anything worn on
+ * the head), effect layers left out.
  *
  * @param {any} avatar
  * @param {ReturnType<typeof createRig>} rig
@@ -41,17 +46,20 @@ function headLayers(avatar, rig) {
   let rest = new Map(rig.evaluate({}).map((out) => [out.id, Float32Array.from(out.positions)]));
   let pitch = rig.parameters.find((parameter) => parameter.id === 'head.pitch');
   let effects = new Set(avatar.layers.filter((layer) => layer.effect).map((layer) => layer.id));
-  let head = new Set();
+  let moves = new Map();
   for (let value of pitch ? [pitch.min, pitch.max] : []) {
     for (let out of rig.evaluate({
       'head.pitch': value,
     })) {
+      if (effects.has(out.id)) continue;
       let base = rest.get(out.id);
-      let moved = out.positions.some((position, i) => Math.abs(position - base[i]) > MOVED_UNITS);
-      if (moved && !effects.has(out.id)) head.add(out.id);
+      let move = out.positions.reduce((most, position, i) => Math.max(most, Math.abs(position - base[i])), 0);
+      moves.set(out.id, Math.max(moves.get(out.id) ?? 0, move));
     }
   }
-  return head;
+  let furthest = Math.max(0, ...moves.values());
+  let least = Math.max(MOVED_UNITS, furthest * HEAD_SHARE);
+  return new Set([...moves].filter(([, move]) => move > least).map(([id]) => id));
 }
 
 /**

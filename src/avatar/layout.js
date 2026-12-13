@@ -61,6 +61,109 @@ export function placeAvatar(view, buffer, cuts = new Map()) {
   };
 }
 
+/** Share of the free height `standAvatar` keeps clear above the head's reach. */
+export const STAND_CLEARANCE = 0.04;
+/** Share of the box width `standAvatar` keeps clear beside the head's reach when it crops the sides. */
+export const STAND_MARGIN = 0.04;
+/** How far `standAvatar` may enlarge a figure around its eyes past the size that shows its whole width. */
+export const STAND_MAX_ZOOM = 2;
+
+/**
+ * A partial-body avatar standing on a line, in its canvas units: `view` is the region it shows (the bottom of the
+ * region stands on the line, and `contain` keeps its whole width in view), `eyes` the point between its eyes at rest,
+ * and `reach` how far up and to the sides its head goes over all its motion (see `measureStance`).
+ *
+ * @typedef {{
+ *   view: { x: number, y: number, width: number, height: number },
+ *   eyes: [number, number],
+ *   reach: { top: number, left: number, right: number },
+ * }} AvatarStance
+ */
+
+/**
+ * The region of a partial-body avatar to show in a box (a `view` for placeAvatar, or what a `framing` returns), with
+ * the box's proportions. The bottom of the stance's region stands on `bottom`, and the figure is as large as its
+ * head's reach allows: the reach stays `clearance` of the free height (from `top` to `bottom`) below `top`, however
+ * the head turns, nods or tilts. The horizontal fit is chosen apart from that. `contain` keeps the whole width of the
+ * region in the box, centred on `centre` (or its eyes there, with `align: 'eyes'`). `crop` then enlarges the figure
+ * around its eyes, up to `maxZoom` times, as long as its head's reach stays `margin` of the box width inside `left`
+ * and `right` and below `top` as before, then raises it into the room left above the head while its region's bottom
+ * stays at or below `bottom`: the shoulders and body may pass the sides, and the body the bottom. `scale`,
+ * in box units per canvas unit, caps the size in either fit (a page that fits the head into an area of its own).
+ * `floor` is the lowest the eyes may be: a figure whose eyes would fall below it is lifted off its line until they
+ * meet it (and made smaller if its head would then pass `top`), for a page whose line is hidden behind its content.
+ * A box without a size shows the region itself.
+ *
+ * @param {AvatarStance} stance
+ * @param {{ width: number, height: number }} box in any unit, CSS px for an element
+ * @param {{
+ *   fit?: 'contain' | 'crop',
+ *   bottom?: number,
+ *   top?: number,
+ *   left?: number,
+ *   right?: number,
+ *   centre?: number,
+ *   align?: 'view' | 'eyes',
+ *   scale?: number,
+ *   floor?: number,
+ *   clearance?: number,
+ *   margin?: number,
+ *   maxZoom?: number,
+ * }} [options] `bottom`, `top`, `left`, `right`, `centre` and `floor` in box units from its top left corner: by
+ *   default its edges and its middle
+ * @returns {{ x: number, y: number, width: number, height: number }} in canvas units
+ */
+export function standAvatar({ view, eyes, reach }, box, {
+  fit = 'contain',
+  bottom = box.height,
+  top = 0,
+  left = 0,
+  right = box.width,
+  centre = box.width / 2,
+  align = 'view',
+  scale: largest = Infinity,
+  floor = Infinity,
+  clearance = STAND_CLEARANCE,
+  margin = STAND_MARGIN,
+  maxZoom = STAND_MAX_ZOOM,
+} = {}) {
+  let base = view.y + view.height;
+  let limit = top + (bottom - top) * clearance;
+  let scale = Math.min(box.width / view.width, (bottom - limit) / (base - reach.top), largest);
+  if (!(box.width > 0 && box.height > 0 && scale > 0)) return { ...view };
+  let y = bottom - base * scale;
+  if (y + eyes[1] * scale > floor) {
+    scale = Math.min(scale, (floor - limit) / (eyes[1] - reach.top));
+    y = floor - eyes[1] * scale;
+  }
+  let x = centre - (align === 'eyes' ? eyes[0] : view.x + view.width / 2) * scale;
+  if (fit === 'crop') {
+    let eyeX = x + eyes[0] * scale;
+    let eyeY = y + eyes[1] * scale;
+    let side = margin * box.width;
+    let zoom = Math.min(
+      maxZoom,
+      largest / scale,
+      (eyeY - limit) / ((eyes[1] - reach.top) * scale),
+      (eyeX - left - side) / ((eyes[0] - reach.left) * scale),
+      (right - side - eyeX) / ((reach.right - eyes[0]) * scale),
+    );
+    if (zoom > 1 + 1e-9) {
+      scale *= zoom;
+      x = eyeX - eyes[0] * scale;
+      y = eyeY - eyes[1] * scale;
+      // The body now reaches past its line: it rises into the room left above the head, as far as the line allows.
+      y -= Math.max(0, Math.min(y + reach.top * scale - limit, y + base * scale - bottom));
+    }
+  }
+  return {
+    x: -x / scale,
+    y: -y / scale,
+    width: box.width / scale,
+    height: box.height / scale,
+  };
+}
+
 /**
  * The point between an avatar's eyes at rest, in canvas units: the middle of the layers its gaze moves (those on a
  * node keyed on both `gaze.x` and `gaze.y`), else the middle of its `head` at its `eyeLine`; null without either.

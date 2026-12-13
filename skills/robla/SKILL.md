@@ -204,8 +204,8 @@ OPENROUTER_API_KEY=... npx robla align ./clip.mp3 --out ./aligned/01-intro.json 
 | `robla/player` | `createTourPlayer`, `createDomPresenter`, `createMediaClock`, `createSpeechClock` |
 | `robla/player/recording` (browser) | `createNarratedTour` (`avatarAdapter`, `robotPerforms`, `together`, `wandInk`, `marks`, `live`), `loadRecordings`, `recordNarratedTour`, `createAvatarBridge` |
 | `robla/components` (browser, peer `@symbiotejs/symbiote`) | `<robla-player>` (`src`, `player`, `narrate()`), `<robla-captions>`, `<robla-avatar>`, `<robla-logo>`; labels from `robla/components/labels` ([docs/components.md](../../docs/components.md)) |
-| `robla/avatar` | `createSkeletalAvatar`, `loadAvatar`, `fitAvatarHead`, `pickAtlas`, `validateAvatar`, `checkAvatar` |
-| `robla/avatar/layout` | `placeAvatar`, `fitAvatarHead`, `avatarEyes` (placement without the engine) |
+| `robla/avatar` | `createSkeletalAvatar`, `loadAvatar`, `fitAvatarHead`, `measureStance`, `pickAtlas`, `validateAvatar`, `checkAvatar` |
+| `robla/avatar/layout` | `placeAvatar`, `standAvatar`, `fitAvatarHead`, `avatarEyes` (placement without the engine) |
 | `robla/avatar/pack` | `packAvatar`, `readSkin` |
 | `robla/rhythm` | `analyzeTourRhythm`, `formatRhythmReport`, `DEFAULT_RHYTHM_RULES` |
 

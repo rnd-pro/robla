@@ -107,6 +107,9 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     await waitFor(() => browser.evaluate(`Boolean(${mode('live')})`), 'the live mode');
     await browser.evaluate(`${mode('live')}.click()`);
     await waitFor(() => inspector('inspector.querySelectorAll("sn-slider").length > 0'), 'the inspector rows', 30000);
+    // The fit switch shows only for a rig that stands on the stage's bottom edge: not for this full-body one.
+    assert.equal(await inspector('Boolean(live.stance)'), false);
+    assert.equal(await inspector('inspector.ref.fit.closest("section").hidden'), true);
 
     // Groups start collapsed, each with a thumbnail of the layer it tunes, cut from the atlas.
     assert.equal(await inspector('inspector.querySelectorAll("details[open]").length'), 0);

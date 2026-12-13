@@ -400,6 +400,8 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     toClient: coordinates.toClient,
     eyes: coordinates.eyes,
     aimAt: coordinates.aimAt,
+    /** The rest height of its lowest bottom cut (see cut.js), in canvas units: null for a figure without one. */
+    bottomCut: () => (cuts.size ? Math.max(...[...cuts.values()].map((cut) => cut.bottom)) : null),
     /** A cue points at a control: the avatar looks at the control's centre. */
     onCue(cue) {
       const rect = cue?.rect;

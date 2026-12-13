@@ -15,5 +15,6 @@ export * from './avatar.js';
 export * from './check.js';
 export * from './base-level.js';
 export * from './layout.js';
+export * from './stance.js';
 export * from './cut.js';
 export * from './coordinates.js';

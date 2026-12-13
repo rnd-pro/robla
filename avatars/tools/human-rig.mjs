@@ -7,7 +7,7 @@
 //
 // Images are canvas-sized. `parts` takes the bipedRig roles; the head roles are drawn as follows:
 // - face: the head without its mouth (the closed mouth is the mouth's `default` frame), single image;
-// - mouth { default, slight, a }, mouth.ee, mouth.oh, mouth.smile (optional, the closed smile of a happy mood): mouth
+// - mouth { default, slight, a }, mouth.ee, mouth.oh, mouth.smile (optional, the closed smile of a smiling mood): mouth
 //   patches with the skin around them, feathered into the face;
 // - nose, neck (from the jaw to the collar: bends from the head to the body), ears [{ id, image, depth, behind }];
 // - hair: { back: { image, depth, root, tip }, parts: [{ id, image, depth, root, tip, swing, stiffness, hangs }] }:
@@ -96,6 +96,7 @@ export function humanRig({ id, name, canvas, anchors, parts, ears = [], hair = {
     mouthMechanics,
     parameterKeys: {
       ...(poses['arm.r'] && { 'arm.r': [0, ...poseSteps('arm.r'), 1] }),
+      ...(parts['mouth.smile'] && { 'eyes.smile': [0, 0.499, 0.5, 1] }),
     },
     parts: {
       ...parts,
@@ -202,13 +203,25 @@ export function humanRig({ id, name, canvas, anchors, parts, ears = [], hair = {
   }
   let mouthParent = rig.layers.find((layer) => layer.id === 'art.mouth').parent;
   if (parts['mouth.smile']) {
-    // The closed smile replaces the closed mouth while a happy mood lifts the corners (mouth.form at least 0.6).
+    // The closed smile replaces the closed mouth while a smiling mood lifts the corners: the mouth closed and wide
+    // (mouth.form at least 0.5) and the eyes smiling (eyes.smile at least 0.5). A vowel passing a wide form between
+    // syllables does not smile, and while a phrase plays the engine lowers the mood's smile (its speakingSmile).
     let closed = rig.layers.find((layer) => layer.id === 'art.mouth');
-    let axes = closed.opacity.axes;
-    let shown = (v) => v['mouth.open'] < 0.15 && v['mouth.form'] >= 0.5;
-    let form = rig.parameters.find((p) => p.id === 'mouth.form');
-    if (!form.keys.includes(0.499)) throw new Error(`${id}: mouth.form needs a step at 0.5 for the smile`);
-    closed.opacity.keyforms = combinations(axes, keysOf).map((v, n) => [shown(v) ? 0 : closed.opacity.keyforms[n][0]]);
+    let mouthAxes = closed.opacity.axes;
+    let mouthKey = (v) => mouthAxes.map((axis) => v[axis]).join();
+    let closedAt = new Map(combinations(mouthAxes, keysOf).map((v, n) => [mouthKey(v), closed.opacity.keyforms[n][0]]));
+    let axes = [
+      ...mouthAxes,
+      'eyes.smile',
+    ];
+    let shown = (v) => v['mouth.open'] < 0.15 && v['mouth.form'] >= 0.5 && v['eyes.smile'] >= 0.5;
+    for (let input of ['mouth.form', 'eyes.smile']) {
+      if (!keysOf(input).includes(0.499)) throw new Error(`${id}: ${input} needs a step at 0.5 for the smile`);
+    }
+    closed.opacity = {
+      axes,
+      keyforms: combinations(axes, keysOf).map((v) => [shown(v) ? 0 : closedAt.get(mouthKey(v))]),
+    };
     layers.push({ id: 'art.mouth.smile', parent: mouthParent, frames: { default: null }, opacity: { axes, keyforms: combinations(axes, keysOf).map((v) => [shown(v) ? 1 : 0]) } });
     kinds.set('mouth.smile', 'mouth');
     skin['art.mouth.smile'] = { default: parts['mouth.smile'] };

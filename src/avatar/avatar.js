@@ -5,7 +5,7 @@ import { findBottomCuts } from './cut.js';
 import { createGrooveDriver } from './groove.js';
 import { createIdleDriver } from './idle.js';
 import { gestureValues, resolveGestures, resolveMoods } from './moods.js';
-import { mouthFormForState, mouthOpenForClock } from './mouth.js';
+import { mouthFormForState, mouthOpenForClock, smileShare, speechHoldsSmile } from './mouth.js';
 import { applyOverrides, avatarSha256 } from './overrides.js';
 import { createPhysics } from './physics.js';
 import { createAvatarRenderer } from './renderer.js';
@@ -187,6 +187,8 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
   let performing = null;
   /** The greeting wave asked for with `wave`: its start time (set on its first frame), or null. */
   let waving = null;
+  /** When speech last held the mood's smile back (see speechHoldsSmile), or null. */
+  let smileHeldAt = null;
 
   /** Whether the greeting hand is up: on a spoken greeting word, or while a wave asked for lasts. */
   const raisedAt = (clock, timeMs) => {
@@ -213,6 +215,8 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     const [x, y] = look ?? [0, 0];
     const [gazeX, gazeY] = eyes ?? [x, y];
     const mood = moods[state] ?? moods.idle;
+    // Speech and smile take turns: while a phrase plays the mood keeps only its `speakingSmile` share of the smile.
+    const share = smileShare(mood, smileHeldAt === null ? Infinity : timeMs - smileHeldAt);
     return {
       'head.yaw': 0.85 * x + drift.yaw,
       'head.pitch': -0.75 * y + drift.pitch,
@@ -220,12 +224,12 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       'body.yaw': 0.35 * x + 0.5 * drift.yaw,
       'gaze.x': gazeX,
       'gaze.y': gazeY,
-      'eyes.smile': mood['eyes.smile'],
+      'eyes.smile': mood['eyes.smile'] * share,
       'brows.y': mood['brows.y'],
       'brows.angle': mood['brows.angle'],
       // While it speaks, the vowels shape the mouth (wide for i/e, round for o/u) in every state; otherwise the state does.
       'mouth.open': clock?.playing ? mouthOpenForClock(clock) : 0,
-      'mouth.form': clock?.playing ? mouthFormForState(state, clock, mood.lean) : mood['mouth.form'],
+      'mouth.form': clock?.playing ? mouthFormForState(state, clock, mood.lean > 0 ? mood.lean * share : mood.lean) : mood['mouth.form'],
       ...arm(mood, clock, timeMs),
     };
   };
@@ -236,6 +240,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     const life = idle.at(timeMs);
     const next = reducedMotion ? {} : { breath: life.breath, 'eyes.open': life['eyes.open'] };
     const clock = speechClock?.();
+    if (speechHoldsSmile(clock)) smileHeldAt = timeMs;
     const goal = targets(reducedMotion ? { yaw: 0, pitch: 0, roll: 0 } : life.drift, clock, timeMs);
     for (const id of Object.keys(steered)) {
       const k = dt > 0 ? 1 - Math.exp(-dt / 1000 / STEERED[id]) : 1;

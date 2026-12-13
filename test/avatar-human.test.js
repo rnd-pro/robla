@@ -117,6 +117,7 @@ function fixture() {
       },
       'mouth.ee': draw([100, 198, 156, 208, LIP]),
       'mouth.oh': draw([118, 196, 138, 214, LIP]),
+      'mouth.smile': draw([104, 198, 152, 204, LIP]),
       'eye.whites': draw([96, 118, 120, 126, [240, 240, 240]], [136, 118, 160, 126, [240, 240, 240]]),
       'eye.irises': draw([104, 118, 112, 126, DARK], [144, 118, 152, 126, DARK]),
       'eye.lids': draw([94, 116, 122, 128, SKIN], [134, 116, 162, 128, SKIN]),
@@ -243,4 +244,28 @@ test('an arm and an earring on physics chains trail a turn instead of leading it
   // Both chains' anchors move to +x with the turn, so the parts they swing lag toward -x.
   assert.ok(values['arm.r.swing'] < 0 && values['hoop.swing'] < 0, 'the chains lag behind the turn');
   for (let id of ['art.arm.r', 'art.arm.l', 'art.hoop']) assert.ok(farthest(id) < -0.1, `${id} trails (${farthest(id).toFixed(2)})`);
+});
+
+test('the closed smile shows only while the mood smiles, not when a spoken vowel passes a wide form', () => {
+  let rig = createRig(packAvatar(fixture()).avatar);
+  let shown = (values) => Object.fromEntries(rig.evaluate(values).filter((entry) => /^art\.mouth(\.smile)?$/.test(entry.id))
+    .map((entry) => [entry.id.replace(/^art\./, ''), entry.opacity]));
+  assert.deepEqual(shown({
+    'mouth.open': 0,
+    'mouth.form': 0.9,
+    'eyes.smile': 1,
+  }), {
+    mouth: 0,
+    'mouth.smile': 1,
+  }, 'a silent smiling mood');
+  for (let smile of [0.1, 0.3]) {
+    assert.deepEqual(shown({
+      'mouth.open': 0.05,
+      'mouth.form': 0.9,
+      'eyes.smile': smile,
+    }), {
+      mouth: 1,
+      'mouth.smile': 0,
+    }, `between syllables, eyes.smile ${smile}`);
+  }
 });

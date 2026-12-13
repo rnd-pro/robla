@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/avatar`: speech and smile take turns. A mood's `speakingSmile` (0..1, default 1) is the share of its smile (`eyes.smile` and a corner-lifting `lean`) kept while a phrase plays, and `smileReturnMs` (default 250) how long the smile takes to come back in a pause and after the phrase; both are in `MOOD_FIELDS`, so the overrides' moods section tunes them. `speechHoldsSmile` and `smileShare` are the engine's rule.
 - `robla/avatar/layout`: `placeAvatar` (and `fitAvatarHead`, `avatarEyes`) without the rest of the engine, for a page that places a still of an avatar before it loads. `placeAvatar` and `bottomCutDrop` read only each cut's rest height, so they take `{ bottom }` per cut as well as the cuts `findBottomCuts` returns.
 - `robla/avatar`: the greeting wave on demand, without speech: `wave()` and `canWave()` of `createSkeletalAvatar`, and `wave()` of `<robla-avatar>`.
 - `robla/avatar`: overrides of a finished avatar (`robla-avatar-overrides` v1): `applyOverrides`, `validateOverrides`, `describeOverrides`, `setOverride`, `createOverrides` and `avatarSha256`, with the bounds in `CHAIN_TUNING`, `PARALLAX_TUNING`, `MOOD_FIELDS` and the runtime effect parameters. Overrides are pinned to the avatar.json hash and refused on a mismatch or a value out of bounds. The physics bounds follow the published avatars: `gravity` 0..1800, `stiffness` 0..600, `damping` 0.01..0.3, `wind` 0..80. `createSkeletalAvatar` takes `sha256` and tunes live with `applyOverrides`; `loadAvatar` returns `sha256`.
@@ -50,6 +51,8 @@ All notable changes to `robla` are documented in this file.
 - `robla/production`: the generator's baseline alpha noise is 20/255 (`ALPHA_NOISE_MAX`, was 8): the build tools clean alpha up to 20, and only faint specks over it, or noise visible in the assembled rig, are the gate finding `layer.alpha-noise@1.2.0`. Passports record the `noiseBaseline` they were measured on and are measured again on another one.
 
 ### Fixed
+- Avatar builds: arms, tails (`bipedRig`) and pendants (`humanRig`) on physics chains trail a movement instead of leading it; a chain's angle and a bone's turn the opposite way. Published avatars keep the old swing until they are rebuilt.
+- `humanRig`: the closed smile (`mouth.smile`) shows only while the mood smiles (`eyes.smile` at least 0.5), so a spoken vowel passing a wide form between syllables no longer flashes it.
 - `robla/avatar`: layers whose opacities add up to 1 (a head per mouth shape) cross-fade, the lowest shown one drawn opaque, so a frame inside a mouth or mood step no longer draws two heads at half opacity and flashes the page through the whole head.
 - `robla/avatar`: the layers that share one fade (an open eye: its whites, pupils and rim, whatever their clips) cross-fade as one set against the other alternatives (the closed lids), so a frame inside the blink step draws the open eye whole under the lids at their share and no longer lights the eye up with the whites showing through the pupils.
 - `robla/production`: the master's framing check (`framing.edges`) sees a flat studio background as empty, so a candidate generated on white is judged by its figure instead of always touching every edge.

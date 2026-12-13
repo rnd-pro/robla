@@ -13,6 +13,9 @@
  * @property {[number, number]} arms the left and right hand on the wrist waves: positive opens a hand out to the
  *   side, negative brings it in front
  * @property {number} lean how far speech leans the mouth's corners towards the mood
+ * @property {number} speakingSmile the share of the mood's smile (eyes.smile and a corner-lifting `lean`) kept while
+ *   a phrase plays: 1 keeps the whole smile on every word, a lower share lets speech and smile take turns
+ * @property {number} smileReturnMs how long the smile takes to come back in a pause and after the phrase
  */
 
 /** The face of each state of the lesson runtime, and the base of a state an avatar adds. */
@@ -25,6 +28,8 @@ export const AVATAR_MOODS = Object.freeze({
     roll: 0,
     arms: Object.freeze([0, 0]),
     lean: 0,
+    speakingSmile: 1,
+    smileReturnMs: 250,
   }),
   listening: Object.freeze({
     'eyes.smile': 0.15,
@@ -34,6 +39,8 @@ export const AVATAR_MOODS = Object.freeze({
     roll: 0.15,
     arms: Object.freeze([-0.4, -0.4]),
     lean: 0,
+    speakingSmile: 1,
+    smileReturnMs: 250,
   }),
   speaking: Object.freeze({
     'eyes.smile': 0.1,
@@ -43,6 +50,8 @@ export const AVATAR_MOODS = Object.freeze({
     roll: 0,
     arms: Object.freeze([0.05, 0.1]),
     lean: 0,
+    speakingSmile: 1,
+    smileReturnMs: 250,
   }),
   happy: Object.freeze({
     'eyes.smile': 1,
@@ -52,6 +61,8 @@ export const AVATAR_MOODS = Object.freeze({
     roll: 0.1,
     arms: Object.freeze([0.28, 0.28]),
     lean: 0.15,
+    speakingSmile: 1,
+    smileReturnMs: 250,
   }),
   hint: Object.freeze({
     'eyes.smile': 0,
@@ -61,6 +72,8 @@ export const AVATAR_MOODS = Object.freeze({
     roll: -0.15,
     arms: Object.freeze([-0.1, 0.3]),
     lean: -0.2,
+    speakingSmile: 1,
+    smileReturnMs: 250,
   }),
   wrong: Object.freeze({
     'eyes.smile': 0,
@@ -70,6 +83,8 @@ export const AVATAR_MOODS = Object.freeze({
     roll: -0.35,
     arms: Object.freeze([-0.2, -0.2]),
     lean: -0.3,
+    speakingSmile: 1,
+    smileReturnMs: 250,
   }),
 });
 
@@ -102,6 +117,14 @@ export const MOOD_FIELDS = Object.freeze({
   lean: Object.freeze({
     min: -0.5,
     max: 0.5,
+  }),
+  speakingSmile: Object.freeze({
+    min: 0,
+    max: 1,
+  }),
+  smileReturnMs: Object.freeze({
+    min: 0,
+    max: 2000,
   }),
 });
 

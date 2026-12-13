@@ -15,6 +15,7 @@ import {
   createOverrides,
   describeOverrides,
   gestureValues,
+  MOOD_FIELDS,
   PARALLAX_TUNING,
   resolveGestures,
   resolveMoods,
@@ -280,7 +281,7 @@ test('moods and gestures are avatar data over the engine defaults', () => {
   assert.deepEqual(invalid.errors, [
     'mood "Happy": a state name is lower case letters, digits and dashes',
     'mood "Happy": eyes.smile must be a number in 0..1',
-    'mood "Happy": blush unknown mood value "blush", known: eyes.smile, brows.y, brows.angle, mouth.form, roll, arms, lean',
+    `mood "Happy": blush unknown mood value "blush", known: ${Object.keys(MOOD_FIELDS).join(', ')}`,
     'gestures: speechBeat must be a number in 0..0.5',
   ]);
 });

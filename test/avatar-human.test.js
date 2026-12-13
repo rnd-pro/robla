@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 import { matchTone, placeEdit, regionMask } from '../avatars/tools/human-cut.mjs';
 import { humanRig } from '../avatars/tools/human-rig.mjs';
-import { baseLevel, createRig, validateAvatar } from '../src/avatar/index.js';
+import { baseLevel, createPhysics, createRig, validateAvatar } from '../src/avatar/index.js';
 import { packAvatar } from '../src/avatar/pack.js';
 
 const CANVAS = {
@@ -62,7 +62,8 @@ test('an edit takes the master\'s tone from the pixels both show', () => {
   assert.deepEqual(pixel(toned, 250, 100).slice(0, 3), [180, 140, 120], 'far from it the edit stays');
 });
 
-test('a layered human turns its parts apart, swings its hair and switches gesture poses in', () => {
+/** The fixture: a small layered human with every part, a hoop on its ear and gesture poses. */
+function fixture() {
   let arm = (x0, x1) => ({
     shoulder: [x0, 250],
     elbow: [x0, 300],
@@ -70,7 +71,7 @@ test('a layered human turns its parts apart, swings its hair and switches gestur
     hand: [x1, 360],
     behind: false,
   });
-  let { rig, skin } = humanRig({
+  return humanRig({
     id: 'fixture',
     name: 'Fixture',
     canvas: CANVAS,
@@ -186,6 +187,10 @@ test('a layered human turns its parts apart, swings its hair and switches gestur
       ],
     },
   });
+}
+
+test('a layered human turns its parts apart, swings its hair and switches gesture poses in', () => {
+  let { rig, skin } = fixture();
   let ids = rig.layers.map((entry) => entry.id);
   let at = (id) => ids.indexOf(`art.${id}`);
   assert.ok(at('hair.back') < at('torso') && at('torso') < at('face'), 'the back hair lies behind the body');
@@ -212,4 +217,30 @@ test('a layered human turns its parts apart, swings its hair and switches gestur
   assert.deepEqual([chest['arm.r'], chest['arm.r.chest']], [0, 1], 'the pose replaces the arm at rest');
   let offer = shown({ 'arm.l.raise': 1 });
   assert.deepEqual([offer['arm.l'], offer['arm.l.offer']], [0, 1]);
+});
+
+test('an arm and an earring on physics chains trail a turn instead of leading it', () => {
+  let avatar = packAvatar(fixture()).avatar;
+  let rig = createRig(avatar);
+  let physics = createPhysics(avatar);
+  let turned = {
+    'head.yaw': 1,
+    'body.yaw': 1,
+  };
+  physics.step({}, 0);
+  let values = physics.step({ ...turned }, 100);
+  // The swing's own share of each part's motion: the pose with the chains' outputs against the same pose without them.
+  let still = { ...turned };
+  for (let chain of avatar.physics) for (let output of chain.outputs) still[output.parameter] = 0;
+  let farthest = (id) => {
+    // evaluate() reuses its output buffers: copy one pose before evaluating the other.
+    let swung = Float32Array.from(rig.evaluate(values).find((entry) => entry.id === id).positions);
+    let held = rig.evaluate(still).find((entry) => entry.id === id).positions;
+    let dx = 0;
+    for (let i = 0; i < swung.length; i += 2) if (Math.abs(swung[i] - held[i]) > Math.abs(dx)) dx = swung[i] - held[i];
+    return dx;
+  };
+  // Both chains' anchors move to +x with the turn, so the parts they swing lag toward -x.
+  assert.ok(values['arm.r.swing'] < 0 && values['hoop.swing'] < 0, 'the chains lag behind the turn');
+  for (let id of ['art.arm.r', 'art.arm.l', 'art.hoop']) assert.ok(farthest(id) < -0.1, `${id} trails (${farthest(id).toFixed(2)})`);
 });

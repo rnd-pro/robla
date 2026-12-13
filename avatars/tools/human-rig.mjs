@@ -180,7 +180,8 @@ export function humanRig({ id, name, canvas, anchors, parts, ears = [], hair = {
   for (let pendant of pendants) {
     let input = chain(`${pendant.id}.swing`, { stiffness: 22, damping: 0.08, length: 40 });
     let parent = ears.find((ear) => ear.id === pendant.on) ? `turn.${pendant.on}` : 'turn.head';
-    nodes.push(bone(`pendant.${pendant.id}`, parent, pendant.pivot, [input], (v) => ({ angle: (pendant.swing ?? 16) * v[input] })));
+    // The chain's angle and the bone's turn the opposite way (as bipedRig's arms): the pendant trails the head.
+    nodes.push(bone(`pendant.${pendant.id}`, parent, pendant.pivot, [input], (v) => ({ angle: -(pendant.swing ?? 16) * v[input] })));
     add({ id: pendant.id, parent: `pendant.${pendant.id}` }, 'pendant', pendant.image);
   }
   if (parts.nose) add({ id: 'nose', parent: turn('turn.nose', depthOf('nose'), parts.nose) }, 'nose', parts.nose);

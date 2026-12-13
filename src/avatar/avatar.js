@@ -106,7 +106,7 @@ export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
  * @param {TexImageSource} atlas
  * @returns {import('./cut.js').AlphaReader}
  */
-function atlasAlpha(atlas) {
+export function atlasAlpha(atlas) {
   let canvas = globalThis.OffscreenCanvas ? new globalThis.OffscreenCanvas(1, 1) : globalThis.document?.createElement('canvas');
   let context = canvas?.getContext('2d', { willReadFrequently: true });
   if (!context) return () => null;

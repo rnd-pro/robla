@@ -1,7 +1,9 @@
 // Playback of a scene without any authoring code: loads a `robla-scene-v0` document and its files, hosts its actors in
 // the compositor's one WebGL2 context and runs one frame loop. Play, pause and seek move the scene clock; seeking is
-// pure state at that time (camera, layers, moods, looks), with no gesture replayed and no line spoken.
-import { createSkeletalAvatar, loadAvatar } from '../avatar/avatar.js';
+// pure state at that time (camera, layers, moods, looks), with no gesture replayed and no line spoken. An editor
+// shows each change of the document at once with setScene, without starting the player again.
+import { atlasAlpha, createSkeletalAvatar, loadAvatar } from '../avatar/avatar.js';
+import { findBottomCuts } from '../avatar/cut.js';
 import { avatarSha256 } from '../avatar/overrides.js';
 import { createSceneCompositor } from './compositor.js';
 import { nearestScale, plateChoices, stageFit } from './geometry.js';
@@ -96,36 +98,66 @@ export async function createScenePlayer(canvas, scene, {
   let maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   let url = (path) => new URL(path, base).href;
 
-  let plates = plateChoices(scene, name, fit, maxTextureSize);
   let compositor = null;
+  /** Decoded plate images by URL, so a scene that changes keeps the ones it still shows. */
+  let decoded = new Map();
+  /**
+   * The plate images a version of the scene needs for the composition in use, by asset id.
+   *
+   * @param {import('./format.js').SceneDocument} doc
+   */
+  let platesOf = async (doc) => {
+    let choices = plateChoices(doc, name, stageFit(doc.compositions[name].stage, canvas.width, canvas.height), maxTextureSize);
+    return new Map(await Promise.all([...choices].map(async ([id, image]) => {
+      let href = url(image.src);
+      if (!decoded.has(href)) decoded.set(href, loadImage(href));
+      return [id, await decoded.get(href)];
+    })));
+  };
+  /**
+   * An actor's avatar hosted in this context, sized for the composition in use. `uncut()` is true when no layer of its
+   * atlas ends in a bottom cut, so no nearer layer has to cover its bottom line; it reads the atlas pixels once, when
+   * first asked (by an editor's checks), so playback never pays for it.
+   *
+   * @param {import('./format.js').SceneDocument} doc
+   * @param {import('./format.js').SceneActor} actor
+   */
+  let host = async (doc, actor) => {
+    let at = placed(doc, name, actor);
+    let tall = at.height * fit.scale * nearestScale(doc.compositions[name], at.depth);
+    let loaded = await loadAvatar(url(actor.src), {
+      pixelsPerUnit: (avatar) => tall / avatar.canvas.height,
+      maxTextureSize,
+    });
+    let live = createSkeletalAvatar({
+      gl,
+      avatar: loaded.avatar,
+      atlas: loaded.atlas,
+      sha256: loaded.sha256,
+      reducedMotion,
+      mask: () => compositor.mask(),
+    });
+    if (actor.overrides) {
+      let response = await fetch(url(actor.overrides));
+      if (response.ok) live.applyOverrides(await response.json());
+    }
+    let image = /** @type {any} */ (loaded.atlas);
+    let uncut = null;
+    return {
+      id: actor.id,
+      src: actor.src,
+      gaze: actor.gaze ?? 'pointer',
+      live,
+      canvas: loaded.avatar.canvas,
+      uncut: () => (uncut ??= findBottomCuts(loaded.avatar, {
+        width: image.naturalWidth || image.width,
+        height: image.naturalHeight || image.height,
+      }, atlasAlpha(loaded.atlas)).size === 0),
+    };
+  };
   let [images, actors] = await Promise.all([
-    Promise.all([...plates].map(async ([id, image]) => [id, await loadImage(url(image.src))])).then((entries) => new Map(entries)),
-    Promise.all(scene.actors.map(async (actor) => {
-      let at = placed(scene, name, actor);
-      let tall = at.height * fit.scale * nearestScale(scene.compositions[name], at.depth);
-      let loaded = await loadAvatar(url(actor.src), {
-        pixelsPerUnit: (avatar) => tall / avatar.canvas.height,
-        maxTextureSize,
-      });
-      let live = createSkeletalAvatar({
-        gl,
-        avatar: loaded.avatar,
-        atlas: loaded.atlas,
-        sha256: loaded.sha256,
-        reducedMotion,
-        mask: () => compositor.mask(),
-      });
-      if (actor.overrides) {
-        let response = await fetch(url(actor.overrides));
-        if (response.ok) live.applyOverrides(await response.json());
-      }
-      return {
-        id: actor.id,
-        gaze: actor.gaze ?? 'pointer',
-        live,
-        canvas: loaded.avatar.canvas,
-      };
-    })),
+    platesOf(scene),
+    Promise.all(scene.actors.map((actor) => host(scene, actor))),
   ]);
   compositor = createSceneCompositor({
     gl,
@@ -135,10 +167,18 @@ export async function createScenePlayer(canvas, scene, {
   });
   let actorById = new Map(actors.map((actor) => [actor.id, actor]));
   let voice = voiceOptions ? createSceneVoice(voiceOptions) : null;
-  let reduced = reducedMotion ? reducedMotionOf(scene) : null;
-  let pointerReach = reduced?.pointer === 'off' ? 0 : scene.interaction?.pointer?.reach ?? 0;
-  let tiltReach = reduced?.tilt === 'off' ? 0 : scene.interaction?.tilt?.reach ?? 0;
-  let tilt = tiltReach ? watchTilt() : null;
+  let pointerReach = 0;
+  let tiltReach = 0;
+  let tilt = null;
+  let readInteraction = () => {
+    let reduced = reducedMotion ? reducedMotionOf(scene) : null;
+    pointerReach = reduced?.pointer === 'off' ? 0 : scene.interaction?.pointer?.reach ?? 0;
+    tiltReach = reduced?.tilt === 'off' ? 0 : scene.interaction?.tilt?.reach ?? 0;
+    tilt ??= tiltReach ? watchTilt() : null;
+  };
+  readInteraction();
+  /** Counts setScene calls, so a slower load of an older version never replaces a newer one. */
+  let version = 0;
 
   let playing = false;
   let position = 0;
@@ -332,6 +372,41 @@ export async function createScenePlayer(canvas, scene, {
     composition: () => name,
     /** The hosted avatar of an actor, by id. */
     actor: (id) => actorById.get(id)?.live ?? null,
+    /** The ids of the actors whose avatars have no bottom cut (see checkSceneFolder's `uncut`). */
+    uncut: () => actors.filter((actor) => actor.uncut()).map((actor) => actor.id),
+    /**
+     * Shows another version of the scene from the next frame on, at the same time: plates and actors it shares with
+     * the one shown are kept, new ones are loaded first. Resolves false when a later call replaced this one.
+     *
+     * @param {import('./format.js').SceneDocument} next a valid scene with the same file base
+     */
+    async setScene(next) {
+      let { valid, errors } = validateScene(next);
+      if (!valid) throw new Error(`scene: ${errors.join('; ')}`);
+      let mine = ++version;
+      let kept = new Map(actors.map((actor) => [actor.id, actor]));
+      let [nextImages, nextActors] = await Promise.all([
+        platesOf(next),
+        Promise.all(next.actors.map((actor) => (kept.get(actor.id)?.src === actor.src ? kept.get(actor.id) : host(next, actor)))),
+      ]);
+      if (mine !== version) {
+        for (let actor of nextActors) if (!actors.includes(actor)) actor.live.dispose();
+        return false;
+      }
+      let at = sceneTime(next, elapsed(performance.now()));
+      for (let actor of actors) if (!nextActors.includes(actor)) actor.live.dispose();
+      scene = next;
+      actors = nextActors;
+      for (let actor of actors) actor.gaze = next.actors.find((item) => item.id === actor.id).gaze ?? 'pointer';
+      actorById = new Map(actors.map((actor) => [actor.id, actor]));
+      compositor.setScene(scene, nextImages, actors);
+      readInteraction();
+      position = at;
+      anchor = performance.now() - at;
+      firedTo = at;
+      applyStates(at);
+      return true;
+    },
     /**
      * Calls `listener` with each cue as playback reaches it. Returns a function that stops it.
      *

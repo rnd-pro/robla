@@ -155,14 +155,15 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
   let lost = false;
   let width = canvas.width;
   let height = canvas.height;
-  let atmosphere = scene.atmosphere ?? {
+  let atmosphereOf = (doc) => doc.atmosphere ?? {
     clear: [
       0,
       0,
       0,
     ],
   };
-  let items = [
+  let atmosphere = atmosphereOf(scene);
+  let itemsOf = () => [
     ...scene.layers.map((layer) => ({
       kind: 'plate',
       id: layer.id,
@@ -188,6 +189,7 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       dust,
     })),
   ].sort((a, b) => b.depth - a.depth);
+  let items = itemsOf();
 
   function upload(image) {
     let texture = gl.createTexture();
@@ -361,7 +363,9 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
 
   return {
     /** Ids of the items in draw order, far to near. */
-    order: items.map((item) => item.id),
+    get order() {
+      return items.map((item) => item.id);
+    },
     /** The mask buffer the hosted avatars share (pass as their `mask`); null without actors or while lost. */
     mask: () => mask,
     /** Whether the context is lost and not restored yet. */
@@ -400,6 +404,31 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       gl.enable(gl.BLEND);
       for (let item of items) drawItem(item, name, state, fit, nowMs);
       gl.bindVertexArray(null);
+    },
+    /**
+     * Draws another version of the scene from the next frame on: the plate images by asset id (an image object kept
+     * from before keeps its texture) and the hosted actors, those kept from before included.
+     *
+     * @param {import('./format.js').SceneDocument} nextScene
+     * @param {Map<string, TexImageSource & { width: number, height: number }>} nextImages
+     * @param {HostedActor[]} nextActors
+     */
+    setScene(nextScene, nextImages, nextActors) {
+      scene = nextScene;
+      actors = nextActors;
+      atmosphere = atmosphereOf(scene);
+      items = itemsOf();
+      if (!lost && programs) {
+        for (let [id, texture] of textures) {
+          if (nextImages.get(id) === images.get(id)) continue;
+          gl.deleteTexture(texture);
+          textures.delete(id);
+        }
+        for (let [id, image] of nextImages) if (!textures.has(id)) textures.set(id, upload(image));
+        if (Boolean(mask) !== Boolean(actors.length)) buildMask();
+      }
+      images = nextImages;
+      for (let actor of actors) actor.live.setBufferSize(width, height);
     },
     /** The plate textures' sizes, and an estimate of their memory: RGBA level 0 plus a third for the mipmaps. */
     textures() {

@@ -5,29 +5,12 @@ import { findBottomCuts } from './cut.js';
 import { createGrooveDriver } from './groove.js';
 import { createIdleDriver } from './idle.js';
 import { gestureValues, resolveGestures, resolveMoods } from './moods.js';
+import { limitInputs, LOOK_REACH, resolveMotion, STEERED } from './motion.js';
 import { mouthFormForState, mouthOpenForClock, smileShare, speechHoldsSmile } from './mouth.js';
 import { applyOverrides, avatarSha256 } from './overrides.js';
 import { createPhysics } from './physics.js';
 import { createAvatarRenderer } from './renderer.js';
 import { createRig } from './rig.js';
-
-/** Parameters the avatar steers on its own, and how fast each follows its target (seconds to close ~63%). */
-const STEERED = Object.freeze({
-  'head.yaw': 0.16,
-  'head.pitch': 0.16,
-  'head.roll': 0.22,
-  'body.yaw': 0.12,
-  'gaze.x': 0.04,
-  'gaze.y': 0.04,
-  'eyes.smile': 0.12,
-  'brows.y': 0.15,
-  'brows.angle': 0.15,
-  'mouth.open': 0.038,
-  'mouth.form': 0.07,
-  'arm.r': 0.2,
-  'arm.l.wave': 0.18,
-  'arm.r.wave': 0.18,
-});
 
 /** Every parameter the avatar drives; a rig that does not declare one never shows that motion. */
 export const AVATAR_INPUTS = Object.freeze(['breath', 'eyes.open', ...Object.keys(STEERED)]);
@@ -137,7 +120,9 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  * parameter override redraws at once even while paused. Moods, the greeting and the speech beat come from the
  * avatar's own `moods` and `gestures` over the engine defaults; `playGesture` plays one of its own gestures and `wave`
  * the greeting without speech. `applyOverrides`
- * tunes physics, parallax, effects and moods live (see overrides.js); it needs `sha256`, the hash of the avatar.json.
+ * tunes physics, parallax, effects, moods and motion live (see overrides.js); it needs `sha256`, the hash of the
+ * avatar.json. The avatar's `motion` (see motion.js) sets how fast it steers each input and how far the engine may turn
+ * its head and body; a mood's `speakingSmile` lets speech and smile take turns (see mouth.js).
  * `toClient`, `eyes` and `aimAt` give its coordinates in the viewport through the renderer's own placement (see
  * placeAvatar), so they follow the view, the element's size and a partial-body figure lowered onto the bottom edge.
  *
@@ -166,6 +151,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
   let physics = createPhysics(avatar);
   let moods = resolveMoods(avatar);
   let gestures = resolveGestures(avatar);
+  let motion = resolveMotion(avatar);
   const groove = createGrooveDriver(avatar.groove);
   const declared = new Set(rig.parameters.map((p) => p.id));
   const overrides = {};
@@ -218,10 +204,10 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     // Speech and smile take turns: while a phrase plays the mood keeps only its `speakingSmile` share of the smile.
     const share = smileShare(mood, smileHeldAt === null ? Infinity : timeMs - smileHeldAt);
     return {
-      'head.yaw': 0.85 * x + drift.yaw,
-      'head.pitch': -0.75 * y + drift.pitch,
-      'head.roll': -0.12 * x + drift.roll + mood.roll,
-      'body.yaw': 0.35 * x + 0.5 * drift.yaw,
+      'head.yaw': LOOK_REACH['head.yaw'] * x + drift.yaw,
+      'head.pitch': -LOOK_REACH['head.pitch'] * y + drift.pitch,
+      'head.roll': -LOOK_REACH['head.roll'] * x + drift.roll + mood.roll,
+      'body.yaw': LOOK_REACH['body.yaw'] * x + 0.5 * drift.yaw,
       'gaze.x': gazeX,
       'gaze.y': gazeY,
       'eyes.smile': mood['eyes.smile'] * share,
@@ -241,9 +227,9 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     const next = reducedMotion ? {} : { breath: life.breath, 'eyes.open': life['eyes.open'] };
     const clock = speechClock?.();
     if (speechHoldsSmile(clock)) smileHeldAt = timeMs;
-    const goal = targets(reducedMotion ? { yaw: 0, pitch: 0, roll: 0 } : life.drift, clock, timeMs);
+    const goal = limitInputs(targets(reducedMotion ? { yaw: 0, pitch: 0, roll: 0 } : life.drift, clock, timeMs), motion.limits);
     for (const id of Object.keys(steered)) {
-      const k = dt > 0 ? 1 - Math.exp(-dt / 1000 / STEERED[id]) : 1;
+      const k = dt > 0 ? 1 - Math.exp(-dt / 1000 / motion.steering[id]) : 1;
       steered[id] += (goal[id] - steered[id]) * k;
       next[id] = steered[id];
     }
@@ -258,7 +244,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     if (gesture) {
       performing.startMs ??= timeMs;
       const elapsed = timeMs - performing.startMs;
-      Object.assign(next, gestureValues(gesture, elapsed));
+      Object.assign(next, limitInputs(gestureValues(gesture, elapsed), motion.limits));
       if (elapsed >= gesture.durationMs) performing = null;
     } else {
       performing = null;
@@ -361,6 +347,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       physics = createPhysics(result.avatar);
       moods = resolveMoods(result.avatar);
       gestures = resolveGestures(result.avatar);
+      motion = resolveMotion(result.avatar);
       if (!Object.hasOwn(moods, state)) state = 'idle';
       if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
       return { valid: true, errors: [] };

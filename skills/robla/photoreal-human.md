@@ -96,6 +96,13 @@ How to build a realistic (photographic) human for robla: one generated master an
 - Depths of a photo stay small: the eyes, irises, brows and eyewear a little ahead of the face, the nose most, the ears and back hair behind it. A part far ahead slides over its neighbours at a full turn.
 - Check every part at its extremes over a saturated background: head yaw, pitch and roll at both ends; gaze left, right and up; blink half and shut; every mouth and mood; each hair chain at plus and minus one; each pose with its wave at both ends; all at once. Look for skin or background uncovered under a moving part, a hand that bends, a part sliding off its place, a seam where an edit meets the master.
 
+## Photoreal motion profile
+
+- A photoreal human moves less and in a stricter order than a stylised character. The preset's motion traits give the values (`trait/motion-photoreal-human`, `trait/speech-mood-arbitration`), each naming the library default it overrides; the build writes them into the avatar's `motion`, `moods` and physics, and the editor's inspector tunes them within bounds (the `motion` and `moods` sections).
+- Order of a turn: the eyes first, then the head, then the body (`motion.steering`); hair, earrings and arms on chains trail behind and settle without swinging far past (`motion.order`).
+- Limits: the engine never turns the head or body further than the hidden, painted surface allows (`motion.limits`). Measure them with `robla avatar-check <avatar.json> --atlas <atlas.png>`: no background through the figure at a look to each side, up and down, the moods' tilt and every gesture.
+- Speech and smile take turns: while a phrase plays the mood keeps only its `speakingSmile` share of the smile, and the smile comes back over `smileReturnMs` in a pause and after the phrase.
+
 ## Photoreal checks
 
 - `robla avatar-check out/avatar.json`, then the workspace (`robla avatar-workspace <folder> --preset preset/human-photoreal-bust`) and the editor's `robla_base_report` and `robla_issues_list`: every viseme, emotion, blink and breath present.

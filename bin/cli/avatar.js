@@ -4,12 +4,12 @@ import process from 'node:process';
 
 import { checkAvatar } from '../../src/avatar/check.js';
 import { packAvatar, readSkin } from '../../src/avatar/pack.js';
-import { encodePng } from '../../src/avatar/png.js';
+import { decodePng, encodePng } from '../../src/avatar/png.js';
 import { analyzeMusic, readWav } from '../../src/music.js';
 import { createProductionCommands } from '../../src/production/commands.js';
 import { checkOverrides } from '../../src/production/overrides.js';
 
-function formatAvatarReport({ inputs, depths, moods, gestures, features, mouth, problems }) {
+function formatAvatarReport({ inputs, depths, moods, gestures, features, mouth, motion, problems }) {
   let share = (motion) => `${(motion * 100).toFixed(1)}%`;
   return [
     'inputs (farthest motion as a share of the canvas height, + layers that swap or fade):',
@@ -21,6 +21,9 @@ function formatAvatarReport({ inputs, depths, moods, gestures, features, mouth, 
       + `clipped layers ${features.clipped}`,
     `mouth mechanics ${mouth.mechanics}${mouth.declared ? '' : ' (not declared)'}${mouth.criteria.length ? `: ${mouth.criteria.map((criterion) => `${criterion.id} ${criterion.status}`).join(', ')}` : ''}`,
     ...mouth.criteria.filter((criterion) => criterion.status === 'review').map((criterion) => `  review ${criterion.id}: ${criterion.reason}`),
+    ...(motion.order.parts.length ? [`a turn, half way (ms) and overshoot: head ${motion.order.headHalfMs}, `
+      + `${motion.order.parts.filter((part) => part.halfMs !== null).map((part) => `${part.id} ${part.halfMs} ${Math.round(100 * part.overshoot)}%`).join(', ')}`] : []),
+    ...(motion.limits ? [`holes at the limits of motion (square units): ${motion.limits.map((pose) => `${pose.name} ${pose.holes}`).join(', ')}`] : []),
     problems.length ? `robla avatar-check: ${problems.length} problem(s)` : 'robla avatar-check OK',
     ...problems.map((problem) => `  - ${problem}`),
     '',
@@ -67,7 +70,8 @@ export const AVATAR_COMMANDS = {
       process.exitCode = 1;
       return;
     }
-    let report = checkAvatar(JSON.parse(readFileSync(resolve(avatarPath), 'utf8')));
+    let atlas = flags['--atlas'] ? decodePng(readFileSync(resolve(flags['--atlas']))) : undefined;
+    let report = checkAvatar(JSON.parse(readFileSync(resolve(avatarPath), 'utf8')), { atlas });
     process.stdout.write(flags['--json'] ? `${JSON.stringify(report, null, 2)}\n` : formatAvatarReport(report));
     if (report.problems.length) process.exitCode = 1;
     return;

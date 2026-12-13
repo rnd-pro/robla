@@ -1,0 +1,34 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/speech-mood-arbitration",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "trial",
+  "title": "Speech and smile take turns",
+  "summary": "While a phrase plays a mood keeps only a share of its smile (eyes.smile and a corner-lifting lean), and the smile comes back in a pause and after the phrase, so speech never articulates through a full smile. Written into every state of the avatar's moods.",
+  "stages": [
+    "S4",
+    "S6"
+  ],
+  "defaults": {
+    "moods": {
+      "speakingSmile": 0.3,
+      "smileReturnMs": 250,
+      "libraryDefault": {
+        "speakingSmile": 1,
+        "smileReturnMs": 250
+      }
+    }
+  },
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal motion profile"
+    }
+  ],
+  "code": [
+    "src/avatar/mouth.js#smileShare",
+    "src/avatar/moods.js#MOOD_FIELDS"
+  ]
+}

@@ -13,7 +13,8 @@
 // - hair: { back: { image, depth, root, tip }, parts: [{ id, image, depth, root, tip, swing, stiffness, hangs }] }:
 //   the back hair behind the body and every hair part in front of the face; `root` and `tip` [x, y] give the line the
 //   part bends along, `hangs` [r0, r1] lets a long part follow the head within r0 of the head's centre and the body past r1;
-// - pendants [{ id, image, pivot, swing }] (an earring on its piercing, in front of the ears and hair);
+// - pendants [{ id, image, pivot, swing, stiffness, damping }] (an earring on its piercing, in front of the ears and
+//   hair; its chain's stiffness and damping default to PENDANT_CHAIN, a motion profile may set its own);
 // - poses { 'arm.r': [{ id, image, from, pivot, wrist, toward, hand, hold, lift, wave }], 'arm.l': [...] }: hand
 //   gestures drawn as their own arms, shown while the arm's input is at least `from` (and under the next pose's); each
 //   swings into place about its `pivot` (the shoulder) from `lift` degrees out while the input rises past `from`, and
@@ -34,6 +35,12 @@ export const HUMAN_DEPTHS = {
   // Hair in front lies on the head and turns with it.
   hair: [6, 14, 4],
 };
+
+/** The chain of a pendant (an earring) without a motion profile's values. */
+export const PENDANT_CHAIN = Object.freeze({
+  stiffness: 22,
+  damping: 0.08,
+});
 
 /** Layers back to front; a role not listed keeps its place after the one before it. */
 const ORDER = [
@@ -78,7 +85,7 @@ const rankOf = (id, kinds) => {
  * @param {Record<string, any>} options.parts bipedRig roles plus face, mouth*, nose, neck (see the header)
  * @param {{ id: string, image: any, depth?: number[], behind?: boolean }[]} [options.ears]
  * @param {{ back?: any, parts?: any[] }} [options.hair]
- * @param {{ id: string, image: any, pivot: number[], swing?: number }[]} [options.pendants]
+ * @param {{ id: string, image: any, pivot: number[], swing?: number, stiffness?: number, damping?: number }[]} [options.pendants]
  * @param {Record<string, any[]>} [options.poses]
  * @param {any} [options.master]
  * @param {'independent' | 'jaw' | 'anatomical'} [options.mouthMechanics]
@@ -179,7 +186,11 @@ export function humanRig({ id, name, canvas, anchors, parts, ears = [], hair = {
     add({ id: ear.id, parent: node }, ear.behind ? 'ear.behind' : 'ear.front', ear.image);
   }
   for (let pendant of pendants) {
-    let input = chain(`${pendant.id}.swing`, { stiffness: 22, damping: 0.08, length: 40 });
+    let input = chain(`${pendant.id}.swing`, {
+      stiffness: pendant.stiffness ?? PENDANT_CHAIN.stiffness,
+      damping: pendant.damping ?? PENDANT_CHAIN.damping,
+      length: 40,
+    });
     let parent = ears.find((ear) => ear.id === pendant.on) ? `turn.${pendant.on}` : 'turn.head';
     // The chain's angle and the bone's turn the opposite way (as bipedRig's arms): the pendant trails the head.
     nodes.push(bone(`pendant.${pendant.id}`, parent, pendant.pivot, [input], (v) => ({ angle: -(pendant.swing ?? 16) * v[input] })));

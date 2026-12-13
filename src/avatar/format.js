@@ -3,10 +3,12 @@
 // some parameters into others (hair sway), and inner parallax: an offset driven by the motion parameters that moves
 // each vertex of a layer by its own weight, so strands and folds shift further than flat areas. A layer may carry a
 // procedural `effect` (see effects.js) that the renderer draws in place of its atlas frame. `moods` and `gestures`
-// (see moods.js) give the avatar its own faces, greeting and gestures over the engine defaults. Pure functions: no DOM.
+// (see moods.js) give the avatar its own faces, greeting and gestures over the engine defaults, and `motion` (see
+// motion.js) its own steering and limits. Pure functions: no DOM.
 
 import { validateEffect } from './effects.js';
 import { validateGestures, validateMoods } from './moods.js';
+import { validateMotion } from './motion.js';
 import { MOUTH_MECHANICS } from './mouth-mechanics.js';
 
 import { checkGroove } from './groove.js';
@@ -21,7 +23,7 @@ export const ATLAS_PADDING = 2;
 /** A mesh indexes its vertices with 16-bit numbers. */
 export const MAX_VERTICES = 65535;
 
-const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'absent', 'mouthMechanics', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures', 'groove'];
+const TOP_KEYS = ['schemaVersion', 'id', 'name', 'canvas', 'head', 'eyeLine', 'atlas', 'absent', 'mouthMechanics', 'parameters', 'nodes', 'layers', 'physics', 'parallax', 'moods', 'gestures', 'motion', 'groove'];
 /**
  * Parts a character may not have, and the engine inputs that only move them. The rig follows its master: a part the
  * master does not show is left out and listed in `absent`, so those inputs are not expected.
@@ -360,6 +362,7 @@ export function validateAvatar(avatar) {
   if (avatar.physics !== undefined) checkPhysics(avatar.physics, parameters, errors, warnings);
   if (avatar.moods !== undefined) validateMoods(avatar.moods, errors);
   if (avatar.gestures !== undefined) validateGestures(avatar.gestures, errors, parameters);
+  if (avatar.motion !== undefined) validateMotion(avatar.motion, errors);
 
   // Frames are packed with a gap; two different frames that touch or overlap would bleed into each other.
   const unique = new Map();

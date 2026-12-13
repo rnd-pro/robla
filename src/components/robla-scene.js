@@ -1,0 +1,176 @@
+import Symbiote, { html, css } from '@symbiotejs/symbiote';
+import { compositionFor } from '../scene/format.js';
+import { createScenePlayer, loadScene } from '../scene/player.js';
+
+/**
+ * `<robla-scene>`: a `robla-scene-v0` scene played on one WebGL2 canvas, sized by the page's CSS. Attributes: `src`
+ * (scene.json), `still` (reduced motion whatever the reader's preference) and `label-scene` (its accessible name).
+ * The poster of the composition that fits the element's aspect shows first; the live stage replaces it after its
+ * first frame (attribute `live`). Without WebGL2, when the scene cannot load, or after a lost context that does not
+ * come back, the poster stays (attribute `fallback`). Either way it dispatches `robla-ready` with `detail.live`.
+ * `voice` (`{ recordings, project }`, see createSceneVoice) speaks the scene's line cues; set it before `src`.
+ * `player` is the scene player (play, pause, seek, position, onCue).
+ */
+export class RoblaScene extends Symbiote {
+  init$ = {
+    '@label-scene': '',
+    posterSrc: '',
+    noPoster: true,
+  };
+
+  #loads = 0;
+  #player = null;
+  #scene = null;
+  #base = null;
+  #voice = null;
+  #resize = null;
+
+  /** The scene player once live: `play`, `pause`, `seek`, `position`, `onCue`, ... */
+  get player() {
+    return this.#player;
+  }
+
+  /** The loaded scene document. */
+  get scene() {
+    return this.#scene;
+  }
+
+  get voice() {
+    return this.#voice;
+  }
+
+  set voice(voice) {
+    this.#voice = voice;
+  }
+
+  /** Shows the poster of the composition that fits the element now. */
+  #poster() {
+    if (!this.#scene) return;
+    let { width, height } = this.getBoundingClientRect();
+    let file = this.#scene.fallback?.posters?.[compositionFor(this.#scene, width, height)];
+    this.$.posterSrc = file ? new URL(file, this.#base).href : '';
+    this.$.noPoster = !file;
+  }
+
+  #ready(live) {
+    this.toggleAttribute('live', live);
+    this.toggleAttribute('fallback', !live);
+    this.dispatchEvent(new CustomEvent('robla-ready', {
+      bubbles: true,
+      detail: { live },
+    }));
+  }
+
+  #fallback() {
+    this.#player?.dispose();
+    this.#player = null;
+    this.#ready(false);
+  }
+
+  /** @param {string} url */
+  async #load(url) {
+    let load = ++this.#loads;
+    this.#unload();
+    if (!url) return;
+    let current = () => load === this.#loads && this.isConnected;
+    try {
+      let { scene, base } = await loadScene(new URL(url, document.baseURI));
+      if (!current()) return;
+      this.#scene = scene;
+      this.#base = base;
+      this.#poster();
+      let player = await createScenePlayer(this.ref.canvas, scene, {
+        base,
+        reducedMotion: this.hasAttribute('still') || undefined,
+        voice: this.#voice,
+        onFail: () => {
+          if (current()) this.#fallback();
+        },
+      });
+      if (!current()) {
+        player?.dispose();
+        return;
+      }
+      if (!player) {
+        this.#ready(false);
+        return;
+      }
+      this.#player = player;
+      await player.ready;
+      if (current() && this.#player === player) this.#ready(true);
+    } catch {
+      if (current()) this.#fallback();
+    }
+  }
+
+  #unload() {
+    this.#player?.dispose();
+    this.#player = null;
+    this.#scene = null;
+    this.removeAttribute('live');
+    this.removeAttribute('fallback');
+  }
+
+  renderCallback() {
+    this.sub('src', (url) => this.#load(url));
+    this.sub('still', () => this.#load(this.$.src), false);
+    this.#resize = new ResizeObserver(() => this.#poster());
+    this.#resize.observe(this);
+  }
+
+  destroyCallback() {
+    this.#loads += 1;
+    this.#resize.disconnect();
+    this.#unload();
+  }
+}
+
+RoblaScene.bindAttributes({
+  src: 'src',
+  still: 'still',
+});
+
+RoblaScene.template = html`
+  <img ref="poster" ${{src: 'posterSrc', '@alt': '@label-scene', '@hidden': 'noPoster'}}>
+  <canvas ref="canvas" role="img" ${{'@aria-label': '@label-scene'}}></canvas>
+`;
+
+RoblaScene.rootStyles = css`
+  robla-scene {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+
+    & img,
+    & canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    & img {
+      object-fit: cover;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    & canvas {
+      opacity: 0;
+    }
+
+    &[live] canvas {
+      opacity: 1;
+    }
+
+    &[live] img {
+      visibility: hidden;
+    }
+  }
+`;
+
+RoblaScene.reg('robla-scene');

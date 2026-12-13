@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/scene`: scenes of plates, hosted avatars, fog and dust in one WebGL2 context (`robla-scene-v0`, `validateScene`, `createScenePlayer`, `<robla-scene>`), `@scene` in show.md compiled to `scene: { src, sha256 }`, and `checkSceneFolder` in `robla/production`; hosted avatars share their host's mask buffer (`mask` of `createSkeletalAvatar`). See docs/scenes.md.
 - `robla/avatar`: an avatar hosted in a shared WebGL2 context (`gl` of `createSkeletalAvatar` and `createAvatarRenderer`), drawn by its host's frame loop with `drawFrame` and sized with `setBufferSize`, so a scene draws its plates and avatars in one context. Avatars on their own canvas draw exactly as before.
 - `robla/avatar/layout`: `placeAvatar` (and `fitAvatarHead`, `avatarEyes`) without the rest of the engine, for a page that places a still of an avatar before it loads. `placeAvatar` and `bottomCutDrop` read only each cut's rest height, so they take `{ bottom }` per cut as well as the cuts `findBottomCuts` returns.
 - `robla/avatar`: the greeting wave on demand, without speech: `wave()` and `canWave()` of `createSkeletalAvatar`, and `wave()` of `<robla-avatar>`.

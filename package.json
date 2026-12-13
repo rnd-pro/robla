@@ -47,6 +47,7 @@
     "./avatar/layout": "./src/avatar/layout.js",
     "./avatar/pack": "./src/avatar/pack.js",
     "./avatar/png": "./src/avatar/png.js",
+    "./scene": "./src/scene/index.js",
     "./logo": "./src/logo/index.js",
     "./components": "./src/components/index.js",
     "./components/*": "./src/components/*.js",

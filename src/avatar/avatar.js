@@ -150,13 +150,15 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  *   random?: () => number,
  *   view?: { x: number, y: number, width: number, height: number },
  *   sha256?: string | null,
+ *   mask?: () => { texture: WebGLTexture, framebuffer: WebGLFramebuffer },
  * }} options `view` is the region of the avatar shown, in its canvas units (default: its whole canvas); see
  *   createAvatarRenderer. `setView` shows another region later, for a page that lays the avatar out anew. `gl` hosts
  *   the avatar in a context shared with a scene (see createAvatarRenderer): it then runs no frame loop and no observers
  *   of its own, and its host calls `drawFrame(timeMs)` at the avatar's place in the scene's draw order and
  *   `setBufferSize(width, height)` with the size of its drawing buffer; a change shows at the host's next frame.
+ *   `mask` is the host's mask buffer for clip layers (see createAvatarRenderer), shared by the avatars it hosts.
  */
-export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), random }) {
+export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), random, mask }) {
   const hosted = Boolean(gl);
   const canvas = own ?? /** @type {HTMLCanvasElement} */ (gl.canvas);
   // Overrides keep the topology, so the renderer keeps its buffers; the rig, physics and moods are rebuilt.
@@ -166,7 +168,7 @@ export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha
     width: image.naturalWidth || image.width,
     height: image.naturalHeight || image.height,
   }, atlasAlpha(atlas));
-  const renderer = createAvatarRenderer({ canvas, gl, rig, size: avatar.canvas, atlas, view, cuts });
+  const renderer = createAvatarRenderer({ canvas, gl, rig, size: avatar.canvas, atlas, view, cuts, mask });
   const coordinates = createAvatarCoordinates({ canvas, avatar, rig, renderer });
   const idle = createIdleDriver({ random });
   let physics = createPhysics(avatar);

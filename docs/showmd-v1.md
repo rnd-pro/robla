@@ -74,6 +74,8 @@ chat: A song tour.
 
 `@cast <name> <avatar.json URL> [lead]` names a performer of the tour; one line is the lead's. A scene's `persona` is then one of these names, `robot` (the tour's presenter) or `all`. `robla check` then counts one hand for the robot (the lines of `robot` and `all`) and one wand that every member draws with. The compiler writes the list as `cast` in the compiled project; the page gives each member a place (see [components.md](components.md#cast)).
 
+`@scene <path>` names the tour's stage: the `scene.json` of a scene folder (`robla-scene-v0`, see [scenes.md](scenes.md)), relative to `show.md`. The compiler writes `scene: { src, sha256 }` into the compiled project and refuses a missing or invalid scene, a `line` cue whose turn is not a turn of the tour or is spoken by another persona, a speaking actor that is not in the `@cast`, and an actor whose local `@cast` avatar is another avatar or build; `robla check` reports these and the scene's file findings.
+
 ## Detail Branches (`details.show.md`)
 
 An optional `details.show.md` file placed inside the same scene folder defines an on-demand branch:

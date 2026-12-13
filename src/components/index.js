@@ -9,4 +9,5 @@ export { RoblaLogo } from './robla-logo.js';
 export { RoblaCaptions } from './robla-captions.js';
 export { RoblaPlayer } from './robla-player.js';
 export { RoblaAvatar } from './robla-avatar.js';
+export { RoblaScene } from './robla-scene.js';
 export { createCast } from './cast.js';

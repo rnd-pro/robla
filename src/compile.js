@@ -12,6 +12,7 @@ import { canonicalizeJson, sha256Hex } from './hash.js';
 import { SUPPORTED_AUDIO_PROFILES } from './manifest.js';
 import { SHOWMD_V1_NARRATION_MODES } from './parser.js';
 import { COMPILED_PROJECT_SCHEMA } from './project-schema.js';
+import { compileShowScene } from './show-scene.js';
 import { compileTrack } from './track.js';
 
 export { COMPILED_PROJECT_SCHEMA };
@@ -316,6 +317,16 @@ export function compileShowCatalog({
       return { project: null, errors: [{ file: scenes[unknown].file, line: 1, message }] };
     }
     input.cast = shared.cast;
+  }
+
+  if (shared?.scene) {
+    let stage = compileShowScene({
+      root,
+      show: shared,
+      turns: new Map(narrations.map((cell) => [cell.turn.id, cell.turn])),
+    });
+    if (stage.errors.length) return { project: null, errors: stage.errors };
+    input.scene = stage.scene;
   }
 
   if (shared?.track) {

@@ -2,64 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { createAvatarRenderer, createRig, createSkeletalAvatar } from '../src/avatar/index.js';
+import { clearsDefault, fakeCanvas, recordingGl } from './helpers/recording-gl.js';
 
 const example = JSON.parse(readFileSync(new URL('../examples/avatar/avatar.json', import.meta.url), 'utf8'));
 const atlas = {
   width: example.atlas.width,
   height: example.atlas.height,
 };
-
-/** A canvas that records its listeners and refuses a second context. */
-function fakeCanvas(width, height) {
-  let listeners = new Map();
-  return {
-    width,
-    height,
-    clientWidth: width,
-    clientHeight: height,
-    contexts: 0,
-    listeners,
-    getContext() {
-      this.contexts += 1;
-      return null;
-    },
-    addEventListener: (type, listener) => listeners.set(type, listener),
-    removeEventListener: (type) => listeners.delete(type),
-  };
-}
-
-/** A WebGL2 stand-in that logs every call by name, for the context a scene host made on `canvas`. */
-function recordingGl(canvas) {
-  let log = [];
-  let gl = new Proxy({}, {
-    get(_, name) {
-      if (name === 'canvas') return canvas;
-      if (typeof name !== 'string') return undefined;
-      if (/^[A-Z0-9_]+$/.test(name)) return name;
-      return (...args) => {
-        log.push(name === 'bindFramebuffer' ? `bindFramebuffer(${args[1] === null ? 'default' : 'offscreen'})` : name);
-        if (name === 'getShaderParameter' || name === 'getProgramParameter') return true;
-        if (name === 'checkFramebufferStatus') return 'FRAMEBUFFER_COMPLETE';
-        if (name === 'getExtension') return null;
-        if (name.startsWith('get') && name.endsWith('InfoLog')) return '';
-        return {};
-      };
-    },
-  });
-  return {
-    gl,
-    log,
-  };
-}
-
-/** Whether a logged frame clears the host's drawing buffer, rather than an offscreen mask buffer of its own. */
-function clearsDefault(log) {
-  let bound = 'default';
-  return log.some((call) => {
-    if (call.startsWith('bindFramebuffer(')) bound = call.slice('bindFramebuffer('.length, -1);
-    return call === 'clear' && bound === 'default';
-  });
-}
 
 let frames = [];
 

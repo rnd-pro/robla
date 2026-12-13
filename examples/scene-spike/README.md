@@ -6,6 +6,8 @@ hosted in the same context (`createSkeletalAvatar({ gl })`), so there is no seco
 
 - `clay-forest.scene.json`: a draft `robla-scene-v0` document with a desktop and a portrait composition, five layers
   at independent depths, a camera dolly, a foreground layer that crosses in front of the crow, fog and pointer sway.
+- `scene.json` and `runtime.html`: the same scene as a `robla-scene-v0` document played by `robla/scene`, the page
+  `measure.mjs --page runtime.html` measures to compare the runtime with the spike.
 - `prepare.mjs`: draws the placeholder plates (flat shapes with alpha; every plate is marked `placeholder` in the
   scene) and copies the packed crow from `CROW_OUT` (default `tmp/avatar-clay-crow/out`). Both stay out of Git.
 - `measure.mjs`: frame intervals and CPU time per frame over the dolly at 1440x900 (pixel ratio 2), 390x844 and

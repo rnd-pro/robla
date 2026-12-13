@@ -1,0 +1,122 @@
+// Scene geometry: where the camera puts an item on the stage, how the stage covers a drawing buffer, and which plate
+// image a composition needs. Pure: shared by the compositor, the player and the file checks.
+import { pickPlate, placed } from './format.js';
+
+/**
+ * Where an item placed at rest at the stage rectangle `rect` and `depth` is drawn for the camera: scaled around the
+ * stage centre by the dolly (k = depth / (depth - z)) and shifted by the pan, which is given in stage units at the
+ * focus depth, times the item's `parallax`.
+ *
+ * @param {{ x: number, y: number, width: number, height: number, depth: number, parallax?: number }} rect
+ * @param {{ x: number, y: number, z: number, focusDepth: number }} camera
+ * @param {{ width: number, height: number }} stage
+ */
+export function project({ x, y, width, height, depth, parallax = 1 }, camera, stage) {
+  let k = depth / (depth - camera.z);
+  let shift = (camera.focusDepth / (depth - camera.z)) * parallax;
+  let cx = stage.width / 2;
+  let cy = stage.height / 2;
+  return {
+    x: cx + (x - cx) * k - camera.x * shift,
+    y: cy + (y - cy) * k - camera.y * shift,
+    width: width * k,
+    height: height * k,
+  };
+}
+
+/**
+ * How a stage covers a drawing buffer, centred: buffer pixels per stage unit and the stage's top left in pixels.
+ *
+ * @param {{ width: number, height: number }} stage
+ * @param {number} width
+ * @param {number} height
+ */
+export function stageFit(stage, width, height) {
+  let scale = Math.max(width / stage.width, height / stage.height);
+  return {
+    scale,
+    x: (width - stage.width * scale) / 2,
+    y: (height - stage.height * scale) / 2,
+  };
+}
+
+/**
+ * A layer's rectangle on the stage for a state (see stateAt), in stage units.
+ *
+ * @param {import('./format.js').SceneDocument} scene
+ * @param {'desktop' | 'portrait'} name
+ * @param {import('./format.js').SceneLayer} layer
+ * @param {import('./timeline.js').SceneState} state
+ */
+export function layerRect(scene, name, layer, state) {
+  let at = placed(scene, name, layer);
+  let asset = scene.assets.find((item) => item.id === layer.asset);
+  let moved = state.layers[layer.id] ?? {
+    dx: 0,
+    dy: 0,
+  };
+  return project({
+    x: at.x + moved.dx,
+    y: at.y + moved.dy,
+    width: at.width,
+    height: (at.width * asset.height) / asset.width,
+    depth: at.depth,
+    parallax: at.parallax,
+  }, state.camera, scene.compositions[name].stage);
+}
+
+/**
+ * An actor's rectangle on the stage for a state, in stage units: its avatar canvas scaled to the actor's `height`,
+ * centred on `x` and standing on `bottom`.
+ *
+ * @param {import('./format.js').SceneDocument} scene
+ * @param {'desktop' | 'portrait'} name
+ * @param {import('./format.js').SceneActor} actor
+ * @param {{ width: number, height: number }} canvas the avatar's canvas size
+ * @param {import('./timeline.js').SceneState} state
+ */
+export function actorRect(scene, name, actor, canvas, state) {
+  let at = placed(scene, name, actor);
+  let width = (at.height * canvas.width) / canvas.height;
+  return project({
+    x: at.x - width / 2,
+    y: at.bottom - at.height,
+    width,
+    height: at.height,
+    depth: at.depth,
+  }, state.camera, scene.compositions[name].stage);
+}
+
+/**
+ * The largest dolly scale of an item at `depth` along a composition's camera path.
+ *
+ * @param {import('./format.js').SceneComposition} composition
+ * @param {number} depth
+ */
+export function nearestScale(composition, depth) {
+  return Math.max(...composition.camera.keys.map((key) => depth / (depth - key.z)));
+}
+
+/**
+ * The plate images to load for a composition drawn at `fit` (see stageFit): per asset, the smallest image that still
+ * has a texel for every device pixel at the camera's nearest point.
+ *
+ * @param {import('./format.js').SceneDocument} scene
+ * @param {'desktop' | 'portrait'} name
+ * @param {{ scale: number }} fit
+ * @param {number} [maxTextureSize]
+ * @returns {Map<string, import('./format.js').SceneImage>} by asset id
+ */
+export function plateChoices(scene, name, fit, maxTextureSize = Infinity) {
+  let composition = scene.compositions[name];
+  let widths = new Map();
+  for (let layer of scene.layers) {
+    let at = placed(scene, name, layer);
+    let px = at.width * fit.scale * nearestScale(composition, at.depth);
+    widths.set(layer.asset, Math.max(widths.get(layer.asset) ?? 0, px));
+  }
+  return new Map([...widths].map(([id, widthPx]) => [id, pickPlate(scene.assets.find((asset) => asset.id === id), {
+    widthPx,
+    maxTextureSize,
+  })]));
+}

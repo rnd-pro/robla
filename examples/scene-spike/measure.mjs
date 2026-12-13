@@ -2,6 +2,7 @@
 // the camera dolly at three viewports, a run that waits for the GPU each frame, the start on an emulated Fast 4G link,
 // the still without WebGL2, heap, textures and transfer. Prepare the assets first (prepare.mjs).
 //   node examples/scene-spike/measure.mjs --port <server> --debug-port <devtools> --profile <empty dir> --out <dir>
+// `--page runtime.html` measures the same scene played by robla/scene instead of the spike's compositor.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,6 +22,10 @@ const { values: options } = parseArgs({
     seconds: {
       type: 'string',
       default: '22',
+    },
+    page: {
+      type: 'string',
+      default: 'index.html',
     },
   },
 });
@@ -73,10 +78,12 @@ mkdirSync(options.out, { recursive: true });
 const server = spawn(process.execPath, [join(ROOT, 'avatars/tools/serve.mjs'), options.port], { stdio: 'ignore' });
 const pids = [`server ${server.pid}`];
 const origin = `http://127.0.0.1:${options.port}`;
-const page = `${origin}/examples/scene-spike/index.html`;
+const page = `${origin}/examples/scene-spike/${options.page}`;
+const shotName = options.page === 'index.html' ? 'spike' : options.page.replace(/\.html$/u, '');
 let chrome = null;
 const results = {
   measuredAt: new Date().toISOString(),
+  page: options.page,
   seconds: SECONDS,
   viewports: [],
 };
@@ -149,7 +156,7 @@ try {
     let run = await measure(viewport);
     results.viewports.push(run);
     let shot = await chrome.send('Page.captureScreenshot', { format: 'png' });
-    writeFileSync(join(options.out, `spike-${viewport.name}.png`), Buffer.from(shot.result.data, 'base64'));
+    writeFileSync(join(options.out, `${shotName}-${viewport.name}.png`), Buffer.from(shot.result.data, 'base64'));
     console.log(`${viewport.name}: ${run.fps} fps, interval p95 ${run.frameIntervalMs.p95} ms, cpu p95 ${run.cpuMsPerFrame.p95} ms, ${run.renderer}`);
   }
   let synced = await measure(VIEWPORTS[0], '?sync');

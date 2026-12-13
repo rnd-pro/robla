@@ -1,0 +1,92 @@
+# Scenes (`robla-scene-v0`)
+
+A scene is a stage of painted plates, avatars and atmosphere drawn in one WebGL2 context: a camera dolly and pan with parallax by depth, layers that cross in front of an actor, fog and dust, pointer sway and optional device tilt, and timed cues for the actors. `robla/scene` plays it without any authoring code; a ShowMD tour can name it as its stage with `@scene`.
+
+## Files
+
+A scene is a folder that moves as a whole. Every path in `scene.json` is relative to it and stays inside it:
+
+```text
+clay-forest/
+  scene.json                  the document
+  layers/<asset>.webp         plates and their smaller variants
+  posters/<composition>.webp  the composed rest frame per composition
+  avatars/<avatarId>/         a packed avatar: avatar.json and its atlases
+```
+
+## Document
+
+```jsonc
+{
+  "schemaVersion": "robla-scene-v0",
+  "id": "clay-forest",
+  "durationMs": 24000,
+  "loop": true,
+  "assets": [{ "id": "far-trees", "src": "layers/far-trees.webp", "width": 3072, "height": 1300, "sha256": "...", "origin": "generated",
+               "variants": [{ "src": "layers/far-trees-1536.webp", "width": 1536, "height": 650 }] }],
+  "layers": [{ "id": "far-trees", "asset": "far-trees", "depth": 14, "x": -300, "y": 60, "width": 2200,
+               "keys": [{ "atMs": 0, "dx": 0 }, { "atMs": 12000, "dx": -80, "opacity": 0.8 }] }],
+  "actors": [{ "id": "crow", "avatar": "clay-crow-01", "src": "avatars/clay-crow-01/avatar.json", "sha256": "...",
+               "depth": 3, "x": 1040, "bottom": 880, "height": 640, "mood": "idle", "gaze": "pointer" }],
+  "atmosphere": {
+    "clear": [0.84, 0.72, 0.6],
+    "haze": { "colour": [0.86, 0.78, 0.68], "perDepth": 0.035, "max": 0.55 },
+    "fog": [{ "id": "fog-far", "depth": 10, "colour": [0.9, 0.84, 0.76], "band": [0.6, 0.16, 0.85], "drift": 0.04 }],
+    "dust": [{ "id": "motes", "depth": 2.2, "count": 160, "size": [2, 6], "colour": [1, 0.95, 0.8], "drift": [0.01, -0.02] }]
+  },
+  "cues": [
+    { "id": "smile", "atMs": 1500, "kind": "mood", "actor": "crow", "value": "happy" },
+    { "id": "hello", "atMs": 2000, "kind": "line", "actor": "crow", "turn": "010-hello" }
+  ],
+  "interaction": { "pointer": { "reach": 40 }, "tilt": { "reach": 30, "optional": true } },
+  "compositions": {
+    "desktop": { "stage": { "width": 1600, "height": 900 }, "restAtMs": 0,
+                 "camera": { "focusDepth": 3, "keys": [{ "atMs": 0, "x": -120, "y": 0, "z": 0 }] } },
+    "portrait": { "maxAspect": 0.8, "stage": { "width": 900, "height": 1600 }, "restAtMs": 0,
+                  "camera": { "focusDepth": 3, "keys": [{ "atMs": 0, "x": -60, "y": 0, "z": 0 }] },
+                  "place": { "crow": { "x": 470, "bottom": 1460, "height": 980 } } }
+  },
+  "motion": { "reduced": { "dust": "still" } },
+  "fallback": { "posters": { "desktop": "posters/desktop.webp", "portrait": "posters/portrait.webp" } }
+}
+```
+
+- Stage and camera: each composition has a stage in its own units, which covers the viewport, centred. An item is placed at rest by its rectangle (`x`, `y`, `width`; a plate's height follows its asset, an actor stands on `bottom` with its `height`) and its `depth`. The camera pans by `x`, `y` (stage units at `focusDepth`) and dollies by `z`: an item at depth `d` is scaled by `d / (d - z)` around the stage centre and shifted by `pan * focusDepth / (d - z)`, times its `parallax`. Items draw far to near.
+- Compositions: `desktop` and `portrait` are both required; `portrait` is used when the stage is at most `maxAspect` (default 0.8) wide per unit of height. `place` overrides an item's placement and layer keys per composition.
+- Keys are eased (smoothstep) and held before the first and after the last. Layer keys move (`dx`, `dy`) and fade (`opacity`) a plate; camera keys are the shots.
+- Cues: `mood` (a state of the avatar), `gesture` (one of its own gestures, or `wave`), `look` (`[x, y]` in -1..1, or `null` to follow its gaze again) and `line` (a ShowMD turn, by its scene folder name or turn id). Cues fire once per pass of a looping scene.
+- Text: a scene holds no narration or captions; spoken lines stay in ShowMD, so translation stays in its locales.
+- Reduced motion: by default the camera and layers hold the composition's `restAtMs`, fog stands still and dust, pointer sway and tilt are off (`motion.reduced` changes each part); avatars hold still, cues still set their states.
+
+`validateScene(doc)` refuses unknown keys with their path and lists every reason: ids (unique among assets, and among layers, actors, fog, dust and cues), relative paths, references, times within `durationMs` and keys in order, every depth beyond the nearest camera `z`, both compositions, a `safe` area inside its stage and cue values of the right form.
+
+## Playing a scene
+
+```js
+import { createScenePlayer, loadScene } from 'robla/scene';
+
+let { scene, base } = await loadScene('/scenes/clay-forest/scene.json');
+let player = await createScenePlayer(canvas, scene, { base });   // null without WebGL2
+player.onCue((cue) => console.log(cue.id));
+player.seek(9000);   // the state at that time: camera, layers, moods, looks; no gesture or line replayed
+player.pause();
+```
+
+- One context: plates, fog and dust are the compositor's own passes; actors are the engine's avatars hosted in the same context (`createSkeletalAvatar({ gl, mask })`), sharing one mask buffer, drawn at their place in the order. One frame loop, paused while the page is hidden.
+- Loading: each plate loads the smallest variant that has a texel per device pixel at the camera's nearest point, and each avatar the atlas it needs at its size, both chosen once at load.
+- Context loss: programs and textures are rebuilt from the decoded images when the context comes back; `onFail` is called when it does not within `lostTimeoutMs`.
+- Lines: with `voice: { recordings, project }` (recordings by turn id, as for `createNarratedTour`), a `line` cue plays the turn's clip and its actor's mouth follows the aligned words through the media clock and the avatar bridge of `robla/player`. Without it, line cues are skipped and the scene plays on.
+
+`<robla-scene src="scene.json" label-scene="...">` (in `robla/components`) shows the poster of the composition that fits, then the live stage after its first frame (`live`), and keeps the poster without WebGL2, when loading fails or after a lost context that does not return (`fallback`). It honours `prefers-reduced-motion`, and `still` forces reduced motion. `player` and `scene` give the loaded player and document; `voice` speaks its lines.
+
+## In a tour
+
+`@scene <path to scene.json>` in a locale's `show.md` names the tour's stage (see [showmd-v1.md](showmd-v1.md)). The compiler writes `scene: { src, sha256 }` into the compiled project and refuses a missing or invalid scene, a `line` cue whose turn is not in the tour or is spoken by another persona, a speaking actor that is not a `@cast` member, and an actor whose local `@cast` avatar is another avatar or build.
+
+## File checks
+
+`checkSceneFolder(folder)` in `robla/production` (used by `robla check` for the tours' scenes) checks the document against its files. Findings are `hard` (it does not play as written), `gate` (it may not be accepted as it is) or `advisory`:
+
+- hard: a missing file, an image size other than the document's, a variant that changes the proportions, an avatar of another id, a `mood` or `gesture` cue its avatar does not have;
+- gate: a placeholder asset, an asset or avatar without its hash or changed since it was placed, an actor's bottom line showing at rest (not covered by a nearer layer's rectangle or the stage edge; `uncut` names actors known to have no bottom cut), a crossing layer that never passes over its actor;
+- advisory: a missing poster, a composition whose files at its reference viewport (1440x900 at 2x, 390x844 at 3x) exceed 6 MB or 3 MB.

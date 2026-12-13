@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clay Forest spike on the scene runtime</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #d6b88f;
+      overflow: hidden;
+    }
+
+    canvas,
+    img {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body>
+  <canvas></canvas>
+  <script type="module">
+    // The spike's placeholder scene (scene.json, robla-scene-v0) played by robla/scene, with the frame statistics
+    // measure.mjs reads (`--page runtime.html`).
+    import { createScenePlayer, loadScene } from '../../src/scene/index.js';
+
+    let params = new URL(location.href).searchParams;
+    let { scene, base } = await loadScene(new URL('scene.json', location.href));
+    let canvas = document.querySelector('canvas');
+    let stats = {
+      intervals: [],
+      cpu: [],
+      firstFrameAt: null,
+      lastAt: null,
+    };
+    let player = null;
+    player = await createScenePlayer(canvas, scene, {
+      base,
+      reducedMotion: params.has('reduced') || undefined,
+      onFrame({ nowMs, cpuMs }) {
+        let total = cpuMs;
+        if (params.has('sync') && player) {
+          // Waits for the GPU to finish the frame, so its time counts too.
+          let begin = performance.now();
+          player.gl.readPixels(0, 0, 1, 1, player.gl.RGBA, player.gl.UNSIGNED_BYTE, new Uint8Array(4));
+          total += performance.now() - begin;
+        }
+        stats.cpu.push(total);
+        if (stats.lastAt !== null) stats.intervals.push(nowMs - stats.lastAt);
+        stats.lastAt = nowMs;
+        stats.firstFrameAt ??= performance.now();
+      },
+    });
+    document.addEventListener('visibilitychange', () => {
+      stats.lastAt = null;
+    });
+    if (!player) {
+      // Without WebGL2 the page shows a still; this scene has no poster, so the still is its sky plate.
+      let still = document.createElement('img');
+      still.alt = scene.title;
+      still.src = new URL(scene.assets[0].src, base).href;
+      canvas.replaceWith(still);
+    }
+    window.sceneSpike = player && {
+      gl: player.gl,
+      stats,
+      textures: player.compositor.textures().list,
+      reset() {
+        stats.intervals = [];
+        stats.cpu = [];
+        stats.lastAt = null;
+      },
+      textureBytes: () => player.compositor.textures().bytes,
+    };
+    document.documentElement.dataset.ready = player ? 'live' : 'still';
+  </script>
+</body>
+</html>

@@ -440,7 +440,7 @@ export class RoblaAvatar extends Symbiote {
       if (!this.#player && !this.#performance) this.#adapter?.setState(mood || 'idle');
     }, false);
     this.#resize = new ResizeObserver(() => {
-      if (this.#framing) this.reframe();
+      if (this.#framing || this.stance) this.reframe();
     });
     this.#resize.observe(this);
   }

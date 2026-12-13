@@ -110,6 +110,41 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     // The fit switch shows only for a rig that stands on the stage's bottom edge: not for this full-body one.
     assert.equal(await inspector('Boolean(live.stance)'), false);
     assert.equal(await inspector('inspector.ref.fit.closest("section").hidden'), true);
+    // Given a stance, it stands on the element's bottom edge, again after the element is resized narrower.
+    let { width, height } = avatar.canvas;
+    let standGap = () => inspector(`(() => {
+      let foot = live.adapter.toClient([${width / 2}, ${height}]);
+      return Math.abs(live.getBoundingClientRect().bottom - foot.y);
+    })()`);
+    await inspector(`live.stance = ${JSON.stringify({
+      view: {
+        x: 0,
+        y: 0,
+        width,
+        height,
+      },
+      eyes: [
+        width / 2,
+        height * 0.2,
+      ],
+      reach: {
+        top: height * 0.05,
+        left: width * 0.3,
+        right: width * 0.7,
+      },
+    })}`);
+    assert.ok(await standGap() < 1);
+    await inspector(`(() => {
+      let { width, height } = live.getBoundingClientRect();
+      live.style.width = width * 0.6 + 'px';
+      live.style.height = height + 'px';
+    })()`);
+    await waitFor(async () => await standGap() < 1, 'the stance after a resize', 3000);
+    await inspector(`(() => {
+      live.style.width = '';
+      live.style.height = '';
+      live.stance = null;
+    })()`);
 
     // Groups start collapsed, each with a thumbnail of the layer it tunes, cut from the atlas.
     assert.equal(await inspector('inspector.querySelectorAll("details[open]").length'), 0);

@@ -5,11 +5,11 @@ import { createScenePlayer, loadScene } from '../scene/player.js';
 /**
  * `<robla-scene>`: a `robla-scene-v0` scene played on one WebGL2 canvas, sized by the page's CSS. Attributes: `src`
  * (scene.json), `still` (reduced motion whatever the reader's preference) and `label-scene` (its accessible name).
- * The poster of the composition that fits the element's aspect shows first; the live stage replaces it after its
- * first frame (attribute `live`). Without WebGL2, when the scene cannot load, or after a lost context that does not
- * come back, the poster stays (attribute `fallback`). Either way it dispatches `robla-ready` with `detail.live`.
- * `voice` (`{ recordings, project }`, see createSceneVoice) speaks the scene's line cues; set it before `src`.
- * `player` is the scene player (play, pause, seek, position, onCue).
+ * The poster of the composition that fits the element's aspect shows first, and the stage's files load after it; the
+ * live stage replaces it after its first frame (attribute `live`). Without WebGL2, when the scene cannot load, or
+ * after a lost context that does not come back, the poster stays (attribute `fallback`). Either way it dispatches
+ * `robla-ready` with `detail.live`. `voice` (`{ recordings, project }`, see createSceneVoice) speaks the scene's line
+ * cues; set it before `src`. `player` is the scene player (play, pause, seek, position, onCue).
  */
 export class RoblaScene extends Symbiote {
   init$ = {
@@ -52,6 +52,19 @@ export class RoblaScene extends Symbiote {
     this.$.noPoster = !file;
   }
 
+  /** Resolves once the poster has loaded or failed, so the stage's files do not share the network with it. */
+  #posterSettled() {
+    let image = this.ref.poster;
+    if (this.$.noPoster || image.complete) return Promise.resolve();
+    return new Promise((resolve) => {
+      for (let type of ['load', 'error']) {
+        image.addEventListener(type, resolve, {
+          once: true,
+        });
+      }
+    });
+  }
+
   #ready(live) {
     this.toggleAttribute('live', live);
     this.toggleAttribute('fallback', !live);
@@ -79,6 +92,8 @@ export class RoblaScene extends Symbiote {
       this.#scene = scene;
       this.#base = base;
       this.#poster();
+      await this.#posterSettled();
+      if (!current()) return;
       let player = await createScenePlayer(this.ref.canvas, scene, {
         base,
         reducedMotion: this.hasAttribute('still') || undefined,

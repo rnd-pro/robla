@@ -62,7 +62,8 @@ export function createMediaClock({
     tail = null;
     if (next !== index) {
       index = next;
-      audio.src = sources[turns[next].id];
+      // An element given with its clip loaded already keeps it, instead of loading it again.
+      if (audio.src !== sources[turns[next].id]) audio.src = sources[turns[next].id];
       audio.playbackRate = rate;
     }
     audio.currentTime = Math.max(0, offsetMs) / 1000;

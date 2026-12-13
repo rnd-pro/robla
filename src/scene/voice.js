@@ -19,6 +19,15 @@ import { turnIdOf } from './format.js';
  */
 export function createSceneVoice({ recordings, project = null, createAudio }) {
   let speaking = null;
+  /**
+   * Lines made ready by preload, by turn id: the clip in memory (an object URL) and a media element that has loaded
+   * it, so a line starts without a request or a decoder start when its cue comes.
+   *
+   * @type {Map<string, { url: string, audio: any }>}
+   */
+  let held = new Map();
+  let loading = new Map();
+  let newAudio = createAudio ?? (() => new Audio());
   let turnOf = (id) => project?.cells?.find((cell) => cell.kind === 'narration' && cell.turn?.id === id)?.turn ?? null;
 
   let stop = () => {
@@ -58,8 +67,8 @@ export function createSceneVoice({ recordings, project = null, createAudio }) {
           turns: [turn],
           durationMs: turn.durationMs,
         },
-        sources: { [id]: recording.url },
-        createAudio,
+        sources: { [id]: held.get(id)?.url ?? recording.url },
+        createAudio: held.has(id) ? () => held.get(id).audio : newAudio,
         onBlocked: () => stop(),
       });
       let bridge = createAvatarBridge({
@@ -89,5 +98,39 @@ export function createSceneVoice({ recordings, project = null, createAudio }) {
     /** The turn id being spoken, or null. */
     speaking: () => speaking?.clock.speechSnapshot()?.turnId ?? null,
     stop,
+    /**
+     * Fetches the clips of these line cues' turns into memory and loads each into a media element of its own, once.
+     * A clip that fails to load plays from its URL when its cue comes.
+     *
+     * @param {string[]} turns turn ids or folder names (see turnIdOf)
+     */
+    preload(turns) {
+      return Promise.all(turns.map(turnIdOf).filter((id) => recordings[id]).map((id) => {
+        if (!loading.has(id)) {
+          loading.set(id, fetch(recordings[id].url)
+            .then((response) => (response.ok ? response.blob() : null))
+            .then((blob) => {
+              if (!blob || !loading.has(id)) return;
+              let url = URL.createObjectURL(blob);
+              let audio = newAudio();
+              audio.preload = 'auto';
+              audio.src = url;
+              audio.load?.();
+              held.set(id, {
+                url,
+                audio,
+              });
+            }, () => {}));
+        }
+        return loading.get(id);
+      }));
+    },
+    /** Stops the line in progress and lets go of the clips held in memory. */
+    dispose() {
+      stop();
+      for (let { url } of held.values()) URL.revokeObjectURL(url);
+      held.clear();
+      loading.clear();
+    },
   };
 }

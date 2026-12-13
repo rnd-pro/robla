@@ -167,6 +167,7 @@ export async function createScenePlayer(canvas, scene, {
   });
   let actorById = new Map(actors.map((actor) => [actor.id, actor]));
   let voice = voiceOptions ? createSceneVoice(voiceOptions) : null;
+  let lineTurns = (doc) => doc.cues.filter((cue) => cue.kind === 'line').map((cue) => cue.turn);
   let pointerReach = 0;
   let tiltReach = 0;
   let tilt = null;
@@ -197,6 +198,8 @@ export async function createScenePlayer(canvas, scene, {
   let ready = new Promise((resolve) => {
     firstFrame = resolve;
   });
+  // The line clips load after the first frame, so they never delay it.
+  ready.then(() => voice?.preload(lineTurns(scene)));
 
   /** Elapsed scene time, not wrapped: a looping scene counts its passes. */
   let elapsed = (now) => (playing ? now - anchor : position);
@@ -401,6 +404,7 @@ export async function createScenePlayer(canvas, scene, {
       actorById = new Map(actors.map((actor) => [actor.id, actor]));
       compositor.setScene(scene, nextImages, actors);
       readInteraction();
+      voice?.preload(lineTurns(scene));
       position = at;
       anchor = performance.now() - at;
       firedTo = at;
@@ -424,7 +428,7 @@ export async function createScenePlayer(canvas, scene, {
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('visibilitychange', onVisibility);
-      voice?.stop();
+      voice?.dispose();
       tilt?.stop();
       listeners.clear();
       for (let actor of actors) actor.live.dispose();

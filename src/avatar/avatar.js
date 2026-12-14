@@ -127,13 +127,16 @@ export function atlasAlpha(atlas) {
 
 const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
+/** With reduced motion a raised hand still waves, at this share of the greeting's wave. */
+const REDUCED_WAVE = 0.35;
+
 /**
  * The avatar drives `breath`, `eyes.open`, `mouth.open`, the head and gaze parameters (`head.yaw`, `head.pitch`,
  * `head.roll`, `body.yaw`, `gaze.x`, `gaze.y`), the face of its state (`eyes.smile`, `brows.y`, `brows.angle`,
  * `mouth.form`; see `setState`), its hands (`arm.l.wave`, `arm.r.wave`), the arm of a spoken greeting (`arm.r`) and the outputs of its physics, when the rig declares them. The head
  * and eyes follow `lookAt` smoothly and drift a little at rest. Given a music clock, it dances in its own `groove` on
- * top of all that. With reduced motion it does not breathe, blink, drift, dance or simulate physics; the mouth still
- * follows speech and the head still follows `lookAt`. The frame loop runs only while the canvas is on screen; a
+ * top of all that. With reduced motion it does not breathe, blink (unless `blinkWhenStill`), drift, dance or simulate
+ * physics, and a raised hand waves smaller; the mouth still follows speech and the head still follows `lookAt`. The frame loop runs only while the canvas is on screen; a
  * parameter override redraws at once even while paused. Moods, the greeting and the speech beat come from the
  * avatar's own `moods` and `gestures` over the engine defaults; `playGesture` plays one of its own gestures and `wave`
  * the greeting without speech. `applyOverrides`
@@ -147,6 +150,7 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  *   avatar: any,
  *   atlas: TexImageSource,
  *   reducedMotion?: boolean,
+ *   blinkWhenStill?: boolean,
  *   random?: () => number,
  *   view?: { x: number, y: number, width: number, height: number },
  *   sha256?: string | null,
@@ -158,9 +162,9 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  *   of its own, and its host calls `drawFrame(timeMs)` at the avatar's place in the scene's draw order and
  *   `setBufferSize(width, height)` with the size of its drawing buffer; a change shows at the host's next frame.
  *   `mask` is the host's mask buffer for clip layers (see createAvatarRenderer), shared by the avatars it hosts, and
- *   `target` the framebuffer the host has it drawn into.
+ *   `target` the framebuffer the host has it drawn into. `blinkWhenStill` keeps the blinks with reduced motion.
  */
-export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), random, mask, target }) {
+export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), blinkWhenStill = false, random, mask, target }) {
   const hosted = Boolean(gl);
   const canvas = own ?? /** @type {HTMLCanvasElement} */ (gl.canvas);
   // Overrides keep the topology, so the renderer keeps its buffers; the rig, physics and moods are rebuilt.
@@ -215,7 +219,7 @@ export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha
       'arm.r': raised ? 1 : 0,
       'arm.l.wave': left + beat(430, 0),
       // A raised hand keeps waving on the wrist.
-      'arm.r.wave': right + (raised && (!reducedMotion || waving) ? Math.sin(timeMs / 320) * gestures.greeting.wave : beat(510, 1.7)),
+      'arm.r.wave': right + (raised ? Math.sin(timeMs / 320) * gestures.greeting.wave * (reducedMotion ? REDUCED_WAVE : 1) : beat(510, 1.7)),
     };
   };
 
@@ -244,7 +248,7 @@ export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha
     const dt = last === null ? 0 : Math.min(100, timeMs - last);
     last = timeMs;
     const life = idle.at(timeMs);
-    const next = reducedMotion ? {} : { breath: life.breath, 'eyes.open': life['eyes.open'] };
+    const next = reducedMotion ? (blinkWhenStill ? { 'eyes.open': life['eyes.open'] } : {}) : { breath: life.breath, 'eyes.open': life['eyes.open'] };
     const clock = speechClock?.();
     const goal = targets(reducedMotion ? { yaw: 0, pitch: 0, roll: 0 } : life.drift, clock, timeMs);
     for (const id of Object.keys(steered)) {
@@ -395,7 +399,7 @@ export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha
     /**
      * Raises and waves the hand of the spoken greeting for its `holdMs`, as a greeting word does, without speech; from
      * the start again when it already waves. Returns its length in ms, or 0 for a rig without `arm.r`. Like a gesture
-     * asked for, it waves even with reduced motion.
+     * asked for, it waves even with reduced motion, smaller.
      */
     wave() {
       if (!declared.has('arm.r')) return 0;

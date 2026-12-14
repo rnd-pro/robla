@@ -56,7 +56,7 @@ clay-forest/
 - Keys are eased (smoothstep) and held before the first and after the last. Layer keys move (`dx`, `dy`) and fade (`opacity`) a plate; camera keys are the shots.
 - Cues: `mood` (a state of the avatar), `gesture` (one of its own gestures, or `wave`), `look` (`[x, y]` in -1..1, or `null` to follow its gaze again) and `line` (a ShowMD turn, by its scene folder name or turn id). Cues fire once per pass of a looping scene.
 - Text: a scene holds no narration or captions; spoken lines stay in ShowMD, so translation stays in its locales.
-- Reduced motion: by default the camera and layers hold the composition's `restAtMs`, fog stands still and dust, pointer sway and tilt are off (`motion.reduced` changes each part); avatars hold still, cues still set their states.
+- Reduced motion: by default the camera and layers hold the composition's `restAtMs`, fog stands still and dust, pointer sway and tilt are off (`motion.reduced` changes each part); avatars hold still but keep blinking and speaking (mouth and gaze), cues still set their states, and a `wave` gesture cue waves (smaller) only while its actor speaks a line, otherwise it is left out.
 
 `validateScene(doc)` refuses unknown keys with their path and lists every reason: ids (unique among assets, and among layers, actors, fog, dust and cues), relative paths, references, times within `durationMs` and keys in order, every depth beyond the nearest camera `z`, both compositions, a `safe` area inside its stage and cue values of the right form.
 

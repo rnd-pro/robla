@@ -13,6 +13,9 @@ All notable changes to `robla` are documented in this file.
 - `robla/scene`: scenes of plates, hosted avatars, fog and dust in one WebGL2 context (`robla-scene-v0`, `validateScene`, `createScenePlayer`, `<robla-scene>`), `@scene` in show.md compiled to `scene: { src, sha256 }`, and `checkSceneFolder` in `robla/production`; hosted avatars share their host's mask buffer (`mask` of `createSkeletalAvatar`). See docs/scenes.md.
 - `robla/avatar`: an avatar hosted in a shared WebGL2 context (`gl` of `createSkeletalAvatar` and `createAvatarRenderer`), drawn by its host's frame loop with `drawFrame` and sized with `setBufferSize`, so a scene draws its plates and avatars in one context. Avatars on their own canvas draw exactly as before.
 
+### Changed
+- `robla/scene` and `robla/avatar`, reduced motion: a scene's avatars keep blinking (`blinkWhenStill` of `createSkeletalAvatar`), a raised hand waves smaller, and a scene's `wave` cue waves only while its actor speaks a line; camera travel, parallax, fog and dust stay at rest as before.
+
 ## [0.4.0] - 2026-12-13
 
 The production avatar editor as a release: its functional audit fixes (workspace revisions, live avatar visibility, viewport capture, the guide's Team Memory reader and the editor CLI's folder checks), `symbiote-ui` pinned to the Git commit the editor needs, and the setup of more MCP clients in the skill.

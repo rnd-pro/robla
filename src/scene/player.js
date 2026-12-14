@@ -65,7 +65,8 @@ async function loadImage(url) {
 /**
  * Plays a scene on a canvas sized by the page's CSS. Resolves to null where WebGL2 is not available, so the page
  * keeps its poster. The composition follows the canvas's aspect ratio; with reduced motion the parts that
- * `motion.reduced` keeps at rest hold the composition's rest frame and the avatars hold still.
+ * `motion.reduced` keeps at rest hold the composition's rest frame and the avatars hold still but for their blinks
+ * and speech, and a `wave` cue waves (smaller) only while its actor speaks a line.
  *
  * @param {HTMLCanvasElement} canvas
  * @param {import('./format.js').SceneDocument} scene a valid scene (see loadScene)
@@ -136,6 +137,7 @@ export async function createScenePlayer(canvas, scene, {
       atlas: loaded.atlas,
       sha256: loaded.sha256,
       reducedMotion,
+      blinkWhenStill: true,
       mask: () => compositor.mask(),
       target: () => compositor.target(),
     });
@@ -222,7 +224,10 @@ export async function createScenePlayer(canvas, scene, {
       let { live } = actor;
       let kinds = {
         mood: () => live.setState(cue.value),
-        gesture: () => (cue.value === 'wave' ? live.wave() : live.playGesture(cue.value)),
+        gesture: () => {
+          if (cue.value !== 'wave') live.playGesture(cue.value);
+          else if (!reducedMotion || voice?.speaker() === live) live.wave();
+        },
         look: () => looks.set(actor.id, cue.value),
         line: () => voice?.say(cue, live, () => {
           live.setState(actorStatesAt(scene, sceneTime(scene, elapsed(performance.now())))[actor.id].mood);

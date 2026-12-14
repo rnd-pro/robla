@@ -97,6 +97,8 @@ export function createSceneVoice({ recordings, project = null, createAudio }) {
     },
     /** The turn id being spoken, or null. */
     speaking: () => speaking?.clock.speechSnapshot()?.turnId ?? null,
+    /** The avatar speaking a line, or null. */
+    speaker: () => speaking?.adapter ?? null,
     stop,
     /**
      * Fetches the clips of these line cues' turns into memory and loads each into a media element of its own, once.

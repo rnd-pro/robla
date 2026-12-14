@@ -21,10 +21,12 @@
 //   its hand (`hand` canvas units long from `wrist`, pointing `toward`) turns by `wave` degrees with the arm's wave;
 //   `hold` planes [x, y, dx, dy] keep what lies past them still with the arm (a shoulder beside a raised hand). The
 //   right arm's input is `arm.r` (the greeting), the left arm's `arm.l.raise`, which the avatar's own gestures drive.
-// Anchors as for bipedRig; `head.depths` may also replace HUMAN_DEPTHS.
+// Anchors as for bipedRig; `head.depths` may also replace HUMAN_DEPTHS. With `head.rotation` (bipedRig) every part
+// turns at its group's depth in the rotating head instead (ROTATION_GROUPS: ear, hair, hairBack, nose, mouth), and
+// their own `depth` values are not used.
 
 import { bipedRig } from './biped.mjs';
-import { combinations, headTurnOffset, nodeBuilders, smooth } from './rig-nodes.mjs';
+import { combinations, headRotation, headTurnOffset, nodeBuilders, smooth } from './rig-nodes.mjs';
 
 /** Depths of the parts this rig adds, as bipedRig's DEPTHS: [slide, curve, muzzle] canvas units at a full turn. */
 export const HUMAN_DEPTHS = {
@@ -116,6 +118,7 @@ export function humanRig({ id, name, canvas, anchors, parts, ears = [], hair = {
   let turnUnit = unitX * (anchors.head.turn ?? 1);
   let { head } = anchors;
   let depthOf = (name) => head.depths?.[name] ?? HUMAN_DEPTHS[name];
+  let rotation = head.rotation ? headRotation(head, head.rotation) : null;
   if (poses['arm.l']) rig.parameters.push({ id: 'arm.l.raise', min: 0, max: 1, default: 0, keys: [0, ...poseSteps('arm.l'), 1] });
   let { keysOf, bone, warp } = nodeBuilders(rig.parameters);
   let kinds = new Map();
@@ -131,9 +134,11 @@ export function humanRig({ id, name, canvas, anchors, parts, ears = [], hair = {
   // A warp moves only the points inside its rectangle: each covers the head and the whole of its own layer.
   let pad = 60 * unitX;
   let headRect = head.rect ?? [head.center[0] - head.half * 1.35, head.center[1] - head.half * 1.35, head.half * 2.7, head.half * 2.7];
-  let turn = (node, depth, image = null) => {
+  // A part turns at its group's depth in a rotating head (see headRotation), or by its own depth's slides.
+  let turn = (node, group, depth, image = null) => {
     let rect = image ? union(headRect, boundsOf(image, pad)) : headRect;
-    nodes.push(warp(node, 'neck', rect, 6, 6, ['head.yaw', 'head.pitch'], headTurnOffset(head, turnUnit, depth)));
+    let grid = rotation ? 12 : 6;
+    nodes.push(warp(node, 'neck', rect, grid, grid, ['head.yaw', 'head.pitch'], rotation ? rotation.offset(group) : headTurnOffset(head, turnUnit, depth)));
     return node;
   };
   let chain = (key, { stiffness = 14, damping = 0.12, length = 80 } = {}) => {
@@ -169,20 +174,20 @@ export function humanRig({ id, name, canvas, anchors, parts, ears = [], hair = {
 
   if (hair.back) {
     let { image, depth = depthOf('hairBack'), root, tip, swing = 10, stiffness = 9, near } = hair.back;
-    let node = bend('bend.hair.back', turn('turn.hair.back', depth, image), { image, root, tip, swing }, chain('hair.back.sway', { stiffness }));
+    let node = bend('bend.hair.back', turn('turn.hair.back', 'hairBack', depth, image), { image, root, tip, swing }, chain('hair.back.sway', { stiffness }));
     add({ id: 'hair.back', parent: node, ...hangs(node, near) }, 'hair.back', image);
     parallax.push(shift('skin.hair.back', ['head.yaw', 'hair.back.sway'], (v) => [-3 * v['head.yaw'] + 4 * v['hair.back.sway'], 0]));
     layers.at(-1).parallax = { id: 'skin.hair.back', root: [0.1, 0.7, 0] };
   }
   for (let part of hair.parts ?? []) {
     let { depth = part.behind ? depthOf('hairBack') : depthOf('hair'), stiffness = 14, near, strand = false } = part;
-    let node = bend(`bend.hair.${part.id}`, turn(`turn.hair.${part.id}`, depth, part.image), part, chain(`hair.${part.id}.sway`, { stiffness, length: part.length ?? 80 }));
+    let node = bend(`bend.hair.${part.id}`, turn(`turn.hair.${part.id}`, part.behind ? 'hairBack' : 'hair', depth, part.image), part, chain(`hair.${part.id}.sway`, { stiffness, length: part.length ?? 80 }));
     add({ id: `hair.${part.id}`, parent: node, ...hangs(node, near) }, part.behind ? 'hair.back' : strand ? 'strand' : 'hair', part.image);
     parallax.push(shift(`skin.hair.${part.id}`, ['head.yaw', `hair.${part.id}.sway`], (v) => [3 * v['head.yaw'] + 3 * v[`hair.${part.id}.sway`], 0]));
     layers.at(-1).parallax = { id: `skin.hair.${part.id}`, root: [0.1, 0.7, 0] };
   }
   for (let ear of ears) {
-    let node = turn(`turn.${ear.id}`, ear.depth ?? depthOf('ear'), ear.image);
+    let node = turn(`turn.${ear.id}`, 'ear', ear.depth ?? depthOf('ear'), ear.image);
     add({ id: ear.id, parent: node }, ear.behind ? 'ear.behind' : 'ear.front', ear.image);
   }
   for (let pendant of pendants) {
@@ -196,14 +201,17 @@ export function humanRig({ id, name, canvas, anchors, parts, ears = [], hair = {
     nodes.push(bone(`pendant.${pendant.id}`, parent, pendant.pivot, [input], (v) => ({ angle: -(pendant.swing ?? 16) * v[input] })));
     add({ id: pendant.id, parent: `pendant.${pendant.id}` }, 'pendant', pendant.image);
   }
-  if (parts.nose) add({ id: 'nose', parent: turn('turn.nose', depthOf('nose'), parts.nose) }, 'nose', parts.nose);
+  if (parts.nose) add({ id: 'nose', parent: turn('turn.nose', 'nose', depthOf('nose'), parts.nose) }, 'nose', parts.nose);
   if (parts.neck) {
     let [nx, ny] = head.pivot;
-    add({ id: 'neck', parent: 'torso', bind: [['neck', { near: [nx, ny - head.half * 0.25, head.half * 0.2, head.half * 0.75] }], ['torso', 'rest']] }, 'neck', parts.neck);
+    let placement = rotation && anchors.neck
+      ? { parent: 'neck.bend' }
+      : { parent: 'torso', bind: [['neck', { near: [nx, ny - head.half * 0.25, head.half * 0.2, head.half * 0.75] }], ['torso', 'rest']] };
+    add({ id: 'neck', ...placement }, 'neck', parts.neck);
   }
 
   // The mouth: bipedRig's head frames are the mouth patches; they turn at the mouth's own depth, over the face base.
-  let mouthTurn = turn('turn.mouth', depthOf('mouth'));
+  let mouthTurn = turn('turn.mouth', 'mouth', depthOf('mouth'));
   rig.nodes.find((node) => node.id === 'mouth.corner').parent = mouthTurn;
   for (let layer of rig.layers) {
     if (!/^art\.head(\.|$)/.test(layer.id)) continue;

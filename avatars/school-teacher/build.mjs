@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { packAvatar, skinFileName } from '../../src/avatar/pack.js';
 import { encodePng } from '../../src/avatar/png.js';
 import { writeAvatar } from '../tools/atlas.mjs';
-import { bipedRig } from '../tools/biped.mjs';
+import { bipedRig, headRotation } from '../tools/biped.mjs';
 import { alignTo, compositeMouth, editLayer, findJaw, headAboveJaw, readSource, removeWhiteBackground } from '../tools/bust.mjs';
 import { carrySkin, cutLayer, depthWarp, ellipseWeight, regionMask, soften } from '../tools/bust-depth.mjs';
 import { separateIrises } from '../tools/bust-face.mjs';
@@ -84,8 +84,6 @@ const NECK = [
   [670, 760], [663, 800], [657, 840], [654, 880], [664, 930], [676, 990], [600, 1130], [520, 1180], [440, 1130],
   [364, 990], [376, 930], [385, 880], [381, 840], [375, 800], [369, 760],
 ];
-/** The neck's upper part turns with the head; down to the collar it hands over to the neck's bend and the body. */
-const NECK_TURNS = [516, 820, 0, -1, 40];
 /** The ears, outside the face's outline at the temples and cheeks. */
 const EARS = [
   [[371, 574], [300, 574], [300, 728], [371, 728]],
@@ -111,14 +109,56 @@ const EYES = [
 ];
 const NOSE_TIP = [520, 672, 54, 44];
 const NOSE_BRIDGE = [520, 622, 24, 42];
-/** Depth of each part at a full turn, canvas units across (yaw) and up or down (pitch), relative to the face. */
-const DEPTH = {
-  'hair.rear': [-6, 4],
-  ears: [-5, 2],
-  'hair.middle': [-3, 2],
-  eyes: [3, -2],
-  nose: [8, -5],
-  'hair.front': [4, -3],
+const HEAD = {
+  center: [516, 594],
+  half: 200,
+  muzzle: [520, 750, 110],
+  pivot: [516, 895],
+};
+/**
+ * The head turns as a rigid rotation of its proxy (headRotation in rig-nodes.mjs): degrees at a full input, the brow
+ * line, the skull's top under the hair and the chin. The nose decal stands out as far as the nose painted under it.
+ */
+const ROTATION = {
+  yaw: 7,
+  pitch: 3.5,
+  width: 0.7,
+  sharpness: 4,
+  roundness: 1,
+  brow: 520,
+  top: 360,
+  chin: 845,
+  recede: 0.2,
+  bodyFollow: 0.1,
+  groups: {
+    head: {
+      follow: 1,
+      lift: 0,
+      muzzle: 0.25,
+    },
+    nose: {
+      follow: 1,
+      lift: 0,
+      muzzle: 0.55,
+    },
+  },
+};
+/** The neck bends from the jaw (it turns with the head there) down to the collar, which the body holds. */
+const NECK_BEND = {
+  x: 520,
+  half: 140,
+  top: 820,
+  base: 980,
+};
+/** The rotation group of each depth layer: it moves by its group's depth less the face's under it. */
+const DEPTH_GROUP = {
+  'hair.rear': 'hairSide',
+  ears: 'ear',
+  'hair.middle': 'hair',
+  eyes: 'eyes',
+  irises: 'irises',
+  nose: 'nose',
+  'hair.front': 'hair',
 };
 
 const master = removeWhiteBackground(readSource(SOURCES, 'master'));
@@ -264,11 +304,12 @@ const { rig, skin } = bipedRig({
   mouthMechanics: 'anatomical',
   anchors: {
     head: {
-      center: [516, 594],
-      half: 200,
-      muzzle: [520, 750, 110],
-      pivot: [516, 895],
+      ...HEAD,
+      // The head's warps reach past the beard's lowest tips, so a nod moves the whole beard.
+      rect: [246, 324, 540, 620],
+      rotation: ROTATION,
     },
+    neck: NECK_BEND,
     jawLift: 5,
     mouthCorner: [464, 746],
     eyes: {
@@ -367,22 +408,23 @@ rig.nodes.splice(rig.nodes.indexOf(jawNode) + 1, 0, {
 rig.nodes.filter((node) => node.id.startsWith('mouth.')).forEach(stillAboveNose);
 for (let id of ['art.head.ee', 'art.head.oh']) rig.layers.find((layer) => layer.id === id).parent = 'mouth.jaw.vowels';
 
-// The depth layers: a warp per part on the head turn, moving it by its depth.
+// The depth layers: a warp per part on the head turn, moving it by its group's depth in the rotating head.
 const hairWeight = (x, y) => Math.min(1, Math.max(0, (hairline(x) - y) / 60));
+const rotation = headRotation(HEAD, ROTATION);
+const relativeTurn = (group) => (x, y, v) => {
+  let [gx, gy] = rotation.offset(group)(x, y, v);
+  let [hx, hy] = rotation.offset('head')(x, y, v);
+  return [gx - hx, gy - hy];
+};
 const depthNode = (id, rect, options) => depthWarp(`depth.${id}`, {
   parent: ['eyes', 'nose'].includes(id) ? 'face.mood' : 'turn.head',
   rect,
-  yaw: DEPTH[id][0],
-  pitch: DEPTH[id][1],
+  offset: relativeTurn(DEPTH_GROUP[id]),
   ...options,
 });
 const depthNodes = [
-  depthNode('hair.rear', [240, 280, 560, 340], {
-    grid: 1,
-  }),
-  depthNode('ears', [290, 560, 460, 180], {
-    grid: 1,
-  }),
+  depthNode('hair.rear', [240, 280, 560, 340]),
+  depthNode('ears', [290, 560, 460, 180]),
   depthNode('hair.middle', [240, 280, 560, 340], {
     weight: hairWeight,
   }),
@@ -399,9 +441,8 @@ const depthNodes = [
   depthWarp('depth.irises', {
     parent: 'turn.head',
     rect: [380, 556, 276, 76],
-    grid: 1,
-    yaw: DEPTH.eyes[0],
-    pitch: DEPTH.eyes[1],
+    grid: 4,
+    offset: relativeTurn(DEPTH_GROUP.irises),
   }),
   gazeBone('depth.irises', keysOf),
 ];
@@ -434,13 +475,8 @@ insertAt(indexOf('art.eyes') + 1, ...irisLayers('depth.eyes', keysOf));
 insertAt(indexOf('art.eye.lids') + 1, depthLayer('nose'), depthLayer('hair.front'));
 // The closed eyes blink over the open ones and move with them.
 rig.layers.find((layer) => layer.id === 'art.eye.lids').parent = 'depth.eyes';
-// The neck's skin: its upper part turns with the head, its lower part bends with the neck and stays with the body.
+// The neck's skin bends with the neck (bipedRig's neck.bend) between the turning head and the body.
 const torsoLayer = rig.layers.find((layer) => layer.id === 'art.torso');
-torsoLayer.bind = [
-  ['turn.head', { past: NECK_TURNS }],
-  ['neck', { near: [516, 895, 50, 190] }],
-  ['torso', 'rest'],
-];
 delete torsoLayer.parallax;
 rig.layers.forEach((layer, index) => {
   layer.order = index;

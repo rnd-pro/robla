@@ -29,6 +29,20 @@
     },
     "limits": {
       "source": "check/motion.limits on the avatar's own atlas"
+    },
+    "headRotation": {
+      "yaw": 7,
+      "pitch": 3.5,
+      "front": 1.35,
+      "bodyFollow": 0.15,
+      "brow, top, chin": "measured on the master",
+      "bodyFollow, width, sharpness": "per avatar: lower bodyFollow when the ears ride the torso, a narrower and flatter face outline when the face is painted up to the ears and side hair",
+      "libraryDefault": "none: the head slides by depth (DEPTHS, HUMAN_DEPTHS)"
+    },
+    "neck": {
+      "depth": 0.35,
+      "x, half, top, base": "measured on the master (jaw to collar)",
+      "libraryDefault": "none: the neck bone slides the head and the torso bind bends the neck by roll"
     }
   },
   "checkSeverity": {
@@ -47,6 +61,8 @@
   ],
   "code": [
     "src/avatar/motion.js#resolveMotion",
-    "avatars/tools/human-rig.mjs#humanRig"
+    "avatars/tools/human-rig.mjs#humanRig",
+    "avatars/tools/rig-nodes.mjs#headRotation",
+    "avatars/tools/rig-nodes.mjs#neckBendOffset"
   ]
 }

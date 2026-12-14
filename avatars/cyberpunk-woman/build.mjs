@@ -16,7 +16,7 @@ import { encodePng } from '../../src/avatar/png.js';
 import { writeAvatar } from '../tools/atlas.mjs';
 import { humanRig } from '../tools/human-rig.mjs';
 import { cutBody } from './body.mjs';
-import { ARMS, BROWS, EAR, EYES, HEAD, TORSO } from './geometry.mjs';
+import { ARMS, BROWS, EAR, EYES, HEAD, NECK, TORSO } from './geometry.mjs';
 import { cutHair, hairMask } from './hair.mjs';
 import { cutHead, withoutVisor } from './head.mjs';
 import { CANVAS, readSources } from './sources.mjs';
@@ -24,6 +24,26 @@ import { CANVAS, readSources } from './sources.mjs';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SOURCES = process.env.CYBER_SOURCES ?? join(ROOT, 'tmp/avatar-cyberpunk');
 const OUT = process.env.CYBER_OUT ?? join(ROOT, 'tmp/avatar-cyberpunk/out');
+
+/**
+ * The head turns as a rigid rotation of its proxy (headRotation in rig-nodes.mjs): degrees at a full input, the brow
+ * line, the skull's top under the hair and the chin.
+ */
+const ROTATION = {
+  yaw: 7,
+  pitch: 3.5,
+  brow: 420,
+  top: 190,
+  chin: 960,
+  bodyFollow: 0.15,
+};
+/** The neck bends from the chin (it turns with the head there) down to the collar, which the body holds. */
+const NECK_BEND = {
+  x: (NECK.sides[0] + NECK.sides[1]) / 2,
+  half: (NECK.sides[1] - NECK.sides[0]) / 2,
+  top: 960,
+  base: 1150,
+};
 
 /** The neon flares twice and settles. */
 const NEON_FLARE = {
@@ -114,17 +134,10 @@ const { rig, skin } = humanRig({
   anchors: {
     head: {
       ...HEAD,
-      turn: 0.85,
       rect: [360, 0, 1060, 1180],
-      // A photo's eyes, brows and visor lie on the face: they turn with it, the irises and the visor a little ahead.
-      depths: {
-        head: [6, 14, 14],
-        eyes: [6, 14, 9],
-        irises: [7, 14, 9],
-        brows: [6, 14, 7],
-        eyewear: [9, 14, 10],
-      },
+      rotation: ROTATION,
     },
+    neck: NECK_BEND,
     mouthCorner: [858, 832],
     // Her drawn smile and open mouths carry the shapes: the corners only lean into them.
     mouthPull: 0.25,
@@ -168,7 +181,6 @@ const { rig, skin } = humanRig({
     {
       id: 'ear.r',
       image: head.ear,
-      depth: [-2, 9, 0],
     },
   ],
   pendants: [
@@ -240,7 +252,7 @@ const flare = {
 };
 const torsoLayer = rig.layers.find((layer) => layer.id === 'art.torso');
 const glows = [
-  ['art.glow.body', 'art.torso', { parent: 'torso', ...(torsoLayer.bind && { bind: torsoLayer.bind }) }, body.glows.body],
+  ['art.glow.body', 'art.torso', { parent: torsoLayer.parent, ...(torsoLayer.bind && { bind: torsoLayer.bind }) }, body.glows.body],
   ['art.glow.face', 'art.face', { parent: 'turn.head' }, body.glows.face],
   ['art.glow.visor', 'art.eyewear', { parent: 'turn.eyewear' }, body.glows.visor],
 ];

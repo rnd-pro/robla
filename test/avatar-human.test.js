@@ -63,7 +63,8 @@ test('an edit takes the master\'s tone from the pixels both show', () => {
 });
 
 /** The fixture: a small layered human with every part, a hoop on its ear and gesture poses. */
-function fixture() {
+/** `head` and `neck` add anchors: a rotating head (bipedRig `head.rotation`) and its neck's bend. */
+function fixture({ head = {}, neck = null } = {}) {
   let arm = (x0, x1) => ({
     shoulder: [x0, 250],
     elbow: [x0, 300],
@@ -81,7 +82,9 @@ function fixture() {
         half: 60,
         muzzle: [128, 200, 30],
         pivot: [128, 250],
+        ...head,
       },
+      ...(neck && { neck }),
       mouthCorner: [108, 201],
       eyes: {
         top: 120,
@@ -244,6 +247,60 @@ test('an arm and an earring on physics chains trail a turn instead of leading it
   // Both chains' anchors move to +x with the turn, so the parts they swing lag toward -x.
   assert.ok(values['arm.r.swing'] < 0 && values['hoop.swing'] < 0, 'the chains lag behind the turn');
   for (let id of ['art.arm.r', 'art.arm.l', 'art.hoop']) assert.ok(farthest(id) < -0.1, `${id} trails (${farthest(id).toFixed(2)})`);
+});
+
+test('a rotating head turns the face on its neck: the ears and back hair stay, the nose leads, the neck bends evenly', () => {
+  let { rig, skin } = fixture({
+    head: {
+      // The head's warps reach down to its chin.
+      rect: [40, 20, 176, 250],
+      rotation: {
+        yaw: 8,
+        pitch: 4,
+        brow: 110,
+        top: 70,
+        chin: 240,
+        bodyFollow: 0,
+      },
+    },
+    neck: {
+      x: 128,
+      half: 25,
+      top: 250,
+      base: 310,
+    },
+  });
+  let avatar = packAvatar({
+    rig,
+    skin,
+    cellSize: 5,
+  }).avatar;
+  assert.deepEqual(validateAvatar(avatar).errors, []);
+  let live = createRig(avatar);
+  let snap = (values) => new Map(live.evaluate(values).map((entry) => [entry.id, Float32Array.from(entry.positions)]));
+  let rest = snap({});
+  let turned = snap({ 'head.yaw': 1 });
+  let nodded = snap({ 'head.pitch': 1 });
+  let shift = (pose, id, [x, y], axis = 0) => {
+    let points = rest.get(id);
+    let best = 0;
+    for (let i = 0; i < points.length; i += 2) {
+      if (Math.hypot(points[i] - x, points[i + 1] - y) < Math.hypot(points[best] - x, points[best + 1] - y)) best = i;
+    }
+    return pose.get(id)[best + axis] - points[best + axis];
+  };
+  let eye = shift(turned, 'art.eye.irises', [108, 122]);
+  assert.ok(eye > 5, `the eyes turn (${eye.toFixed(2)})`);
+  assert.ok(shift(turned, 'art.nose', [128, 178]) > 1.2 * eye, 'the nose stands out in front of the eyes');
+  assert.ok(Math.abs(shift(turned, 'art.ear.r', [66, 145])) <= 0.15 * eye, 'the ear stays on the turn\'s axis');
+  assert.ok(shift(turned, 'art.hair.back', [128, 60]) < 0, 'the back hair turns the other way');
+  let chin = shift(turned, 'art.face', [128, 245]);
+  let neck = [250, 260, 270, 280, 290, 300, 310].map((y) => shift(turned, 'art.torso', [128, y]));
+  assert.ok(neck[0] > 0.2 * eye && neck.at(-1) < 0.05 * eye, `the neck turns at the jaw and the collar holds it (${neck.map((d) => d.toFixed(2))})`);
+  for (let n = 1; n < neck.length; n += 1) {
+    assert.ok(neck[n] <= neck[n - 1] + 0.01 && neck[n - 1] - neck[n] <= 0.25 * chin * (10 / 40), `no step along the neck at ${250 + 10 * n} (${neck.map((d) => d.toFixed(2))}, chin ${chin.toFixed(2)})`);
+  }
+  assert.ok(shift(nodded, 'art.torso', [128, 255], 1) < -0.5, 'the neck under the chin follows a nod');
 });
 
 test('the closed smile shows only while the mood smiles, not when a spoken vowel passes a wide form', () => {

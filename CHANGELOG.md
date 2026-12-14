@@ -66,6 +66,10 @@ All notable changes to `robla` are documented in this file.
 - `robla/player/visual`: a mark still held while its target moves (a scrolling page) stays one drawing instead of leaving a copy at each position.
 - `robla/player/visual`: a click and a selection bring a clipped target into view first, as frames and marks do.
 - `robla/player/recording`: a focus frame on the target that the gesture before it framed, marked or selected is not drawn again.
+- `robla/avatar`: an avatar created in a hidden box and shown before its visibility observer first reported draws again; the observer's last change counts, not its first.
+- Avatar editor: a workspace read that answers after one of the page's own writes no longer moves the page back to the older revision (its next write was refused as a change on disk), and only the latest of overlapping loads is shown.
+- Avatar editor: `robla_ui_capture` with target `viewport` waits for the live avatar a workspace has just opened instead of returning its empty canvas, and reports a page that draws no frame after 3 s instead of waiting for the relay's timeout.
+- Avatar editor guide: a local Team Memory copy that lacks the cited section is named as such instead of as a missing copy.
 
 ## [0.3.0]
 

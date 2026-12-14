@@ -1,6 +1,6 @@
 [package]
 name = "robla-editor-desktop"
-version = "0.1.0"
+version = "0.4.0"
 description = "Robla production editor as a desktop app"
 authors = ["RND-PRO.com"]
 license = "MIT"

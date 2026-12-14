@@ -4,6 +4,10 @@ All notable changes to `robla` are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+The production avatar editor as a release: its functional audit fixes (workspace revisions, live avatar visibility, viewport capture, the guide's Team Memory reader and the editor CLI's folder checks), `symbiote-ui` pinned to the Git commit the editor needs, and the setup of more MCP clients in the skill.
+
 ### Added
 - `robla/avatar/layout`: `placeAvatar` (and `fitAvatarHead`, `avatarEyes`) without the rest of the engine, for a page that places a still of an avatar before it loads. `placeAvatar` and `bottomCutDrop` read only each cut's rest height, so they take `{ bottom }` per cut as well as the cuts `findBottomCuts` returns.
 - `robla/avatar`: the greeting wave on demand, without speech: `wave()` and `canWave()` of `createSkeletalAvatar`, and `wave()` of `<robla-avatar>`.

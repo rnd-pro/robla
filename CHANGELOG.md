@@ -4,6 +4,14 @@ All notable changes to `robla` are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- `robla/player/visual`: the presenter rig takes a character (`character` option, `PRESENTER_CHARACTERS`, `resolvePresenterCharacter`, `presenterCharacterProblems`): its look and motion profile are data of the character, and the Robla Robot is the first and default one, drawn and moving as before frame for frame. The rig is split by responsibility (flight, perching, arms, face, speech, cloud, drag, trace).
+- `robla/player/visual`: a presenter character declares its placement (collision radius, drawn extent, eye point, speech anchor) and its claw and hose (width, stripes, colours); the edge clamps keep the drawn extent on screen at the body's scale and stop an overshooting body at the edge, for the Robla Robot too (scaled above 1 it could be cut by a few pixels at the window edge).
+
+### Added
+- `robla/player/visual`: the Scout Robla Robot (`scout-robla-robot`), a compact presenter character with an LED-matrix face (three face plates), fans that spin with its speed, an antenna light, three-prong grabbers and a quicker motion profile.
+- `robla/player/visual`: two presenter characters that are not robots. The Lumen Jellyfish (`lumen-jellyfish`): a translucent cyan and lilac bell with a violet outline, a glow with lit eyes that blooms inside the bell while it speaks, tentacle arms with curled tips that grip, a pulsing bell and swaying frills, and a slow, gentle motion. The Origami Crane (`origami-crane`): off-white paper facets with red wing tips, a paper flap that folds down over its face while it speaks, a beak that opens to talk, threads with paper clips for arms that leave its beating wing tips, and a gliding motion with hard banks.
+
 ## [0.4.0] - 2026-12-13
 
 The production avatar editor as a release: its functional audit fixes (workspace revisions, live avatar visibility, viewport capture, the guide's Team Memory reader and the editor CLI's folder checks), `symbiote-ui` pinned to the Git commit the editor needs, and the setup of more MCP clients in the skill.

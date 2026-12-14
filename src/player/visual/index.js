@@ -6,6 +6,7 @@
  *   contracts, kinematics, gesture-policy, marker-geometry, text-selection, soundscape*, media, audio,
  * *alignment, state, readiness, interaction, action-lifecycle, scroll   the show helpers
  *   createPresenterHose, createPresenterRig, rig masks and routing   the presenter body parts
+ *   PRESENTER_CHARACTERS, resolvePresenterCharacter   the characters the presenter rig can be
  */
 export * from './cursor.js';
 export * from './tour-presenter.js';
@@ -29,6 +30,7 @@ export * from './scroll.js';
 
 // Rig, hose and mask helpers used by the cursor and by the ShowMD runtime.
 export * from './rig-masks.js';
+export * from './rig-character.js';
 export * from './rig-route.js';
 export * from './hose.js';
 export { default as createPresenterHose } from './hose.js';

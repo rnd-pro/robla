@@ -8,7 +8,8 @@
 //   line     how far a line's audio runs behind its cue (needs --voice), over three page loads
 //   loop     a long desktop run (--loop-seconds, default 300) in windows of 30 s
 //   node examples/scene/measure.mjs --port <server> --debug-port <devtools> --profile <empty dir> --out <dir>
-//     [--src <scene.json path>] [--voice <manifest path>] [--project <compiled tour path>] [--steps ...]
+//     [--src <scene.json path>] [--voice <manifest path>] [--project <compiled tour path>] [--sound] [--steps ...]
+// With --sound the scene's own sound plays in the frame runs (started as soon as the page is live; Chrome is muted).
 // Paths are served from the repository root by avatars/tools/serve.mjs, which this script starts on --port.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -30,6 +31,10 @@ const { values: options } = parseArgs({
     src: { type: 'string' },
     voice: { type: 'string' },
     project: { type: 'string' },
+    sound: {
+      type: 'boolean',
+      default: false,
+    },
     seconds: {
       type: 'string',
       default: '22',
@@ -104,6 +109,7 @@ const pids = [`server ${server.pid}`];
 const origin = `http://127.0.0.1:${options.port}`;
 const query = new URLSearchParams();
 for (let name of ['src', 'voice', 'project']) if (options[name]) query.set(name, options[name]);
+if (options.sound) query.set('sound', '');
 const pageUrl = (extra = '') => `${origin}/examples/scene/index.html?${query}${extra}`;
 let chrome = null;
 const results = {
@@ -144,6 +150,10 @@ const pageFacts = `(() => {
 
 async function run(viewport, seconds, extra = '') {
   await open(viewport, pageUrl(extra));
+  if (options.sound) {
+    await chrome.evaluate('window.sceneMeasure.element.unlockSound()');
+    await waitFor(() => chrome.evaluate('window.sceneMeasure.element.player?.sound?.stats().loops.length > 0'), 'the scene sound', 30000);
+  }
   await wait(2000);
   await chrome.evaluate('window.sceneMeasure.reset()');
   await wait(seconds * 1000);
@@ -168,6 +178,7 @@ async function run(viewport, seconds, extra = '') {
       avatarMaskBuffer: width * height * 4,
     },
     ...facts,
+    sound: await chrome.evaluate('window.sceneMeasure.element.player?.sound?.stats() ?? null'),
     transfer: undefined,
   };
 }

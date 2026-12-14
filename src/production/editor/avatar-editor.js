@@ -105,21 +105,27 @@ export class RoblaAvatarEditor extends Symbiote {
     return this.#sceneFront() ? sceneEditor.active : editor.active;
   }
 
+  /** Without a character folder the editor is a scene editor alone: only the scene workspaces apply. */
+  #sceneOnly() {
+    return !this.#ids.length && this.#sceneIds.length > 0;
+  }
+
+  /** The first character tab is the home tab, or the first scene tab when there is no character folder. */
   #showTabs() {
-    let [home, ...rest] = this.#ids.map((id) => editor.sessions.get(id));
+    let [home, ...rest] = [
+      ...this.#ids.map((id) => editor.sessions.get(id)),
+      ...this.#sceneIds.map((id) => sceneEditor.sessions.get(id)),
+    ];
     if (!home) return;
-    let tab = (session, icon) => ({
+    let iconOf = (session) => (session.kind === 'scene' ? 'landscape' : 'face');
+    this.ref.tabs.setTabs(rest.map((session) => ({
       id: session.id,
       name: session.state.name,
-      icon,
-    });
-    this.ref.tabs.setTabs([
-      ...rest.map((session) => tab(session, 'face')),
-      ...this.#sceneIds.map((id) => tab(sceneEditor.sessions.get(id), 'landscape')),
-    ], this.#front()?.id, {
+      icon: iconOf(session),
+    })), this.#front()?.id, {
       homeId: home.id,
       homeLabel: home.state.name,
-      homeIcon: 'face',
+      homeIcon: iconOf(home),
     });
     this.$.sceneFront = this.#sceneFront();
     this.$.place = this.#front()?.folder ?? '';
@@ -134,6 +140,7 @@ export class RoblaAvatarEditor extends Symbiote {
   selectWorkspace(id) {
     let workspace = findWorkspace(id);
     if (!workspace) throw new Error(`no workspace ${id}`);
+    if (workspace.kind === 'character' && this.#sceneOnly()) throw new Error(`no character folder for the ${id} workspace`);
     this.#workspace = id;
     if (workspace.kind === 'character') this.#characterWorkspace = id;
     else if (!sceneEditor.active && this.#sceneIds.length) sceneEditor.activate(this.#sceneIds[0]);
@@ -346,9 +353,14 @@ export class RoblaAvatarEditor extends Symbiote {
     for (let scene of scenes) sceneEditor.sessions.set(scene.id, scene);
     this.#ids = sessions.map((session) => session.id);
     this.#sceneIds = scenes.map((scene) => scene.id);
-    editor.activate(sessions[0].id);
+    if (sessions.length) editor.activate(sessions[0].id);
     if (scenes.length) sceneEditor.activate(scenes[0].id);
     else sceneContext.pub('statusText', EDITOR_TEXT.scene.noSceneTab);
+    if (this.#sceneOnly()) {
+      let sceneWorkspaces = UI_WORKSPACES.filter((workspace) => workspace.kind === 'scene');
+      this.#showSections(sceneWorkspaces);
+      if (!this.#sceneFront()) this.selectWorkspace(sceneWorkspaces[0].id);
+    }
     this.#showTabs();
     this.#restore();
     await Promise.all([...sessions, ...scenes].map((session) => session.open().catch((error) => session.set({
@@ -359,7 +371,7 @@ export class RoblaAvatarEditor extends Symbiote {
     this.#restore();
     // A scene command acts on the scene tab last in front, every other one on the character tab last in front.
     this.#tools = registerEditorTools([
-      ...sessions[0].commands,
+      ...(sessions[0]?.commands ?? []),
       ...(scenes[0]?.commands ?? []),
     ], (name, input, write) => {
       let scene = name.startsWith('scene.');
@@ -381,6 +393,17 @@ export class RoblaAvatarEditor extends Symbiote {
     });
   }
 
+  /**
+   * @param {typeof UI_WORKSPACES} workspaces
+   */
+  #showSections(workspaces) {
+    this.ref.sidebar.setSections(workspaces.map(({ id, icon, label }) => ({
+      id,
+      icon,
+      label,
+    })));
+  }
+
   #followTheme() {
     let { type, density } = this.ref.theme.state;
     editorContext.multiPub({
@@ -393,11 +416,7 @@ export class RoblaAvatarEditor extends Symbiote {
     for (let [name, config] of Object.entries(PANELS)) this.ref.layout.registerPanelType(name, config);
     let sidebar = this.ref.sidebar;
     sidebar.routerSync = false;
-    sidebar.setSections(UI_WORKSPACES.map(({ id, icon, label }) => ({
-      id,
-      icon,
-      label,
-    })));
+    this.#showSections(UI_WORKSPACES);
     sidebar.addEventListener('sidebar-section-select', (event) => {
       event.preventDefault();
       this.selectWorkspace(/** @type {CustomEvent} */ (event).detail.sectionId);
@@ -409,7 +428,7 @@ export class RoblaAvatarEditor extends Symbiote {
     this.ref.tabs.addEventListener('project-tabs-select', (event) => {
       this.selectTab(/** @type {CustomEvent} */ (event).detail.id);
     });
-    this.ref.tabs.addEventListener('project-tabs-home', () => this.selectTab(this.#ids[0]));
+    this.ref.tabs.addEventListener('project-tabs-home', () => this.selectTab(this.#ids[0] ?? this.#sceneIds[0]));
     for (let key of ['lensStage', 'mode', 'background']) this.sub(`EDITOR/${key}`, () => this.#keepView(), false);
     this.sub('EDITOR/activeId', () => {
       this.$.place = this.#front()?.folder ?? '';

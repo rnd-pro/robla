@@ -32,6 +32,50 @@ function plate() {
   })).toString('base64');
 }
 
+/** A Chrome whose pages register their WebMCP tools where the test calls them, as an agent does. */
+async function openBrowser(profile) {
+  let browser = await launchChrome(profile, {
+    webgl: true,
+    debugPort: Number(process.env.ROBLA_TEST_DEBUG_PORT) || 0,
+    args: [
+      '--use-mock-keychain',
+      '--password-store=basic',
+    ],
+  });
+  let tool = async (name, input = {}) => browser.evaluate(`Promise.resolve()
+    .then(() => navigator.modelContext.tools.get('${name}').execute(${JSON.stringify(input)}))
+    .then((result) => (result?.isError ? { error: result.content[0].text } : { result }), (error) => ({ error: error.message }))`);
+  /** Clicks the shown element with this text in a panel, as an agent through the interface. */
+  let click = async (panelType, text) => {
+    let element = await waitFor(async () => (await tool('robla_ui_inspect', { panelType })).result?.elements
+      .find((entry) => entry.text === text && !entry.state.disabled), `${text} in ${panelType}`);
+    return tool('robla_ui_interact', { selector: element.selector, action: 'click' });
+  };
+  let open = async (url) => {
+    await browser.send('Page.navigate', { url });
+    await waitFor(() => browser.evaluate(`navigator.modelContext.tools.has('robla_scene_get')`), 'the scene tools');
+  };
+  await browser.send('Page.enable');
+  await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `Object.defineProperty(navigator, 'modelContext', {
+      configurable: true,
+      value: {
+        tools: new Map(),
+        registerTool(descriptor) {
+          this.tools.set(descriptor.name, descriptor);
+        },
+      },
+    });`,
+  });
+  return {
+    browser,
+    tool,
+    state: async () => (await tool('robla_ui_state')).result,
+    click,
+    open,
+  };
+}
+
 test('a scene is built in the Scene workspace, saved, and reopens as saved after a restart', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
   let character = makeCharacter();
   addLiveAvatar(character);
@@ -45,41 +89,8 @@ test('a scene is built in the Scene workspace, saved, and reopens as saved after
   });
   let editor = await start();
   t.after(() => editor.server.close());
-  let browser = await launchChrome(profile, {
-    webgl: true,
-    debugPort: Number(process.env.ROBLA_TEST_DEBUG_PORT) || 0,
-    args: [
-      '--use-mock-keychain',
-      '--password-store=basic',
-    ],
-  });
-  let tool = async (name, input = {}) => browser.evaluate(`Promise.resolve()
-    .then(() => navigator.modelContext.tools.get('${name}').execute(${JSON.stringify(input)}))
-    .then((result) => (result?.isError ? { error: result.content[0].text } : { result }), (error) => ({ error: error.message }))`);
-  let state = async () => (await tool('robla_ui_state')).result;
-  /** Clicks the shown element with this text in a panel, as an agent through the interface. */
-  let click = async (panelType, text) => {
-    let element = await waitFor(async () => (await tool('robla_ui_inspect', { panelType })).result?.elements
-      .find((entry) => entry.text === text && !entry.state.disabled), `${text} in ${panelType}`);
-    return tool('robla_ui_interact', { selector: element.selector, action: 'click' });
-  };
-  let open = async (url) => {
-    await browser.send('Page.navigate', { url });
-    await waitFor(() => browser.evaluate(`navigator.modelContext.tools.has('robla_scene_get')`), 'the scene tools');
-  };
+  let { browser, tool, state, click, open } = await openBrowser(profile);
   try {
-    await browser.send('Page.enable');
-    await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: `Object.defineProperty(navigator, 'modelContext', {
-        configurable: true,
-        value: {
-          tools: new Map(),
-          registerTool(descriptor) {
-            this.tools.set(descriptor.name, descriptor);
-          },
-        },
-      });`,
-    });
     await open(editor.url);
 
     // The scene tab brings the Scene workspace with its five panels.
@@ -157,6 +168,47 @@ test('a scene is built in the Scene workspace, saved, and reopens as saved after
   } finally {
     await browser.close();
     for (let folder of [character, scene, profile]) {
+      rmSync(folder, {
+        recursive: true,
+        force: true,
+      });
+    }
+  }
+});
+
+test('an editor of a scene folder alone opens on the Scene workspace and builds and saves a scene', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
+  let scene = mkdtempSync(join(tmpdir(), 'robla-scene-'));
+  let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
+  let editor = await startEditorServer([], {
+    scenes: [scene],
+    person: 'owner',
+    port: Number(process.env.ROBLA_TEST_PORT) || 0,
+  });
+  t.after(() => editor.server.close());
+  let { browser, tool, state, click, open } = await openBrowser(profile);
+  try {
+    await open(editor.url);
+    let ui = await state();
+    assert.equal(ui.workspace, 'scene');
+    assert.deepEqual(ui.tabs.map((entry) => [entry.kind, entry.active]), [['scene', true]]);
+    assert.deepEqual(await browser.evaluate(`document.querySelector('layout-sidebar').$.sections.map((section) => section.sectionId)`), ['scene']);
+    assert.match((await tool('robla_ui_workspace_select', { workspace: 'rig' })).error, /no character folder/);
+
+    await click('scene-stage', 'New scene');
+    await waitFor(() => existsSync(join(scene, 'scene.json')), 'scene.json');
+    assert.equal((await tool('robla_scene_asset_add', {
+      name: 'sky.png',
+      data: plate(),
+      origin: 'placeholder',
+    })).error, undefined);
+    await click('scene-assets', 'Place as a layer');
+    await click('scene-stage', 'Save');
+    let saved = await waitFor(() => JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8')).layers[0], 'the saved layer');
+    assert.equal(saved.asset, JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8')).assets[0].id);
+    assert.deepEqual(browser.errors, []);
+  } finally {
+    await browser.close();
+    for (let folder of [scene, profile]) {
       rmSync(folder, {
         recursive: true,
         force: true,

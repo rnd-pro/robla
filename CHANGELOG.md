@@ -5,7 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
-- Avatar editor: `robla avatar-editor --scene <folder>` starts without a character folder (avatars are optional in a scene); the rows of the layer and scene trees are named by their label, kind and badges.
+- Avatar editor: `robla avatar-editor --scene <folder>` starts without a character folder (avatars are optional in a scene) and opens on the Scene workspace alone; the rows of the layer and scene trees are named by their label, kind and badges.
 - `robla/scene`: depth of field: `setFocus` and `pick` of `createScenePlayer`, `blurOf` and `createFocusEase`; `<robla-scene>` takes `depth-of-field` and `focusAt`. Hosted avatars draw into their host's framebuffer when it asks (`target` of `createSkeletalAvatar` and `createAvatarRenderer`).
 - Avatar editor: scene folders (`--scene <folder>`, or a folder with `scene.json`) open in a Scene workspace with stage, scene layers, inspector, assets and timeline panels; the `scene.*` commands (`scene.get`, `scene.avatars`, `scene.assets`, `scene.check`, `scene.create`, `scene.save`, `scene.asset.add`, `scene.actor.add`, `scene.actor.refresh`) with a `scene.lock` writer lock, also as `robla_scene_*` agent tools. `createScenePlayer` gains `setScene` (show another version of the scene from the next frame) and `uncut`. See docs/scenes.md.
 - `robla/scene`: a scene's line clips load after its first frame and play from memory on the element that loaded them; the media clock keeps a clip an element has loaded already. `<robla-scene>` loads the stage's files once its poster is in. `examples/scene` plays a scene with `<robla-scene>` and measures it (it replaces the compositor spike).

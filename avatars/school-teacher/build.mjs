@@ -47,6 +47,7 @@ import { insidePolygon } from '../tools/cut.mjs';
 import { blendIn, differs, ellipseMask, eyeFromEdits, maskMath, matchTone, polygonMask } from '../tools/human-cut.mjs';
 import { photorealMoods } from '../tools/human-rig.mjs';
 import { composite, dropSpecks, onCanvas } from '../tools/layers.mjs';
+import { warpOnRect } from '../tools/rig-nodes.mjs';
 import { cornerWarp, EYES as EYE_PARTS, gazeBone, irisLayers, moodWarps, mouthMoodWarp } from './face.mjs';
 import {
   CANVAS, DEPTH_GROUP, EAR_UNDER, EARS, EYE_BAND, EYE_DECALS, FRINGE, FRONT_HAIR, HAIR_SIDES, HAIR_TIPS, HAIR_ZONE,
@@ -335,8 +336,12 @@ const stillAboveNose = (node) => {
     return rect[1] + (rect[3] * row) / grid.rows <= NOSE_BASE ? 0 : value;
   }));
 };
-const jawNode = rig.nodes.find((node) => node.id === 'mouth.jaw');
-rig.nodes.splice(rig.nodes.indexOf(jawNode) + 1, 0, {
+// The jaw's warp starts at the nose base: on the whole head its grid's spline lifted the cheeks under the eyes.
+let jawAt = rig.nodes.findIndex((node) => node.id === 'mouth.jaw');
+let [jawX, jawY, jawWidth, jawHeight] = rig.nodes[jawAt].rect;
+rig.nodes[jawAt] = warpOnRect(rig.nodes[jawAt], [jawX, NOSE_BASE, jawWidth, jawY + jawHeight - NOSE_BASE]);
+const jawNode = rig.nodes[jawAt];
+rig.nodes.splice(jawAt + 1, 0, {
   ...jawNode,
   id: 'mouth.jaw.vowels',
   parent: 'mouth.mood',

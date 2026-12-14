@@ -1,6 +1,8 @@
 // Rig node builders shared by the standard upright rig (biped.mjs) and the rigs built on it: keyforms over every
 // combination of a node's axes, bones and warps, the head turn of one depth, and a rotating head with its neck's bend.
 
+import { gridOffset } from '../../src/avatar/rig.js';
+
 export const round = (value) => Math.round(value * 100) / 100;
 export const smooth = (from, to, v) => {
   let t = Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -227,3 +229,35 @@ export const headTurnOffset = (head, unit, [slide, curve, muzzle]) => (x, y, v) 
     -unit * v['head.pitch'] * 0.65 * (slide + curve * Math.max(0, 1 - 0.8 * w * w) + front),
   ];
 };
+
+/**
+ * A warp moved onto another rectangle with the same grid: its offsets sampled there from its own grid (as the engine
+ * blends them), so a warp may end where its motion ends; points outside the rectangle stay where they are.
+ */
+export function warpOnRect(node, rect) {
+  let { cols, rows } = node.grid;
+  let [rx, ry, rw, rh] = node.rect;
+  let sample = (offsets, x, y, o) => {
+    let u = Math.min(cols, Math.max(0, ((x - rx) / rw) * cols));
+    let v = Math.min(rows, Math.max(0, ((y - ry) / rh) * rows));
+    let c = Math.min(cols - 1, Math.floor(u));
+    let r = Math.min(rows - 1, Math.floor(v));
+    return gridOffset(offsets, cols, rows, c, r, u - c, v - r, o);
+  };
+  let keyforms = node.keyforms.map((offsets) => {
+    let moved = [];
+    for (let r = 0; r <= rows; r += 1) {
+      for (let c = 0; c <= cols; c += 1) {
+        let x = rect[0] + (rect[2] * c) / cols;
+        let y = rect[1] + (rect[3] * r) / rows;
+        moved.push(round(sample(offsets, x, y, 0)), round(sample(offsets, x, y, 1)));
+      }
+    }
+    return moved;
+  });
+  return {
+    ...node,
+    rect,
+    keyforms,
+  };
+}

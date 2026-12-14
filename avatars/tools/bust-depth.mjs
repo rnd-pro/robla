@@ -85,11 +85,14 @@ export function carrySkin(source, region, isSkin, { span = 6, blur = 4 } = {}) {
 /**
  * A warp that moves what it carries by a head turn at its own depth: at a full turn a point moves by `yaw` canvas units
  * across and by `pitch` up or down (signed: negative is up for a positive `head.pitch`), times `weight(x, y)` (0..1,
- * default 1: the whole layer moves as one). Its parent is the head turn, so the depth is relative to the face.
+ * default 1: the whole layer moves as one). Its parent is the head turn, so the depth is relative to the face. An
+ * `offset(x, y, inputs)` ([dx, dy] at the `head.yaw` and `head.pitch` inputs) replaces `yaw` and `pitch`, for depths
+ * that differ from point to point (a rotating head, see headRotation in rig-nodes.mjs).
  * @param {string} id
- * @param {{ parent: string, rect: number[], grid?: number, yaw: number, pitch: number, weight?: (x: number, y: number) => number }} options
+ * @param {{ parent: string, rect: number[], grid?: number, yaw?: number, pitch?: number, weight?: (x: number, y: number) => number,
+ *   offset?: (x: number, y: number, inputs: Record<string, number>) => number[] }} options
  */
-export function depthWarp(id, { parent, rect, grid = 8, yaw, pitch, weight = () => 1 }) {
+export function depthWarp(id, { parent, rect, grid = 8, yaw = 0, pitch = 0, weight = () => 1, offset = null }) {
   let keys = [-1, 0, 1];
   let keyforms = [];
   for (let h of keys) {
@@ -100,7 +103,11 @@ export function depthWarp(id, { parent, rect, grid = 8, yaw, pitch, weight = () 
           let x = rect[0] + (rect[2] * c) / grid;
           let y = rect[1] + (rect[3] * r) / grid;
           let w = weight(x, y);
-          points.push(Math.round(w * yaw * h * 100) / 100, Math.round(w * pitch * p * 100) / 100);
+          let [dx, dy] = offset ? offset(x, y, {
+            'head.yaw': h,
+            'head.pitch': p,
+          }) : [yaw * h, pitch * p];
+          points.push(Math.round(w * dx * 100) / 100, Math.round(w * dy * 100) / 100);
         }
       }
       keyforms.push(points);

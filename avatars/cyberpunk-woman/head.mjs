@@ -1,8 +1,8 @@
 // The head of the Cyberpunk Woman cut into its parts: the face base (scalp, skin, implant; eyes closed, brows and nose
 // painted out under their own layers), eyes, brows, nose, mouth frames, ear and hoop, visor. Visible pixels come from the
-// master; each edit only fills what a part hides.
+// master; each edit only fills what a part hides: the white under the iris and the iris under the lids too.
 import { smooth } from '../tools/rig-nodes.mjs';
-import { alphaMask, blendIn, blurLayer, cutLayer, ellipseMask, eyeParts, maskMath, matchTone, polygonMask, regionMask, soften, unmixLayer } from '../tools/human-cut.mjs';
+import { alphaMask, blendIn, blurLayer, cutLayer, ellipseMask, eyeFromEdits, maskMath, matchTone, polygonMask, regionMask, soften, unmixLayer } from '../tools/human-cut.mjs';
 import { BROWS, EAR, EYES, FACE, FOREHEAD, JAW, MOUTH, NOSE, VISOR, VISOR_MOUNT } from './geometry.mjs';
 
 const blank = ({ width, height }) => ({ width, height, data: new Uint8Array(width * height * 4) });
@@ -35,8 +35,11 @@ export function jawLine(width, drop = 0) {
   return line;
 }
 
+/** Where an eye's white is the edit without the iris: its cover circles, feathered outward. */
+export const eyeCover = (size, side) => soften(maskMath(Math.max, ...EYES[side].cover.map(([x, y, r]) => ellipseMask(size, [x, y, r, r]))), 0, 3);
+
 /** The lids around an eye's opening, with the liner's wing: what moves in a blink (hard mask). */
-const lidReach = (size, opening, wing) => maskMath(Math.max, soften(polygonMask(size, opening), 16, 0), soften(polygonMask(size, wing), 4, 0));
+export const lidReach = (size, opening, wing) => maskMath(Math.max, soften(polygonMask(size, opening), 16, 0), soften(polygonMask(size, wing), 4, 0));
 
 /**
  * @param {any} master
@@ -79,7 +82,8 @@ export function cutHead(master, edits, hair) {
   silhouette = soften(soften(silhouette, 6, 0), -7, 3);
   let faceMask = maskMath((a, b, c) => a * b * (1 - c), soften(polygonMask(size, FACE), 0, 6), silhouette, soften(belowLine(size, jaw, 1), 0, 3));
 
-  // Eyes: the right one from the master, the left one from under the visor.
+  // Eyes: the right one from the master, the left one from under the visor; the white under the iris from the edit
+  // without irises, the iris under the lids from the edit with the whole iris.
   let eyes = {
     whites: blank(size),
     irises: blank(size),
@@ -89,9 +93,14 @@ export function cutHead(master, edits, hair) {
   };
   for (let [side, source] of [['r', master], ['l', plain]]) {
     let { opening, iris, wing, band } = EYES[side];
-    let parts = eyeParts(source, {
+    let parts = eyeFromEdits(source, {
+      bare: edits[`eyes-no-iris-${side}`],
+      full: edits['irises-full'],
       opening,
       iris,
+      cover: eyeCover(size, side),
+      // Her catchlights are broad window reflections, dimmer than a point light's.
+      glint: 135,
     });
     let open = polygonMask(size, opening);
     let rim = maskMath((reach, o) => reach * (1 - o), soften(lidReach(size, opening, wing), 0, 8), soften(open, -1, 2));

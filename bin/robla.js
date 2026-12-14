@@ -35,6 +35,7 @@ const VALUE_FLAGS = new Set([
   '--voice',
   '--catalog',
   '--scale',
+  '--atlas',
 ]);
 const BOOL_FLAGS = new Set([
   '--json',
@@ -130,8 +131,10 @@ function printHelp() {
     '                                        writes avatar.json and atlas.png with silhouette meshes',
     '  beats <track.wav> --out <file>        Write the tempo, the beats and their low, mid and high hits for avatars to',
     '                                        move to (16-bit PCM WAV)',
-    '  avatar-check <avatar.json> [--json]   Report engine inputs the avatar drops, flat head turns and states',
-    '                                        without a face of their own (exit 1 while any remain)',
+    '  avatar-check <avatar.json> [--atlas <atlas.png>] [--json]',
+    '                                        Report engine inputs the avatar drops, flat head turns, states without a',
+    '                                        face of their own and parts that lead a turn; with its full atlas as PNG,',
+    '                                        also holes at the limits of its motion (exit 1 while any remain)',
     '  avatar-overrides <avatar.json> [overrides.json] [--out <merged.json>] [--json]',
     '                                        Check overrides (default: overrides.json next to the avatar) against the',
     '                                        avatar hash and the tuning bounds, report the findings they add, and write',

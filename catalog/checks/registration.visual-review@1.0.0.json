@@ -1,0 +1,28 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/registration.visual-review",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "approved",
+  "title": "registration.visual-review",
+  "summary": "A layer scored on its comparable pixels has under 25% of its solid pixels or under 200 px there: the score says too little, so a person judges the layer; it never passes on its own.",
+  "severity": "gate",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "team-memory:workspace/robla/planning/rigging-quality.md",
+      "anchor": "Human layer validation"
+    }
+  ],
+  "code": [
+    "src/production/passport.js#MIN_COMPARABLE_SHARE",
+    "src/production/passport.js#registrationFindings"
+  ],
+  "threshold": {
+    "share": 0.25,
+    "pixels": 200
+  }
+}

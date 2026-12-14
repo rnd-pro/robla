@@ -5,10 +5,10 @@
 
 export const MATCH_LIMIT = 60;
 
-const samples = (image, count) => {
+const samples = (image, count, mask = null) => {
   let opaque = [];
   for (let i = 0; i < image.width * image.height; i += 1) {
-    if (image.data[i * 4 + 3] > 240) opaque.push(i);
+    if (image.data[i * 4 + 3] > 240 && (!mask || mask.data[i * 4] > 127)) opaque.push(i);
   }
   let step = Math.max(1, Math.floor(opaque.length / count));
   return opaque.filter((_, n) => n % step === 0)
@@ -27,21 +27,35 @@ const score = (points, parent, [scale, x, y]) => {
       hits += 1;
     }
   }
-  return hits / points.length;
+  return points.length ? hits / points.length : 0;
 };
+
+/** The search steps (offset px, scale share), coarse to fine. */
+const STEPS = [[24, 0.04], [8, 0.015], [3, 0.006], [1, 0.002], [0.5, 0.001]];
 
 /**
  * @param {{ width: number, height: number, data: Uint8Array }} layer
  * @param {{ width: number, height: number, data: Uint8Array }} parent
  * @param {[number, number, number]} guess parent pixels per layer pixel, and the parent point of the layer's corner
+ * @param {{ window?: { shiftPx: number, scale: number } | null }} [options] `window` keeps the search near the guess:
+ *   the layer's centre moves at most `shiftPx` and its scale at most a `scale` share (a layer that is mostly painted
+ *   area can pull an open search off its part)
  * @returns {{ scale: number, x: number, y: number, match: number, atGuess: number }}
  */
-export function registerLayer(layer, parent, guess = [1, 0, 0]) {
+export function registerLayer(layer, parent, guess = [1, 0, 0], { window = null } = {}) {
   let points = samples(layer, 4000);
   let best = [...guess];
   let match = score(points, parent, best);
   let atGuess = match;
-  for (let [shift, zoom] of [[24, 0.04], [8, 0.015], [3, 0.006], [1, 0.002], [0.5, 0.001]]) {
+  let centre = (s, x, y) => [x + (layer.width * s) / 2, y + (layer.height * s) / 2];
+  let [cx0, cy0] = centre(...guess);
+  let inside = ([s, x, y]) => {
+    if (!window) return true;
+    let [cx, cy] = centre(s, x, y);
+    return Math.abs(s / guess[0] - 1) <= window.scale + 1e-9 && Math.abs(cx - cx0) <= window.shiftPx + 1e-9 && Math.abs(cy - cy0) <= window.shiftPx + 1e-9;
+  };
+  let steps = window ? STEPS.filter(([shift]) => shift <= window.shiftPx / 2) : STEPS;
+  for (let [shift, zoom] of steps) {
     for (let moved = true; moved;) {
       moved = false;
       let [s, x, y] = best;
@@ -50,6 +64,7 @@ export function registerLayer(layer, parent, guess = [1, 0, 0]) {
           for (let dy of [-shift, 0, shift]) {
             // Zooming keeps the layer's centre in place, so scale and offset can be searched separately.
             let next = [s * (1 + ds), x + dx - (layer.width * s * ds) / 2, y + dy - (layer.height * s * ds) / 2];
+            if (!inside(next)) continue;
             let value = score(points, parent, next);
             if (value > match + 0.001) {
               [match, best, moved] = [value, next, true];
@@ -61,6 +76,23 @@ export function registerLayer(layer, parent, guess = [1, 0, 0]) {
   }
   let [scale, x, y] = best;
   return { scale, x, y, match, atGuess };
+}
+
+/**
+ * The colour match of a layer at a placement, on its solid pixels inside `mask` only (the pixels the parent shows
+ * like for like), and how many such pixels there are.
+ * @param {{ width: number, height: number, data: Uint8Array }} layer
+ * @param {{ width: number, height: number, data: Uint8Array }} parent
+ * @param {{ scale: number, x: number, y: number }} placement
+ * @param {{ width: number, height: number, data: Uint8Array }} mask same size as the layer
+ * @returns {{ match: number, pixels: number }}
+ */
+export function colourMatchIn(layer, parent, { scale, x, y }, mask) {
+  let points = samples(layer, Infinity, mask);
+  return {
+    match: score(points, parent, [scale, x, y]),
+    pixels: points.length,
+  };
 }
 
 /** Luminance gradient (Sobel magnitude) at or over this is an edge point. */

@@ -5,6 +5,7 @@ export * from './robot.js';
 export * from './format.js';
 export * from './effects.js';
 export * from './moods.js';
+export * from './motion.js';
 export * from './overrides.js';
 export * from './rig.js';
 export * from './idle.js';

@@ -103,7 +103,7 @@ const spline = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 
  * directions: a bent lock follows a smooth curve instead of a broken line. Beyond the grid edge the points are
  * extended linearly, so a grid of one cell blends linearly.
  */
-function gridOffset(offsets, cols, rows, c, r, fu, fv, o) {
+export function gridOffset(offsets, cols, rows, c, r, fu, fv, o) {
   const at = (cc, rr) => {
     const ce = Math.max(0, Math.min(cols, cc));
     const re = Math.max(0, Math.min(rows, rr));

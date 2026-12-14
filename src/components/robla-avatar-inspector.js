@@ -24,7 +24,7 @@ function formatTuned(value, step) {
  * start closed. `thumb` crops the group's layer from the loaded atlas.
  *
  * @param {ReturnType<typeof describeOverrides>} described
- * @param {'physics' | 'parallax' | 'effects' | 'moods'} section
+ * @param {'physics' | 'parallax' | 'effects' | 'moods' | 'motion'} section
  * @param {string} state the mood shown in the moods section
  * @param {(layerId: string | null) => any} thumbOf
  */
@@ -54,8 +54,8 @@ function inspectorGroups(described, section, state, thumbOf) {
 }
 
 /**
- * `<robla-avatar-inspector>`: tunes a loaded `<robla-avatar>` live with overrides (physics, parallax, effects and
- * moods), within the engine's bounds, and exports them as overrides.json. It knows only the public avatar runtime,
+ * `<robla-avatar-inspector>`: tunes a loaded `<robla-avatar>` live with overrides (physics, parallax, effects, moods
+ * and motion), within the engine's bounds, and exports them as overrides.json. It knows only the public avatar runtime,
  * and builds on symbiote-ui controls (a dependency pinned to a Git commit) and their `--sn-*` theme tokens. The page around
  * it may check each change (the `robla-overrides-change` event, `detail: { overrides }`) and show the result through
  * `showCheck`; with `savable` set it offers to save them (the `robla-overrides-save` event). Beside the moods it plays
@@ -68,10 +68,12 @@ export class RoblaAvatarInspector extends Symbiote {
     '@label-parallax': '',
     '@label-effects': '',
     '@label-moods': '',
+    '@label-motion': '',
     '@label-gestures': '',
     '@label-no-physics': '',
     '@label-no-parallax': '',
     '@label-no-effects': '',
+    '@label-no-motion': '',
     '@label-export': '',
     '@label-save': '',
     '@label-reset': '',
@@ -275,6 +277,7 @@ RoblaAvatarInspector.template = html`
     <button type="button" value="parallax" ${{textContent: '@label-parallax'}}></button>
     <button type="button" value="effects" ${{textContent: '@label-effects'}}></button>
     <button type="button" value="moods" ${{textContent: '@label-moods'}}></button>
+    <button type="button" value="motion" ${{textContent: '@label-motion'}}></button>
   </sn-segmented-control>
   <sn-segmented-control ref="mood" hidden></sn-segmented-control>
   <section ${{'@hidden': 'noGestures'}}>

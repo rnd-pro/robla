@@ -144,6 +144,31 @@ test('a passport records canvas, framing, alpha noise and the colour match on it
   assert.deepEqual(onCandidate.findings.map((finding) => finding.check), ['registration.colour-match'], 'on another parent it is a colour match');
 });
 
+test('a mostly painted layer is scored on its comparable pixels, in a window near its placement', () => {
+  // The parent shows a dark iris in the middle of a light eye white; the layer paints white over the iris.
+  let parent = card(40, 60, [5, 5, 35, 25], [230, 220, 215, 255]);
+  for (let y = 8; y < 22; y += 1) for (let x = 12; x < 28; x += 1) parent.data.set([60, 90, 40, 255], (y * 40 + x) * 4);
+  let layer = card(40, 60, [5, 5, 35, 25], [230, 220, 215, 255]);
+  let mask = (rect) => card(40, 60, rect, [255, 255, 255, 255]);
+  let options = { file: 'w.png', sha256: '8'.repeat(64), canvas: { width: 40, height: 60 }, parent: { slot: 'eye-source', sha256: '9'.repeat(64), image: parent }, window: { shiftPx: 2, scale: 0.01 } };
+  let whole = passportFor(layer, options);
+  assert.ok(whole.registration.colourMatch < 0.8, 'the painted iris area does not match the parent');
+  assert.deepEqual(whole.registration.window, { shiftPx: 2, scale: 0.01 });
+  assert.ok(Math.abs(whole.registration.x) <= 2 && Math.abs(whole.registration.y) <= 2, 'the search stays inside its window');
+  let sides = mask([5, 5, 12, 25]);
+  let right = mask([28, 5, 35, 25]);
+  for (let i = 0; i < sides.data.length; i += 1) sides.data[i] = Math.max(sides.data[i], right.data[i]);
+  let scored = passportFor(layer, { ...options, comparable: sides });
+  assert.equal(scored.registration.comparable.colourMatch, 1);
+  assert.equal(scored.registration.comparable.pixels, 280);
+  assert.ok(scored.registration.comparable.share > 0.45);
+  assert.deepEqual(scored.findings, [], 'scored like for like, it passes on the pixels the parent shows');
+  let sliver = passportFor(layer, { ...options, comparable: mask([5, 5, 7, 25]) });
+  assert.deepEqual(sliver.findings.map((finding) => finding.check), ['registration.visual-review'], 'too little to compare is judged by a person, never passed');
+  let state = passportFor(layer, { ...options, layerClass: 'alternate', comparable: mask([5, 5, 7, 25]) });
+  assert.deepEqual(state.findings, [], 'an alternate state is not scored against the parent');
+});
+
 test('the inventory of a character folder keeps decisions and marks layers of a replaced master stale', () => {
   let folder = mkdtempSync(join(tmpdir(), 'robla-character-'));
   try {

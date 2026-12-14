@@ -1,0 +1,68 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "trait/motion-photoreal-human",
+  "itemVersion": "1.0.0",
+  "kind": "trait",
+  "status": "trial",
+  "title": "Photoreal human motion",
+  "summary": "How a photoreal human moves: a turn goes eyes, head, then body; parts on chains trail and settle without swinging far past; the engine turns the head and body only as far as the painted layers cover, measured per avatar. Raises motion.order and motion.limits to gates.",
+  "stages": [
+    "S4",
+    "S5",
+    "S6"
+  ],
+  "defaults": {
+    "steering": {
+      "body.yaw": 0.24,
+      "libraryDefault": {
+        "body.yaw": 0.12
+      }
+    },
+    "pendantChain": {
+      "stiffness": 22,
+      "damping": 0.12,
+      "libraryDefault": {
+        "stiffness": 22,
+        "damping": 0.08
+      }
+    },
+    "limits": {
+      "source": "check/motion.limits on the avatar's own atlas"
+    },
+    "headRotation": {
+      "yaw": 7,
+      "pitch": 3.5,
+      "front": 1.35,
+      "bodyFollow": 0.15,
+      "brow, top, chin": "measured on the master",
+      "bodyFollow, width, sharpness": "per avatar: lower bodyFollow when the ears ride the torso, a narrower and flatter face outline when the face is painted up to the ears and side hair",
+      "libraryDefault": "none: the head slides by depth (DEPTHS, HUMAN_DEPTHS)"
+    },
+    "neck": {
+      "depth": 0.35,
+      "x, half, top, base": "measured on the master (jaw to collar)",
+      "libraryDefault": "none: the neck bone slides the head and the torso bind bends the neck by roll"
+    }
+  },
+  "checkSeverity": {
+    "check/motion.order": "gate",
+    "check/motion.limits": "gate"
+  },
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal motion profile"
+    },
+    {
+      "doc": "team-memory:skills/ui/robla-avatar-rigging.md",
+      "anchor": "HEAD_TURN"
+    }
+  ],
+  "code": [
+    "src/avatar/motion.js#resolveMotion",
+    "avatars/tools/human-rig.mjs#humanRig",
+    "avatars/tools/rig-nodes.mjs#headRotation",
+    "avatars/tools/rig-nodes.mjs#neckBendOffset"
+  ]
+}

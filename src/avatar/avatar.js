@@ -282,8 +282,9 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
   sizeTo();
   const resizeObserver = globalThis.ResizeObserver ? new globalThis.ResizeObserver(sizeTo) : null;
   resizeObserver?.observe(canvas);
-  const visibility = globalThis.IntersectionObserver ? new globalThis.IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  // One callback may hold several changes of the canvas, oldest first (hidden at creation, then shown): the last counts.
+  const visibility = globalThis.IntersectionObserver ? new globalThis.IntersectionObserver((entries) => {
+    visible = entries[entries.length - 1].isIntersecting;
     if (visible) start();
     else stop();
   }) : null;

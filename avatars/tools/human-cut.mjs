@@ -157,6 +157,100 @@ export function eyeParts(image, { opening, iris: [cx, cy, r], glint = 185, soft 
 }
 
 /**
+ * The eye's opening split into eyeball parts from two same-frame edits: `bare` shows the eye
+ * with the iris and pupil replaced by bare white, `full` with the whole iris showing (lids opened wider). `opening` is
+ * the polygon of the visible white and iris, `iris` [cx, cy, r] the disc the iris layer carries, `cover` (a mask) where
+ * the white is the bare edit's (the iris with its dark rim, grown); elsewhere the opening keeps the source's white.
+ * The iris is the source's where the opening shows it (blended in from 2 to 6 px inside the lid line, so the lid line
+ * and the wet line of the lower lid stay out of it) and the full edit's under the lids, toned to the iris the source
+ * shows next to it: under the upper lid it takes the lid's shade, so a look down shows the iris's top as dark as the
+ * source shows it, not a lit band. Highlights of the source (pixels whose smallest channel is over `glint`, with a
+ * fringe that fades out by its darkness) are the `glints`; under them, and where the full edit has its own
+ * highlights, and where a cool light streak (a reflection running on from the white) crosses its rim, the iris takes
+ * the colour of its neighbours (fillHoles, the only pixels code fills). The disc ends half a pixel past `r`; near its
+ * rim a pixel whose luminance nears `rimLight` (the white's) fades out.
+ * The bare edit's own catchlights on the white (the glints layer carries them) are filled from the white around them.
+ * Returns `whites` (the opening's alpha, as eyeParts), `iris` and `glints`.
+ */
+export function eyeFromEdits(source, { bare, full, opening, iris: [cx, cy, r], cover, glint = 185, rimLight = 135, soft = 1.5 }) {
+  let { width, height } = source;
+  let inside = polygonMask(source, opening);
+  let open = soften(inside, 0.5, soft);
+  let lightest = (data, i) => Math.min(data[i], data[i + 1], data[i + 2]);
+  let white = blendIn(source, bare, cover);
+  let whites = new Uint8Array(width * height * 4);
+  for (let i = 0; i < whites.length; i += 4) {
+    if (!open.data[i]) continue;
+    whites.set(white.data.subarray(i, i + 3), i);
+    whites[i + 3] = Math.round((source.data[i + 3] * open.data[i]) / 255);
+  }
+  // The bare edit keeps the catchlights on the white where the iris was: the glints layer carries them, so on the white
+  // they are filled from the white around them (pixels over 25 lighter than the white's local mean, grown 1 px).
+  let local = blurLayer(white, 5);
+  let reflected = soften(regionMask(source, (x, y) => {
+    let i = (y * width + x) * 4;
+    return cover.data[i] > 0 && lightest(white.data, i) - lightest(local.data, i) > 25;
+  }), 1, 0);
+  let painted = [];
+  for (let p = 0; p < width * height; p += 1) if (reflected.data[p * 4] > 127 && cover.data[p * 4] > 0 && whites[p * 4 + 3]) painted.push(p);
+  smoothFill(whites, width, painted);
+  let shown = soften(inside, -4, 4);
+  let disc = ellipseMask(source, [cx, cy, r, r]);
+  // A highlight with its fringe: the light pixels within 2 px of pixels whose smallest channel is over `glint`.
+  let highlights = (image) => {
+    let core = soften(regionMask(image, (x, y) => lightest(image.data, (y * width + x) * 4) > glint), 2, 0);
+    return (x, y) => {
+      let i = (y * width + x) * 4;
+      return core.data[i] > 127 && lightest(image.data, i) > glint - 70;
+    };
+  };
+  let sourceGlint = highlights(source);
+  let fullGlint = highlights(full);
+  let iris = maskMath((d, s) => d * s, disc, regionMask(source, (x, y) => !sourceGlint(x, y)));
+  let toned = matchTone(full, source, maskMath((i, s) => (s > 0.99 ? i : 0), iris, shown), 8);
+  let irisData = new Uint8Array(width * height * 4);
+  let glints = new Uint8Array(width * height * 4);
+  for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y += 1) {
+    for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x += 1) {
+      let d = Math.hypot(x - cx, y - cy);
+      if (d > r + 1) continue;
+      let i = (y * width + x) * 4;
+      let edge = clamp((r + 0.5 - d) * 255, 0, 255);
+      let m = shown.data[i] / 255;
+      if (open.data[i] > 127 && sourceGlint(x, y)) {
+        let light = clamp((lightest(source.data, i) - glint + 70) / 70, 0, 1);
+        glints.set([...source.data.subarray(i, i + 3), Math.round(edge * light)], i);
+        continue;
+      }
+      if (m < 1 && d < r - 1 && fullGlint(x, y)) continue;
+      let colour = [0, 1, 2].map((c) => Math.round(source.data[i + c] * m + toned.data[i + c] * (1 - m)));
+      // A cool light streak at the rim is a reflection running on from the white, not iris: it would trail along.
+      let [red, green, blue] = colour;
+      if (d > r - 5 && 0.3 * red + 0.59 * green + 0.11 * blue > 70 && blue >= red - 3) continue;
+      irisData.set([...colour, 255], i);
+    }
+  }
+  fillHoles(irisData, width, [cx, cy, r]);
+  // The disc's rim: half a pixel past the fitted edge it ends, and within 3 px of it a pixel as light as the white
+  // around the iris is the white, not iris (it would trail a light fringe or line where the iris moves).
+  for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y += 1) {
+    for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x += 1) {
+      let i = (y * width + x) * 4;
+      if (!irisData[i + 3]) continue;
+      let d = Math.hypot(x - cx, y - cy);
+      let [red, green, blue] = irisData.subarray(i, i + 3);
+      let light = d > r - 3 ? clamp((rimLight - (0.3 * red + 0.59 * green + 0.11 * blue)) / 40, 0, 1) : 1;
+      irisData[i + 3] = Math.round(255 * clamp(r + 0.5 - d, 0, 1) * light);
+    }
+  }
+  return {
+    whites: { width, height, data: whites },
+    iris: { width, height, data: irisData },
+    glints: { width, height, data: glints },
+  };
+}
+
+/**
  * The painted pixels relaxed toward the mean of their neighbours (the white around them held): a row-wise fill
  * leaves streaks where the lids shade the white unevenly; this smooths them into the white's own gradient.
  */

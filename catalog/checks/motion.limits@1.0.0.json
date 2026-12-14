@@ -1,0 +1,26 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/motion.limits",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "trial",
+  "title": "motion.limits",
+  "summary": "Drawn from its atlas at the limits of its motion (a look to each side, up and down within its motion.limits, its moods' tilt, its greeting and the key moments of its own gestures), the background shows through the figure: holes that add up to a square of 1% of the canvas height. Runs only when the atlas is given (robla avatar-check --atlas).",
+  "severity": "advisory",
+  "stages": [
+    "S5",
+    "S6"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal motion profile"
+    }
+  ],
+  "code": [
+    "src/avatar/motion-check.js#motionLimits",
+    "src/avatar/coverage.js",
+    "src/avatar/check.js#checkAvatar"
+  ]
+}

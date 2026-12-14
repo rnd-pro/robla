@@ -169,3 +169,39 @@ export function mouthFormForState(stateName, clock, lean = AVATAR_MOODS[stateNam
   if (/[оёуюou]/u.test(vowel)) return ROUND_FORM;
   return neutral;
 }
+
+/** A gap between two words at least this long is a pause: the mood's smile comes back in it. */
+const SMILE_PAUSE_MS = 350;
+/** Speech takes the smile back this long before a word: the eased smile (STEERED in avatar.js) has mostly gone by its first syllable. */
+const SMILE_LEAD_MS = 200;
+
+/**
+ * Whether speech holds a mood's smile back at the clock's moment: from just before a word until its end, and through
+ * a gap to the next word shorter than a pause.
+ *
+ * @param {{ playing?: boolean, positionMs?: number, words?: Array<{ text: string, startMs: number, endMs: number }> } | null} clock
+ * @returns {boolean}
+ */
+export function speechHoldsSmile(clock) {
+  if (!clock?.playing || !Array.isArray(clock.words)) return false;
+  let pos = clock.positionMs || 0;
+  return clock.words.some((word, index) => {
+    let next = clock.words[index + 1];
+    let end = next && next.startMs - word.endMs < SMILE_PAUSE_MS ? next.startMs : word.endMs;
+    return pos >= word.startMs - SMILE_LEAD_MS && pos < end;
+  });
+}
+
+/**
+ * The share of a mood's smile that shows (0..1): the mood's `speakingSmile` while speech holds it back, coming back
+ * to the whole smile over its `smileReturnMs` once speech lets it go. A mood without a lower share always smiles fully.
+ *
+ * @param {{ speakingSmile?: number, smileReturnMs?: number }} mood
+ * @param {number} sinceMs since speech last held the smile back (Infinity when it has not)
+ * @returns {number}
+ */
+export function smileShare({ speakingSmile = 1, smileReturnMs = 0 }, sinceMs) {
+  if (speakingSmile >= 1) return 1;
+  let back = smileReturnMs > 0 ? Math.min(1, Math.max(0, sinceMs) / smileReturnMs) : 1;
+  return speakingSmile + (1 - speakingSmile) * back;
+}

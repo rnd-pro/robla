@@ -15,6 +15,7 @@ import {
   createOverrides,
   describeOverrides,
   gestureValues,
+  MOOD_FIELDS,
   PARALLAX_TUNING,
   resolveGestures,
   resolveMoods,
@@ -24,7 +25,7 @@ import {
   validateOverrides,
 } from '../src/avatar/index.js';
 import { createProductionCommands } from '../src/production/commands.js';
-import { checkOverrides } from '../src/production/overrides.js';
+import { avatarFindings, checkOverrides } from '../src/production/overrides.js';
 import { sha256Hex } from '../src/hash.js';
 import { addLiveAvatar, ROCKER } from './helpers/character.js';
 
@@ -280,7 +281,7 @@ test('moods and gestures are avatar data over the engine defaults', () => {
   assert.deepEqual(invalid.errors, [
     'mood "Happy": a state name is lower case letters, digits and dashes',
     'mood "Happy": eyes.smile must be a number in 0..1',
-    'mood "Happy": blush unknown mood value "blush", known: eyes.smile, brows.y, brows.angle, mouth.form, roll, arms, lean',
+    `mood "Happy": blush unknown mood value "blush", known: ${Object.keys(MOOD_FIELDS).join(', ')}`,
     'gestures: speechBeat must be a number in 0..0.5',
   ]);
 });
@@ -406,6 +407,24 @@ test('production checks overrides next to the avatar, and the command checks a c
       force: true,
     });
   }
+});
+
+test('the production findings of an unchanged avatar are kept, and a changed one is checked again', () => {
+  let expected = checkAvatar(rocker).findings;
+  let first = avatarFindings(structuredClone(rocker));
+  assert.deepEqual(first, expected);
+  first.length = 0;
+  assert.deepEqual(avatarFindings(structuredClone(rocker)), expected, 'a caller changing its findings leaves the kept ones');
+  let flat = applyOverrides(rocker, rockerOverrides({
+    moods: {
+      wrong: {
+        ...AVATAR_MOODS.idle,
+        arms: [...AVATAR_MOODS.idle.arms],
+      },
+    },
+  }), { sha256: rockerSha }).avatar;
+  assert.deepEqual(avatarFindings(flat), checkAvatar(flat).findings);
+  assert.ok(avatarFindings(flat).some((finding) => finding.check === 'mood.flat' && finding.subject === 'wrong'));
 });
 
 /**

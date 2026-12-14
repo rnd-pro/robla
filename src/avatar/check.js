@@ -1,10 +1,12 @@
 // Acceptance of an avatar against what the engine drives: whether the rig declares every input, whether each one
 // visibly changes the drawing, how many depths the head turn separates the layers into and whether each state has
-// its own face, and whether the mouth moves as its declared mechanics allow. Pure: no DOM.
+// its own face, whether the mouth moves as its declared mechanics allow, whether its parts follow a turn in order and,
+// given its atlas, whether the background shows through the figure at the limits of its motion. Pure: no DOM.
 import { AVATAR_INPUTS } from './avatar.js';
 import { BASE_VISEMES } from './base-level.js';
 import { OPTIONAL_PARTS } from './format.js';
 import { gestureValues, resolveGestures, resolveMoods } from './moods.js';
+import { motionLimits, motionOrder } from './motion-check.js';
 import { mouthMechanics } from './mouth-mechanics.js';
 import { inputChange, poseDifference, rigSnapshot, VISIBLE_MOTION, visibleChange } from './pose.js';
 import { createRig } from './rig.js';
@@ -37,6 +39,8 @@ export const AVATAR_CHECKS = Object.freeze({
   'mouth.mechanics': 'The mouth moves against the mechanics the avatar declares: a jaw or a realistic face.',
   'physics.none': 'No physics chain: nothing swings after a movement.',
   'parallax.none': 'No inner parallax: parts move as flat cut-outs.',
+  'motion.order': 'A part leads a turn instead of trailing it, or the avatar\'s steering turns the body before the head.',
+  'motion.limits': 'The background shows through the figure at the limits of its motion or in a gesture.',
 });
 
 /** The number of clearly different values among sorted motions. */
@@ -54,6 +58,9 @@ function countSteps(values, step) {
 
 /**
  * @param {any} avatar a valid `robla-avatar-v2` avatar
+ * @param {{ atlas?: { width: number, height: number, data: Uint8Array | Uint8ClampedArray } }} [options] `atlas`: the
+ *   avatar's full atlas as RGBA, for the holes at the limits of its motion (`motion.limits`); without it they are not
+ *   drawn and `motion.limits` is null
  * @returns {{
  *   inputs: Array<{ id: string, status: 'ok' | 'missing' | 'unseen' | 'absent', motion: number, swapped: number }>,
  *   depths: Array<{ id: string, layers: number, depths: number }>,
@@ -61,6 +68,10 @@ function countSteps(values, step) {
  *   gestures: Array<{ name: string, motion: number, swapped: number }>,
  *   features: { mouthShapes: number, physics: number, parallax: number, clipped: number },
  *   mouth: ReturnType<typeof mouthMechanics>,
+ *   motion: {
+ *     order: { headHalfMs: number | null, parts: ReturnType<typeof motionOrder>['parts'] },
+ *     limits: ReturnType<typeof motionLimits>['poses'] | null,
+ *   },
  *   problems: string[],
  *   findings: Array<{ check: string, subject: string | null, message: string }>,
  * }} `findings` repeats `problems` with the id of each check (see `AVATAR_CHECKS`) and what it is about; `motion` is the farthest visible vertex as a share of the canvas height; `depths` counts the clearly different
@@ -68,7 +79,7 @@ function countSteps(values, step) {
  *   (the engine's and the avatar's own) with the idle face, without the arms and the head tilt; `gestures` the rest pose
  *   with each key moment of the avatar's own gestures, keeping the largest change.
  */
-export function checkAvatar(avatar) {
+export function checkAvatar(avatar, { atlas } = {}) {
   let rig = createRig(avatar);
   let declared = new Map(rig.parameters.map((parameter) => [parameter.id, parameter]));
   let size = avatar.canvas.height;
@@ -146,6 +157,11 @@ export function checkAvatar(avatar) {
     report('mouth.mechanics', criterion.id, `mouth (${mouth.mechanics}): ${criterion.reason}`);
   }
 
+  let order = motionOrder(avatar, rig);
+  for (let finding of order.findings) report('motion.order', finding.subject, finding.message);
+  let limits = atlas ? motionLimits(avatar, rig, atlas) : null;
+  for (let finding of limits?.findings ?? []) report('motion.limits', finding.subject, finding.message);
+
   let features = {
     mouthShapes: shapes,
     physics: avatar.physics?.length ?? 0,
@@ -155,5 +171,12 @@ export function checkAvatar(avatar) {
   if (!features.physics) report('physics.none', null, 'no physics chain: nothing swings after a movement');
   if (!features.parallax) report('parallax.none', null, 'no inner parallax: parts move as flat cut-outs');
 
-  return { inputs, depths, moods, gestures, features, mouth, problems, findings };
+  let motion = {
+    order: {
+      headHalfMs: order.headHalfMs,
+      parts: order.parts,
+    },
+    limits: limits?.poses ?? null,
+  };
+  return { inputs, depths, moods, gestures, features, mouth, motion, problems, findings };
 }

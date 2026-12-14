@@ -8,7 +8,7 @@ import { basename, join } from 'node:path';
 
 import { decodePng } from '../avatar/png.js';
 import { ALPHA_NOISE_MAX, ALPHA_SOLID, alphaNoise, cleaned, noiseFindings, noiseMeasures, withoutStudioBackground } from './alpha.js';
-import { landmarkResidual, registerLayer } from './register.js';
+import { colourMatchIn, landmarkResidual, registerLayer } from './register.js';
 import { MASTER_SLOT, createWorkspace } from './workspace.js';
 
 /**
@@ -20,6 +20,13 @@ export const NOT_ON_MASTER = 0.2;
 export const REGISTRATION_METHOD = 'colour-match-search';
 /** The owner's colour match floor for a registered layer (2026-12-08); a catalog check may set another. */
 export const COLOUR_MATCH_FLOOR = 0.8;
+/**
+ * A layer scored on its comparable pixels only (the part the parent shows like for like, such as the sclera visible
+ * beside the iris for an eye white) needs at least this share of its solid pixels and this many pixels there; with
+ * less, the score says little and a person judges the layer (`registration.visual-review`), it never passes alone.
+ */
+export const MIN_COMPARABLE_SHARE = 0.25;
+export const MIN_COMPARABLE_PIXELS = 200;
 /** How `landmarkResidualPx` is measured: interior edges placed on the parent's edges (register.js). */
 export const LANDMARK_METHOD = 'edge-chamfer-median';
 
@@ -127,12 +134,15 @@ function alphaMeasures(image) {
  * distance), unless `register` is false (a sprite sheet is not on its parent's canvas); `canvas` is the size it
  * must have; `at` is when it was measured (pass a fixed time for a reproducible passport).
  *
- * `layerClass` picks the registration limits (LAYER_CLASSES).
+ * `layerClass` picks the registration limits (LAYER_CLASSES). `window` keeps the registration search near the
+ * placement the layer is built at (registerLayer). `comparable` (a mask of the image's size) scores the colour match
+ * on the pixels the parent shows like for like only, for a layer that is mostly painted where the parent shows
+ * something else (an eye white where the parent shows the iris); its share and pixel count are recorded.
  *
  * @param {{ width: number, height: number, data: Uint8Array }} image
- * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, layer?: boolean, layerClass?: 'base' | 'feature' | 'alternate', at?: string }} options
+ * @param {{ file: string, sha256: string, canvas?: { width: number, height: number }, parent?: { slot: string, sha256: string, image: any } | null, register?: boolean, framing?: boolean, layer?: boolean, layerClass?: 'base' | 'feature' | 'alternate', window?: { shiftPx: number, scale: number } | null, comparable?: { width: number, height: number, data: Uint8Array } | null, at?: string }} options
  */
-export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, layer = true, layerClass = 'feature', at = new Date().toISOString() }) {
+export function passportFor(image, { file, sha256, canvas, parent = null, register = true, framing = false, layer = true, layerClass = 'feature', window = null, comparable = null, at = new Date().toISOString() }) {
   let findings = [];
   if (canvas && (image.width !== canvas.width || image.height !== canvas.height)) {
     findings.push({
@@ -174,10 +184,11 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
   }
   if (parent && register) {
     let target = cleaned(parent.image);
-    let found = registerLayer(clean, target, [1, 0, 0]);
+    let found = registerLayer(clean, target, [1, 0, 0], { window });
     let landmarks = landmarkResidual(clean, target, found);
     passport.registration = {
       method: REGISTRATION_METHOD,
+      ...(window && { window }),
       scale: round(found.scale),
       x: round(found.x, 2),
       y: round(found.y, 2),
@@ -190,6 +201,15 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
       landmarkPoints: landmarks.points,
       layerClass,
     };
+    if (comparable) {
+      let solid = colourMatchIn(clean, target, found, { width: clean.width, height: clean.height, data: new Uint8Array(clean.data.length).fill(255) }).pixels;
+      let { match, pixels } = colourMatchIn(clean, target, found, comparable);
+      passport.registration.comparable = {
+        share: round(solid ? pixels / solid : 0),
+        pixels,
+        colourMatch: round(match),
+      };
+    }
     findings.push(...registrationFindings(passport, canvas));
   }
   return passport;
@@ -206,7 +226,17 @@ export function passportFor(image, { file, sha256, canvas, parent = null, regist
  */
 export function registrationFindings({ file, parent, registration, width, height }, canvas = null) {
   if (!registration) return [];
-  let { colourMatch, landmarkResidualPx, layerClass = 'feature' } = registration;
+  let { landmarkResidualPx, layerClass = 'feature', comparable } = registration;
+  let colourMatch = comparable ? comparable.colourMatch : registration.colourMatch;
+  if (comparable && layerClass !== 'alternate' && (comparable.share < MIN_COMPARABLE_SHARE || comparable.pixels < MIN_COMPARABLE_PIXELS)) {
+    return [
+      {
+        check: 'registration.visual-review',
+        subject: file,
+        message: `${file}: only ${Math.round(comparable.share * 100)}% (${comparable.pixels} px) of it is comparable with the ${parent.slot}, under ${Math.round(MIN_COMPARABLE_SHARE * 100)}% or ${MIN_COMPARABLE_PIXELS} px: a person judges it`,
+      },
+    ];
+  }
   let onCanvas = !canvas || (width === canvas.width && height === canvas.height);
   if (parent.slot === MASTER_SLOT && layerClass !== 'alternate' && onCanvas && colourMatch < NOT_ON_MASTER) {
     return [
@@ -232,7 +262,7 @@ export function registrationFindings({ file, parent, registration, width, height
     findings.push({
       check: 'registration.colour-match',
       subject: file,
-      message: `${file}: ${Math.round(colourMatch * 100)}% of its opaque pixels match the ${parent.slot} colour, under ${Math.round(floor * 100)}%`,
+      message: `${file}: ${Math.round(colourMatch * 100)}% of its ${comparable ? 'comparable' : 'opaque'} pixels match the ${parent.slot} colour, under ${Math.round(floor * 100)}%`,
     });
   }
   return findings;

@@ -1,12 +1,19 @@
-// The hair of the Cyberpunk Woman: the back hair (behind head, neck and body), the masses in front of the face (crown,
-// her right side swept back, her left side down past the cheek) and every pink strand of them as its own layer.
+// The hair of the Cyberpunk Woman: the back hair (behind head, neck and body; under the outer locks the inner hair of
+// the edit without them), the masses in front of the face (crown, her right side swept back, her left side down past
+// the cheek) and every pink strand of them as its own layer.
 import { blendIn, cutLayer, differs, ellipseMask, maskMath, polygonMask, regionMask, soften, strandMasks } from '../tools/human-cut.mjs';
-import { BODY, EAR, HAIR, HEAD, IMPLANT } from './geometry.mjs';
+import { BODY, EAR, EYES, HAIR, HEAD, IMPLANT } from './geometry.mjs';
+import { lidReach } from './head.mjs';
 
 /** The face inside its outline, where dark pixels are eyes, brows and lashes, never hair. */
 const FACE_CORE = [846, 690, 200, 285];
 const isPink = ([r, g, b]) => r > 95 && r - Math.max(g, b) > 45 && g < 0.5 * r;
 const isDark = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b < 72;
+/**
+ * The inner hair of the edit without the outer locks is a lit brown: lighter than isDark, darker than skin and metal,
+ * warmer than the jacket's grey leather.
+ */
+const isInnerHair = ([r, g, b, a]) => a > 128 && ((0.3 * r + 0.59 * g + 0.11 * b < 95 && r - b > 9) || isPink([r, g, b]));
 
 /** The masses' roots and tips (the line each bends along), sway in canvas units, and stiffness. */
 const MASSES = {
@@ -33,7 +40,8 @@ const MASSES = {
 
 /**
  * Where her hair is: what the hairless edit changed, and her dark and pink locks outside the face; never the ear, the
- * hoop, the shaved temple with the implant or the body.
+ * hoop, the shaved temple with the implant, the body or the eyes with their liner (the eye rim layer holds those: the
+ * hairless edit redraws her left eye and the liner's wing is as dark as hair, and a lock swaying must not take them).
  * @param {any} plain the master without the visor
  * @param {Record<string, any>} edits
  */
@@ -46,6 +54,7 @@ export function hairMask(plain, edits) {
   let body = polygonMask(size, BODY);
   // The hair fades out over the temple's edge instead of ending in a straight cut.
   let implant = soften(polygonMask(size, IMPLANT), 0, 40);
+  let eyes = maskMath(Math.max, ...['r', 'l'].map((side) => lidReach(size, EYES[side].opening, EYES[side].wing)));
   let hard = regionMask(size, (x, y) => {
     let i = (y * size.width + x) * 4;
     if (!region.data[i] || ear.data[i] || body.data[i] || plain.data[i + 3] < 128) return false;
@@ -54,7 +63,7 @@ export function hairMask(plain, edits) {
   });
   // Closed over the small gaps where her dark hair matches the shaved scalp under it.
   let closed = soften(soften(hard, 5, 0), -5, 0);
-  return maskMath((h, t) => h * (1 - t), soften(closed, 0, 3), implant);
+  return maskMath((h, t, e) => h * (1 - t) * (1 - e), soften(closed, 0, 3), implant, soften(eyes, 6, 4));
 }
 
 const pointsOf = (mask) => {
@@ -108,7 +117,12 @@ export function cutHair(plain, edits, hair, master, face) {
   let front = zone;
   let frontHard = maskMath((a) => (a > 0.5 ? 1 : 0), front);
   let frontCore = soften(frontHard, -40, 24);
-  let shown = maskMath((h, f, c) => h * (1 - f) * (1 - c), hair, frontCore, face);
+  // The outer locks: where the front masses together cover the back fully (two overlapping masses at half weight
+  // each do not), past their core; under them the back hair is the edit without those locks (the inner layers,
+  // closer to the head), or nothing where a lock hangs free.
+  let covered = maskMath((...weights) => 1 - weights.reduce((open, a) => open * (1 - a), 1), ...Object.values(masses));
+  let locks = soften(maskMath((f, c) => (f > 0.99 ? 1 - c : 0), covered, frontCore), -2, 2);
+  let shown = maskMath((h, f, c, l) => h * (1 - f) * (1 - c) * (1 - l), hair, frontCore, face, locks);
   let shownHard = maskMath((a) => (a > 0.5 ? 1 : 0), shown);
 
   let frontStrands = strandParts(plain, frontHard, 'strand', {
@@ -141,8 +155,15 @@ export function cutHair(plain, edits, hair, master, face) {
   back = blendIn(back, edits['ear-off'], earZone);
   back = blendIn(back, plain, shown);
   back = blendIn(back, unpinked, maskMath((u, s) => u * s, under(backStrands), shown));
+  // Under the outer locks the edit's inner hair; where the edit shows the studio a lock hangs free and nothing is
+  // behind it; where it shows its jacket (drawn higher than the master's) the edit's hair seen from behind stays.
+  let underside = edits['hair-underside'];
+  let pixelOf = (image, x, y) => image.data.subarray((y * size.width + x) * 4, (y * size.width + x) * 4 + 4);
+  let innerHair = soften(soften(regionMask(size, (x, y) => isInnerHair(pixelOf(underside, x, y))), 5, 0), -5, 0);
+  let studio = soften(soften(regionMask(size, (x, y) => Math.min(...pixelOf(underside, x, y).subarray(0, 3)) > 225), 5, 0), -5, 0);
+  back = blendIn(back, underside, maskMath((l, u) => l * u, locks, innerHair));
   let silhouette = regionMask(size, (x, y) => master.data[(y * size.width + x) * 4 + 3] > 0);
-  let backMask = maskMath((s, p) => s * p, silhouette, soften(polygonMask(size, HAIR.back), 0, 30));
+  let backMask = maskMath((s, p, l, w) => s * p * (1 - l * w), silhouette, soften(polygonMask(size, HAIR.back), 0, 30), locks, studio);
   let backImage = cutLayer(back, backMask);
   for (let i = 3; i < backImage.data.length; i += 4) backImage.data[i] = Math.min(backImage.data[i], master.data[i]);
   parts.push(...backStrands.map(({ mask, ...part }) => part));

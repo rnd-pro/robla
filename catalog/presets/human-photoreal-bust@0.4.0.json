@@ -1,0 +1,66 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "preset/human-photoreal-bust",
+  "itemVersion": "0.4.0",
+  "kind": "preset",
+  "status": "trial",
+  "title": "Photoreal human bust",
+  "summary": "A realistic human from one generated master and same-image edits of it, cut and rigged by code: a bust (mouth frames, mood faces, blinks; bustRig) or, when the character needs it, a layered human with every part apart (eyes, brows, nose, mouth, ears, hair masses and strands, arms and gesture poses; humanRig). The parts, edits and layers follow the character; nothing here caps them. Its motion profile orders a turn eyes, head, body, keeps chains trailing, limits the head and body to what the layers cover and lets speech and smile take turns.",
+  "traits": [
+    "trait/anatomy-upright-biped@1.0.0",
+    "trait/style-photoreal@1.1.0",
+    "trait/material-face@1.0.0",
+    "trait/material-fur-hair@1.0.0",
+    "trait/framing-bust@1.0.0",
+    "trait/motion-photoreal-human@1.0.0",
+    "trait/speech-mood-arbitration@1.0.0"
+  ],
+  "rigTemplate": "bustRig",
+  "method": "single-master-cut",
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal method"
+    },
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Layered human"
+    },
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal checks"
+    },
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal motion profile"
+    },
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal known limits"
+    }
+  ],
+  "code": [
+    "avatars/tools/bust.mjs",
+    "avatars/tools/bust-rig.mjs#bustRig",
+    "avatars/tools/human-cut.mjs",
+    "avatars/tools/human-rig.mjs#humanRig",
+    "src/avatar/motion.js"
+  ],
+  "evidence": [
+    "avatars/cyberpunk-woman/build.mjs",
+    "avatars/school-teacher/build.mjs"
+  ],
+  "worksWell": [
+    "Speech: mouth frames composited in a lip band, nothing above the eye line changes.",
+    "Blink during speech and during every mood.",
+    "Layered human: irises that follow the gaze, hair and earrings on their own physics chains, hands with gesture poses, every part turning at its own depth."
+  ],
+  "knownFailures": [
+    "A bust keeps gaze and arms in its images (input.unseen) and turns at one or two depths (head.depths); when the character needs them, cut a layered human instead of waiving them.",
+    "A mood face faded in by opacity shows doubled brows; the rig switches it instead.",
+    "Without run-on beside the neck, turned heads open holes at the collar.",
+    "A layered part with nothing real under it uncovers skin, scalp or an invented limb when it moves; every moving part needs its own fill edit."
+  ],
+  "supersedes": "preset/human-photoreal-bust@0.3.0"
+}

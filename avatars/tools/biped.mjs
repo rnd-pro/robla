@@ -23,7 +23,11 @@
 // every depth of the head turn, 1 by default, for a head larger or smaller than the canvas suggests), rect (optional:
 // the rectangle the head's warps cover, 1.35 half around the centre by default; a point outside it does not move),
 // depths (optional: { head, eyes, irises, brows, eyewear } replacing DEPTHS, for a face whose parts sit at other
-// depths, as a photo's eyes on the face's surface) },
+// depths, as a photo's eyes on the face's surface), rotation (optional: the head turns as a rigid rotation of a head
+// proxy instead of the DEPTHS slides, see headRotation in rig-nodes.mjs; its `bodyFollow` is the share of a head turn
+// the body takes, 0.3 by default, and the neck no longer slides the head) },
+// neck (optional, with head.rotation: { x, half, top, base, depth, turn }, the neck column the torso's skin bends
+// along between the jaw and the collar, see neckBendOffset),
 // mouthCorner (or null),
 // eyes { top, shut, squint (optional: how much a smile narrows the eyes, 0.3 by default) }, mouthPull (optional: scales
 // how far the mouth's form pulls its corners, 1 by default),
@@ -47,9 +51,9 @@
 // `parameterKeys` (optional, parameter id to key values) replaces the keys of a declared parameter, for a rig built on
 // this one that switches layers at more values of it (as several arm poses along `arm.r`).
 
-import { bell, combinations, headTurnOffset, nodeBuilders, round, smooth } from './rig-nodes.mjs';
+import { bell, combinations, headRotation, headTurnOffset, neckBendOffset, nodeBuilders, round, smooth } from './rig-nodes.mjs';
 
-export { combinations, headTurnOffset, nodeBuilders } from './rig-nodes.mjs';
+export { combinations, headRotation, headTurnOffset, nodeBuilders } from './rig-nodes.mjs';
 
 /** The head turn by depth, canvas units on a 1024 wide canvas at a full turn: shift of the whole layer, extra shift
  * of its middle, extra shift at the muzzle. */
@@ -60,6 +64,8 @@ const DEPTHS = {
   brows: [19, 14, 4],
   eyewear: [27, 14, 8],
 };
+/** The head's roll at a full `head.roll`, degrees clockwise on screen about its pivot. */
+const NECK_ROLL = 7;
 /** How far a reflection slides over a lens, canvas units: against a turn of the head or body, and with a nod. */
 const SHINE = { head: -34, body: -14, nod: 18 };
 
@@ -138,6 +144,8 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     if (parameterKeys[declared.id]) declared.keys = parameterKeys[declared.id];
   }
   let { keysOf, bone, warp } = nodeBuilders(parameters);
+  let rotation = head.rotation ? headRotation(head, head.rotation) : null;
+  let neckBends = Boolean(rotation && anchors.neck);
 
   let margin = 120 * unitX;
   let whole = [-margin, -margin, canvas.width + 2 * margin, canvas.height + 2 * margin];
@@ -145,22 +153,30 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
   let body = warp('torso', null, whole, 8, 14, ['body.yaw', 'breath', 'head.yaw'], (x, y, v) => {
     let planted = 1 - smooth(torso.waist, torso.feet, y);
     let middle = Math.max(0, 1 - ((x - torso.center) / torso.half) ** 2);
-    let turn = v['body.yaw'] + 0.3 * v['head.yaw'];
+    let turn = v['body.yaw'] + (head.rotation?.bodyFollow ?? 0.3) * v['head.yaw'];
     return [
       unitX * turn * planted * (9 + 13 * middle),
       -unitX * 9 * v.breath * (1 - smooth(torso.chest, torso.waist, y)),
     ];
   });
+  // A rotating head turns on the neck instead of sliding over it.
   let neck = bone('neck', 'torso', head.pivot, ['head.yaw', 'head.roll'], (v) => ({
-    angle: 7 * v['head.roll'],
-    x: 7 * unitX * v['head.yaw'],
+    angle: NECK_ROLL * v['head.roll'],
+    x: rotation ? 0 : 7 * unitX * v['head.yaw'],
   }));
+  let neckBend = neckBends ? (() => {
+    let { x, half, base } = anchors.neck;
+    let rect = [x - 2 * half, head.center[1], 4 * half, base + margin - head.center[1]];
+    return warp('neck.bend', 'torso', rect, 8, Math.ceil(rect[3] / (40 * unitX)), ['head.yaw', 'head.pitch', 'head.roll'], neckBendOffset(head.rotation, anchors.neck, head, NECK_ROLL));
+  })() : null;
 
   let headRect = head.rect ?? [head.center[0] - head.half * 1.35, head.center[1] - head.half * 1.35, head.half * 2.7, head.half * 2.7];
   let turnUnit = unitX * (head.turn ?? 1);
   let depthOf = (depth) => head.depths?.[depth] ?? DEPTHS[depth];
-  let turnOffset = (depth) => headTurnOffset(head, turnUnit, depthOf(depth));
-  let turn = (depth) => warp(`turn.${depth}`, 'neck', headRect, 6, 6, ['head.yaw', 'head.pitch'], turnOffset(depth));
+  let turnOffset = (depth) => (rotation ? rotation.offset(depth) : headTurnOffset(head, turnUnit, depthOf(depth)));
+  // A rotation bends each layer along its depth: a finer grid follows the curve.
+  let turnGrid = rotation ? 12 : 6;
+  let turn = (depth) => warp(`turn.${depth}`, 'neck', headRect, turnGrid, turnGrid, ['head.yaw', 'head.pitch'], turnOffset(depth));
   let crown = head.crown ? bone('head.crown', 'neck', head.crown, ['head.yaw', 'head.pitch'], (v) => {
     let [x, y] = turnOffset('head')(...head.crown, v);
     return {
@@ -205,12 +221,15 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     },
   ) : null;
   let eyewearNode = () => {
-    let [slide, curve] = depthOf('eyewear');
     if (anchors.eyewear?.rigid) {
-      return bone('turn.eyewear', 'neck', head.center, ['head.yaw', 'head.pitch'], (v) => ({
-        x: turnUnit * (slide + curve) * v['head.yaw'],
-        y: -turnUnit * 0.65 * (slide + curve) * v['head.pitch'],
-      }));
+      let [slide, curve] = depthOf('eyewear');
+      return bone('turn.eyewear', 'neck', head.center, ['head.yaw', 'head.pitch'], (v) => {
+        let [x, y] = rotation ? rotation.offset('eyewear')(...head.center, v) : [turnUnit * (slide + curve) * v['head.yaw'], -turnUnit * 0.65 * (slide + curve) * v['head.pitch']];
+        return {
+          x,
+          y,
+        };
+      });
     }
     return turn('eyewear');
   };
@@ -270,26 +289,29 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
         y: unitX * (raiseY * (raised ? v['arm.r'] : 0) + waveY * wave(v)),
       })),
       bone(`forearm.${side}`, `arm.${side}`, elbow, forearmAxes, (v) => ({
-        angle: (raised && forearmRaiseAngle ? forearmRaiseAngle * v['arm.r'] : 0) + forearmWaveAngle * wave(v) + 7 * v[`arm.${side}.swing`],
+        angle: (raised && forearmRaiseAngle ? forearmRaiseAngle * v['arm.r'] : 0) + forearmWaveAngle * wave(v) - 7 * v[`arm.${side}.swing`],
       })),
       ...(wrist ? [
         bone(`hand.${side}`, `forearm.${side}`, wrist, handAxes, (v) => ({
-          angle: (raised && handRaiseAngle ? handRaiseAngle * v['arm.r'] : 0) + handWaveAngle * wave(v) + 5 * v[`arm.${side}.swing`],
+          angle: (raised && handRaiseAngle ? handRaiseAngle * v['arm.r'] : 0) + handWaveAngle * wave(v) - 5 * v[`arm.${side}.swing`],
         })),
       ] : []),
     ];
   });
 
   let tail = parts.tail ? [
-    bone('tail0', 'torso', anchors.tail.root, ['tail.sway0', 'breath'], (v) => ({ angle: 4 * v['tail.sway0'] + 1.5 * v.breath })),
-    bone('tail1', 'tail0', anchors.tail.middle, ['tail.sway1'], (v) => ({ angle: 7 * v['tail.sway1'] })),
-    bone('tail2', 'tail1', anchors.tail.tip, ['tail.sway2'], (v) => ({ angle: 9 * v['tail.sway2'] })),
+    bone('tail0', 'torso', anchors.tail.root, ['tail.sway0', 'breath'], (v) => ({ angle: -4 * v['tail.sway0'] + 1.5 * v.breath })),
+    bone('tail1', 'tail0', anchors.tail.middle, ['tail.sway1'], (v) => ({ angle: -7 * v['tail.sway1'] })),
+    bone('tail2', 'tail1', anchors.tail.tip, ['tail.sway2'], (v) => ({ angle: -9 * v['tail.sway2'] })),
   ] : [];
 
   let dial = parts['dial.needle'] ? [
     bone('dial.needle', 'torso', anchors.dial.pivot, ['dial.needle'], (v) => ({ angle: anchors.dial.sweep * v['dial.needle'] })),
   ] : [];
 
+  // A chain's angle output is positive when a segment swings to +x of its rest direction, and a bone's positive
+  // angle turns the other way (clockwise on screen): bones driven by a chain (arms, tail) take the angle with the
+  // opposite sign, so the piece trails behind a movement instead of leading it.
   let chain = (key, inputs, settings, outputs) => ({
     id: key,
     inputs: inputs.map(([param, type, weight]) => ({ parameter: param, type, weight })),
@@ -386,6 +408,11 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     bind: [['neck', { near: [...head.pivot, 50 * unitX, 190 * unitX] }], ['torso', 'rest']],
     parallax: { id: 'skin.body', root: [0, 1, 0.3] },
   };
+  // The neck in the torso's skin bends between the rotating head and the body.
+  let torsoNeck = neckBends ? {
+    parent: 'neck.bend',
+    parallax: torsoSkin.parallax,
+  } : torsoSkin;
   let layers = [
     parts.tail && {
       id: 'tail',
@@ -400,7 +427,7 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
     ...farArms,
     {
       id: 'torso',
-      ...torsoSkin,
+      ...torsoNeck,
     },
     parts['dial.needle'] && { id: 'dial.needle', parent: 'dial.needle' },
     ...nearArms,
@@ -448,7 +475,7 @@ export function bipedRig({ id, name, canvas, anchors, parts, master = null, mout
       ...(!hasBrows && { absent: ['brows'] }),
       ...(mouthMechanics && { mouthMechanics }),
       parameters,
-      nodes: [body, neck, ...face, ...arms, ...tail, ...dial],
+      nodes: [body, neck, ...(neckBend ? [neckBend] : []), ...face, ...arms, ...tail, ...dial],
       // Node, layer and physics ids share nothing: a layer is named after its role with an `art.` prefix.
       layers: layers.map(({ source, ...layer }) => ({ ...layer, id: `art.${layer.id}`, ...(layer.clip && { clip: `art.${layer.clip}` }) })),
       physics,

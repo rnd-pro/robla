@@ -1,0 +1,25 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "check/motion.order",
+  "itemVersion": "1.0.0",
+  "kind": "check",
+  "status": "trial",
+  "title": "motion.order",
+  "summary": "On a look to the edge of the engine's reach, a part on a physics chain is half way before the head and overshoots its move (it leads the turn instead of trailing it), or the avatar's own steering turns the body before the head or the head before the eyes.",
+  "severity": "advisory",
+  "stages": [
+    "S5",
+    "S6"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Photoreal motion profile"
+    }
+  ],
+  "code": [
+    "src/avatar/motion-check.js#motionOrder",
+    "src/avatar/check.js#checkAvatar"
+  ]
+}

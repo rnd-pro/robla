@@ -1,11 +1,12 @@
 // Overrides of a finished avatar (`robla-avatar-overrides` v1): physics chain constants, inner parallax gain, runtime
-// effect parameters and mood values, each within declared bounds, pinned to the avatar they were tuned on by its id
+// effect parameters, mood values and motion (steering and limits), each within declared bounds, pinned to the avatar they were tuned on by its id
 // and the SHA-256 of its avatar.json. Applying them gives a new avatar object; the packed avatar never changes.
 // Pure apart from `avatarSha256`, which uses WebCrypto (browsers and Node alike): no DOM, no Node modules.
 
 import { AVATAR_EFFECTS, runtimeEffectParams } from './effects.js';
 import { validateAvatar } from './format.js';
 import { boundsError, MOOD_FIELDS, moodValueError, resolveMoods } from './moods.js';
+import { LIMITED_INPUTS, MOTION_TUNING, resolveMotion, STEERED } from './motion.js';
 import { CHAIN_TUNING } from './physics.js';
 
 export const OVERRIDES_SCHEMA = 'robla-avatar-overrides';
@@ -20,7 +21,7 @@ export const PARALLAX_TUNING = Object.freeze({
   }),
 });
 
-const SECTIONS = ['physics', 'parallax', 'effects', 'moods'];
+const SECTIONS = ['physics', 'parallax', 'effects', 'moods', 'motion'];
 const HEADER_KEYS = ['schema', 'version', 'avatarId', 'avatarSha256', 'note'];
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
@@ -35,6 +36,7 @@ const isObject = (value) => Boolean(value) && typeof value === 'object' && !Arra
  * @property {Record<string, { gain?: number }>} [parallax] by parallax entry id
  * @property {Record<string, Record<string, number>>} [effects] runtime parameters by effect layer id
  * @property {Record<string, Partial<import('./moods.js').AvatarMood>>} [moods] by state
+ * @property {{ steering?: Record<string, number>, limits?: Record<string, number> }} [motion] by input
  */
 
 /**
@@ -90,6 +92,22 @@ function effectTargets(avatar) {
 }
 
 /**
+ * The motion an avatar may tune, by group: the steering of every steered input its rig declares, and the limit of
+ * every limited one.
+ *
+ * @param {any} avatar
+ * @returns {Map<string, Record<string, { min: number, max: number }>>}
+ */
+function motionTargets(avatar) {
+  let declared = new Set(avatar.parameters.map((parameter) => parameter.id));
+  let tunable = (inputs, bounds) => Object.fromEntries(inputs.filter((input) => declared.has(input)).map((input) => [input, bounds]));
+  return new Map([
+    ['steering', tunable(Object.keys(STEERED), MOTION_TUNING.steering)],
+    ['limits', tunable(LIMITED_INPUTS, MOTION_TUNING.limits)],
+  ]);
+}
+
+/**
  * Checks overrides against an avatar and its hash: the header, ids the avatar has, tunable keys, values within
  * bounds. Every reason is reported, so a person sees all of them at once.
  *
@@ -126,6 +144,7 @@ export function validateOverrides(avatar, overrides, { sha256 }) {
     checkSection(overrides.parallax, new Map((avatar.parallax ?? []).map((entry) => [entry.id, PARALLAX_TUNING])), 'parallax', errors);
   }
   if (overrides.effects !== undefined) checkSection(overrides.effects, effectTargets(avatar), 'effects', errors);
+  if (overrides.motion !== undefined) checkSection(overrides.motion, motionTargets(avatar), 'motion', errors);
   if (overrides.moods !== undefined) {
     if (!isObject(overrides.moods)) errors.push('moods must be an object by state');
     else {
@@ -198,6 +217,12 @@ export function applyOverrides(avatar, overrides, pin) {
   };
   if (avatar.physics === undefined) delete merged.physics;
   if (avatar.parallax === undefined) delete merged.parallax;
+  if (overrides.motion) {
+    merged.motion = Object.fromEntries(['steering', 'limits'].map((group) => [group, {
+      ...avatar.motion?.[group],
+      ...overrides.motion[group],
+    }]).filter(([, values]) => Object.keys(values).length));
+  }
   if (overrides.moods) {
     let moods = { ...avatar.moods };
     for (let [state, mood] of Object.entries(overrides.moods)) {
@@ -293,7 +318,7 @@ function chainLayer(avatar, entry) {
  *
  * @param {any} avatar the packed avatar
  * @param {AvatarOverrides | null} [overrides] checked overrides, or none
- * @returns {Record<'physics' | 'parallax' | 'effects' | 'moods', Array<{ group: string, layer: string | null, fields: TunableField[] }>>}
+ * @returns {Record<'physics' | 'parallax' | 'effects' | 'moods' | 'motion', Array<{ group: string, layer: string | null, fields: TunableField[] }>>}
  */
 export function describeOverrides(avatar, overrides = null) {
   let field = (section, group, key, bounds, base, tuned, hand) => ({
@@ -306,6 +331,7 @@ export function describeOverrides(avatar, overrides = null) {
     value: tuned ?? base,
   });
   let moods = resolveMoods(avatar);
+  let motion = resolveMotion(avatar);
   return {
     physics: (avatar.physics ?? []).map((entry) => ({
       group: entry.id,
@@ -334,6 +360,13 @@ export function describeOverrides(avatar, overrides = null) {
         ? [0, 1].map((hand) => field('moods', state, key, MOOD_FIELDS.arms, mood.arms[hand], overrides?.moods?.[state]?.arms?.[hand], hand))
         : [field('moods', state, key, MOOD_FIELDS[key], mood[key], overrides?.moods?.[state]?.[key])])),
     })),
+    // An input without a limit of its own may reach its whole range: its limit is the bound's maximum.
+    motion: [...motionTargets(avatar)].map(([group, inputs]) => ({
+      group,
+      layer: null,
+      fields: Object.entries(inputs).map(([input, bounds]) => field('motion', group, input, bounds,
+        group === 'steering' ? motion.steering[input] : motion.limits[input] ?? bounds.max, overrides?.motion?.[group]?.[input])),
+    })).filter((entry) => entry.fields.length),
   };
 }
 

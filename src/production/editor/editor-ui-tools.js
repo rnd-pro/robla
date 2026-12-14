@@ -135,7 +135,7 @@ function enter(element, value) {
  * @property {any} layout the panel-layout element
  * @property {(scale: { type?: number, density?: number, viewport?: number }) => object} setScale
  * @property {(panel: { panelId?: string, panelType?: string }) => Element | null} findPanel the panel's layout node
- * @property {() => HTMLCanvasElement | null} viewportCanvas the canvas the viewport shows now
+ * @property {() => Promise<HTMLCanvasElement | null>} viewportCanvas the canvas the viewport shows, once drawn
  * @property {(run: () => void) => void} actAsAgent runs an interaction so that the writes it causes are the agent's
  */
 
@@ -399,9 +399,9 @@ export function createUiTools(shell) {
         required: ['target'],
       },
       readOnly: true,
-      execute: (input) => {
+      execute: async (input) => {
         if (input.target === 'viewport') {
-          let canvas = shell.viewportCanvas();
+          let canvas = await shell.viewportCanvas();
           if (!canvas) throw new Error('the viewport shows nothing');
           return captureCanvas(canvas);
         }

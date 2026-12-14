@@ -91,10 +91,14 @@ export function createSceneEndpoint(folder, { characters } = {}) {
     run,
     /** Whether a command writes the folder. */
     writes: (/** @type {string} */ name) => SCENE_WRITES.has(name),
-    /** Whether this endpoint may write, and the live holder of the lock when it may not. */
+    /**
+     * Whether this endpoint may write and, when it may not, the live holder of the lock (null when no process holds it,
+     * such as a folder this process cannot write to) and why the lock was refused.
+     */
     writer: () => ({
       writable: Boolean(writer),
       holder: writer ? null : readLock(folder, SCENE_LOCK),
+      refusal,
     }),
     /** The commands on offer with their descriptions and input schemas, for the page and its agent tools. */
     commands: () => [...SCENE_READS, ...SCENE_WRITES].map((name) => ({

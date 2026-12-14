@@ -16,6 +16,9 @@ import { findWorkspace, forgetWorkspace, keepWorkspaceView, UI_WORKSPACES, WORKS
 import sceneStyles from './scene-editor.css.js';
 import { sceneContext, sceneEditor, SceneSession } from './scene-session.js';
 
+/** The longest a viewport capture waits for the avatar to load before it reads the canvas as it is. */
+const AVATAR_READY_MS = 10000;
+
 const VIEW_SCALE = {
   min: 0.25,
   max: 4,
@@ -258,11 +261,23 @@ export class RoblaAvatarEditor extends Symbiote {
     return nodes.find((node) => (panelId ? node.$.nodeId === panelId : node.$.panelType === panelType)) ?? null;
   }
 
-  viewportCanvas() {
+  /** The canvas the viewport shows, once its avatar is drawn: a viewport a workspace has just opened loads it first. */
+  async viewportCanvas() {
     if (this.#sceneFront()) return this.querySelector('robla-scene-stage canvas');
     let viewport = this.querySelector('robla-editor-viewport');
     if (!viewport) return null;
     let shown = [...viewport.querySelectorAll('.stage > :is(robla-layer-viewport, robla-avatar)')].find((element) => !element.hidden);
+    if (shown?.localName === 'robla-avatar' && shown.hasAttribute('src') && !shown.hasAttribute('ready')) {
+      await new Promise((resolve) => {
+        let timer = setTimeout(resolve, AVATAR_READY_MS);
+        shown.addEventListener('robla-ready', () => {
+          clearTimeout(timer);
+          resolve();
+        }, {
+          once: true,
+        });
+      });
+    }
     return shown?.querySelector('canvas') ?? null;
   }
 

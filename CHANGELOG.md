@@ -11,6 +11,12 @@ All notable changes to `robla` are documented in this file.
 - Scene workspace: `scene.poster.save` writes a composition's poster, `scene.asset.add` takes `variants` (smaller copies in `layers/`), the atmosphere group adds dust, and the scene's inspector sets the pointer and tilt sway.
 - `robla/scene`: scenes of plates, hosted avatars, fog and dust in one WebGL2 context (`robla-scene-v0`, `validateScene`, `createScenePlayer`, `<robla-scene>`), `@scene` in show.md compiled to `scene: { src, sha256 }`, and `checkSceneFolder` in `robla/production`; hosted avatars share their host's mask buffer (`mask` of `createSkeletalAvatar`). See docs/scenes.md.
 - `robla/avatar`: an avatar hosted in a shared WebGL2 context (`gl` of `createSkeletalAvatar` and `createAvatarRenderer`), drawn by its host's frame loop with `drawFrame` and sized with `setBufferSize`, so a scene draws its plates and avatars in one context. Avatars on their own canvas draw exactly as before.
+
+## [0.4.0] - 2026-12-13
+
+The production avatar editor as a release: its functional audit fixes (workspace revisions, live avatar visibility, viewport capture, the guide's Team Memory reader and the editor CLI's folder checks), `symbiote-ui` pinned to the Git commit the editor needs, and the setup of more MCP clients in the skill.
+
+### Added
 - `robla/avatar/layout`: `placeAvatar` (and `fitAvatarHead`, `avatarEyes`) without the rest of the engine, for a page that places a still of an avatar before it loads. `placeAvatar` and `bottomCutDrop` read only each cut's rest height, so they take `{ bottom }` per cut as well as the cuts `findBottomCuts` returns.
 - `robla/avatar`: the greeting wave on demand, without speech: `wave()` and `canWave()` of `createSkeletalAvatar`, and `wave()` of `<robla-avatar>`.
 - `robla/avatar`: overrides of a finished avatar (`robla-avatar-overrides` v1): `applyOverrides`, `validateOverrides`, `describeOverrides`, `setOverride`, `createOverrides` and `avatarSha256`, with the bounds in `CHAIN_TUNING`, `PARALLAX_TUNING`, `MOOD_FIELDS` and the runtime effect parameters. Overrides are pinned to the avatar.json hash and refused on a mismatch or a value out of bounds. The physics bounds follow the published avatars: `gravity` 0..1800, `stiffness` 0..600, `damping` 0.01..0.3, `wind` 0..80. `createSkeletalAvatar` takes `sha256` and tunes live with `applyOverrides`; `loadAvatar` returns `sha256`.
@@ -47,6 +53,7 @@ All notable changes to `robla` are documented in this file.
 - Layered photoreal humans ([skills/robla/photoreal-human.md](skills/robla/photoreal-human.md) "Layered human", `recipe/layered-human@1.0.0`, `preset/human-photoreal-bust@0.3.0`): `avatars/tools/human-cut.mjs` cuts a photographic master into its parts with same-frame edits filling what each hides (`placeEdit`, `eyeParts`, `unmixLayer`, `blurLayer`, `matchTone`, `strandMasks`, `carryUp`); `avatars/tools/human-rig.mjs` (`humanRig`) rigs them on `bipedRig` with a depth per part, physics chains for hair masses, strands and earrings, and gesture poses as separate arm layers switched in on `arm.r` and `arm.l.raise`. `bipedRig` takes `parameterKeys`, `head.rect`, `head.turn`, `head.depths`, `anchors.mouthPull`, `eyes.squint` and a brow's `reach`; its node builders are in `avatars/tools/rig-nodes.mjs`.
 
 ### Changed
+- `symbiote-ui` is a dependency pinned to its Git commit ccf2d5e instead of an optional peer (`>=0.3.0-alpha.71`): the npm releases up to 0.3.0-alpha.77 lack the entrypoints the editor imports (`desktop`, `mcp/http`, `webmcp/relay-*`, `control/button`, `control/slider`). npm 12 installs it only with `--allow-git=all` (or `allow-git=root` when the project declares the same Git dependency); the repository's `.npmrc` sets `allow-git=root` for its own checkout.
 - The Cyberpunk Woman is a layered human: her approved master widened to the hands, 35 layers (eyes, brows, nose, mouth frames, ear and earring, visor, hair behind her, three hair masses and coloured strands, torso, arms and three hand gesture poses, glows), with gestures that show the poses (`explain`, `offer`) and the swept-back side of her hair a mass of its own.
 - The school teacher is cut into depth layers: torso skin, clothes, rear hair, ears, the head's mouth frames, crown hair, eyes with their lids, nose and front hair (12 layers, head turn at 7 depths instead of 2). The neck turns with the jaw inside its own outline instead of a column under the head, so turns no longer show straight cut edges at the neck; the blink closes the lids only.
 - `bipedRig` blink: the lids close over the eyes through their opening, a mask the whites, pupils and glints are clipped to, and the pupils keep their size; the felt robot's lids close to the middle of its eyes.
@@ -72,6 +79,11 @@ All notable changes to `robla` are documented in this file.
 - `robla/player/visual`: a mark still held while its target moves (a scrolling page) stays one drawing instead of leaving a copy at each position.
 - `robla/player/visual`: a click and a selection bring a clipped target into view first, as frames and marks do.
 - `robla/player/recording`: a focus frame on the target that the gesture before it framed, marked or selected is not drawn again.
+- `robla/avatar`: an avatar created in a hidden box and shown before its visibility observer first reported draws again; the observer's last change counts, not its first.
+- Avatar editor: a workspace read that answers after one of the page's own writes no longer moves the page back to the older revision (its next write was refused as a change on disk), and only the latest of overlapping loads is shown.
+- Avatar editor: `robla_ui_capture` with target `viewport` waits for the live avatar a workspace has just opened instead of returning its empty canvas, and reports a page that draws no frame after 3 s instead of waiting for the relay's timeout.
+- Avatar editor guide: a local Team Memory copy that lacks the cited section is named as such instead of as a missing copy.
+- `robla avatar-editor`: a folder that does not exist or is a file is refused with its reason and exit code 1 before the editor listens; it used to print "Cannot read properties of null (reading 'owner')" and keep serving. A folder the editor cannot write to is served read-only with the reason in the start line and the page's notice.
 
 ## [0.3.0]
 

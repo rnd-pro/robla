@@ -83,6 +83,8 @@ export async function launchChrome(profile, { webgl = false, debugPort = 0, args
     ...rendering[webgl === 'gpu' ? 'gpu' : webgl ? 'software' : 'none'],
     '--no-first-run',
     '--no-default-browser-check',
+    // Silent: a check reads sound by its events and data, never through the speakers.
+    '--mute-audio',
     `--user-data-dir=${profile}`,
     `--remote-debugging-port=${debugPort}`,
     '--window-size=1400,900',

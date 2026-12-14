@@ -41,6 +41,7 @@ export const EDITOR_TEXT = {
   noSnapshots: 'No snapshots yet',
   current: 'Current selection',
   readOnly: 'Read-only: the folder is held by',
+  readOnlyRefused: 'Read-only:',
   writable: 'Choosing in the tree only previews; the buttons write to the folder',
   done: 'Done:',
   useVariant: 'Use this variant',

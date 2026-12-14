@@ -1,7 +1,7 @@
 import { PubSub } from '@symbiotejs/symbiote';
 import { createEditorClient } from './editor-client.js';
 import { EDITOR_TEXT } from './editor-text.js';
-import { decisionRows, passportRows, rigTreeItems, slotTreeItems, snapshotSelection, TREE_IDS, variantView } from './editor-model.js';
+import { decisionRows, passportRows, readOnlyNotice, rigTreeItems, slotTreeItems, snapshotSelection, TREE_IDS, variantView } from './editor-model.js';
 
 const STAGE_DONE = 'PASSED';
 /** The inspector's changes are checked on the server once the sliders rest this long. */
@@ -80,6 +80,8 @@ export class EditorSession {
   #previewed = '';
   #focus = null;
   #checkTimer = null;
+  /** Loads started so far: only the latest one is shown, as an earlier one may answer later with an older workspace. */
+  #loads = 0;
 
   /**
    * @param {{ id: string, name: string, folder: string, base: string }} entry a workspace the server lists
@@ -112,7 +114,7 @@ export class EditorSession {
     this.rig = info.liveAvatar ? await fetch(info.liveAvatar).then((response) => response.json()) : null;
     this.set({
       writable: info.writable,
-      notice: info.writable ? '' : `${EDITOR_TEXT.readOnly} ${info.holder?.owner} (pid ${info.holder?.pid})`,
+      notice: readOnlyNotice(info),
       liveAvatar: info.liveAvatar,
       hasRig: Boolean(this.rig),
     });
@@ -146,11 +148,13 @@ export class EditorSession {
   }
 
   async load() {
+    let ticket = ++this.#loads;
     try {
       let [workspace, suggestions] = await Promise.all([
         this.client.call('workspace.get'),
         this.client.call('stage.suggest'),
       ]);
+      if (ticket !== this.#loads) return;
       if (!workspace) {
         this.set({
           statusText: EDITOR_TEXT.noWorkspace,

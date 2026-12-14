@@ -3,6 +3,7 @@ import { rmSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 
 import { startEditorServer } from '../src/production/editor-server.js';
+import { captureCanvas, DRAW_WAIT_MS } from '../src/production/editor/editor-capture.js';
 import { parseTreeId, passportRows, rigTreeItems, slotTreeItems, snapshotSelection, TREE_IDS, variantView } from '../src/production/editor/editor-model.js';
 import { makeCharacter } from './helpers/character.js';
 
@@ -216,4 +217,31 @@ test('the endpoint runs allowlisted commands on its own folder, from its own pag
   });
   assert.equal(plain.status, 403);
   assert.equal((await fetch(`${url}api/workspace.get`)).status, 405);
+});
+
+test('a viewport capture reports a page that draws no frames instead of waiting for one', async (t) => {
+  t.mock.timers.enable({
+    apis: [
+      'setTimeout',
+    ],
+  });
+  let frames = [];
+  globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+  globalThis.cancelAnimationFrame = () => {};
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+  let canvas = {
+    width: 2,
+    height: 1,
+    getContext: () => null,
+    toDataURL: () => 'data:image/png;base64,',
+  };
+  let waiting = captureCanvas(/** @type {any} */ (canvas));
+  t.mock.timers.tick(DRAW_WAIT_MS);
+  await assert.rejects(waiting, /drew no frame/);
+  let drawn = captureCanvas(/** @type {any} */ (canvas));
+  frames.at(-1)();
+  assert.equal((await drawn).width, 2);
 });

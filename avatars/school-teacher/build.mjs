@@ -37,7 +37,7 @@ import { alignTo, compositeMouth, editLayer, findJaw, headAboveJaw, readSource, 
 import { carrySkin, cutLayer, depthWarp, ellipseWeight, regionMask, soften } from '../tools/bust-depth.mjs';
 import { separateIrises } from '../tools/bust-face.mjs';
 import { insidePolygon } from '../tools/cut.mjs';
-import { cornerWarp, EYES as EYE_PARTS, gazeBone, irisLayers, moodWarp, mouthMoodWarp } from './face.mjs';
+import { cornerWarp, EYES as EYE_PARTS, gazeBone, irisLayers, moodWarps, mouthMoodWarp } from './face.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SOURCES = process.env.TEACHER_SOURCES ?? join(ROOT, 'tmp/avatar-teacher/v2/sources-raw');
@@ -387,7 +387,7 @@ const keysOf = (id) => {
 // The moods move the whole face (the head frames, its eyes and nose) on the head turn, and the corners of every mouth
 // frame; mouth.form moves both corners of the closed and open mouths.
 const nodeAt = (id) => rig.nodes.findIndex((node) => node.id === id);
-rig.nodes.splice(nodeAt('turn.head') + 1, 0, moodWarp('turn.head', keysOf), mouthMoodWarp('face.mood', keysOf, NOSE_BASE));
+rig.nodes.splice(nodeAt('turn.head') + 1, 0, ...moodWarps('turn.head', keysOf), mouthMoodWarp('face.mood', keysOf, NOSE_BASE));
 rig.nodes[nodeAt('mouth.corner')] = cornerWarp('mouth.mood', keysOf, NOSE_BASE);
 
 // Anatomical mouth: nothing above the nose base moves with the mouth. The wide and round vowels, whose frames draw

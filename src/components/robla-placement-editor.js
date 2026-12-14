@@ -109,8 +109,6 @@ export class RoblaPlacementEditor extends Symbiote {
     '@label-eyes': '',
     '@label-save': '',
     '@label-reset': '',
-    '@storage-key': '',
-    '@avatar-key': '',
     '@profile': 'card',
     noTarget: true,
     comparing: false,
@@ -150,9 +148,14 @@ export class RoblaPlacementEditor extends Symbiote {
     if (this.isConnected) this.#fillFrames();
   }
 
-  /** The key the avatar's overrides are saved by. */
+  /** The key the avatar's overrides are saved by. Read from the attribute itself: a host sets it just before attach. */
   get key() {
-    return this.$['@avatar-key'] || this.#target?.avatar?.id || '';
+    return this.getAttribute('avatar-key') || this.#target?.avatar?.id || '';
+  }
+
+  /** Where the overrides are saved (local storage), if anywhere. */
+  get #storageKey() {
+    return this.getAttribute('storage-key');
   }
 
   /** The settings in force for the profile shown, with the edits. */
@@ -172,7 +175,7 @@ export class RoblaPlacementEditor extends Symbiote {
     this.#target = target;
     if (!this.ref.profile) return;
     this.$.noTarget = !target?.stance;
-    let saved = this.$['@storage-key'] ? readSavedPlacement(this.$['@storage-key'], this.key) : {};
+    let saved = this.#storageKey ? readSavedPlacement(this.#storageKey, this.key) : {};
     this.#overrides = {
       profiles: {
         ...saved.profiles,
@@ -232,7 +235,7 @@ export class RoblaPlacementEditor extends Symbiote {
   }
 
   #save() {
-    if (this.$['@storage-key']) savePlacement(this.$['@storage-key'], this.key, this.#overrides);
+    if (this.#storageKey) savePlacement(this.#storageKey, this.key, this.#overrides);
     this.dispatchEvent(new CustomEvent('robla-placement-save', {
       bubbles: true,
       detail: {

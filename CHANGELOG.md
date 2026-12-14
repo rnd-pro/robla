@@ -52,6 +52,7 @@ All notable changes to `robla` are documented in this file.
 - `robla/production`: the generator's baseline alpha noise is 20/255 (`ALPHA_NOISE_MAX`, was 8): the build tools clean alpha up to 20, and only faint specks over it, or noise visible in the assembled rig, are the gate finding `layer.alpha-noise@1.2.0`. Passports record the `noiseBaseline` they were measured on and are measured again on another one.
 
 ### Fixed
+- `<robla-avatar>`: a `framing`, `stance` or `placement` given, or a resize, while the avatar loads (after its view is chosen, before its atlas is in) frames it once it is drawn instead of being lost. `<robla-placement-editor>` reads `storage-key` and `avatar-key` as set just before `attach`.
 - `robla/avatar`: layers whose opacities add up to 1 (a head per mouth shape) cross-fade, the lowest shown one drawn opaque, so a frame inside a mouth or mood step no longer draws two heads at half opacity and flashes the page through the whole head.
 - `robla/avatar`: the layers that share one fade (an open eye: its whites, pupils and rim, whatever their clips) cross-fade as one set against the other alternatives (the closed lids), so a frame inside the blink step draws the open eye whole under the lids at their share and no longer lights the eye up with the whites showing through the pupils.
 - `robla/production`: the master's framing check (`framing.edges`) sees a flat studio background as empty, so a candidate generated on white is judged by its figure instead of always touching every edge.

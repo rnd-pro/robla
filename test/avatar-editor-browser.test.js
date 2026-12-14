@@ -145,6 +145,34 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
       live.style.height = '';
       live.stance = null;
     })()`);
+    // A framing given while the avatar loads (after its view is chosen, before its atlas is in) still frames it.
+    await inspector(`(() => {
+      let late = document.createElement('robla-avatar');
+      late.id = 'late-framing';
+      late.style.cssText = 'position: fixed; width: 200px; height: 300px';
+      window.framings = [];
+      let whole = (avatar) => ({
+        x: 0,
+        y: 0,
+        width: avatar.canvas.width,
+        height: avatar.canvas.height,
+      });
+      late.framing = (avatar) => {
+        window.framings.push('first');
+        queueMicrotask(() => {
+          late.framing = (avatar) => {
+            window.framings.push('second');
+            return whole(avatar);
+          };
+        });
+        return whole(avatar);
+      };
+      late.setAttribute('src', live.getAttribute('src'));
+      document.body.append(late);
+    })()`);
+    await waitFor(() => inspector('document.getElementById("late-framing").hasAttribute("ready")'), 'the late-framed avatar', 15000);
+    assert.equal(await inspector('window.framings.at(-1)'), 'second');
+    await inspector('document.getElementById("late-framing").remove()');
 
     // Groups start collapsed, each with a thumbnail of the layer it tunes, cut from the atlas.
     assert.equal(await inspector('inspector.querySelectorAll("details[open]").length'), 0);

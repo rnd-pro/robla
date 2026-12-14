@@ -50,6 +50,8 @@ export class RoblaAvatar extends Symbiote {
   #avatar = null;
   #adapter = null;
   #view = null;
+  /** A reframe was asked for while the avatar loaded (its view is chosen before its atlas loads). */
+  #reframeAsked = false;
   #framing = null;
   #stance = null;
   #measuredStance = null;
@@ -310,6 +312,7 @@ export class RoblaAvatar extends Symbiote {
     let loaded = await loadAvatar(url, {
       pixelsPerUnit: (avatar) => {
         view = this.#viewOf(avatar);
+        this.#reframeAsked = false;
         if (this.hasAttribute('full-atlas')) return undefined;
         let box = this.#box();
         return Math.min(box.width / view.width, box.height / view.height) * devicePixelRatio || undefined;
@@ -327,7 +330,7 @@ export class RoblaAvatar extends Symbiote {
     });
     this.#adapter.setHiddenLayers(this.#hiddenLayers);
     this.#measureStance();
-    if (this.#measuredStance && !this.#stance) this.reframe();
+    if (this.#reframeAsked || (this.#measuredStance && !this.#stance)) this.reframe();
     if (this.hasAttribute('still')) this.#adapter.setReducedMotion(true);
     await this.#loadOverrides(this.$.overrides, load);
     if (load !== this.#loads || !this.isConnected) return;
@@ -382,7 +385,10 @@ export class RoblaAvatar extends Symbiote {
 
   /** Frames the avatar again: for a `framing` that depends on more than the element's own size. */
   reframe() {
-    if (!this.#adapter) return;
+    if (!this.#adapter) {
+      this.#reframeAsked = true;
+      return;
+    }
     this.#view = this.#viewOf(this.#avatar);
     this.#adapter.setView(this.#view);
   }

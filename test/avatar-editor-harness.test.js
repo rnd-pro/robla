@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 
 import { STAGES } from '../src/production/catalog.js';
 import { startEditorServer } from '../src/production/editor-server.js';
+import { createKnowledgeReader } from '../src/production/knowledge.js';
 import { makeCharacter } from './helpers/character.js';
 
 const RIGGING = 'skills/ui/robla-avatar-rigging.md';
@@ -267,6 +268,24 @@ test('the stage guide serves Team Memory skill text from a local copy, or says w
   assert.equal((await agent.call('robla_snapshot_take', {
     label: 'after the guide resource',
   })).error, null);
+});
+
+test('a local Team Memory copy without the cited section is named as such, not as a missing copy', () => {
+  let read = createKnowledgeReader({
+    teamMemory,
+  });
+  let absent = read({
+    doc: `team-memory:${RIGGING}`,
+    anchor: 'NO_SUCH_RULE',
+  });
+  assert.equal(absent.text, null);
+  assert.match(absent.read, /local copy of the document has no such section/);
+  assert.doesNotMatch(absent.read, /has no local copy/);
+  let uncopied = read({
+    doc: 'team-memory:skills/ui/elsewhere.md',
+    anchor: 'ACCEPTANCE_TOOLS',
+  });
+  assert.match(uncopied.read, /the editor has no local copy of it/);
 });
 
 test('a connected session hears on its event stream when another writer changes the workspace', async () => {

@@ -5,6 +5,8 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/player/visual`: the Scout Robla Robot (`scout-robla-robot`), a compact presenter character with an LED-matrix face (three face plates), fans that spin with its speed, an antenna light, three-prong grabbers and a quicker motion profile.
+- `robla/player/visual`: two presenter characters that are not robots. The Lumen Jellyfish (`lumen-jellyfish`): a translucent cyan and lilac bell with a violet outline, a glow with lit eyes that blooms inside the bell while it speaks, tentacle arms with curled tips that grip, a pulsing bell and swaying frills, and a slow, gentle motion. The Origami Crane (`origami-crane`): off-white paper facets with red wing tips, a paper flap that folds down over its face while it speaks, a beak that opens to talk, threads with paper clips for arms that leave its beating wing tips, and a gliding motion with hard banks.
 - Avatar editor: `robla avatar-editor --scene <folder>` starts without a character folder (avatars are optional in a scene) and opens on the Scene workspace alone; the rows of the layer and scene trees are named by their label, kind and badges.
 - `robla/scene`: depth of field: `setFocus` and `pick` of `createScenePlayer`, `blurOf` and `createFocusEase`; `<robla-scene>` takes `depth-of-field` and `focusAt`. Hosted avatars draw into their host's framebuffer when it asks (`target` of `createSkeletalAvatar` and `createAvatarRenderer`).
 - Avatar editor: scene folders (`--scene <folder>`, or a folder with `scene.json`) open in a Scene workspace with stage, scene layers, inspector, assets and timeline panels; the `scene.*` commands (`scene.get`, `scene.avatars`, `scene.assets`, `scene.check`, `scene.create`, `scene.save`, `scene.asset.add`, `scene.actor.add`, `scene.actor.refresh`) with a `scene.lock` writer lock, also as `robla_scene_*` agent tools. `createScenePlayer` gains `setScene` (show another version of the scene from the next frame) and `uncut`. See docs/scenes.md.
@@ -14,6 +16,8 @@ All notable changes to `robla` are documented in this file.
 - `robla/avatar`: an avatar hosted in a shared WebGL2 context (`gl` of `createSkeletalAvatar` and `createAvatarRenderer`), drawn by its host's frame loop with `drawFrame` and sized with `setBufferSize`, so a scene draws its plates and avatars in one context. Avatars on their own canvas draw exactly as before.
 
 ### Changed
+- `robla/player/visual`: the presenter rig takes a character (`character` option, `PRESENTER_CHARACTERS`, `resolvePresenterCharacter`, `presenterCharacterProblems`): its look and motion profile are data of the character, and the Robla Robot is the first and default one, drawn and moving as before frame for frame. The rig is split by responsibility (flight, perching, arms, face, speech, cloud, drag, trace).
+- `robla/player/visual`: a presenter character declares its placement (collision radius, drawn extent, eye point, speech anchor) and its claw and hose (width, stripes, colours); the edge clamps keep the drawn extent on screen at the body's scale and stop an overshooting body at the edge, for the Robla Robot too (scaled above 1 it could be cut by a few pixels at the window edge).
 - `robla/scene` and `robla/avatar`, reduced motion: a scene's avatars keep blinking (`blinkWhenStill` of `createSkeletalAvatar`), a raised hand waves smaller, and a scene's `wave` cue waves only while its actor speaks a line; camera travel, parallax, fog and dust stay at rest as before.
 
 ## [0.4.0] - 2026-12-13

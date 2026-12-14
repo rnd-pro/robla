@@ -153,7 +153,10 @@ export function createCommandEndpoint(folder, { person = userInfo().username, ..
   };
 
   return {
+    kind: 'character',
     run,
+    /** Whether a command writes the folder. */
+    writes: (/** @type {string} */ name) => WRITE_COMMANDS.has(name),
     /**
      * Whether this endpoint may write and, when it may not, the live holder of the lock (null when no process holds it,
      * such as a folder this process cannot write to) and why the lock was refused.

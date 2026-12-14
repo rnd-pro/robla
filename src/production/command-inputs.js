@@ -2,6 +2,7 @@
 // (the subset `checkInput` reads: object properties, types, enums, required keys, no other keys). The character
 // folder is never an input: the endpoint supplies its own.
 
+import { SCENE_ASSET_ORIGINS, SCENE_COMPOSITIONS } from '../scene/validate.js';
 import { STAGES } from './catalog.js';
 import { STAGE_STATUSES, VARIANT_STATUSES } from './workspace.js';
 
@@ -268,6 +269,123 @@ export const COMMAND_INPUTS = Object.freeze({
     },
     required: ['id'],
   },
+  'scene.get': noInput,
+  'scene.avatars': noInput,
+  'scene.assets': noInput,
+  'scene.check': {
+    type: 'object',
+    properties: {
+      uncut: {
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+        description: 'Actor ids whose avatars have no bottom cut (the page reads the atlas alpha); every other actor is checked as cut.',
+      },
+    },
+  },
+  'scene.create': {
+    type: 'object',
+    properties: {
+      id: {
+        ...text,
+        description: 'Scene id ([a-z0-9-]+); the folder name by default.',
+      },
+      title: {
+        type: 'string',
+      },
+    },
+  },
+  'scene.save': {
+    type: 'object',
+    properties: {
+      scene: {
+        type: 'object',
+        description: 'The whole robla-scene-v0 document, as robla_scene_get returned it with your changes.',
+      },
+    },
+    required: ['scene'],
+  },
+  'scene.asset.add': {
+    type: 'object',
+    properties: {
+      file: {
+        ...text,
+        description: 'An unregistered image already in the folder\'s layers/ (as robla_scene_assets lists it).',
+      },
+      name: {
+        ...text,
+        description: 'For an upload: the file name to keep it under in layers/ (.png or .webp).',
+      },
+      data: {
+        ...text,
+        description: 'For an upload: the image bytes in base64.',
+      },
+      id: {
+        ...text,
+        description: 'Asset id ([a-z0-9-]+); from the file name by default.',
+      },
+      origin: {
+        type: 'string',
+        enum: [...SCENE_ASSET_ORIGINS],
+        description: 'How the image was made; a placeholder blocks acceptance.',
+      },
+      note: {
+        type: 'string',
+        description: 'Provenance in words, without secrets or local paths.',
+      },
+      variants: {
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+        description: 'Smaller copies of the image with the same proportions, already in layers/ (paths as robla_scene_assets lists them); the player loads the smallest that is sharp enough.',
+      },
+    },
+    required: ['origin'],
+  },
+  'scene.poster.save': {
+    type: 'object',
+    properties: {
+      composition: {
+        type: 'string',
+        enum: [...SCENE_COMPOSITIONS],
+        description: 'The composition the poster shows.',
+      },
+      data: {
+        ...text,
+        description: 'The poster, a WebP of the composition\'s rest frame, in base64.',
+      },
+    },
+    required: ['composition', 'data'],
+  },
+  'scene.actor.add': {
+    type: 'object',
+    properties: {
+      character: {
+        ...text,
+        description: 'A character tab whose packed avatar to copy in (as robla_scene_avatars lists it).',
+      },
+      avatar: {
+        ...text,
+        description: 'Or an avatar id already in the folder\'s avatars/.',
+      },
+      id: {
+        ...text,
+        description: 'Actor id ([a-z0-9-]+); the avatar id by default.',
+      },
+    },
+  },
+  'scene.actor.refresh': {
+    type: 'object',
+    properties: {
+      character: {
+        ...text,
+        description: 'The character tab whose rebuilt packed avatar to copy in again.',
+      },
+    },
+    required: ['character'],
+  },
 });
 
 const TYPES = {
@@ -275,6 +393,7 @@ const TYPES = {
   boolean: (value) => typeof value === 'boolean',
   number: (value) => typeof value === 'number' && Number.isFinite(value),
   object: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
+  array: (value) => Array.isArray(value),
 };
 
 /**

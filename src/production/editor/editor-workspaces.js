@@ -6,7 +6,8 @@ import { EDITOR_TEXT } from './editor-text.js';
  * panels its stages need and their arrangement, and its default view: the stage whose catalog items it shows (empty:
  * the first stage not passed) and the viewport's mode and background. Changes a person or an agent makes to either
  * are kept per character folder and workspace (`WORKSPACE_STORAGE`) and come back on return; a reset brings back the
- * defaults. Switching workspaces keeps the character folder in front.
+ * defaults. Switching workspaces keeps the character folder in front. The Scene workspace (`kind: 'scene'`) works
+ * on the scene folders instead: what is kept for it is kept per scene folder.
  */
 export const UI_WORKSPACES = [
   {
@@ -94,6 +95,22 @@ export const UI_WORKSPACES = [
       0.6),
   },
   {
+    id: 'scene',
+    icon: 'landscape',
+    kind: 'scene',
+    view: {
+      stage: '',
+      mode: 'onion',
+    },
+    layout: () => createSplit('horizontal',
+      createSplit('vertical', createPanel('scene-layers'), createPanel('scene-assets'), 0.55),
+      createSplit('horizontal',
+        createSplit('vertical', createPanel('scene-stage'), createPanel('scene-timeline'), 0.68),
+        createPanel('scene-inspector'),
+        0.72),
+      0.22),
+  },
+  {
     id: 'settings',
     icon: 'settings',
     view: {
@@ -103,6 +120,7 @@ export const UI_WORKSPACES = [
     layout: () => createSplit('horizontal', createPanel('settings'), createPanel('viewport'), 0.32),
   },
 ].map((workspace) => ({
+  kind: 'character',
   ...workspace,
   view: {
     ...workspace.view,

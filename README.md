@@ -139,6 +139,8 @@ A page uses Robla as markup: `<robla-player>` (the tour and its control panel, n
 
 See [`docs/avatars.md`](./docs/avatars.md) for the format specification, framing helpers, and CLI reference.
 
+`robla/scene` places avatars in a layered stage of plates, fog and dust with a parallax camera, drawn in one WebGL2 context and played with `<robla-scene>` or from a tour's `@scene`; see [`docs/scenes.md`](./docs/scenes.md).
+
 ## Dynamic Logo
 
 `<robla-logo>` renders the animated `robla` wordmark from bundled open-font outlines without loading external fonts (`examples/logo/`).

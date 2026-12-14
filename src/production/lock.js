@@ -1,5 +1,6 @@
 // One writer per character folder. A process that writes the workspace for a while (the editor server) holds
-// `avatar.workspace.lock`; every other process refuses to write while that holder is alive. A lock left by a process
+// `avatar.workspace.lock` (a scene folder's writer holds `scene.lock`, named through `file`); every other process
+// refuses to write while that holder is alive. A lock left by a process
 // that is gone is taken over. Files are replaced atomically, and a writer that names the revision it read is refused
 // when the file changed on disk since.
 
@@ -35,10 +36,11 @@ function alive(pid) {
  * The live holder of a folder's lock, or null when none (a lock of a process gone from this host does not count).
  *
  * @param {string} folder
+ * @param {string} [name] the lock file's name
  * @returns {WriterLock | null}
  */
-export function readLock(folder) {
-  let file = join(folder, LOCK_FILE);
+export function readLock(folder, name = LOCK_FILE) {
+  let file = join(folder, name);
   if (!existsSync(file)) return null;
   let lock;
   try {
@@ -54,9 +56,10 @@ export function readLock(folder) {
  * Throws when another live process holds the folder's lock.
  *
  * @param {string} folder
+ * @param {string} [name] the lock file's name
  */
-export function assertWriter(folder) {
-  let lock = readLock(folder);
+export function assertWriter(folder, name = LOCK_FILE) {
+  let lock = readLock(folder, name);
   if (lock && !(lock.pid === process.pid && lock.host === hostname())) {
     throw new Error(`the workspace is held by ${lock.owner} (pid ${lock.pid} on ${lock.host} since ${lock.since}); stop it or write there`);
   }
@@ -68,12 +71,13 @@ export function assertWriter(folder) {
  *
  * @param {string} folder
  * @param {string} owner
+ * @param {string} [name] the lock file's name
  * @returns {{ release: () => void }}
  * @throws when a live process holds it
  */
-export function acquireWriter(folder, owner) {
-  let file = join(folder, LOCK_FILE);
-  let held = readLock(folder);
+export function acquireWriter(folder, owner, name = LOCK_FILE) {
+  let file = join(folder, name);
+  let held = readLock(folder, name);
   if (held) throw new Error(`the workspace is held by ${held.owner} (pid ${held.pid} on ${held.host} since ${held.since})`);
   if (existsSync(file)) unlinkSync(file);
   let handle = openSync(file, 'wx');
@@ -89,7 +93,7 @@ export function acquireWriter(folder, owner) {
     release: () => {
       if (released) return;
       released = true;
-      let lock = readLock(folder);
+      let lock = readLock(folder, name);
       if (lock?.pid === process.pid && lock.host === hostname()) unlinkSync(file);
     },
   };
@@ -108,7 +112,7 @@ export function fileRevision(file) {
  * Replaces a file at once: a reader never sees half of it.
  *
  * @param {string} file
- * @param {string} text
+ * @param {string | Uint8Array} text
  */
 export function writeAtomic(file, text) {
   let temporary = `${file}.${process.pid}.tmp`;

@@ -61,19 +61,32 @@ function within(promise, timeoutMs, what) {
  * start, so a failed launch leaves no process that keeps the test file running.
  *
  * @param {string} profile
- * @param {{ webgl?: boolean, args?: string[] }} [options] `webgl` renders WebGL in software (SwiftShader), for the live
- *   avatar; `args` are more Chrome switches
+ * @param {{ webgl?: boolean | 'gpu', debugPort?: number, args?: string[] }} [options] `webgl` renders WebGL in
+ *   software (SwiftShader), for the live avatar, or with `'gpu'` on the machine's GPU (ANGLE on Metal on macOS), for
+ *   frame timing; `debugPort` is the DevTools port (default: any free one); `args` are more Chrome switches
  */
-export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
+export async function launchChrome(profile, { webgl = false, debugPort = 0, args = [] } = {}) {
+  let rendering = {
+    gpu: [
+      '--enable-gpu',
+      '--ignore-gpu-blocklist',
+      ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []),
+    ],
+    software: [
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+    ],
+    none: ['--disable-gpu'],
+  };
   let chrome = spawn(CHROME, [
     '--headless=new',
-    ...(webgl ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-gpu']),
+    ...rendering[webgl === 'gpu' ? 'gpu' : webgl ? 'software' : 'none'],
     '--no-first-run',
     '--no-default-browser-check',
     // Silent: a check reads sound by its events and data, never through the speakers.
     '--mute-audio',
     `--user-data-dir=${profile}`,
-    '--remote-debugging-port=0',
+    `--remote-debugging-port=${debugPort}`,
     '--window-size=1400,900',
     ...args,
     'about:blank',
@@ -99,11 +112,17 @@ export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
   };
   let socket;
   try {
-    let portFile = join(profile, 'DevToolsActivePort');
-    await waitFor(() => existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n'), 'DevToolsActivePort');
-    let port = readFileSync(portFile, 'utf8').split('\n')[0];
+    let port = debugPort;
+    if (!port) {
+      // Chrome names the free port it took in this file; a port given to it is known already.
+      let portFile = join(profile, 'DevToolsActivePort');
+      await waitFor(() => existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n'), 'DevToolsActivePort');
+      port = readFileSync(portFile, 'utf8').split('\n')[0];
+    }
     let page = await waitFor(async () => {
-      let targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS) })).json();
+      // A given port may not listen yet.
+      let targets = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS) })
+        .then((response) => response.json(), () => []);
       return targets.find((target) => target.type === 'page');
     }, 'a page target');
     socket = new WebSocket(page.webSocketDebuggerUrl);
@@ -162,6 +181,7 @@ export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
   await send('Runtime.enable');
   await send('Log.enable');
   return {
+    pid: chrome.pid,
     send,
     evaluate,
     errors,

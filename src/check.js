@@ -264,10 +264,10 @@ function checkSceneBudget(scene, file, locale, minGestureWindowMs, minAlignedSha
  */
 function gestureCollisionErrors(root, locale) {
   let result = compileShowCatalog({ root, locale });
-  // A show.md track and cast are checked against the scenes only here, so their mismatches are reported too.
+  // A show.md track, cast and stage scene are checked against the scenes only here, so their mismatches are reported too.
   if (result.errors.length || !result.project) {
     let show = readShowCatalog(root).shows[locale];
-    return show?.track || show?.cast.length ? result.errors : [];
+    return show?.track || show?.cast.length || show?.scene ? result.errors : [];
   }
   let turns = result.project.cells.filter((cell) => cell.kind === 'narration').map((cell) => cell.turn.id);
   if (!turns.length || !turns.every((id) => result.timings[id])) return [];

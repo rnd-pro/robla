@@ -9,7 +9,7 @@ export const SHOW_DETAILS_FILE = 'details.show.md';
 export const SHOW_FILE = 'show.md';
 /** What a `show.md` may set for every scene of its locale. */
 const SHARED_FIELDS = ['lang', 'narration', 'speechWait', 'setupWait', 'chat'];
-const SHOW_COMMANDS = ['track', 'align', 'beats'];
+const SHOW_COMMANDS = ['track', 'align', 'beats', 'scene'];
 /** Performers every tour has: the tour's own presenter, and the whole cast at once. */
 export const BUILT_IN_PERFORMERS = Object.freeze(['robot', 'all']);
 const CAST_RE = /^@cast\s+([a-z][a-z0-9-]*)\s+(\S+)(\s+lead)?$/u;
@@ -35,6 +35,7 @@ const SCENE_DIR_RE = /^(\d{3})-([a-z0-9][a-z0-9-]*)$/u;
  *   track: string | null,
  *   align: string | null,
  *   beats: string | null,
+ *   scene: string | null,
  *   cast: { id: string, avatar: string, lead: boolean }[],
  * }} CatalogShow
  */
@@ -146,7 +147,7 @@ export function sharedFrontmatter(show) {
   return Object.fromEntries(Object.entries(show?.frontmatter ?? {}).filter(([field]) => SHARED_FIELDS.includes(field)));
 }
 
-/** Reads `show.md`: front matter with the shared fields, then `@track`, `@align`, `@beats` and `@cast` lines. */
+/** Reads `show.md`: front matter with the shared fields, then `@track`, `@align`, `@beats`, `@scene` and `@cast` lines. */
 function readShowFile(localeDir, label, errors) {
   let path = join(localeDir, SHOW_FILE);
   if (!existsSync(path)) return null;
@@ -155,7 +156,7 @@ function readShowFile(localeDir, label, errors) {
   let fail = (line, message) => errors.push({ file: label, line, message });
   for (let error of headErrors) fail(error.line, error.message);
   if (frontmatter.showmd !== SHOWMD_V1_VERSION) fail(1, `frontmatter must declare showmd: ${SHOWMD_V1_VERSION}`);
-  let show = { file: label, frontmatter, track: null, align: null, beats: null, cast: [] };
+  let show = { file: label, frontmatter, track: null, align: null, beats: null, scene: null, cast: [] };
   source.split('\n').slice(bodyStartLine).forEach((text, index) => {
     if (!text.trim()) return;
     let line = bodyStartLine + index + 1;

@@ -106,7 +106,7 @@ export async function loadAvatar(url, { pixelsPerUnit, maxTextureSize } = {}) {
  * @param {TexImageSource} atlas
  * @returns {import('./cut.js').AlphaReader}
  */
-function atlasAlpha(atlas) {
+export function atlasAlpha(atlas) {
   let canvas = globalThis.OffscreenCanvas ? new globalThis.OffscreenCanvas(1, 1) : globalThis.document?.createElement('canvas');
   let context = canvas?.getContext('2d', { willReadFrequently: true });
   if (!context) return () => null;
@@ -127,13 +127,16 @@ function atlasAlpha(atlas) {
 
 const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
+/** With reduced motion a raised hand still waves, at this share of the greeting's wave. */
+const REDUCED_WAVE = 0.35;
+
 /**
  * The avatar drives `breath`, `eyes.open`, `mouth.open`, the head and gaze parameters (`head.yaw`, `head.pitch`,
  * `head.roll`, `body.yaw`, `gaze.x`, `gaze.y`), the face of its state (`eyes.smile`, `brows.y`, `brows.angle`,
  * `mouth.form`; see `setState`), its hands (`arm.l.wave`, `arm.r.wave`), the arm of a spoken greeting (`arm.r`) and the outputs of its physics, when the rig declares them. The head
  * and eyes follow `lookAt` smoothly and drift a little at rest. Given a music clock, it dances in its own `groove` on
- * top of all that. With reduced motion it does not breathe, blink, drift, dance or simulate physics; the mouth still
- * follows speech and the head still follows `lookAt`. The frame loop runs only while the canvas is on screen; a
+ * top of all that. With reduced motion it does not breathe, blink (unless `blinkWhenStill`), drift, dance or simulate
+ * physics, and a raised hand waves smaller; the mouth still follows speech and the head still follows `lookAt`. The frame loop runs only while the canvas is on screen; a
  * parameter override redraws at once even while paused. Moods, the greeting and the speech beat come from the
  * avatar's own `moods` and `gestures` over the engine defaults; `playGesture` plays one of its own gestures and `wave`
  * the greeting without speech. `applyOverrides`
@@ -142,17 +145,28 @@ const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-red
  * placeAvatar), so they follow the view, the element's size and a partial-body figure lowered onto the bottom edge.
  *
  * @param {{
- *   canvas: HTMLCanvasElement,
+ *   canvas?: HTMLCanvasElement,
+ *   gl?: WebGL2RenderingContext,
  *   avatar: any,
  *   atlas: TexImageSource,
  *   reducedMotion?: boolean,
+ *   blinkWhenStill?: boolean,
  *   random?: () => number,
  *   view?: { x: number, y: number, width: number, height: number },
  *   sha256?: string | null,
+ *   mask?: () => { texture: WebGLTexture, framebuffer: WebGLFramebuffer },
+ *   target?: () => WebGLFramebuffer | null,
  * }} options `view` is the region of the avatar shown, in its canvas units (default: its whole canvas); see
- *   createAvatarRenderer. `setView` shows another region later, for a page that lays the avatar out anew.
+ *   createAvatarRenderer. `setView` shows another region later, for a page that lays the avatar out anew. `gl` hosts
+ *   the avatar in a context shared with a scene (see createAvatarRenderer): it then runs no frame loop and no observers
+ *   of its own, and its host calls `drawFrame(timeMs)` at the avatar's place in the scene's draw order and
+ *   `setBufferSize(width, height)` with the size of its drawing buffer; a change shows at the host's next frame.
+ *   `mask` is the host's mask buffer for clip layers (see createAvatarRenderer), shared by the avatars it hosts, and
+ *   `target` the framebuffer the host has it drawn into. `blinkWhenStill` keeps the blinks with reduced motion.
  */
-export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), random }) {
+export function createSkeletalAvatar({ canvas: own, gl, avatar, atlas, view, sha256 = null, reducedMotion = prefersReducedMotion(), blinkWhenStill = false, random, mask, target }) {
+  const hosted = Boolean(gl);
+  const canvas = own ?? /** @type {HTMLCanvasElement} */ (gl.canvas);
   // Overrides keep the topology, so the renderer keeps its buffers; the rig, physics and moods are rebuilt.
   let rig = createRig(avatar);
   const image = /** @type {any} */ (atlas);
@@ -160,7 +174,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     width: image.naturalWidth || image.width,
     height: image.naturalHeight || image.height,
   }, atlasAlpha(atlas));
-  const renderer = createAvatarRenderer({ canvas, rig, size: avatar.canvas, atlas, view, cuts });
+  const renderer = createAvatarRenderer({ canvas, gl, rig, size: avatar.canvas, atlas, view, cuts, mask, target });
   const coordinates = createAvatarCoordinates({ canvas, avatar, rig, renderer });
   const idle = createIdleDriver({ random });
   let physics = createPhysics(avatar);
@@ -205,7 +219,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       'arm.r': raised ? 1 : 0,
       'arm.l.wave': left + beat(430, 0),
       // A raised hand keeps waving on the wrist.
-      'arm.r.wave': right + (raised && (!reducedMotion || waving) ? Math.sin(timeMs / 320) * gestures.greeting.wave : beat(510, 1.7)),
+      'arm.r.wave': right + (raised ? Math.sin(timeMs / 320) * gestures.greeting.wave * (reducedMotion ? REDUCED_WAVE : 1) : beat(510, 1.7)),
     };
   };
 
@@ -234,7 +248,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     const dt = last === null ? 0 : Math.min(100, timeMs - last);
     last = timeMs;
     const life = idle.at(timeMs);
-    const next = reducedMotion ? {} : { breath: life.breath, 'eyes.open': life['eyes.open'] };
+    const next = reducedMotion ? (blinkWhenStill ? { 'eyes.open': life['eyes.open'] } : {}) : { breath: life.breath, 'eyes.open': life['eyes.open'] };
     const clock = speechClock?.();
     const goal = targets(reducedMotion ? { yaw: 0, pitch: 0, roll: 0 } : life.drift, clock, timeMs);
     for (const id of Object.keys(steered)) {
@@ -272,7 +286,11 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     frame = globalThis.requestAnimationFrame(loop);
   };
   const start = () => {
-    if (!frame && !disposed && visible) frame = globalThis.requestAnimationFrame(loop);
+    if (!hosted && !frame && !disposed && visible) frame = globalThis.requestAnimationFrame(loop);
+  };
+  /** Shows a change at once while no frame loop runs. */
+  const redraw = () => {
+    if (!hosted && !frame && !disposed) render(globalThis.performance?.now() ?? 0);
   };
   const stop = () => {
     if (frame) globalThis.cancelAnimationFrame(frame);
@@ -288,11 +306,11 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     const height = Math.max(1, Math.round((canvas.clientHeight || shown.height) * dpr));
     renderer.resize(width, height);
   };
-  sizeTo();
-  const resizeObserver = globalThis.ResizeObserver ? new globalThis.ResizeObserver(sizeTo) : null;
+  if (!hosted) sizeTo();
+  const resizeObserver = !hosted && globalThis.ResizeObserver ? new globalThis.ResizeObserver(sizeTo) : null;
   resizeObserver?.observe(canvas);
   // One callback may hold several changes of the canvas, oldest first (hidden at creation, then shown): the last counts.
-  const visibility = globalThis.IntersectionObserver ? new globalThis.IntersectionObserver((entries) => {
+  const visibility = !hosted && globalThis.IntersectionObserver ? new globalThis.IntersectionObserver((entries) => {
     visible = entries[entries.length - 1].isIntersecting;
     if (visible) start();
     else stop();
@@ -307,12 +325,12 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     setView(next) {
       region = next;
       renderer.setView(next);
-      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+      redraw();
     },
     /** Hides layers by id, for a person looking through the rig; an empty list shows them all again. */
     setHiddenLayers(ids) {
       hidden = new Set(ids);
-      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+      redraw();
     },
     /**
      * Holds the avatar at rest (as with reduced motion: no breath, blinks, drift, dance or physics) or lets it live;
@@ -325,7 +343,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     setParameter(id, value) {
       if (value == null) delete overrides[id];
       else overrides[id] = value;
-      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+      redraw();
     },
     /**
      * Turns the head and eyes towards a point: `x` and `y` in -1..1 from its eyes (y down), in `GAZE_REACH` units
@@ -358,7 +376,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       moods = resolveMoods(result.avatar);
       gestures = resolveGestures(result.avatar);
       if (!Object.hasOwn(moods, state)) state = 'idle';
-      if (!frame && !disposed) render(globalThis.performance?.now() ?? 0);
+      redraw();
       return { valid: true, errors: [] };
     },
     /** The states the avatar can show: the engine's and its own. */
@@ -381,7 +399,7 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
     /**
      * Raises and waves the hand of the spoken greeting for its `holdMs`, as a greeting word does, without speech; from
      * the start again when it already waves. Returns its length in ms, or 0 for a rig without `arm.r`. Like a gesture
-     * asked for, it waves even with reduced motion.
+     * asked for, it waves even with reduced motion, smaller.
      */
     wave() {
       if (!declared.has('arm.r')) return 0;
@@ -417,6 +435,23 @@ export function createSkeletalAvatar({ canvas, avatar, atlas, view, sha256 = nul
       eyes = null;
     },
     getRendererInfo: () => ({ renderer: 'webgl2', state, values: { ...values } }),
+    /**
+     * A hosted avatar (see `gl`): steps its life to `timeMs` and draws it into the shared context now.
+     *
+     * @param {number} timeMs
+     */
+    drawFrame(timeMs) {
+      if (hosted && !disposed) render(timeMs);
+    },
+    /**
+     * A hosted avatar: the size of its host's drawing buffer, in pixels.
+     *
+     * @param {number} width
+     * @param {number} height
+     */
+    setBufferSize(width, height) {
+      if (hosted) renderer.resize(width, height);
+    },
     dispose() {
       disposed = true;
       stop();

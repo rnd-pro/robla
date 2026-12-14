@@ -1,0 +1,168 @@
+// The scene document `robla-scene-v0`: plates, avatars, atmosphere, timed cues and per-viewport compositions in one
+// JSON file; its types, and what the runtime reads from it. `validateScene` (validate.js) refuses unknown keys and
+// lists every reason. Pure: no DOM, no Node imports; the file checks are in robla/production (scene-check.js).
+
+export * from './validate.js';
+
+/** The portrait composition's `maxAspect` when the document gives none. */
+export const DEFAULT_PORTRAIT_ASPECT = 0.8;
+
+/**
+ * @typedef {{ x: number, y: number, width: number, height: number }} SceneRect
+ * @typedef {{ src: string, width: number, height: number }} SceneImage
+ * @typedef {SceneImage & {
+ *   id: string,
+ *   sha256?: string,
+ *   variants?: SceneImage[],
+ *   origin: 'generated' | 'derived' | 'placeholder',
+ *   recipes?: string[],
+ *   note?: string,
+ * }} SceneAsset
+ * @typedef {{ atMs: number, dx?: number, dy?: number, opacity?: number }} SceneLayerKey
+ * @typedef {{
+ *   id: string,
+ *   asset: string,
+ *   depth: number,
+ *   x: number,
+ *   y: number,
+ *   width: number,
+ *   parallax?: number,
+ *   opacity?: number,
+ *   haze?: boolean,
+ *   crossing?: string,
+ *   keys?: SceneLayerKey[],
+ * }} SceneLayer
+ * @typedef {{
+ *   id: string,
+ *   avatar: string,
+ *   src: string,
+ *   sha256?: string,
+ *   overrides?: string | null,
+ *   depth: number,
+ *   x: number,
+ *   bottom: number,
+ *   height: number,
+ *   mood?: string,
+ *   gaze?: 'pointer' | 'camera' | 'none',
+ * }} SceneActor
+ * @typedef {{ id: string, depth: number, colour: number[], band: number[], drift?: number }} SceneFog
+ * @typedef {{
+ *   id: string,
+ *   depth: number,
+ *   count: number,
+ *   size: number[],
+ *   colour: number[],
+ *   drift: number[],
+ * }} SceneDust
+ * @typedef {{
+ *   clear: number[],
+ *   haze?: { colour: number[], perDepth: number, max: number },
+ *   fog?: SceneFog[],
+ *   dust?: SceneDust[],
+ * }} SceneAtmosphere
+ * @typedef {{
+ *   id: string,
+ *   atMs: number,
+ *   kind: 'mood' | 'gesture' | 'look' | 'line',
+ *   actor: string,
+ *   value?: string | number[] | null,
+ *   turn?: string,
+ * }} SceneCue
+ * @typedef {{ atMs: number, x: number, y: number, z: number }} SceneCameraKey
+ * @typedef {{
+ *   stage: { width: number, height: number },
+ *   safe?: SceneRect,
+ *   maxAspect?: number,
+ *   restAtMs?: number,
+ *   camera: { focusDepth: number, keys: SceneCameraKey[] },
+ *   place?: Record<string, Partial<SceneLayer & SceneActor>>,
+ * }} SceneComposition
+ * @typedef {{
+ *   schemaVersion: 'robla-scene-v0',
+ *   id: string,
+ *   title?: string,
+ *   durationMs: number,
+ *   loop?: boolean,
+ *   assets: SceneAsset[],
+ *   layers: SceneLayer[],
+ *   actors: SceneActor[],
+ *   atmosphere?: SceneAtmosphere,
+ *   cues?: SceneCue[],
+ *   interaction?: { pointer?: { reach: number }, tilt?: { reach: number, optional?: boolean } },
+ *   compositions: { desktop: SceneComposition, portrait: SceneComposition },
+ *   motion?: { reduced?: Partial<Record<keyof typeof import('./validate.js').REDUCED_MOTION, string>> },
+ *   fallback?: { posters?: Partial<Record<'desktop' | 'portrait', string>> },
+ * }} SceneDocument
+ */
+
+/** The ShowMD turn id a `line` cue's `turn` names: the scene folder name (`094-guest`) or the turn id itself. */
+export function turnIdOf(turn) {
+  return String(turn).replace(/^\d{3}-/u, '');
+}
+
+/**
+ * How a scene and the ShowMD tour that references it disagree: every actor a `line` cue speaks for is a `@cast`
+ * member, the cue's turn is a turn of the tour, and that turn's persona is the cue's actor.
+ *
+ * @param {SceneDocument} scene a valid scene
+ * @param {{ cast: { id: string }[], turns: Map<string, { persona?: string }> }} show the tour's `@cast` and its turns
+ *   by id
+ * @returns {string[]}
+ */
+export function sceneShowErrors(scene, { cast, turns }) {
+  let members = new Set(cast.map((member) => member.id));
+  let errors = [];
+  (scene.cues ?? []).forEach((cue, index) => {
+    if (cue.kind !== 'line') return;
+    if (!members.has(cue.actor)) errors.push(`cues[${index}].actor: "${cue.actor}" is not in the @cast of show.md`);
+    let turn = turns.get(turnIdOf(cue.turn));
+    if (!turn) errors.push(`cues[${index}].turn: the tour has no turn "${cue.turn}"`);
+    else if (turn.persona !== cue.actor) errors.push(`cues[${index}].turn: "${cue.turn}" is spoken by "${turn.persona}", not "${cue.actor}"`);
+  });
+  return errors;
+}
+
+/**
+ * The composition for a stage of this size: portrait when it is at most `maxAspect` wide per unit of height.
+ *
+ * @param {SceneDocument} scene
+ * @param {number} width
+ * @param {number} height
+ * @returns {'desktop' | 'portrait'}
+ */
+export function compositionFor(scene, width, height) {
+  let limit = scene.compositions.portrait.maxAspect ?? DEFAULT_PORTRAIT_ASPECT;
+  return height > 0 && width / height <= limit ? 'portrait' : 'desktop';
+}
+
+/**
+ * An item as a composition places it: its own fields with the composition's `place` override over them.
+ *
+ * @template T
+ * @param {SceneDocument} scene
+ * @param {'desktop' | 'portrait'} name
+ * @param {T & { id: string }} item
+ * @returns {T}
+ */
+export function placed(scene, name, item) {
+  let override = scene.compositions[name].place?.[item.id];
+  return override ? {
+    ...item,
+    ...override,
+  } : item;
+}
+
+/**
+ * The image of an asset to load: of the asset and its variants, the smallest that is at least `widthPx` wide and fits
+ * the texture limit, or the largest that fits when none is wide enough.
+ *
+ * @param {SceneAsset} asset
+ * @param {{ widthPx?: number, maxTextureSize?: number }} [target]
+ * @returns {SceneImage}
+ */
+export function pickPlate(asset, { widthPx = Infinity, maxTextureSize = Infinity } = {}) {
+  let images = [asset, ...(asset.variants ?? [])].sort((a, b) => a.width - b.width);
+  let fitting = images.filter((image) => Math.max(image.width, image.height) <= maxTextureSize);
+  if (!fitting.length) return images[0];
+  return fitting.find((image) => image.width >= widthPx) ?? fitting.at(-1);
+}

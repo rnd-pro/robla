@@ -2,129 +2,10 @@
 // near, as flat cards in painter's order. Avatars are the engine's own (createSkeletalAvatar with `gl` and `mask`),
 // drawn at their place in the order, so a page has one context, one renderer and one frame loop. Pure GL and
 // geometry: no timers, fetches or DOM beyond the canvas of the context; the player owns the clock and the loading.
+// With a focus in the state (see focus.js), plates, avatars and dust are drawn blurred by their distance from it.
+import { PICK_ALPHA, blurOf, createLayerTarget, pickItem } from './focus.js';
 import { actorRect, layerRect, stageFit } from './geometry.js';
-
-const QUAD_VERTEX = `#version 300 es
-layout(location = 0) in vec2 a_unit;
-uniform vec4 u_rect;
-uniform vec2 u_resolution;
-out vec2 v_uv;
-void main() {
-  v_uv = a_unit;
-  vec2 pixel = u_rect.xy + a_unit * u_rect.zw;
-  gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0) * vec4(1.0, -1.0, 1.0, 1.0);
-}`;
-
-const PLATE_FRAGMENT = `#version 300 es
-precision mediump float;
-uniform sampler2D u_plate;
-uniform vec3 u_haze;
-uniform float u_hazeAmount;
-uniform float u_opacity;
-in vec2 v_uv;
-out vec4 o;
-void main() {
-  vec4 colour = texture(u_plate, v_uv);
-  o = vec4(mix(colour.rgb, u_haze * colour.a, u_hazeAmount), colour.a) * u_opacity;
-}`;
-
-const FOG_FRAGMENT = `#version 300 es
-precision highp float;
-uniform vec2 u_resolution;
-uniform vec2 u_shift;
-uniform float u_time;
-uniform float u_drift;
-uniform vec3 u_colour;
-uniform vec3 u_band;
-out vec4 o;
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-void main() {
-  vec2 uv = gl_FragCoord.xy / u_resolution.y;
-  vec2 p = uv * 3.0 + u_shift + vec2(u_time * u_drift, 0.0);
-  float n = 0.5 * noise(p) + 0.25 * noise(p * 2.1 + 3.7) + 0.125 * noise(p * 4.3 - 1.3);
-  float y = 1.0 - gl_FragCoord.y / u_resolution.y;
-  float band = smoothstep(u_band.x - u_band.y, u_band.x, y) * (1.0 - smoothstep(u_band.x + u_band.y, u_band.x + 2.0 * u_band.y, y));
-  float a = clamp(band * (0.55 + 0.9 * n) * u_band.z, 0.0, 1.0);
-  o = vec4(u_colour * a, a);
-}`;
-
-// Dust: one instanced draw of soft motes, seeded per instance, drifting over the stage and projected at its depth.
-const DUST_VERTEX = `#version 300 es
-layout(location = 0) in vec2 a_unit;
-uniform vec2 u_resolution;
-uniform vec3 u_fit;
-uniform vec2 u_stage;
-uniform vec2 u_shift;
-uniform float u_k;
-uniform vec2 u_size;
-uniform vec2 u_drift;
-uniform float u_time;
-out vec2 v_unit;
-out float v_alpha;
-float hash(float n) {
-  return fract(sin(n) * 43758.5453);
-}
-void main() {
-  float i = float(gl_InstanceID);
-  vec2 seed = vec2(hash(i * 1.17 + 0.3), hash(i * 2.41 + 1.7));
-  vec2 wander = vec2(0.004 * sin(u_time * 0.9 + i), 0.006 * sin(u_time * 0.7 + i * 1.3));
-  vec2 share = fract(seed + u_drift * u_time + wander) * 1.5 - 0.25;
-  vec2 centre = u_stage * 0.5;
-  vec2 at = centre + (share * u_stage - centre) * u_k - u_shift;
-  float size = mix(u_size.x, u_size.y, hash(i * 3.7 + 2.9)) * u_k;
-  vec2 pixel = u_fit.yz + (at + (a_unit - 0.5) * size) * u_fit.x;
-  v_unit = a_unit;
-  v_alpha = 0.35 + 0.65 * hash(i * 5.3 + 0.1);
-  gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0) * vec4(1.0, -1.0, 1.0, 1.0);
-}`;
-
-const DUST_FRAGMENT = `#version 300 es
-precision mediump float;
-uniform vec3 u_colour;
-in vec2 v_unit;
-in float v_alpha;
-out vec4 o;
-void main() {
-  float d = length(v_unit - 0.5) * 2.0;
-  float a = (1.0 - smoothstep(0.35, 1.0, d)) * v_alpha;
-  o = vec4(u_colour * a, a);
-}`;
-
-function link(gl, vertex, fragment) {
-  let made = gl.createProgram();
-  let stages = [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
-  ];
-  for (let [type, source] of stages) {
-    let shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(`scene shader: ${gl.getShaderInfoLog(shader)}`);
-    gl.attachShader(made, shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(made);
-  if (!gl.getProgramParameter(made, gl.LINK_STATUS)) throw new Error(`scene program: ${gl.getProgramInfoLog(made)}`);
-  let uniforms = {};
-  let count = gl.getProgramParameter(made, gl.ACTIVE_UNIFORMS);
-  for (let k = 0; k < count; k += 1) {
-    let name = gl.getActiveUniform(made, k)?.name;
-    if (name) uniforms[name] = gl.getUniformLocation(made, name);
-  }
-  return {
-    made,
-    uniforms,
-  };
-}
+import { DUST_FRAGMENT, DUST_VERTEX, FOG_FRAGMENT, PLATE_FRAGMENT, QUAD_VERTEX, link } from './shaders.js';
 
 /**
  * @typedef {{
@@ -152,6 +33,13 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
   let quad = null;
   let textures = new Map();
   let mask = null;
+  let layerTarget = createLayerTarget(gl);
+  /** The framebuffer hosted avatars draw into now: the layer target while one is blurred, otherwise the canvas. */
+  let drawingInto = null;
+  /** The last frame drawn, which `pick` reads. */
+  let drawn = null;
+  /** Plate alpha grids for picking, by image. */
+  let grids = new WeakMap();
   let lost = false;
   let width = canvas.width;
   let height = canvas.height;
@@ -262,6 +150,7 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
     for (let texture of textures.values()) gl.deleteTexture(texture);
     textures.clear();
     freeMask();
+    layerTarget.reset();
     programs = null;
   }
 
@@ -273,6 +162,7 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
     // The handles of the lost context are gone with it; the decoded images are uploaded again.
     lost = false;
     mask = null;
+    layerTarget.reset();
     textures = new Map();
     build();
   };
@@ -284,6 +174,47 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
     let haze = atmosphere.haze;
     return haze && layer.haze !== false ? Math.min(haze.max, layer.depth * haze.perDepth) : 0;
   };
+
+  /**
+   * Draws a premultiplied texture into a buffer rectangle with the plate program.
+   *
+   * @param {WebGLTexture} texture
+   * @param {number[]} rect x, y, width, height in buffer pixels
+   * @param {number[]} uv the texture coordinates of the rectangle: origin and size
+   * @param {{ blur: number, haze: number, opacity: number }} look `blur` in buffer pixels
+   */
+  function drawPlate(texture, rect, uv, { blur, haze, opacity }) {
+    let { plate } = programs;
+    gl.useProgram(plate.made);
+    gl.uniform4f(plate.uniforms.u_rect, ...rect);
+    gl.uniform4f(plate.uniforms.u_uv, ...uv);
+    gl.uniform2f(plate.uniforms.u_resolution, width, height);
+    gl.uniform3f(plate.uniforms.u_haze, ...(atmosphere.haze?.colour ?? [0, 0, 0]));
+    gl.uniform1f(plate.uniforms.u_hazeAmount, haze);
+    gl.uniform1f(plate.uniforms.u_opacity, opacity);
+    gl.uniform1f(plate.uniforms.u_blur, blur);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.uniform1i(plate.uniforms.u_plate, 0);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(quad.vao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  /** Points a hosted avatar's view at its place on the stage for a state. */
+  function placeActor(item, name, state, fit) {
+    let actor = scene.actors.find((entry) => entry.id === item.id);
+    let rect = actorRect(scene, name, actor, item.actor.canvas, state);
+    let left = fit.x + rect.x * fit.scale;
+    let top = fit.y + rect.y * fit.scale;
+    let scale = (rect.height * fit.scale) / item.actor.canvas.height;
+    item.actor.live.setView({
+      x: -left / scale,
+      y: -top / scale,
+      width: width / scale,
+      height: height / scale,
+    });
+  }
 
   /**
    * @param {any} item
@@ -301,33 +232,33 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       rect.width * fit.scale,
       rect.height * fit.scale,
     ];
+    let blur = blurOf(state.focus, item.depth, camera.z) * fit.scale;
     if (item.kind === 'plate') {
       let opacity = state.layers[item.id]?.opacity ?? 1;
       if (opacity <= 0) return;
-      let { plate } = programs;
-      gl.useProgram(plate.made);
-      gl.uniform4f(plate.uniforms.u_rect, ...toBuffer(layerRect(scene, name, item.layer, state)));
-      gl.uniform2f(plate.uniforms.u_resolution, width, height);
-      gl.uniform3f(plate.uniforms.u_haze, ...(atmosphere.haze?.colour ?? [0, 0, 0]));
-      gl.uniform1f(plate.uniforms.u_hazeAmount, plateHaze(item.layer));
-      gl.uniform1f(plate.uniforms.u_opacity, opacity);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, textures.get(item.layer.asset));
-      gl.uniform1i(plate.uniforms.u_plate, 0);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.bindVertexArray(quad.vao);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    } else if (item.kind === 'actor') {
-      let actor = scene.actors.find((entry) => entry.id === item.id);
-      let [left, top, , tall] = toBuffer(actorRect(scene, name, actor, item.actor.canvas, state));
-      let scale = tall / item.actor.canvas.height;
-      item.actor.live.setView({
-        x: -left / scale,
-        y: -top / scale,
-        width: width / scale,
-        height: height / scale,
+      // A blurred plate spreads past its rectangle: the quad grows by the blur, its texture coordinates with it.
+      let [x, y, w, h] = toBuffer(layerRect(scene, name, item.layer, state));
+      let pad = blur >= 0.5 ? Math.ceil(blur) : 0;
+      drawPlate(textures.get(item.layer.asset), [x - pad, y - pad, w + 2 * pad, h + 2 * pad], [-pad / w, -pad / h, 1 + (2 * pad) / w, 1 + (2 * pad) / h], {
+        blur,
+        haze: plateHaze(item.layer),
+        opacity,
       });
+    } else if (item.kind === 'actor') {
+      placeActor(item, name, state, fit);
+      if (blur < 0.5) {
+        item.actor.live.drawFrame(nowMs);
+        return;
+      }
+      // Blurred as one image: drawn into the layer target, then onto the canvas through the plates' blur.
+      drawingInto = layerTarget.begin(width, height);
       item.actor.live.drawFrame(nowMs);
+      drawingInto = null;
+      drawPlate(layerTarget.end(), [0, 0, width, height], [0, 1, 1, -1], {
+        blur,
+        haze: 0,
+        opacity: 1,
+      });
     } else if (item.kind === 'fog') {
       let { fog } = programs;
       gl.useProgram(fog.made);
@@ -354,6 +285,7 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       gl.uniform2f(dust.uniforms.u_size, ...item.dust.size);
       gl.uniform2f(dust.uniforms.u_drift, ...item.dust.drift);
       gl.uniform1f(dust.uniforms.u_time, state.dustSeconds);
+      gl.uniform1f(dust.uniforms.u_blur, blur / fit.scale);
       gl.uniform3f(dust.uniforms.u_colour, ...item.dust.colour);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindVertexArray(quad.vao);
@@ -368,6 +300,8 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
     },
     /** The mask buffer the hosted avatars share (pass as their `mask`); null without actors or while lost. */
     mask: () => mask,
+    /** The framebuffer the hosted avatars draw into now (pass as their `target`): null for the canvas. */
+    target: () => drawingInto,
     /** Whether the context is lost and not restored yet. */
     lost: () => lost,
     /**
@@ -404,6 +338,42 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       gl.enable(gl.BLEND);
       for (let item of items) drawItem(item, name, state, fit, nowMs);
       gl.bindVertexArray(null);
+      drawn = {
+        state,
+        name,
+        nowMs,
+        fit,
+      };
+    },
+    /**
+     * What the last frame drew at a drawing-buffer pixel, near to far (see pickItem): a plate where it is not clear,
+     * or an actor where its avatar draws.
+     *
+     * @param {number} x
+     * @param {number} y
+     */
+    pick(x, y) {
+      if (lost || !programs || !drawn) return null;
+      let { state, name, nowMs, fit } = drawn;
+      return pickItem({
+        scene,
+        name,
+        state,
+        items,
+        images,
+        grids,
+        point: {
+          x: (x - fit.x) / fit.scale,
+          y: (y - fit.y) / fit.scale,
+        },
+        actorAt: (item) => {
+          placeActor(item, name, state, fit);
+          drawingInto = layerTarget.begin(width, height);
+          item.actor.live.drawFrame(nowMs);
+          drawingInto = null;
+          return layerTarget.alphaAt(x, y) >= PICK_ALPHA;
+        },
+      });
     },
     /**
      * Draws another version of the scene from the next frame on: the plate images by asset id (an image object kept

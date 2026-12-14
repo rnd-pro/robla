@@ -30,6 +30,7 @@ function hostedScene() {
       atlas: example.atlas,
       reducedMotion: true,
       mask: () => compositor.mask(),
+      target: () => compositor.target(),
     });
     // Marks where in the log each actor is drawn.
     let drawFrame = live.drawFrame;

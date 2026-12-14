@@ -4,6 +4,7 @@ export * from './format.js';
 export * from './timeline.js';
 export * from './geometry.js';
 export * from './compositor.js';
+export { DEFAULT_APERTURE, MAX_BLUR, blurOf, createFocusEase } from './focus.js';
 export * from './player.js';
 export * from './voice.js';
 export { watchTilt } from './tilt.js';

@@ -106,7 +106,8 @@ export function actorStatesAt(scene, timeMs) {
  *   actors: Record<string, { mood: string, look: number[] | null }>,
  *   fogSeconds: number,
  *   dustSeconds: number | null,
- * }} SceneState
+ *   focus?: import('./focus.js').SceneFocus | null,
+ * }} SceneState `focus` is set by a player with depth of field on (see createScenePlayer's `setFocus`).
  */
 
 /**

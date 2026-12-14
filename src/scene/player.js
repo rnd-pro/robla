@@ -6,6 +6,7 @@ import { atlasAlpha, createSkeletalAvatar, loadAvatar } from '../avatar/avatar.j
 import { findBottomCuts } from '../avatar/cut.js';
 import { avatarSha256 } from '../avatar/overrides.js';
 import { createSceneCompositor } from './compositor.js';
+import { createFocusEase } from './focus.js';
 import { nearestScale, plateChoices, stageFit } from './geometry.js';
 import { compositionFor, placed, validateScene } from './format.js';
 import { actorStatesAt, cuesBetween, reducedMotionOf, sceneTime, stateAt } from './timeline.js';
@@ -136,6 +137,7 @@ export async function createScenePlayer(canvas, scene, {
       sha256: loaded.sha256,
       reducedMotion,
       mask: () => compositor.mask(),
+      target: () => compositor.target(),
     });
     if (actor.overrides) {
       let response = await fetch(url(actor.overrides));
@@ -168,6 +170,9 @@ export async function createScenePlayer(canvas, scene, {
   let actorById = new Map(actors.map((actor) => [actor.id, actor]));
   let voice = voiceOptions ? createSceneVoice(voiceOptions) : null;
   let lineTurns = (doc) => doc.cues.filter((cue) => cue.kind === 'line').map((cue) => cue.turn);
+  let focus = createFocusEase({
+    depth: scene.compositions[name].camera.focusDepth,
+  });
   let pointerReach = 0;
   let tiltReach = 0;
   let tilt = null;
@@ -301,6 +306,7 @@ export async function createScenePlayer(canvas, scene, {
     let state = stateAt(scene, name, timeMs, { reducedMotion });
     state.camera.x += sway.x;
     state.camera.y += sway.y;
+    state.focus = focus.step(dt, reducedMotion);
     compositor.draw(state, name, now);
     let cpuMs = performance.now() - begin;
     firstFrame();
@@ -377,6 +383,29 @@ export async function createScenePlayer(canvas, scene, {
     actor: (id) => actorById.get(id)?.live ?? null,
     /** The ids of the actors whose avatars have no bottom cut (see checkSceneFolder's `uncut`). */
     uncut: () => actors.filter((actor) => actor.uncut()).map((actor) => actor.id),
+    /**
+     * Depth of field: focuses on a scene depth, and opens or closes the aperture (blur radius in stage units of what
+     * lies far behind the focus; 0 turns it off). The focus eases to it, or jumps with reduced motion.
+     *
+     * @param {Partial<import('./focus.js').SceneFocus>} next
+     */
+    setFocus(next) {
+      focus.set(next);
+    },
+    /** The focus asked for last: `{ depth, aperture }`. */
+    focus: () => focus.goal(),
+    /**
+     * What the last frame shows at a point of the viewport, near to far: a plate where it is not clear, or an actor
+     * where its avatar draws; null for none (see pickItem).
+     *
+     * @param {number} clientX
+     * @param {number} clientY
+     * @returns {{ kind: 'plate' | 'actor', id: string, depth: number } | null}
+     */
+    pick(clientX, clientY) {
+      let box = canvas.getBoundingClientRect();
+      return compositor.pick(((clientX - box.left) / box.width) * canvas.width, ((clientY - box.top) / box.height) * canvas.height);
+    },
     /**
      * Shows another version of the scene from the next frame on, at the same time: plates and actors it shares with
      * the one shown are kept, new ones are loaded first. Resolves false when a later call replaced this one.

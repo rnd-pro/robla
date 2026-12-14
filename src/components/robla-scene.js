@@ -1,4 +1,5 @@
 import Symbiote, { html, css } from '@symbiotejs/symbiote';
+import { DEFAULT_APERTURE } from '../scene/focus.js';
 import { compositionFor } from '../scene/format.js';
 import { createScenePlayer, loadScene } from '../scene/player.js';
 
@@ -9,7 +10,9 @@ import { createScenePlayer, loadScene } from '../scene/player.js';
  * live stage replaces it after its first frame (attribute `live`). Without WebGL2, when the scene cannot load, or
  * after a lost context that does not come back, the poster stays (attribute `fallback`). Either way it dispatches
  * `robla-ready` with `detail.live`. `voice` (`{ recordings, project }`, see createSceneVoice) speaks the scene's line
- * cues; set it before `src`. `player` is the scene player (play, pause, seek, position, onCue).
+ * cues; set it before `src`. `player` is the scene player (play, pause, seek, position, onCue). `depth-of-field` blurs
+ * what lies away from the focus, which starts on the camera's focus depth; `focusAt(clientX, clientY)` moves the
+ * focus to the depth of what the scene shows at that point (it eases there) and returns it, or null for nothing.
  */
 export class RoblaScene extends Symbiote {
   init$ = {
@@ -65,6 +68,28 @@ export class RoblaScene extends Symbiote {
     });
   }
 
+  /** Opens or closes the player's aperture as `depth-of-field` asks. */
+  #applyFocus() {
+    this.#player?.setFocus({
+      aperture: this.hasAttribute('depth-of-field') ? DEFAULT_APERTURE : 0,
+    });
+  }
+
+  /**
+   * Focuses on the depth of the plate or actor the scene shows at a point of the viewport.
+   *
+   * @param {number} clientX
+   * @param {number} clientY
+   * @returns {{ kind: 'plate' | 'actor', id: string, depth: number } | null}
+   */
+  focusAt(clientX, clientY) {
+    let hit = this.#player?.pick(clientX, clientY) ?? null;
+    if (hit) this.#player.setFocus({
+      depth: hit.depth,
+    });
+    return hit;
+  }
+
   #ready(live) {
     this.toggleAttribute('live', live);
     this.toggleAttribute('fallback', !live);
@@ -111,6 +136,7 @@ export class RoblaScene extends Symbiote {
         return;
       }
       this.#player = player;
+      this.#applyFocus();
       await player.ready;
       if (current() && this.#player === player) this.#ready(true);
     } catch {
@@ -129,6 +155,7 @@ export class RoblaScene extends Symbiote {
   renderCallback() {
     this.sub('src', (url) => this.#load(url));
     this.sub('still', () => this.#load(this.$.src), false);
+    this.sub('depthOfField', () => this.#applyFocus(), false);
     this.#resize = new ResizeObserver(() => this.#poster());
     this.#resize.observe(this);
   }
@@ -143,6 +170,7 @@ export class RoblaScene extends Symbiote {
 RoblaScene.bindAttributes({
   src: 'src',
   still: 'still',
+  'depth-of-field': 'depthOfField',
 });
 
 RoblaScene.template = html`

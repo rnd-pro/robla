@@ -1,4 +1,5 @@
 import { CLAW_WRIST } from '../hose.js';
+import { artLayer, CLAW_LENGTH, clawClosure, clawPoint, createCharacterBody } from './character-art.js';
 import { SCOUT_DEFAULT_FACE, SCOUT_FACE_ORDER, SCOUT_FACES, SCOUT_GREEN } from './scout-faces.js';
 
 // The Scout Robla Robot: the round robot made compact and quick. An ink-black shell with a white glass ring round its
@@ -9,8 +10,6 @@ import { SCOUT_DEFAULT_FACE, SCOUT_FACE_ORDER, SCOUT_FACES, SCOUT_GREEN } from '
 const SHELL = '#141619';
 const OUTLINE = '#050607';
 const GLASS = 'rgba(255,255,255,.62)';
-// The art is drawn in body units (the 30 px radius of the reference body) on a 90 x 90 field round the centre.
-const FIELD = 45;
 const FANS = [
   {
     x: -27,
@@ -64,21 +63,6 @@ const frontMarkup = () => `
 
 /**
  * @param {Document} doc
- * @param {number} radius
- * @param {string} markup
- */
-function artLayer(doc, radius, markup) {
-  let unit = radius / 30;
-  let layer = doc.createElement('span');
-  layer.style.cssText = `position:absolute;left:${(30 - FIELD) * unit}px;top:${(30 - FIELD) * unit}px;
-    width:${FIELD * 2 * unit}px;height:${FIELD * 2 * unit}px;pointer-events:none`;
-  layer.innerHTML = `<svg viewBox="${-FIELD} ${-FIELD} ${FIELD * 2} ${FIELD * 2}" width="100%" height="100%" aria-hidden="true"
-    style="display:block;overflow:visible">${markup}</svg>`;
-  return layer;
-}
-
-/**
- * @param {Document} doc
  * @param {{ avatarSrc: string, radius: number }} options
  * @returns {import('../rig-character.js').PresenterCharacterParts}
  */
@@ -87,11 +71,7 @@ function build(doc, { avatarSrc, radius }) {
   let px = (value) => `${value * unit}px`;
   // The screen's box inside the body box (whose corner is 30 body units up and left of the centre).
   let screenBox = `left:${px(30 + SCREEN.x)};top:${px(30 + SCREEN.y)};width:${px(SCREEN.width)};height:${px(SCREEN.height)}`;
-  let body = doc.createElement('div');
-  body.className = 'pc-rig-body';
-  body.setAttribute('aria-hidden', 'true');
-  body.style.cssText = `position:absolute;left:0;top:0;box-sizing:border-box;pointer-events:none;
-    width:${px(60)};height:${px(60)};margin:${px(-30)} 0 0 ${px(-30)};border-radius:50%;opacity:0`;
+  let body = createCharacterBody(doc, radius);
   let back = artLayer(doc, radius, backMarkup());
   back.style.filter = 'drop-shadow(0 4px 7px rgba(0,0,0,.3))';
   body.appendChild(back);
@@ -213,11 +193,9 @@ const faceplate = (svg, lowered) => `<svg viewBox="0 0 44 30" width="100%" heigh
  * @param {number} closure
  */
 function grabberPaths(closure = 0) {
-  let open = 1 - Math.max(0, Math.min(1, Number(closure) || 0));
-  let length = Math.hypot(CLAW_WRIST.x, CLAW_WRIST.y);
-  let ux = -CLAW_WRIST.x / length;
-  let uy = -CLAW_WRIST.y / length;
-  let at = (along, side) => `${(CLAW_WRIST.x + ux * along - uy * side).toFixed(2)} ${(CLAW_WRIST.y + uy * along + ux * side).toFixed(2)}`;
+  let open = 1 - clawClosure(closure);
+  let length = CLAW_LENGTH;
+  let at = clawPoint;
   let prong = (side) => `M${at(3, side * 2)} L${at(length * 0.5, side * (5 + 4 * open))} L${at(length * 0.9, side * (1.4 + 4.4 * open))} L${at(length * 1.04, side * (0.3 + 3 * open))}`;
   return [
     prong(1),

@@ -1,3 +1,5 @@
+import { LUMEN_JELLYFISH } from './characters/lumen-jellyfish.js';
+import { ORIGAMI_CRANE } from './characters/origami-crane.js';
 import { ROBLA_ROBOT } from './characters/robla-robot.js';
 import { SCOUT_ROBLA_ROBOT } from './characters/scout-robla-robot.js';
 
@@ -98,6 +100,9 @@ import { SCOUT_ROBLA_ROBOT } from './characters/scout-robla-robot.js';
  *   fingers (`[data-claw-finger]`, one per path) and hinge, drawn for the left arm with its tip at (0,0), and the
  *   finger paths for a closure from 0 (open) to 1 (closed); the two-finger claw when absent
  * @property {number} [hoseWidth] the hose's stroke width in px at body scale 1
+ * @property {number[]} [hoseDash] the hose's stripes, [dash, gap] in px at body scale 1 (a gap of 0 draws it solid)
+ * @property {string} [hoseStyle] CSS declarations for the arm: `--robla-ink` draws the hose and the claw, `--robla-paper`
+ *   their outline
  */
 
 /**
@@ -247,6 +252,13 @@ export function presenterCharacterProblems(character) {
   }
   let hoseWidth = valueAt(character, 'arms.hoseWidth');
   if (hoseWidth !== undefined) need(hoseWidth > 0, 'arms.hoseWidth: a positive number');
+  let hoseDash = valueAt(character, 'arms.hoseDash');
+  if (hoseDash !== undefined) {
+    need(Array.isArray(hoseDash) && hoseDash.length === 2 && hoseDash[0] > 0 && hoseDash[1] >= 0,
+      'arms.hoseDash: [dash, gap], a positive dash and a gap of 0 or more');
+  }
+  let hoseStyle = valueAt(character, 'arms.hoseStyle');
+  if (hoseStyle !== undefined) need(typeof hoseStyle === 'string', 'arms.hoseStyle: CSS text');
   let {
     bead,
     frame,
@@ -266,6 +278,8 @@ export function presenterCharacterProblems(character) {
 export const PRESENTER_CHARACTERS = Object.freeze({
   [ROBLA_ROBOT.id]: ROBLA_ROBOT,
   [SCOUT_ROBLA_ROBOT.id]: SCOUT_ROBLA_ROBOT,
+  [LUMEN_JELLYFISH.id]: LUMEN_JELLYFISH,
+  [ORIGAMI_CRANE.id]: ORIGAMI_CRANE,
 });
 export const DEFAULT_PRESENTER_CHARACTER = ROBLA_ROBOT.id;
 

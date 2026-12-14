@@ -32,12 +32,16 @@ export function createRigArms({ overlay, parts, character, radius, media, state,
       rigid,
       claw,
       hoseWidth,
+      hoseDash,
+      hoseStyle,
     } = character.arms;
     return createPresenterHose(overlay, () => anchor, {
       side,
       rigid,
       claw,
       hoseWidth,
+      hoseDash,
+      hoseStyle,
       before: parts.body,
       resolveScale: resolveBodyScale,
     });

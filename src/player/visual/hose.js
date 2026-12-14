@@ -128,8 +128,9 @@ export const PRESENTER_CLAW = Object.freeze({
 // `side` picks which edge of the anchor the hose leaves from: a flying body
 // carries one hose on each side. `wandLength` turns the hose into a free-flying
 // wand of fixed length (px) that has no body tether and bends its tip with motion. `claw` is the end effector (see
-// `PRESENTER_CLAW`) and `hoseWidth` the stroke of the hose at scale 1.
-export default function createPresenterHose(overlay, resolveAnchor, { side = 'left', rigid = false, sagScale, wandLength = 0, before = null, resolveScale = () => 1, claw = PRESENTER_CLAW, hoseWidth = 7 } = {}) {
+// `PRESENTER_CLAW`), `hoseWidth` (the port no wider) and `hoseDash` ([dash, gap]) the hose stroke at scale 1, `hoseStyle` CSS
+// declarations for the arm (`--robla-ink` draws the hose and claw, `--robla-paper` their outline).
+export default function createPresenterHose(overlay, resolveAnchor, { side = 'left', rigid = false, sagScale, wandLength = 0, before = null, resolveScale = () => 1, claw = PRESENTER_CLAW, hoseWidth = 7, hoseDash = [3, 8], hoseStyle = '' } = {}) {
   let isWand = Number(wandLength) > 0;
   let rodLength = isWand ? Number(wandLength) : 0;
   let outward = side === 'right' ? 1 : -1;
@@ -157,7 +158,7 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
   // The light outline of a robot arm is translucent, like the ring of its body: the page shows through.
   // The presenter's hand: its level among the presenter's layers comes from the cursor's `.pc-hand` rule.
   svg.setAttribute('class', 'pc-hand');
-  svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+  svg.style.cssText = `position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none${hoseStyle ? `;${hoseStyle}` : ''}`;
   if (isWand) {
     // Free-flying pointer wand: tapered straight shaft with a bright tip at (0,0)
     // and no claw fingers. The butt end lags behind motion on a spring, tilting the rod.
@@ -548,12 +549,11 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
     });
     hose.setAttribute('d', geometry.hosePath);
     hose.setAttribute('stroke-width', String(hoseWidth * size));
-    const dash = 3 * size;
-    const gap = 8 * size;
+    const [dash, gap] = hoseDash.map((length) => length * size);
     hose.setAttribute('stroke-dasharray', `${dash} ${gap}`);
     const phase = hose.getTotalLength() % (dash + gap);
     hose.setAttribute('stroke-dashoffset', String(dash * 0.5 - phase));
-    port.setAttribute('stroke-width', String(6 * size));
+    port.setAttribute('stroke-width', String(Math.min(6, hoseWidth) * size));
     port.setAttribute('d', isWand ? '' : geometry.portPath);
     arrow.setAttribute('transform', `translate(${geometry.center.x} ${geometry.center.y}) scale(${mirror} 1) rotate(${angle * 180 / Math.PI}) scale(${size})`);
     grip = media.matches || Math.abs(gripTarget - grip) < 0.004

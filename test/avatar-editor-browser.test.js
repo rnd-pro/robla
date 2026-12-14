@@ -144,7 +144,9 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     assert.equal(Number(input), avatar.physics[0].chain.stiffness);
     assert.equal(await slide(`physics/${chain}/stiffness`, 999), String(CHAIN_TUNING.stiffness.max));
     assert.equal(await inspector(`inspector.overrides.physics['${chain}'].stiffness`), CHAIN_TUNING.stiffness.max);
-    await waitFor(() => inspector('inspector.textContent.includes("No new findings") || inspector.textContent.includes("Findings the overrides add")'), 'the server check');
+    // The server check runs checkAvatar on the tuned avatar, whose motion.order check simulates a turn frame by frame:
+    // about 1.6 s here, several times that on a shared CI runner while Chrome draws the live avatar in software.
+    await waitFor(() => inspector('inspector.textContent.includes("No new findings") || inspector.textContent.includes("Findings the overrides add")'), 'the server check', 45000);
 
     await inspector(`inspector.querySelector('[value="moods"]').click()`);
     await inspector(`inspector.ref.mood.querySelector('[value="wrong"]').click()`);

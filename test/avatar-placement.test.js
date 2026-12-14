@@ -177,3 +177,98 @@ test('without a measured head reach the whole region counts as the head', () => 
     reach: null,
   }, box), placed.view);
 });
+
+test('adaptive aims the eyes at the target at no less than its minimum scale and lets them sit lower for the head', () => {
+  let place = (settings = {}, layout = PHONE_LAYOUT) => standAvatarPlacement(STANCE, PHONE, {
+    ...layout,
+    anchor: 'adaptive',
+    ...settings,
+  });
+  let free = 337 - 45;
+  let target = 45 + 0.45 * free;
+  let headTop = standAvatarPlacement(STANCE, PHONE, {
+    ...PHONE_LAYOUT,
+    anchor: 'head-top',
+  });
+  let held = place();
+  assert.ok(Math.abs(held.scale - 0.85 * headTop.scale) < 1e-9, 'readable: the minimum scale of head-top');
+  assert.ok(held.eyes[1] > target && Math.abs(held.headTop - held.limit) < 1e-9, 'eyes lower, head at the clearance');
+  assert.ok((held.eyes[1] - target) / free <= 0.25 && held.fallback === null);
+  assert.deepEqual(held.constraints, ['max-scale', 'min-scale', 'eyes-lower']);
+  let [, eyes] = drawnAt(held.view, PHONE, STANCE.eyes);
+  assert.ok(Math.abs(eyes - held.eyes[1]) < 1e-9, 'the view draws the eyes where it says');
+  let small = place({
+    minScale: 0.7,
+  });
+  assert.ok(Math.abs(small.eyes[1] - target) < 1e-9 && small.constraints.includes('head-scale'), 'room enough: on target');
+  assert.ok(small.headTop >= small.limit - 1e-9);
+  let low = place({
+    eyeTarget: 0.7,
+  });
+  assert.ok(low.scale === headTop.scale && Math.abs(low.eyes[1] - (45 + 0.7 * free)) < 1e-9 && low.constraints.includes('target'));
+  let clipped = place({
+    headGuard: false,
+  });
+  assert.ok(Math.abs(clipped.eyes[1] - target) < 1e-9 && clipped.headTop < clipped.limit, 'unprotected: the head passes');
+  assert.ok(clipped.constraints.includes('head-clip'));
+});
+
+test('adaptive falls back to head-top for missing data and infeasible constraints, and says why', () => {
+  let headTop = (stance = STANCE, layout = PHONE_LAYOUT) => standAvatarPlacement(stance, PHONE, {
+    ...layout,
+    anchor: 'head-top',
+  });
+  let adaptive = (stance, settings = {}, layout = PHONE_LAYOUT) => standAvatarPlacement(stance, PHONE, {
+    ...layout,
+    anchor: 'adaptive',
+    ...settings,
+  });
+  let cases = {
+    'no-reach': [
+      {
+        ...STANCE,
+        reach: null,
+      },
+      {},
+      PHONE_LAYOUT,
+    ],
+    deviation: [
+      STANCE,
+      {
+        minScale: 1,
+        eyeDeviation: 0.05,
+      },
+      PHONE_LAYOUT,
+    ],
+    gap: [
+      STANCE,
+      {},
+      {
+        ...PHONE_LAYOUT,
+        maxScale: 0.1,
+      },
+    ],
+  };
+  for (let [reason, [stance, settings, layout]] of Object.entries(cases)) {
+    let placed = adaptive(stance, settings, layout);
+    let reference = headTop(stance, layout);
+    assert.equal(placed.fallback, reason);
+    assert.deepEqual(placed.view, reference.view, `${reason}: the head-top placement`);
+    assert.deepEqual(placed.constraints, [...reference.constraints, `fallback:${reason}`]);
+  }
+  assert.equal(adaptive(STANCE, {}, PHONE_LAYOUT).fallback, null);
+  assert.deepEqual(resolvePlacement({
+    scene: {
+      anchor: 'adaptive',
+      minScale: 0.2,
+      eyeDeviation: 0.3,
+      headGuard: false,
+    },
+  }), {
+    ...PLACEMENT_DEFAULTS,
+    anchor: 'adaptive',
+    minScale: 0.5,
+    eyeDeviation: 0.3,
+    headGuard: false,
+  });
+});

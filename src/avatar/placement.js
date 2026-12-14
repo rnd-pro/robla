@@ -9,6 +9,10 @@ export const STAND_CLEARANCE = 0.04;
 export const STAND_MARGIN = 0.04;
 /** How far `crop` may enlarge a figure around its eyes past the size that shows its whole width (`maxZoom`). */
 export const STAND_MAX_ZOOM = 2;
+/** The smallest size `adaptive` gives a figure, as a share of the size `head-top` gives it (`minScale`, a trial value). */
+export const ADAPTIVE_MIN_SCALE = 0.85;
+/** How far below its target `adaptive` may put the eyes, as a share of the free height (`eyeDeviation`, a trial value). */
+export const ADAPTIVE_EYE_DEVIATION = 0.25;
 
 /**
  * Horizontal fits: `contain` keeps the whole width of the avatar's region in the box; `crop` enlarges the figure
@@ -19,9 +23,11 @@ export const PLACEMENT_FITS = Object.freeze(['contain', 'crop']);
 /**
  * Vertical anchors: `bottom` stands the region's bottom on the line; `stand` does too, with the page's eye floor and
  * the line it may rise to (a tour's stand hidden behind its content); `head-top` puts the top of the head's reach at
- * the clearance under the top of the free region; `eye-line` puts the eyes at `eyeTarget` of the free region.
+ * the clearance under the top of the free region; `eye-line` puts the eyes at `eyeTarget` of the free region;
+ * `adaptive` (Adaptive Eye Line) aims the eyes at that target without making the figure smaller than `minScale` of
+ * its `head-top` size, and lets the eyes sit lower, at most `eyeDeviation`, where its head would not fit otherwise.
  */
-export const PLACEMENT_ANCHORS = Object.freeze(['bottom', 'stand', 'head-top', 'eye-line']);
+export const PLACEMENT_ANCHORS = Object.freeze(['bottom', 'stand', 'head-top', 'eye-line', 'adaptive']);
 
 /** The numeric settings, their bounds and editor steps. */
 export const PLACEMENT_TUNING = Object.freeze({
@@ -61,18 +67,33 @@ export const PLACEMENT_TUNING = Object.freeze({
     max: 0.2,
     step: 0.005,
   }),
+  // The smallest size of `adaptive`, times the size of `head-top`.
+  minScale: Object.freeze({
+    min: 0.5,
+    max: 1,
+    step: 0.01,
+  }),
+  // How far below the target `adaptive` may put the eyes, as a share of the free height.
+  eyeDeviation: Object.freeze({
+    min: 0,
+    max: 0.5,
+    step: 0.01,
+  }),
 });
 
 /**
  * @typedef {{
  *   fit: 'contain' | 'crop',
- *   anchor: 'bottom' | 'stand' | 'head-top' | 'eye-line',
+ *   anchor: 'bottom' | 'stand' | 'head-top' | 'eye-line' | 'adaptive',
  *   eyeTarget: number,
  *   clearance: number,
  *   bottomOffset: number,
  *   scale: number,
  *   maxZoom: number,
  *   margin: number,
+ *   minScale: number,
+ *   eyeDeviation: number,
+ *   headGuard: boolean,
  * }} PlacementSettings
  */
 
@@ -86,12 +107,16 @@ export const PLACEMENT_DEFAULTS = Object.freeze({
   scale: 1,
   maxZoom: STAND_MAX_ZOOM,
   margin: STAND_MARGIN,
+  minScale: ADAPTIVE_MIN_SCALE,
+  eyeDeviation: ADAPTIVE_EYE_DEVIATION,
+  // Head clipping protection of `adaptive`: the head's reach stays below the clearance, the eyes going lower if needed.
+  headGuard: true,
 });
 
 /**
  * The context profiles: what each surface changes from the engine defaults. A tour's lead keeps its stand (with the
- * eye floor and, on a portrait screen, the rise under the header) until a default for tours is chosen; `head-top` and
- * `eye-line` are there to compare.
+ * eye floor and, on a portrait screen, the rise under the header) until a default for tours is chosen; `head-top`,
+ * `eye-line` and `adaptive` are there to compare.
  */
 export const PLACEMENT_PROFILES = Object.freeze({
   catalog: Object.freeze({}),
@@ -118,6 +143,7 @@ export function cleanPlacement(settings) {
   if (!settings || typeof settings !== 'object') return clean;
   if (PLACEMENT_FITS.includes(settings.fit)) clean.fit = settings.fit;
   if (PLACEMENT_ANCHORS.includes(settings.anchor)) clean.anchor = settings.anchor;
+  if (typeof settings.headGuard === 'boolean') clean.headGuard = settings.headGuard;
   for (let [key, bounds] of Object.entries(PLACEMENT_TUNING)) {
     let value = Number(settings[key]);
     if (settings[key] != null && settings[key] !== '' && Number.isFinite(value)) clean[key] = Math.min(bounds.max, Math.max(bounds.min, value));

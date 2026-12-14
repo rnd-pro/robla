@@ -33,6 +33,8 @@ const SLIDERS = {
   bottomOffset: 'bottom-offset',
   scale: 'scale',
   maxZoom: 'max-zoom',
+  minScale: 'min-scale',
+  eyeDeviation: 'eye-deviation',
 };
 
 /** A row per slider: its label, the slider within the setting's bounds, and its value. */
@@ -71,12 +73,13 @@ function formatStep(value, step) {
 
 /**
  * `<robla-placement-editor>`: edits how a standing avatar is presented (see `resolvePlacement`): the context profile,
- * the horizontal fit, the vertical anchor, the eye target, the head clearance, the bottom offset, the scale and the
- * zoom limit. A live preview shows the avatar attached (a loaded `<robla-avatar>` with a `stance`) on a chosen screen
+ * the horizontal fit, the vertical anchor, the eye target, the head clearance, the bottom offset, the scale, the
+ * zoom limit and Adaptive Eye Line's minimum scale, allowed eye deviation and head clipping protection. A live preview shows the avatar attached (a loaded `<robla-avatar>` with a `stance`) on a chosen screen
  * size through the page's layout for the profile (`layoutFor(profile, { width, height }, avatar)`: the free region,
  * the line and the UI around it, see `PlacementLayout`); a second preview compares another anchor on identical inputs.
  * Each preview marks the free region's UI, the eye target, where the eyes are and the head clearance, and reads out the
- * target against the eye height reached and the constraints that decided it. Edits are the avatar's placement
+ * target against the eye height reached, the size against the `head-top` size, how far the head passes the clearance,
+ * the constraints that decided it and the reason of a fallback to `head-top`. Edits are the avatar's placement
  * overrides (`{ profiles: { [profile]: settings } }`): `robla-placement-change` (`detail: { key, profile, overrides,
  * settings }`) follows each edit, Reset drops the profile's overrides and Save keeps them in local storage under
  * `storage-key` (by `avatar-key`, or the avatar's id) and dispatches `robla-placement-save`. Its text comes from
@@ -97,11 +100,20 @@ export class RoblaPlacementEditor extends Symbiote {
     '@label-anchor-stand': '',
     '@label-anchor-head-top': '',
     '@label-anchor-eye-line': '',
+    '@label-anchor-adaptive': '',
     '@label-eye-target': '',
     '@label-clearance': '',
     '@label-bottom-offset': '',
     '@label-scale': '',
     '@label-max-zoom': '',
+    '@label-min-scale': '',
+    '@label-eye-deviation': '',
+    '@label-head-guard': '',
+    '@label-head-guard-on': '',
+    '@label-head-guard-off': '',
+    '@label-size': '',
+    '@label-clip': '',
+    '@label-fallback': '',
     '@label-screen': '',
     '@label-compare': '',
     '@label-compare-off': '',
@@ -194,6 +206,7 @@ export class RoblaPlacementEditor extends Symbiote {
     let settings = this.settings;
     this.ref.fit.value = settings.fit;
     this.ref.anchor.value = settings.anchor;
+    this.ref.headGuard.value = settings.headGuard ? 'on' : 'off';
     for (let [key, label] of Object.entries(SLIDERS)) {
       let slider = this.querySelector(`sn-slider[name="${key}"]`);
       slider.value = settings[key];
@@ -290,7 +303,16 @@ export class RoblaPlacementEditor extends Symbiote {
         ...layout,
         ...settings,
       });
-      this.#mark(slot.parentElement, layout, placed, box, settings, readout);
+      let headTop = standAvatarPlacement(slot.stance, box, {
+        ...layout,
+        ...settings,
+        anchor: 'head-top',
+      });
+      this.#mark(slot.parentElement, layout, {
+        ...placed,
+        size: placed.scale && headTop.scale ? placed.scale / headTop.scale : null,
+        clip: placed.limit === null || placed.headTop === null ? 0 : Math.max(0, placed.limit - placed.headTop) / k,
+      }, box, settings, readout);
       return placed.view;
     };
   }
@@ -300,7 +322,8 @@ export class RoblaPlacementEditor extends Symbiote {
    *
    * @param {HTMLElement} figure
    * @param {Record<string, any>} layout
-   * @param {ReturnType<typeof standAvatarPlacement>} placed
+   * @param {ReturnType<typeof standAvatarPlacement> & { size: number | null, clip: number }} placed with its size against
+   *   `head-top` and how far its head's reach passes the clearance, in screen px
    * @param {{ width: number, height: number }} box
    * @param {any} settings
    * @param {'readA' | 'readB'} readout
@@ -320,7 +343,10 @@ export class RoblaPlacementEditor extends Symbiote {
       this.$[`@label-anchor-${settings.anchor}`],
       placed.target === null ? '' : `${this.$['@label-target']} ${share(placed.target).toFixed(1)}%`,
       placed.eyes ? `${this.$['@label-eyes']} ${share(placed.eyes[1]).toFixed(1)}%` : '',
-      placed.constraints.join(', '),
+      placed.size === null ? '' : `${this.$['@label-size']} ${(100 * placed.size).toFixed(0)}%`,
+      placed.clip > 0.05 ? `${this.$['@label-clip']} ${placed.clip.toFixed(1)} px` : '',
+      placed.constraints.filter((constraint) => !constraint.startsWith('fallback:')).join(', '),
+      placed.fallback ? `${this.$['@label-fallback']}: ${placed.fallback}` : '',
     ];
     this.$[readout] = parts.filter(Boolean).join(' · ');
   }
@@ -334,6 +360,7 @@ export class RoblaPlacementEditor extends Symbiote {
     });
     this.ref.fit.addEventListener('sn-segmented-change', () => this.#edit('fit', this.ref.fit.value));
     this.ref.anchor.addEventListener('sn-segmented-change', () => this.#edit('anchor', this.ref.anchor.value));
+    this.ref.headGuard.addEventListener('sn-segmented-change', () => this.#edit('headGuard', this.ref.headGuard.value === 'on'));
     this.ref.profile.addEventListener('sn-segmented-change', () => this.#showSettings());
     this.sub('@profile', (profile) => {
       this.ref.profile.value = profile || 'card';
@@ -364,8 +391,14 @@ RoblaPlacementEditor.template = html`
     <button type="button" value="stand" ${{textContent: '@label-anchor-stand'}}></button>
     <button type="button" value="head-top" ${{textContent: '@label-anchor-head-top'}}></button>
     <button type="button" value="eye-line" ${{textContent: '@label-anchor-eye-line'}}></button>
+    <button type="button" value="adaptive" ${{textContent: '@label-anchor-adaptive'}}></button>
   </sn-segmented-control>
   ${SLIDER_ROWS}
+  <h4 ${{textContent: '@label-head-guard'}}></h4>
+  <sn-segmented-control ref="headGuard" value="on" process-inner-html="false">
+    <button type="button" value="on" ${{textContent: '@label-head-guard-on'}}></button>
+    <button type="button" value="off" ${{textContent: '@label-head-guard-off'}}></button>
+  </sn-segmented-control>
   <h4 ${{textContent: '@label-screen'}}></h4>
   <sn-segmented-control ref="frame" value="0" process-inner-html="false"></sn-segmented-control>
   <h4 ${{textContent: '@label-compare'}}></h4>
@@ -374,6 +407,7 @@ RoblaPlacementEditor.template = html`
     <button type="button" value="head-top" ${{textContent: '@label-anchor-head-top'}}></button>
     <button type="button" value="eye-line" ${{textContent: '@label-anchor-eye-line'}}></button>
     <button type="button" value="stand" ${{textContent: '@label-anchor-stand'}}></button>
+    <button type="button" value="adaptive" ${{textContent: '@label-anchor-adaptive'}}></button>
   </sn-segmented-control>
   <section ref="previews" ${{'@data-comparing': 'comparing'}}>
     <figure>

@@ -1,5 +1,5 @@
 import { bottomCutDrop } from './cut.js';
-import { PLACEMENT_DEFAULTS, STAND_CLEARANCE, STAND_MARGIN, STAND_MAX_ZOOM } from './placement.js';
+import { ADAPTIVE_EYE_DEVIATION, ADAPTIVE_MIN_SCALE, PLACEMENT_DEFAULTS, STAND_CLEARANCE, STAND_MARGIN, STAND_MAX_ZOOM } from './placement.js';
 
 export * from './placement.js';
 
@@ -114,34 +114,49 @@ export function placeAvatar(view, buffer, cuts = new Map()) {
  * would pass the clearance. `crop` then enlarges the figure around its eyes, up to `maxZoom` times, while its head's
  * reach stays `margin` of the box width inside `left` and `right` (and below the clearance): shoulders and body may pass
  * the sides. `head-top` and `eye-line` move the figure down if its region's bottom would rise above `rise`, so no gap
- * opens under it. Constraints: `width`, `head` or `max-scale` (what set the size), `eye-floor`, `head-scale` (the head
- * made an `eye-line` figure smaller), `crop:<limit>` (what stopped the zoom), `rise` and `gap` (a figure moved to keep
- * its region's bottom at the line). A box without a size shows the region itself.
+ * opens under it. `adaptive` starts from the `head-top` placement (see adaptiveEyeLine). Constraints: `width`, `head` or
+ * `max-scale` (what set the size), `eye-floor`, `head-scale` (the head made an `eye-line` figure smaller),
+ * `crop:<limit>` (what stopped the zoom), `rise` and `gap` (a figure moved to keep its region's bottom at the line).
+ * `fallback` names why an `adaptive` figure took the `head-top` placement, else it is null. A box without a size shows
+ * the region itself.
  *
  * @param {AvatarStance} stance
  * @param {{ width: number, height: number }} box in any unit, CSS px for an element
  * @param {Partial<import('./placement.js').PlacementSettings> & PlacementLayout} [options]
+ * @returns {{
+ *   view: { x: number, y: number, width: number, height: number },
+ *   scale: number | null,
+ *   eyes: [number, number] | null,
+ *   target: number | null,
+ *   headTop: number | null,
+ *   limit: number | null,
+ *   constraints: string[],
+ *   fallback: string | null,
+ * }}
  */
-export function standAvatarPlacement({ view, eyes, reach: measured }, box, {
-  fit = 'contain',
-  anchor = 'bottom',
-  eyeTarget = PLACEMENT_DEFAULTS.eyeTarget,
-  clearance = STAND_CLEARANCE,
-  bottomOffset = 0,
-  scale: factor = 1,
-  maxZoom = STAND_MAX_ZOOM,
-  margin = STAND_MARGIN,
-  bottom = box.height,
-  top = 0,
-  panel = bottom,
-  left = 0,
-  right = box.width,
-  centre = box.width / 2,
-  align = 'view',
-  maxScale = Infinity,
-  floor = Infinity,
-  rise,
-} = {}) {
+export function standAvatarPlacement(stance, box, options = {}) {
+  if (options.anchor === 'adaptive') return adaptiveEyeLine(stance, box, options);
+  let { view, eyes, reach: measured } = stance;
+  let {
+    fit = 'contain',
+    anchor = 'bottom',
+    eyeTarget = PLACEMENT_DEFAULTS.eyeTarget,
+    clearance = STAND_CLEARANCE,
+    bottomOffset = 0,
+    scale: factor = 1,
+    maxZoom = STAND_MAX_ZOOM,
+    margin = STAND_MARGIN,
+    bottom = box.height,
+    top = 0,
+    panel = bottom,
+    left = 0,
+    right = box.width,
+    centre = box.width / 2,
+    align = 'view',
+    maxScale = Infinity,
+    floor = Infinity,
+    rise,
+  } = options;
   let reach = measured ?? {
     top: view.y,
     left: view.x,
@@ -179,6 +194,7 @@ export function standAvatarPlacement({ view, eyes, reach: measured }, box, {
       headTop: null,
       limit: null,
       constraints: ['no-size'],
+      fallback: null,
     };
   }
   let x = centre - (align === 'eyes' ? eyes[0] : view.x + view.width / 2) * scale;
@@ -229,6 +245,100 @@ export function standAvatarPlacement({ view, eyes, reach: measured }, box, {
     headTop: y + reach.top * scale,
     limit,
     constraints,
+    fallback: null,
+  };
+}
+
+/**
+ * Adaptive Eye Line: the eyes aimed at `eyeTarget` of the free region with the figure kept readable. It starts from the
+ * `head-top` placement on the same inputs (its size, and its eyes' horizontal place, which every scaling keeps) and
+ * takes the largest size up to it at which the eyes are on the target and the head's reach stays below the clearance.
+ * The size never goes under `minScale` of the `head-top` size, nor under the size that keeps the region's bottom below
+ * `rise` with the eyes on the target. Where the head does not fit at that size, the eyes go lower until it does
+ * (`eyes-lower`), at most `eyeDeviation` of the free height under the target; with `headGuard` off they stay on the
+ * target and the head passes the clearance (`head-clip`). The `head-top` placement is used, with `fallback` naming why,
+ * when the stance has no measured head reach (`no-reach`), when no size up to the `head-top` one keeps the region's
+ * bottom below `rise` (`gap`) or when the eyes would have to go lower than allowed (`deviation`). Constraints: those of
+ * the `head-top` size, then `target` (eyes on the target at full size), `head-scale` (smaller, eyes on the target), or
+ * `min-scale` or `gap` (what held the size), then `eyes-lower` or `head-clip`.
+ *
+ * @param {AvatarStance} stance
+ * @param {{ width: number, height: number }} box
+ * @param {Partial<import('./placement.js').PlacementSettings> & PlacementLayout} options
+ * @returns {ReturnType<typeof standAvatarPlacement>}
+ */
+function adaptiveEyeLine(stance, box, options) {
+  let headTop = standAvatarPlacement(stance, box, {
+    ...options,
+    anchor: 'head-top',
+  });
+  if (headTop.scale === null || headTop.eyes === null || headTop.limit === null) return headTop;
+  let fallback = (reason) => ({
+    ...headTop,
+    constraints: [...headTop.constraints, `fallback:${reason}`],
+    fallback: reason,
+  });
+  if (!stance.reach) return fallback('no-reach');
+  let { view, eyes, reach } = stance;
+  let {
+    eyeTarget = PLACEMENT_DEFAULTS.eyeTarget,
+    bottomOffset = 0,
+    minScale = ADAPTIVE_MIN_SCALE,
+    eyeDeviation = ADAPTIVE_EYE_DEVIATION,
+    headGuard = true,
+    bottom = box.height,
+    top = 0,
+    panel = bottom,
+    rise,
+  } = options;
+  let full = headTop.scale;
+  let limit = headTop.limit;
+  let free = panel - top;
+  let target = top + eyeTarget * free;
+  let riseTo = rise ?? bottom - bottomOffset * (bottom - top);
+  let below = view.y + view.height - eyes[1];
+  let fits = (target - limit) / (eyes[1] - reach.top);
+  let least = minScale * full;
+  let held = 'min-scale';
+  if (below > 0 && (riseTo - target) / below > least) {
+    least = (riseTo - target) / below;
+    held = 'gap';
+  }
+  if (least > full * (1 + 1e-9)) return fallback('gap');
+  let scale = Math.min(full, Math.max(least, fits));
+  let eyeY = target;
+  let constraints = [headTop.constraints[0]];
+  if (fits >= full) constraints.push('target');
+  else if (fits >= least) constraints.push('head-scale');
+  else {
+    constraints.push(held);
+    if (headGuard) {
+      eyeY = limit + (eyes[1] - reach.top) * scale;
+      if (!(free > 0) || (eyeY - target) / free > eyeDeviation + 1e-9) return fallback('deviation');
+      constraints.push('eyes-lower');
+    } else {
+      constraints.push('head-clip');
+    }
+  }
+  let x = headTop.eyes[0] - eyes[0] * scale;
+  let y = eyeY - eyes[1] * scale;
+  return {
+    view: {
+      x: -x / scale,
+      y: -y / scale,
+      width: box.width / scale,
+      height: box.height / scale,
+    },
+    scale,
+    eyes: [
+      headTop.eyes[0],
+      eyeY,
+    ],
+    target,
+    headTop: y + reach.top * scale,
+    limit,
+    constraints,
+    fallback: null,
   };
 }
 

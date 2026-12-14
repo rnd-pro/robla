@@ -83,6 +83,9 @@ const PANELS = {
   },
 };
 
+/** The longest a viewport capture waits for the avatar to load before it reads the canvas as it is. */
+const AVATAR_READY_MS = 10000;
+
 const VIEW_SCALE = {
   min: 0.25,
   max: 4,
@@ -291,10 +294,22 @@ export class RoblaAvatarEditor extends Symbiote {
     return nodes.find((node) => (panelId ? node.$.nodeId === panelId : node.$.panelType === panelType)) ?? null;
   }
 
-  viewportCanvas() {
+  /** The canvas the viewport shows, once its avatar is drawn: a viewport a workspace has just opened loads it first. */
+  async viewportCanvas() {
     let viewport = this.querySelector('robla-editor-viewport');
     if (!viewport) return null;
     let shown = [...viewport.querySelectorAll('.stage > :is(robla-layer-viewport, robla-avatar)')].find((element) => !element.hidden);
+    if (shown?.localName === 'robla-avatar' && shown.hasAttribute('src') && !shown.hasAttribute('ready')) {
+      await new Promise((resolve) => {
+        let timer = setTimeout(resolve, AVATAR_READY_MS);
+        shown.addEventListener('robla-ready', () => {
+          clearTimeout(timer);
+          resolve();
+        }, {
+          once: true,
+        });
+      });
+    }
     return shown?.querySelector('canvas') ?? null;
   }
 

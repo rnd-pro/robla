@@ -43,6 +43,10 @@ test('the live avatar plays emotions and speaks the base phrases, and the base l
     assert.equal(await browser.evaluate(`navigator.modelContext.tools.get('robla_base_report').annotations.readOnlyHint`), true);
     assert.equal(await browser.evaluate(`navigator.modelContext.tools.get('robla_issue_add').annotations.readOnlyHint`), false);
     await tool('robla_ui_workspace_select', { workspace: 'perform' });
+    // A capture right after the workspace opens waits for its avatar instead of reading the canvas still empty.
+    let first = (await tool('robla_ui_capture', { target: 'viewport' })).result;
+    assert.ok(await browser.evaluate(`document.querySelector('robla-editor-viewport robla-avatar').hasAttribute('ready')`), 'the capture waited for the avatar');
+    assert.equal(first.width, await browser.evaluate(`document.querySelector('robla-editor-viewport robla-avatar canvas').width`));
     await waitFor(() => browser.evaluate(`document.querySelector('robla-editor-viewport robla-avatar')?.hasAttribute('ready')`), 'the live avatar', 30000);
     await waitFor(() => panel('robla-editor-perform', `?.querySelectorAll('sn-button').length > 6`), 'the emotions and phrases');
 

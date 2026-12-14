@@ -2,6 +2,8 @@
 // in view with its parent, the passport rows and the selection a snapshot names. The viewer never writes: selecting a
 // variant or a snapshot here only changes what is shown.
 
+import { EDITOR_TEXT } from './editor-text.js';
+
 /**
  * @param {number | null | undefined} value share 0..1
  */
@@ -288,4 +290,15 @@ export function decisionRows(workspace) {
     meta: [decision.state, decision.by, decision.grantedBy ? `granted by ${decision.grantedBy}` : ''].filter(Boolean).join(', '),
     proposed: decision.state === 'proposed',
   }));
+}
+
+/**
+ * The page's notice for a workspace it may not write: who holds the folder, or why the lock was refused when no
+ * process holds it (a folder this editor cannot write to).
+ *
+ * @param {{ writable: boolean, holder?: { owner: string, pid: number } | null, refusal?: string }} info
+ */
+export function readOnlyNotice({ writable, holder, refusal }) {
+  if (writable) return '';
+  return holder ? `${EDITOR_TEXT.readOnly} ${holder.owner} (pid ${holder.pid})` : `${EDITOR_TEXT.readOnlyRefused} ${refusal}`;
 }

@@ -1,23 +1,9 @@
 import Symbiote, { html, css } from '@symbiotejs/symbiote';
 import { createSkeletalAvatar, loadAvatar } from '../avatar/avatar.js';
-import { standAvatar } from '../avatar/layout.js';
-import { measureStance } from '../avatar/stance.js';
 import { createAvatarBridge } from '../player/avatar-bridge.js';
 import { defaultResolveTarget } from '../player/presenter.js';
+import { stanceOnCut, viewOfAvatar } from './avatar-framing.js';
 import { followGaze } from './avatar-gaze.js';
-
-/**
- * @param {string} text `x y width height` in the avatar's canvas units
- */
-function parseView(text) {
-  let [x, y, width, height] = String(text).trim().split(/[\s,]+/u).map(Number);
-  return [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0 ? {
-    x,
-    y,
-    width,
-    height,
-  } : null;
-}
 
 /**
  * `<robla-avatar>`: a living skeletal avatar on a WebGL2 canvas, sized by the page's CSS.
@@ -235,41 +221,20 @@ export class RoblaAvatar extends Symbiote {
   }
 
   #viewOf(avatar) {
-    let stance = this.stance;
-    let fit = this.$.fit ? {
-      fit: this.$.fit === 'crop' ? 'crop' : 'contain',
-    } : {};
-    return this.#framing?.(avatar, this.#box()) ?? (stance && standAvatar(stance, this.#box(), {
-      ...this.#placement,
-      ...fit,
-    })) ?? this.#ownView(avatar);
-  }
-
-  /** The region of its `view` attribute, or its whole canvas. */
-  #ownView(avatar) {
-    return parseView(this.$.view) ?? {
-      x: 0,
-      y: 0,
-      ...avatar.canvas,
-    };
+    return viewOfAvatar(avatar, {
+      framing: this.#framing,
+      stance: this.stance,
+      placement: this.#placement,
+      fit: this.$.fit,
+      viewText: this.$.view,
+      box: () => this.#box(),
+    });
   }
 
   /** With `stand`, the stance of the loaded avatar on its lowest bottom cut; null for a figure without one. */
   #measureStance() {
     let cut = this.#adapter?.bottomCut();
-    let measured = this.hasAttribute('stand') && cut != null ? measureStance(this.#avatar) : null;
-    if (!measured) {
-      this.#measuredStance = null;
-      return;
-    }
-    let view = this.#ownView(this.#avatar);
-    this.#measuredStance = {
-      view: {
-        ...view,
-        height: Math.min(view.y + view.height, cut) - view.y,
-      },
-      ...measured,
-    };
+    this.#measuredStance = this.hasAttribute('stand') ? stanceOnCut(this.#avatar, cut, this.$.view) : null;
   }
 
   /**

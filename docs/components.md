@@ -94,7 +94,7 @@ A living skeletal avatar (`createSkeletalAvatar`) on a WebGL2 canvas, sized by p
 
 ## `<robla-avatar-inspector>`
 
-A panel that tunes a loaded `<robla-avatar>` with overrides: physics chains, inner parallax, runtime effect parameters and moods, each a slider within the engine's bounds. It is the configuration editor of a finished avatar: it needs only the avatar in the page, never a server or the production tools. It builds on [symbiote-ui](https://github.com/rnd-pro/symbiote-ui) controls, a second optional peer dependency, so it has its own entry and is not registered by `robla/components`:
+A panel that tunes a loaded `<robla-avatar>` with overrides: physics chains, inner parallax, runtime effect parameters and moods, each a slider within the engine's bounds. It is the configuration editor of a finished avatar: it needs only the avatar in the page, never a server or the production tools. It builds on [symbiote-ui](https://github.com/rnd-pro/symbiote-ui) controls, a dependency of robla pinned to a Git commit, so it has its own entry and is not registered by `robla/components`:
 
 ```js
 import 'robla/components/robla-avatar-inspector';

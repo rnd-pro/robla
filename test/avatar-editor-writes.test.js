@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -12,6 +12,7 @@ import { startEditorServer } from '../src/production/editor-server.js';
 import { acquireWriter, assertWriter, LOCK_FILE, readLock } from '../src/production/lock.js';
 import { createProductionCommands } from '../src/production/commands.js';
 import { createEditorClient } from '../src/production/editor/editor-client.js';
+import { readOnlyNotice } from '../src/production/editor/editor-model.js';
 import { addLiveAvatar, makeCharacter } from './helpers/character.js';
 import { waitFor } from './helpers/chrome.js';
 
@@ -298,6 +299,83 @@ test('robla avatar-editor serves a folder as its writer until Ctrl+C, which free
     assert.equal(existsSync(join(own, LOCK_FILE)), false);
   } finally {
     editor.kill();
+    rmSync(own, {
+      recursive: true,
+      force: true,
+    });
+  }
+});
+
+/**
+ * Runs `robla avatar-editor` with the given arguments and collects what it prints.
+ *
+ * @param {string[]} args
+ */
+function runEditorCli(args) {
+  let editor = spawn(process.execPath, [join(import.meta.dirname, '..', 'bin', 'robla.js'), 'avatar-editor', ...args]);
+  let run = {
+    editor,
+    stdout: '',
+    stderr: '',
+  };
+  editor.stdout.on('data', (chunk) => {
+    run.stdout += chunk;
+  });
+  editor.stderr.on('data', (chunk) => {
+    run.stderr += chunk;
+  });
+  return run;
+}
+
+test('robla avatar-editor refuses a folder that does not exist or is a file, before it serves anything', async () => {
+  let own = makeCharacter();
+  let file = join(own, 'notes.txt');
+  writeFileSync(file, '');
+  let missing = join(own, 'no-such-folder');
+  try {
+    for (let [path, reason] of [
+      [missing, 'does not exist'],
+      [file, 'is not a folder'],
+    ]) {
+      let run = runEditorCli([path]);
+      try {
+        await waitFor(() => run.editor.exitCode !== null, `the editor to stop on ${reason}`, 10000);
+        assert.equal(run.editor.exitCode, 1);
+        assert.equal(run.stdout, '');
+        assert.equal(run.stderr, `robla avatar-editor: ${path} ${reason}; give a character folder\n`);
+      } finally {
+        run.editor.kill();
+      }
+    }
+    assert.equal(existsSync(missing), false);
+  } finally {
+    rmSync(own, {
+      recursive: true,
+      force: true,
+    });
+  }
+});
+
+test('a folder the editor cannot write to is served read-only, with the reason in place of a lock holder', { skip: process.getuid?.() === 0 && 'root writes to any folder' }, async () => {
+  let own = makeCharacter();
+  chmodSync(own, 0o555);
+  let run = runEditorCli([own]);
+  try {
+    let address = await waitFor(() => run.stdout.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0] ?? (run.editor.exitCode !== null && 'exited'), 'the editor URL');
+    assert.notEqual(address, 'exited', run.stdout + run.stderr);
+    assert.equal(run.stderr, '');
+    let info = await (await fetch(`${address}editor.json`)).json();
+    assert.equal(info.writable, false);
+    assert.equal(info.holder, null);
+    assert.match(info.refusal, /EACCES/);
+    assert.ok(run.stdout.includes(`: read-only, ${info.refusal}`), run.stdout);
+    assert.equal(readOnlyNotice(info), `Read-only: ${info.refusal}`);
+    let exited = once(run.editor, 'exit');
+    run.editor.kill('SIGINT');
+    await exited;
+  } finally {
+    run.editor.kill();
+    chmodSync(own, 0o755);
     rmSync(own, {
       recursive: true,
       force: true,

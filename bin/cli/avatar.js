@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 
@@ -133,6 +133,13 @@ export const AVATAR_COMMANDS = {
       return;
     }
     let folders = positionals.map((folder) => resolve(folder));
+    // Refused before anything listens: a folder that is missing or is a file has no workspace to serve or lock.
+    let unusable = folders.find((folder) => !statSync(folder, { throwIfNoEntry: false })?.isDirectory());
+    if (unusable) {
+      process.stderr.write(`robla avatar-editor: ${unusable} ${existsSync(unusable) ? 'is not a folder' : 'does not exist'}; give a character folder\n`);
+      process.exitCode = 1;
+      return;
+    }
     let { EDITOR_PORT, editorFor } = await import('../../src/production/editor-discovery.js');
     let report = (entry) => process.stdout.write(flags['--json']
       ? `${JSON.stringify(entry)}\n`
@@ -165,8 +172,9 @@ export const AVATAR_COMMANDS = {
     });
     let { workspaces } = await (await fetch(`${url}editor.json`)).json();
     let states = await Promise.all(workspaces.map(async ({ name, base }) => {
-      let { writable, holder } = await (await fetch(new URL(`${base}editor.json`, url))).json();
-      return `${name}: ${writable ? 'writes to the folder' : `read-only, held by ${holder.owner} pid ${holder.pid}`}`;
+      let { writable, holder, refusal } = await (await fetch(new URL(`${base}editor.json`, url))).json();
+      if (writable) return `${name}: writes to the folder`;
+      return `${name}: read-only, ${holder ? `held by ${holder.owner} pid ${holder.pid}` : refusal}`;
     }));
     report({
       url,

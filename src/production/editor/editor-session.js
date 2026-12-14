@@ -1,7 +1,7 @@
 import { PubSub } from '@symbiotejs/symbiote';
 import { createEditorClient } from './editor-client.js';
 import { EDITOR_TEXT } from './editor-text.js';
-import { decisionRows, passportRows, rigTreeItems, slotTreeItems, snapshotSelection, TREE_IDS, variantView } from './editor-model.js';
+import { decisionRows, passportRows, readOnlyNotice, rigTreeItems, slotTreeItems, snapshotSelection, TREE_IDS, variantView } from './editor-model.js';
 
 const STAGE_DONE = 'PASSED';
 /** The inspector's changes are checked on the server once the sliders rest this long. */
@@ -114,7 +114,7 @@ export class EditorSession {
     this.rig = info.liveAvatar ? await fetch(info.liveAvatar).then((response) => response.json()) : null;
     this.set({
       writable: info.writable,
-      notice: info.writable ? '' : `${EDITOR_TEXT.readOnly} ${info.holder?.owner} (pid ${info.holder?.pid})`,
+      notice: readOnlyNotice(info),
       liveAvatar: info.liveAvatar,
       hasRig: Boolean(this.rig),
     });

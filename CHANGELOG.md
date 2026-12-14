@@ -71,6 +71,7 @@ All notable changes to `robla` are documented in this file.
 - Avatar editor: a workspace read that answers after one of the page's own writes no longer moves the page back to the older revision (its next write was refused as a change on disk), and only the latest of overlapping loads is shown.
 - Avatar editor: `robla_ui_capture` with target `viewport` waits for the live avatar a workspace has just opened instead of returning its empty canvas, and reports a page that draws no frame after 3 s instead of waiting for the relay's timeout.
 - Avatar editor guide: a local Team Memory copy that lacks the cited section is named as such instead of as a missing copy.
+- `robla avatar-editor`: a folder that does not exist or is a file is refused with its reason and exit code 1 before the editor listens; it used to print "Cannot read properties of null (reading 'owner')" and keep serving. A folder the editor cannot write to is served read-only with the reason in the start line and the page's notice.
 
 ## [0.3.0]
 

@@ -107,6 +107,52 @@ test('a scene folder is a workspace of its own kind with its own writer lock', a
   assert.equal((await post('workspace.get')).status, 403, 'a scene endpoint offers no character commands');
 });
 
+test('an editor of a scene folder alone, without a character folder, creates, saves and reopens the scene', async () => {
+  let alone = mkdtempSync(join(tmpdir(), 'robla-scene-alone-'));
+  let open = async () => {
+    let started = await startEditorServer([], {
+      scenes: [alone],
+    });
+    let { workspaces } = await (await fetch(`${started.url}editor.json`)).json();
+    return {
+      url: started.url,
+      workspaces,
+      at: `${started.url}${workspaces[0].base.slice(1)}`,
+      // Closed, the server gives up the folder's writer lock for the next one.
+      close: () => new Promise((done) => started.server.close(done)),
+    };
+  };
+  let first = await open();
+  try {
+    assert.deepEqual(first.workspaces.map((entry) => entry.kind), ['scene']);
+    assert.equal((await fetch(first.url)).status, 200, 'the page is served');
+    assert.deepEqual((await post('scene.avatars', {}, {}, first.at)).body.result, [], 'no avatars on offer');
+    let created = await post('scene.create', { title: 'Only plates' }, { 'if-match': 'none' }, first.at);
+    assert.equal(created.status, 200);
+    let doc = created.body.result.scene;
+    doc.durationMs = 4000;
+    let saved = await post('scene.save', { scene: doc }, { 'if-match': created.body.revision }, first.at);
+    assert.equal(saved.status, 200);
+  } finally {
+    await first.close();
+  }
+  let second = await open();
+  try {
+    let reopened = (await post('scene.get', {}, {}, second.at)).body;
+    assert.equal(reopened.result.scene.title, 'Only plates');
+    assert.equal(reopened.result.scene.durationMs, 4000);
+    assert.deepEqual(reopened.result.scene.actors, []);
+    assert.deepEqual(reopened.result.errors, []);
+    assert.equal(reopened.revision, sha256Hex(readFileSync(join(alone, 'scene.json'))));
+  } finally {
+    await second.close();
+    rmSync(alone, {
+      recursive: true,
+      force: true,
+    });
+  }
+});
+
 test('scene writes need the revision read, refuse a stale one, and start from none', async () => {
   let read = await post('scene.get');
   assert.equal(read.body.revision, 'none');

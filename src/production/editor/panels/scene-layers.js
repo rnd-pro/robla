@@ -5,6 +5,7 @@ import { EDITOR_TEXT } from '../editor-text.js';
 import { parseKey } from '../scene-edits.js';
 import { sceneEditor } from '../scene-session.js';
 import { sceneTreeItems } from '../scene-views.js';
+import { nameTreeRows } from '../tree-names.js';
 
 const TEXT = EDITOR_TEXT.scene;
 
@@ -47,6 +48,7 @@ export class RoblaSceneLayers extends Symbiote {
   renderCallback() {
     let tree = this.ref.tree;
     tree.storageKey = 'robla-scene-editor-tree';
+    nameTreeRows(tree);
     tree.defaultExpandedIds = [
       'group:layers',
       'group:actors',

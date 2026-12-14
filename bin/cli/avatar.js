@@ -127,12 +127,13 @@ export const AVATAR_COMMANDS = {
   },
 
   async 'avatar-editor'(positionals, flags) {
-    if (!positionals.length) {
-      process.stderr.write('robla avatar-editor requires <characterDir>...\n');
+    let scenes = (flags['--scene'] ?? []).map((folder) => resolve(folder));
+    // Avatars are optional: a scene folder alone is enough to start.
+    if (!positionals.length && !scenes.length) {
+      process.stderr.write('robla avatar-editor requires <characterDir>... or --scene <sceneDir>\n');
       process.exitCode = 1;
       return;
     }
-    let scenes = (flags['--scene'] ?? []).map((folder) => resolve(folder));
     // A scene folder the person names is theirs to start in, so it is made when missing.
     for (let folder of scenes) mkdirSync(folder, { recursive: true });
     let folders = positionals.map((folder) => resolve(folder));

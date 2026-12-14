@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
@@ -377,6 +377,35 @@ test('a folder the editor cannot write to is served read-only, with the reason i
     run.editor.kill();
     chmodSync(own, 0o755);
     rmSync(own, {
+      recursive: true,
+      force: true,
+    });
+  }
+});
+
+test('robla avatar-editor starts on a scene folder alone; with no folder at all it says what it needs', async () => {
+  let parent = mkdtempSync(join(tmpdir(), 'robla-scene-only-'));
+  let scene = join(parent, 'new-scene');
+  let run = runEditorCli([
+    '--scene',
+    scene,
+  ]);
+  try {
+    let address = await waitFor(() => run.stdout.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0] ?? (run.editor.exitCode !== null && 'exited'), 'the editor URL');
+    assert.notEqual(address, 'exited', run.stdout + run.stderr);
+    let { workspaces } = await (await fetch(`${address}editor.json`)).json();
+    assert.deepEqual(workspaces.map((entry) => entry.kind), ['scene']);
+    assert.ok(existsSync(scene), 'the scene folder is made');
+    let exited = once(run.editor, 'exit');
+    run.editor.kill('SIGINT');
+    await exited;
+    let none = runEditorCli([]);
+    await waitFor(() => none.editor.exitCode !== null, 'the editor to stop without a folder', 10000);
+    assert.equal(none.editor.exitCode, 1);
+    assert.match(none.stderr, /requires <characterDir>\.\.\. or --scene <sceneDir>/);
+  } finally {
+    run.editor.kill();
+    rmSync(parent, {
       recursive: true,
       force: true,
     });

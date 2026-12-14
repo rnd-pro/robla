@@ -1,8 +1,9 @@
-// Moving face parts of a single-master bust (skills/robla/photoreal-human.md, "Photoreal irises and mood warps"),
-// from the master's own pixels:
+// Moving face parts of a single-master bust (skills/robla/photoreal-human.md, "Photoreal irises and mood warps"):
 // - irises apart from the eye whites, so the gaze moves them under the lids: each iris is lifted off the master as a
 //   whole disc (its part under the lids completed from the part the opening shows), and the white is filled in over
-//   the place it leaves on the master, so a moving iris never uncovers the old one;
+//   the place it leaves on the master, so a moving iris never uncovers the old one (separateIrises paints both in code;
+//   a build with generated edits of the master takes them from those, see eyeFromEdits in ./human-cut.mjs);
+// - the openings the irises show through, and lowered lids from an edit that shows them (a half-closed eye);
 // - warps keyed on the mood inputs, which move the face as its muscles do (brows, lids, cheeks, mouth corners).
 
 import { combinations } from './biped.mjs';
@@ -34,6 +35,26 @@ export function polygonMask({ width, height }, points, samples = 4) {
 }
 
 /**
+ * The eyes' openings as a layer (white, alpha the covered share): the shape the irises show through. Each eye gives
+ * `opening`, the polygon just inside its lid lines. The edge fades over `tuck` px inside the lid lines, so an iris slides
+ * under the lid's margin instead of ending at a line.
+ * @param {{ width: number, height: number }} size
+ * @param {Array<{ opening: number[][] }>} eyes
+ * @param {{ tuck?: number }} [options]
+ */
+export function eyeOpenings(size, eyes, { tuck = 3 } = {}) {
+  let { width, height } = size;
+  let opening = { width, height, data: new Uint8Array(width * height * 4) };
+  for (let { opening: points } of eyes) {
+    let tucked = featherMask(polygonMask(size, points), { offset: -tuck / 2, feather: tuck });
+    for (let i = 0; i < tucked.data.length; i += 4) {
+      if (tucked.data[i]) opening.data.set([255, 255, 255, Math.max(opening.data[i + 3], tucked.data[i])], i);
+    }
+  }
+  return opening;
+}
+
+/**
  * The irises of a master apart from its eye whites. Each eye gives `iris` [cx, cy, r] and `opening`, the polygon just
  * inside its lid lines. Returns, all canvas-sized:
  * - `plate`: the master with each iris replaced, inside its opening, by a smooth fill from the white and the lid lines
@@ -51,16 +72,11 @@ export function separateIrises(image, eyes, { shade = 0.8, tuck = 3 } = {}) {
   let { width, height } = image;
   let plate = { width, height, data: new Uint8Array(image.data) };
   let irises = { width, height, data: new Uint8Array(width * height * 4) };
-  let opening = { width, height, data: new Uint8Array(width * height * 4) };
   let at = (x, y) => (y * width + x) * 4;
   for (let { iris: [cx, cy, r], opening: points } of eyes) {
     let shape = polygonMask(image, points);
     let shown = featherMask(shape, { offset: -1, feather: 1 });
     let reach = featherMask(shape, { offset: 1, feather: 2 });
-    let tucked = featherMask(shape, { offset: -tuck / 2, feather: tuck });
-    for (let i = 0; i < tucked.data.length; i += 4) {
-      if (tucked.data[i]) opening.data.set([255, 255, 255, Math.max(opening.data[i + 3], tucked.data[i])], i);
-    }
     let isShown = (x, y) => shown.data[at(x, y)] >= 250;
     let x0 = Math.floor(cx - r - 3);
     let x1 = Math.ceil(cx + r + 3);
@@ -125,7 +141,65 @@ export function separateIrises(image, eyes, { shade = 0.8, tuck = 3 } = {}) {
       }
     }
   }
-  return { plate, irises, opening };
+  return { plate, irises, opening: eyeOpenings(image, eyes, { tuck }) };
+}
+
+/**
+ * Lowered upper lids (a half-closed eye) from an edit of the master that shows them, as a layer over the open eyes.
+ * Inside each opening the lid reaches down to its edge in the edit: per column, the first pixel `skip` px or more below
+ * the opening's top (a crease can lie on the open lid's line) darker than `darker` times the lid skin just above the
+ * opening: the lash line, or the iris the lid rests on; without one the lid covers the column. The edges are smoothed
+ * by a running median over `median` columns, and the lid keeps `lash` px of the lash line below its edge. Above the opening, `band` px of
+ * the edit's lid skin cover the master's fold, fading into the face over their upper `fade` px; beside the opening
+ * they reach down to the line between its corners (the lowered lid covers the open lid's lashes there), not below it.
+ * The edit's pixels are taken as they are: tone them to the master first.
+ * @param {{ width: number, height: number, data: Uint8Array }} edit
+ * @param {Array<{ iris: number[], opening: number[][] }>} eyes
+ * @param {{ band?: number, fade?: number, lash?: number, darker?: number, skip?: number, median?: number }} [options]
+ */
+export function loweredLids(edit, eyes, { band = 14, fade = 6, lash = 2, darker = 0.7, skip = 2, median = 9 } = {}) {
+  let { width, height } = edit;
+  let data = new Uint8Array(width * height * 4);
+  let at = (x, y) => (y * width + x) * 4;
+  let lum = (x, y) => 0.3 * edit.data[at(x, y)] + 0.59 * edit.data[at(x, y) + 1] + 0.11 * edit.data[at(x, y) + 2];
+  for (let { opening } of eyes) {
+    let shape = polygonMask(edit, opening);
+    let [outer, inner] = [...opening].sort(([a], [b]) => a - b).filter((_, n, all) => n === 0 || n === all.length - 1);
+    let cornerLine = lineAt([outer, inner]);
+    let skin = featherMask(shape, { offset: band - fade / 2, feather: fade });
+    let xs = opening.map(([x]) => x);
+    let ys = opening.map(([, y]) => y);
+    let [x0, x1, y0, y1] = [Math.floor(Math.min(...xs)), Math.ceil(Math.max(...xs)), Math.floor(Math.min(...ys)), Math.ceil(Math.max(...ys))];
+    let found = [];
+    for (let x = x0; x <= x1; x += 1) {
+      let rows = [];
+      for (let y = y0; y <= y1; y += 1) if (shape.data[at(x, y)] >= 128) rows.push(y);
+      if (rows.length < 2) continue;
+      let [top, bottom] = [rows[0], rows.at(-1)];
+      let lid = (lum(x, top - 4) + lum(x, top - 5) + lum(x, top - 6)) / 3;
+      let edge = top + skip;
+      while (edge <= bottom && lum(x, edge) > darker * lid) edge += 1;
+      found.push([x, edge]);
+    }
+    let half = Math.floor(median / 2);
+    let edges = new Map(found.map(([x], n) => {
+      let near = found.slice(Math.max(0, n - half), n + half + 1).map(([, edge]) => edge).sort((a, b) => a - b);
+      return [x, near[Math.floor(near.length / 2)]];
+    }));
+    for (let y = y0 - band - 1; y <= y1; y += 1) {
+      for (let x = x0 - band - 1; x <= x1 + band + 1; x += 1) {
+        let i = at(x, y);
+        let inside = shape.data[i] / 255;
+        let lidCover = edges.has(x) ? Math.min(1, Math.max(0, edges.get(x) + lash + 0.5 - y)) : 0;
+        let above = (skin.data[i] / 255) * (1 - smooth(cornerLine(x) - 2, cornerLine(x) + 2, y));
+        let alpha = Math.round(edit.data[i + 3] * (inside * lidCover + (1 - inside) * above));
+        if (alpha <= data[i + 3]) continue;
+        data.set(edit.data.subarray(i, i + 3), i);
+        data[i + 3] = alpha;
+      }
+    }
+  }
+  return { width, height, data };
 }
 
 /**

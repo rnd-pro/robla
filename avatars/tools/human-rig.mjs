@@ -25,8 +25,13 @@
 // turns at its group's depth in the rotating head instead (ROTATION_GROUPS: ear, hair, hairBack, nose, mouth), and
 // their own `depth` values are not used.
 
+import { readFileSync } from 'node:fs';
+
+import { AVATAR_MOODS } from '../../src/avatar/moods.js';
 import { bipedRig } from './biped.mjs';
 import { combinations, headRotation, headTurnOffset, nodeBuilders, smooth } from './rig-nodes.mjs';
+
+let traitDefaults = (file) => JSON.parse(readFileSync(new URL(`../../catalog/traits/${file}`, import.meta.url), 'utf8')).defaults;
 
 /** Depths of the parts this rig adds, as bipedRig's DEPTHS: [slide, curve, muzzle] canvas units at a full turn. */
 export const HUMAN_DEPTHS = {
@@ -43,6 +48,34 @@ export const PENDANT_CHAIN = Object.freeze({
   stiffness: 22,
   damping: 0.08,
 });
+
+/** A pendant's chain in the photoreal motion profile (trait/motion-photoreal-human): it settles without swinging far. */
+export function photorealPendantChain() {
+  let { stiffness, damping } = traitDefaults('motion-photoreal-human@1.0.0.json').pendantChain;
+  return {
+    stiffness,
+    damping,
+  };
+}
+
+/**
+ * An avatar's `moods` entry in the photoreal motion profile (trait/speech-mood-arbitration): every state, the
+ * engine's and the avatar's own, keeps only its `speakingSmile` share of the smile while a phrase plays.
+ *
+ * @param {Record<string, object>} [moods] the avatar's own mood values
+ */
+export function photorealMoods(moods = {}) {
+  let { speakingSmile, smileReturnMs } = traitDefaults('speech-mood-arbitration@1.0.0.json').moods;
+  let states = new Set([
+    ...Object.keys(AVATAR_MOODS),
+    ...Object.keys(moods),
+  ]);
+  return Object.fromEntries([...states].map((state) => [state, {
+    ...moods[state],
+    speakingSmile,
+    smileReturnMs,
+  }]));
+}
 
 /** Layers back to front; a role not listed keeps its place after the one before it. */
 const ORDER = [

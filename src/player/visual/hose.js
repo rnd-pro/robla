@@ -93,7 +93,10 @@ export function resolvePresenterHoseGeometry({ anchor, cursor, angle = 0, midpoi
 // Robot claw: two angular fingers (a simple chevron each) meet at the cursor
 // hotspot (0,0) and are hinged at the hose attachment point. `closure` 0 is
 // fully open, 1 is closed on the hotspot.
-const CLAW_WRIST = { x: 7.4, y: 19.8 };
+export const CLAW_WRIST = Object.freeze({
+  x: 7.4,
+  y: 19.8,
+});
 const CLAW_FINGER_WIDTH = 3.6;
 const CLAW_HINGE_RADIUS = 5;
 
@@ -115,10 +118,18 @@ export function resolvePresenterClawPaths(closure = 0) {
   ));
 }
 
+// The two-finger claw: its fingers and hinge, and their paths for a closure.
+export const PRESENTER_CLAW = Object.freeze({
+  paths: resolvePresenterClawPaths,
+  markup: `<path data-claw-finger/><path data-claw-finger/>
+      <circle data-claw-hinge cx="${CLAW_WRIST.x}" cy="${CLAW_WRIST.y}" r="${CLAW_HINGE_RADIUS}" fill="var(--robla-ink)" stroke="none"/>`,
+});
+
 // `side` picks which edge of the anchor the hose leaves from: a flying body
 // carries one hose on each side. `wandLength` turns the hose into a free-flying
-// wand of fixed length (px) that has no body tether and bends its tip with motion.
-export default function createPresenterHose(overlay, resolveAnchor, { side = 'left', rigid = false, sagScale, wandLength = 0, before = null, resolveScale = () => 1 } = {}) {
+// wand of fixed length (px) that has no body tether and bends its tip with motion. `claw` is the end effector (see
+// `PRESENTER_CLAW`) and `hoseWidth` the stroke of the hose at scale 1.
+export default function createPresenterHose(overlay, resolveAnchor, { side = 'left', rigid = false, sagScale, wandLength = 0, before = null, resolveScale = () => 1, claw = PRESENTER_CLAW, hoseWidth = 7 } = {}) {
   let isWand = Number(wandLength) > 0;
   let rodLength = isWand ? Number(wandLength) : 0;
   let outward = side === 'right' ? 1 : -1;
@@ -174,8 +185,7 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
       stroke="var(--robla-ink)" stroke-linecap="round"
       stroke-linejoin="round"><path data-ripple fill="none" stroke-width="2"
       stroke="var(--robla-accent)"/><path data-hose fill="none" stroke-width="7" stroke-dasharray="3 8" stroke-linecap="butt"/>
-      <path data-port stroke-width="6"/><g data-arrow fill="none" stroke-width="${CLAW_FINGER_WIDTH}"><path data-claw-finger/><path data-claw-finger/>
-      <circle data-claw-hinge cx="${CLAW_WRIST.x}" cy="${CLAW_WRIST.y}" r="${CLAW_HINGE_RADIUS}" fill="var(--robla-ink)" stroke="none"/></g></g>`;
+      <path data-port stroke-width="6"/><g data-arrow fill="none" stroke-width="${CLAW_FINGER_WIDTH}">${claw.markup}</g></g>`;
   }
   overlay.insertBefore(svg, before && before.parentNode === overlay ? before : overlay.firstChild);
   let hose = svg.querySelector('[data-hose]');
@@ -537,7 +547,7 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
         : null,
     });
     hose.setAttribute('d', geometry.hosePath);
-    hose.setAttribute('stroke-width', String(7 * size));
+    hose.setAttribute('stroke-width', String(hoseWidth * size));
     const dash = 3 * size;
     const gap = 8 * size;
     hose.setAttribute('stroke-dasharray', `${dash} ${gap}`);
@@ -549,7 +559,7 @@ export default function createPresenterHose(overlay, resolveAnchor, { side = 'le
     grip = media.matches || Math.abs(gripTarget - grip) < 0.004
       ? gripTarget
       : grip + (gripTarget - grip) * (1 - Math.exp(-dt * 22));
-    resolvePresenterClawPaths(grip).forEach((d, index) => fingers[index].setAttribute('d', d));
+    claw.paths(grip).forEach((d, index) => fingers[index].setAttribute('d', d));
     if (clickPosition) {
       let age = clickElapsed ?? time - clickStarted;
       let radius = (15 + age * 0.05) * size;

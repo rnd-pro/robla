@@ -1,4 +1,5 @@
 import { ROBLA_ROBOT } from './characters/robla-robot.js';
+import { SCOUT_ROBLA_ROBOT } from './characters/scout-robla-robot.js';
 
 // A presenter character is a look and a motion profile for the one presenter rig: every character flies, reaches with
 // two arms, wears face plates, speaks with a mouth and a cloud, and does every gesture of the show. What differs is
@@ -16,6 +17,16 @@ import { ROBLA_ROBOT } from './characters/robla-robot.js';
  * @property {HTMLElement} mouth sized every frame from the spoken letter
  * @property {HTMLElement} tongue
  * @property {HTMLElement[]} ports where the left and the right arm leave the body
+ * @property {Record<string, any>} [own] parts only the look's own `frame` drives (fans, lights)
+ */
+
+/**
+ * @typedef {object} PresenterLookFrame What the look's own parts may follow in a frame.
+ * @property {number} time
+ * @property {number} dt in s
+ * @property {number} speed the body's flight speed in px/s
+ * @property {boolean} talking
+ * @property {boolean} still reduced motion, or the body is not on stage: the look's parts hold still
  */
 
 /**
@@ -27,6 +38,10 @@ import { ROBLA_ROBOT } from './characters/robla-robot.js';
  * @property {{ width: number, height: number, visor: { border: string, fill: string },
  *   bare: { border: string, fill: string } }} mouth the widest mouth as a share of the radius, and its colours behind
  *   the visor and on the bare face
+ * @property {string} [bead] the inline style of a word bead, hidden (`opacity:0`) until the rig shows it; the rig
+ *   sets its size, place and opacity
+ * @property {(parts: PresenterCharacterParts, now: PresenterLookFrame) => void} [frame] drives the look's own moving
+ *   parts once a frame
  */
 
 /**
@@ -61,16 +76,42 @@ import { ROBLA_ROBOT } from './characters/robla-robot.js';
  */
 
 /**
+ * @typedef {{ left: number, right: number, top: number, bottom: number }} PresenterExtent
+ */
+
+/**
+ * @typedef {object} PresenterCharacterGeometry Where the body is, in px at body scale 1 about its centre (y grows
+ *   downward). Only the radius is required: a round body of that radius is assumed for the rest.
+ * @property {number} radius the size the look draws at (its body box is twice the radius wide and high)
+ * @property {number} [collision] the circle the body perches by: gaps to the claw, the player and the selection frame
+ * @property {PresenterExtent} [extent] how far the drawing reaches from the centre at any roll, at most
+ *   `MAX_PRESENTER_EXTENT_PX` a side: the edge clamps keep it on screen and the speech cloud keeps off it
+ * @property {{ x: number, y: number }} [eye] where the eyes look from
+ * @property {{ x: number, y: number }} [speech] where the speech cloud's puffs leave the body
+ */
+
+/**
+ * @typedef {object} PresenterCharacterArms
+ * @property {boolean} rigid the hose style: telescopic (true) or a sagging cable
+ * @property {{ x: number, y: number }} home where a parked claw hangs, beside the body edge and below the centre
+ * @property {{ paths: (closure: number) => string[], markup: string }} [claw] the end effector: the markup of its
+ *   fingers (`[data-claw-finger]`, one per path) and hinge, drawn for the left arm with its tip at (0,0), and the
+ *   finger paths for a closure from 0 (open) to 1 (closed); the two-finger claw when absent
+ * @property {number} [hoseWidth] the hose's stroke width in px at body scale 1
+ */
+
+/**
  * @typedef {object} PresenterCharacter
  * @property {string} id
- * @property {{ radius: number }} geometry the body's radius in px at body scale 1: drawing, perching, edge clamps,
- *   the cloud and dragging use it
+ * @property {PresenterCharacterGeometry} geometry
  * @property {PresenterCharacterLook} look
  * @property {PresenterCharacterFaces} faces
- * @property {{ rigid: boolean, home: { x: number, y: number } }} arms the hose style and where a parked claw hangs
- *   (beside the body edge and below the centre)
+ * @property {PresenterCharacterArms} arms
  * @property {PresenterMotionProfile} motion
  */
+
+/** The most a character may draw past its centre, at body scale 1: 1.5 times the Robla Robot's 30 px radius. */
+export const MAX_PRESENTER_EXTENT_PX = 45;
 
 const MOTION_NUMBERS = [
   'reach',
@@ -107,6 +148,61 @@ const MOTION_NUMBERS = [
 ];
 
 const valueAt = (source, path) => path.split('.').reduce((value, key) => value?.[key], source);
+const EXTENT_SIDES = [
+  'left',
+  'right',
+  'top',
+  'bottom',
+];
+const isPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
+
+/**
+ * @typedef {object} PresenterPlacement A character's geometry with every field filled in.
+ * @property {number} radius
+ * @property {number} collision
+ * @property {PresenterExtent} extent
+ * @property {{ x: number, y: number }} eye
+ * @property {{ x: number, y: number }} speech
+ */
+
+/**
+ * The geometry a rig places a character by, with what a character leaves out taken from a round body of its radius.
+ *
+ * @param {PresenterCharacter} character
+ * @returns {PresenterPlacement}
+ */
+export function presenterCharacterPlacement({ geometry }) {
+  let {
+    radius,
+    collision = radius,
+    extent,
+    eye,
+    speech,
+  } = geometry;
+  let centre = () => ({
+    x: 0,
+    y: 0,
+  });
+  return {
+    radius,
+    collision,
+    extent: extent ? { ...extent } : Object.fromEntries(EXTENT_SIDES.map((side) => [side, radius])),
+    eye: eye ? { ...eye } : centre(),
+    speech: speech ? { ...speech } : centre(),
+  };
+}
+
+function geometryProblems(character, need) {
+  let geometry = character?.geometry;
+  if (!(geometry?.radius > 0)) return;
+  if (geometry.collision !== undefined) need(geometry.collision > 0, 'geometry.collision: a positive number');
+  let { extent } = presenterCharacterPlacement(character);
+  need(EXTENT_SIDES.every((side) => extent[side] > 0 && extent[side] <= MAX_PRESENTER_EXTENT_PX),
+    `geometry.extent: left, right, top and bottom, each positive and at most ${MAX_PRESENTER_EXTENT_PX}`);
+  for (let key of ['eye', 'speech']) {
+    if (geometry[key] !== undefined) need(isPoint(geometry[key]), `geometry.${key}: { x, y }`);
+  }
+}
 
 /**
  * The reasons a character definition cannot drive the rig; empty when it can.
@@ -119,6 +215,7 @@ export function presenterCharacterProblems(character) {
   let need = (ok, problem) => { if (!ok) problems.push(problem); };
   need(typeof character?.id === 'string' && character.id.length > 0, 'id: a non-empty string');
   need(valueAt(character, 'geometry.radius') > 0, 'geometry.radius: a positive number');
+  geometryProblems(character, need);
   need(typeof character?.look?.build === 'function', 'look.build: a function that draws the parts');
   need(typeof character?.look?.faceplate === 'function', 'look.faceplate: a function that draws a face plate');
   for (let key of ['lowered', 'lifted', 'lowering', 'lifting']) {
@@ -142,6 +239,20 @@ export function presenterCharacterProblems(character) {
   }
   need(typeof valueAt(character, 'arms.rigid') === 'boolean', 'arms.rigid: a boolean');
   for (let key of ['x', 'y']) need(Number.isFinite(valueAt(character, `arms.home.${key}`)), `arms.home.${key}: a number`);
+  let claw = valueAt(character, 'arms.claw');
+  if (claw !== undefined) {
+    need(typeof claw?.paths === 'function' && typeof claw?.markup === 'string'
+      && (claw.markup.match(/data-claw-finger/g) ?? []).length === claw.paths(0).length,
+    'arms.claw: { paths, markup } with one [data-claw-finger] per path');
+  }
+  let hoseWidth = valueAt(character, 'arms.hoseWidth');
+  if (hoseWidth !== undefined) need(hoseWidth > 0, 'arms.hoseWidth: a positive number');
+  let {
+    bead,
+    frame,
+  } = character?.look ?? {};
+  if (bead !== undefined) need(typeof bead === 'string', 'look.bead: CSS text');
+  if (frame !== undefined) need(typeof frame === 'function', 'look.frame: a function');
   for (let path of MOTION_NUMBERS) need(Number.isFinite(valueAt(character?.motion, path)), `motion.${path}: a number`);
   let bob = valueAt(character, 'motion.hover.bob');
   need(Array.isArray(bob) && bob.every((wave) => Number.isFinite(wave?.period) && Number.isFinite(wave?.amplitude)),
@@ -154,6 +265,7 @@ export function presenterCharacterProblems(character) {
 /** The characters the presenter can be, by id; the Robla Robot is the default. */
 export const PRESENTER_CHARACTERS = Object.freeze({
   [ROBLA_ROBOT.id]: ROBLA_ROBOT,
+  [SCOUT_ROBLA_ROBOT.id]: SCOUT_ROBLA_ROBOT,
 });
 export const DEFAULT_PRESENTER_CHARACTER = ROBLA_ROBOT.id;
 

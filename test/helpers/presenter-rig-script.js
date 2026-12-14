@@ -1,7 +1,9 @@
 // A fixed performance of the presenter rig, played on a frame clock the caller owns, so that two runs (two versions of
 // the rig, or one character against another) can be compared frame by frame. The script drives the rig's own surface
 // (present, setTarget, move, grip, click, speech, faces, pause, waiting dial, drag, away, hide) the way the cursor and
-// the hosts do; it needs nothing from the page but the hooks in `env`.
+// the hosts do; it needs nothing from the page but the hooks in `env`. Every character plays the same script: the faces
+// it is given are its own second and third face plates.
+import { DEFAULT_PRESENTER_CHARACTER, PRESENTER_CHARACTERS } from '../../src/player/visual/rig-character.js';
 
 export const RIG_FRAME_MS = 16;
 
@@ -57,6 +59,7 @@ function seededRandom(seed) {
  * @property {() => number} now
  * @property {(element: Element, rect: { left: number, top: number, width: number, height: number }) => void} place
  *   puts a script-owned element on the page at `rect` (layout in a browser, a stubbed box elsewhere)
+ * @property {string} [character] the id of the character that plays; the default character when absent
  */
 
 /**
@@ -118,15 +121,19 @@ function* scenario(env, name, body) {
     speechClock,
   };
   let rig = null;
+  let character = env.character ?? DEFAULT_PRESENTER_CHARACTER;
   let ctx = {
     env,
     doc,
     state,
     options,
     player,
+    character,
+    faces: PRESENTER_CHARACTERS[character].faces.order,
     create(extra = {}) {
       rig = env.createRig({
         ...options,
+        character,
         ...extra,
         resolvePlayer: () => player,
       });
@@ -311,8 +318,8 @@ function* tourScenario(ctx) {
   ctx.speak(true);
   yield* ctx.run(600, null, 'subtitles-off');
   rig.setSubtitles(true);
-  rig.setMask('bot');
-  yield* ctx.run(500, null, 'mask-bot');
+  rig.setMask(ctx.faces[2]);
+  yield* ctx.run(500, null, 'mask-set');
   ctx.speak(false);
   ctx.pointer('pointerdown', 600, 400);
   yield* ctx.run(80);
@@ -339,15 +346,14 @@ function* tourScenario(ctx) {
   yield* ctx.run(160, null, 'hidden');
 }
 
-// The card: a larger body (1.5), coordinates local to the layer, another face, an explicit character, a photo face,
-// and speech read from the caption highlight instead of a clock.
+// The card: a larger body (1.5), coordinates local to the layer, another face, a photo face, and speech read from the
+// caption highlight instead of a clock.
 function* cardScenario(ctx) {
   let photo = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 4 4%22%3E%3Crect width=%224%22 height=%224%22 fill=%22%23c96%22/%3E%3C/svg%3E';
   let rig = ctx.create({
     resolveBodyScale: () => 1.5,
     localCoordinates: true,
-    mask: 'walle',
-    character: 'robla-robot',
+    mask: ctx.faces[1],
     avatarSrc: photo,
     speechClock: null,
   });

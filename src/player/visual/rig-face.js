@@ -8,13 +8,14 @@ const FIRST_BLINK_MS = 1800;
  * reveals (the play sign on pause, the waiting dial while the lesson waits).
  *
  * @param {{ parts: import('./rig-character.js').PresenterCharacterParts,
- *   character: import('./rig-character.js').PresenterCharacter, unit: number, media: { matches: boolean },
- *   state: any, trace: (type: string, data: object) => void, focusZones: (time: number) => object[] }} rig
- *   `state` holds the rig's `docked`, `scale`, `pos`, `cursorPoint`, `active` and `speechNow`
+ *   character: import('./rig-character.js').PresenterCharacter, eyePoint: { x: number, y: number }, unit: number,
+ *   media: { matches: boolean }, state: any, trace: (type: string, data: object) => void,
+ *   focusZones: (time: number) => object[] }} rig `eyePoint` is where the eyes look from, beside the body's centre at body
+ *   scale 1; `state` holds the rig's `docked`, `scale`, `pos`, `cursorPoint`, `active` and `speechNow`
  * @param {{ maskName?: string, onMaskChange?: Function | null, isPaused?: Function | null,
  *   isWaiting?: Function | null, onPlay?: Function | null }} options
  */
-export function createRigFace({ parts, character, unit, media, state, trace, focusZones }, {
+export function createRigFace({ parts, character, eyePoint, unit, media, state, trace, focusZones }, {
   maskName, onMaskChange = null, isPaused = null, isWaiting = null, onPlay = null,
 }) {
   let { body, photo, faceTicks, faceText, facePlay, visor: mask, mouth } = parts;
@@ -85,7 +86,10 @@ export function createRigFace({ parts, character, unit, media, state, trace, foc
     }
     if (!maskState.on || media.matches) return;
     // Look at the accent: the claw at work, else the middle of what is marked.
-    let from = { x: pos.x, y: pos.y };
+    let from = {
+      x: pos.x + eyePoint.x * scale,
+      y: pos.y + eyePoint.y * scale,
+    };
     let at = cursorPoint && active !== null ? cursorPoint : null;
     if (!at) {
       let zone = focusZones(time)[0];

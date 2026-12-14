@@ -186,8 +186,24 @@ const MOTION = Object.freeze({
 /** @type {import('../rig-character.js').PresenterCharacter} */
 export const ROBLA_ROBOT = Object.freeze({
   id: 'robla-robot',
+  // A round body: it perches by its circle, and its connectors stick out into the edge margin.
   geometry: {
     radius: 30,
+    collision: 30,
+    extent: {
+      left: 30,
+      right: 30,
+      top: 30,
+      bottom: 30,
+    },
+    eye: {
+      x: 0,
+      y: 0,
+    },
+    speech: {
+      x: 0,
+      y: 0,
+    },
   },
   look: {
     build,

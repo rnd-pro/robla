@@ -1,4 +1,4 @@
-import { resolvePresenterCharacter } from './rig-character.js';
+import { presenterCharacterPlacement, resolvePresenterCharacter } from './rig-character.js';
 import { createRigPerch } from './rig-perch.js';
 import { createRigFace } from './rig-face.js';
 import { createRigCloud } from './rig-cloud.js';
@@ -32,7 +32,11 @@ export default function createPresenterRig(overlay, resolvePlayer, {
   resolveBodyScale = () => 1, localCoordinates = false, character: characterOption,
 } = {}) {
   let character = resolvePresenterCharacter(characterOption);
-  let { radius } = character.geometry;
+  let placement = presenterCharacterPlacement(character);
+  let {
+    radius,
+    extent,
+  } = placement;
   let { motion } = character;
   // Cloud, beads and eye travel are drawn for the reference body of 30 px and follow the character's radius.
   let unit = radius / 30;
@@ -103,10 +107,10 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     radius,
   });
   let { body, photo } = parts;
-  let perch = createRigPerch({ doc, win, overlay, resolvePlayer, viewport, radius, state });
+  let perch = createRigPerch({ doc, win, overlay, resolvePlayer, viewport, placement, bodySize, state });
   // While the lesson waits for the learner (the visor is up by then) a timer counts how long the robot has waited.
   // While the show is paused the face shows a play sign instead; with `onPlay` a click on the robot calls it.
-  let face = createRigFace({ parts, character, unit, media, state, trace, focusZones: perch.focusZones }, {
+  let face = createRigFace({ parts, character, eyePoint: placement.eye, unit, media, state, trace, focusZones: perch.focusZones }, {
     maskName,
     onMaskChange,
     isPaused,
@@ -114,14 +118,14 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     onPlay,
   });
   overlay.appendChild(body);
-  let cloud = createRigCloud({ doc, overlay, radius, unit, media, state, viewport, bodySize, focusZones: perch.focusZones });
+  let cloud = createRigCloud({ doc, overlay, placement, unit, media, state, viewport, bodySize, focusZones: perch.focusZones });
   // The cloud replaces the player's own caption: it is removed from the layout
   // for as long as the rig exists (the words stay in the DOM for readSpeech).
   let captionStyle = doc.createElement('style');
   captionStyle.textContent = 'chat-show-player .chat-show-caption{display:none !important}';
   (doc.head || doc.documentElement).appendChild(captionStyle);
   let arms = createRigArms({ overlay, parts, character, radius, media, state, viewport, now, localCoordinates, resolveBodyScale });
-  let fly = createRigFlight({ state, character, radius, media, perch, viewport, bodySize, startFreeArm: arms.startFreeArm });
+  let fly = createRigFlight({ state, character, collision: placement.collision, media, perch, viewport, bodySize, startFreeArm: arms.startFreeArm });
   let speech = createRigSpeech({ doc, parts, character, radius, unit, media, state, cloud, visorDown: face.visorDown }, {
     captionsFromClock,
   });
@@ -138,7 +142,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
       : null;
   };
   // Beside the player, not on it: the body would otherwise sit over the transport buttons.
-  let besidePlayer = (rest) => ({ x: Math.max(radius + 12, rest.x - radius - 18), y: rest.y });
+  let besidePlayer = (rest) => ({ x: Math.max(extent.left + 12, rest.x - extent.right - 18), y: rest.y });
 
   // The arm that takes the next event: arms alternate, and the body trails
   // the claw on the side that arm reaches from.
@@ -240,6 +244,13 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     let talking = scale > 0 && time - speech.lastActiveAt() < SPEECH_HOLD_MS;
     face.update(time, dt, talking);
     speech.updateMouth(time, dt, talking);
+    character.look.frame?.(parts, {
+      time,
+      dt,
+      speed: Math.hypot(pos.vx, pos.vy),
+      talking,
+      still: media.matches || state.docked,
+    });
     speech.updateBeads(time, dt);
     cloud.place(time, dt, talking && subtitlesOn && !(typeof isPaused === 'function' && isPaused()), { x: pos.x + drift, y: pos.y + bob });
     face.updateTimer(time);
@@ -261,7 +272,7 @@ export default function createPresenterRig(overlay, resolvePlayer, {
     frame = win.requestAnimationFrame(step);
   };
 
-  attachRigDrag({ body, radius, state, viewport, now, ensureLoop });
+  attachRigDrag({ body, edges: perch.edges, state, viewport, now, ensureLoop });
 
   return {
     // Where the claw is now. While an arm is still drawing in, that is where the next gesture starts

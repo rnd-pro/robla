@@ -1,27 +1,60 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-/** How far the body keeps from the edge of its layer, past its radius. */
+/** How far the body keeps from the edge of its layer, past its drawing. */
 export const EDGE_MARGIN = 10;
+
+/**
+ * How far the body's centre keeps from each edge of its layer: its drawn extent at the body's scale, never less than its
+ * collision radius, plus the margin.
+ *
+ * @param {{ collision: number, extent: import('./rig-character.js').PresenterExtent }} placement
+ * @param {number} scale
+ * @returns {import('./rig-character.js').PresenterExtent}
+ */
+export function edgeKeepOut({ collision, extent }, scale) {
+  let side = (reach) => Math.max(collision, reach * scale) + EDGE_MARGIN;
+  return {
+    left: side(extent.left),
+    right: side(extent.right),
+    top: side(extent.top),
+    bottom: side(extent.bottom),
+  };
+}
+
+/**
+ * @param {{ x: number, y: number }} point
+ * @param {{ width: number, height: number }} view
+ * @param {import('./rig-character.js').PresenterExtent} edges from `edgeKeepOut`
+ */
+export const keepInside = (point, view, edges) => ({
+  x: clamp(point.x, edges.left, view.width - edges.right),
+  y: clamp(point.y, edges.top, view.height - edges.bottom),
+});
 
 /**
  * Where the presenter's body may perch: beside the claw, inside its layer, off the player, outside the selection frame
  * being presented; and what it is marking right now, which its cloud must not cover.
  *
  * @param {{ doc: Document, win: Window, overlay: HTMLElement, resolvePlayer: () => Element | null,
- *   viewport: () => { width: number, height: number }, radius: number, state: any }} rig `state` holds the rig's
- *   `outward`, `reachNow`, `perchSign`, `selectionSide` and `plan`
+ *   viewport: () => { width: number, height: number }, placement: import('./rig-character.js').PresenterPlacement,
+ *   bodySize: () => number, state: any }} rig `state` holds the rig's `outward`, `reachNow`, `perchSign`,
+ *   `selectionSide` and `plan`
  */
-export function createRigPerch({ doc, win, overlay, resolvePlayer, viewport, radius, state }) {
+export function createRigPerch({ doc, win, overlay, resolvePlayer, viewport, placement, bodySize, state }) {
+  // The body perches, and keeps off the player and the selection frame, by its collision circle; the edges keep its
+  // whole drawing on screen.
+  let radius = placement.collision;
   const PERCH_GAP_PX = radius + 14;
+  let edges = () => edgeKeepOut(placement, bodySize());
   // Keep the body inside the viewport and off the player; when the preferred
   // side is blocked, perch on the other side of the cursor.
   let fit = (point) => {
     let view = viewport();
     let player = resolvePlayer()?.getBoundingClientRect();
-    let place = (sign) => ({
-      x: clamp(point.x + state.outward.x * sign * state.reachNow, radius + EDGE_MARGIN, view.width - radius - EDGE_MARGIN),
-      y: clamp(point.y + state.outward.y * sign * state.reachNow, radius + EDGE_MARGIN, view.height - radius - EDGE_MARGIN),
-    });
+    let place = (sign) => keepInside({
+      x: point.x + state.outward.x * sign * state.reachNow,
+      y: point.y + state.outward.y * sign * state.reachNow,
+    }, view, edges());
     let blocked = (spot) => player
       && spot.x + radius > player.left - 12 && spot.x - radius < player.right + 12
       && spot.y + radius > player.top - 12 && spot.y - radius < player.bottom + 12;
@@ -60,10 +93,7 @@ export function createRigPerch({ doc, win, overlay, resolvePlayer, viewport, rad
     let candidates = [
       { x: box.left, y: spot.y }, { x: box.right, y: spot.y },
       { x: spot.x, y: box.top }, { x: spot.x, y: box.bottom },
-    ].map((candidate) => ({
-      x: clamp(candidate.x, radius + EDGE_MARGIN, view.width - radius - EDGE_MARGIN),
-      y: clamp(candidate.y, radius + EDGE_MARGIN, view.height - radius - EDGE_MARGIN),
-    }));
+    ].map((candidate) => keepInside(candidate, view, edges()));
     // Nearest free side, but the side already in use wins unless another is
     // clearly (80px) shorter, so the body does not hop around the frame.
     let cost = (candidate, index) => (inside(candidate) ? Infinity
@@ -81,7 +111,6 @@ export function createRigPerch({ doc, win, overlay, resolvePlayer, viewport, rad
   // outside it, level with the claw, kept inside the viewport.
   let sidePerch = (side, rect, point) => {
     let view = viewport();
-    let low = radius + EDGE_MARGIN;
     let reachNow = state.reachNow;
     // Beside the claw at the default arm length (the end of the selection), but
     // never closer to the frame than the body gap.
@@ -89,7 +118,7 @@ export function createRigPerch({ doc, win, overlay, resolvePlayer, viewport, rad
       : side === 'left' ? { x: Math.min(rect.left - PERCH_GAP_PX, point.x - reachNow), y: clamp(point.y, rect.top, rect.bottom) }
         : side === 'top' ? { x: clamp(point.x, rect.left, rect.right), y: Math.min(rect.top - PERCH_GAP_PX, point.y - reachNow) }
           : { x: clamp(point.x, rect.left, rect.right), y: Math.max(rect.bottom + PERCH_GAP_PX, point.y + reachNow) };
-    let spot = { x: clamp(raw.x, low, view.width - low), y: clamp(raw.y, low, view.height - low) };
+    let spot = keepInside(raw, view, edges());
     let player = resolvePlayer()?.getBoundingClientRect();
     let blocked = Boolean(player
       && spot.x + radius > player.left - 12 && spot.x - radius < player.right + 12
@@ -150,6 +179,7 @@ export function createRigPerch({ doc, win, overlay, resolvePlayer, viewport, rad
   };
 
   return {
+    edges,
     fit,
     selectionRect,
     clearOfSelection,

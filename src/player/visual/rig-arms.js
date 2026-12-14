@@ -28,7 +28,19 @@ export function createRigArms({ overlay, parts, character, radius, media, state,
         return new DOMRect(rect.left - layer.left, rect.top - layer.top, rect.width, rect.height);
       },
     } : connector;
-    return createPresenterHose(overlay, () => anchor, { side, rigid: character.arms.rigid, before: parts.body, resolveScale: resolveBodyScale });
+    let {
+      rigid,
+      claw,
+      hoseWidth,
+    } = character.arms;
+    return createPresenterHose(overlay, () => anchor, {
+      side,
+      rigid,
+      claw,
+      hoseWidth,
+      before: parts.body,
+      resolveScale: resolveBodyScale,
+    });
   });
   let parked = [true, true];
   let retiring = new Map();

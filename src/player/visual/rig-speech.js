@@ -32,6 +32,8 @@ const MOUTH_LEAD_MS = 0;
 const BEAD_COUNT = 12;
 const BEAD_LIFE_MS = 2600;
 const BEAD_SPEED = 1.5; // rad/s
+// A bead in the theme's ink, unless the character draws its own; it starts hidden.
+const ROUND_BEAD = 'border-radius:50%;opacity:0;background:color-mix(in srgb, var(--robla-ink) 55%, transparent)';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -51,7 +53,7 @@ export function createRigSpeech({ doc, parts, character, radius, unit, media, st
   let mouthState = { w: MOUTH_REST[0], h: MOUTH_REST[1], opacity: 0, word: null, msPerLetter: MOUTH_LETTER_MS, clockIndex: 0 };
   let beads = Array.from({ length: BEAD_COUNT }, () => {
     let el = doc.createElement('span');
-    el.style.cssText = 'position:absolute;left:0;top:0;border-radius:50%;opacity:0;background:color-mix(in srgb, var(--robla-ink) 55%, transparent);will-change:transform';
+    el.style.cssText = `position:absolute;left:0;top:0;${character.look.bead ?? ROUND_BEAD};will-change:transform`;
     orbit.appendChild(el);
     return { el, born: -1, angle: 0, size: 0 };
   });

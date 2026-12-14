@@ -11,11 +11,21 @@ let overlapArea = (x, y, width, height, zone, margin) => {
  * near the top edge), on the side away from the working claw, lagging behind with a springy bob, and never covering
  * what is marked nor the presenter's body.
  *
- * @param {{ doc: Document, overlay: HTMLElement, radius: number, unit: number, media: { matches: boolean },
- *   state: any, viewport: () => { width: number, height: number }, bodySize: () => number,
- *   focusZones: (time: number) => object[] }} rig `state` holds the rig's `cursorPoint` and `scale`
+ * @param {{ doc: Document, overlay: HTMLElement, placement: import('./rig-character.js').PresenterPlacement,
+ *   unit: number, media: { matches: boolean }, state: any, viewport: () => { width: number, height: number },
+ *   bodySize: () => number, focusZones: (time: number) => object[] }} rig `state` holds the rig's `cursorPoint` and
+ *   `scale`
  */
-export function createRigCloud({ doc, overlay, radius, unit, media, state, viewport, bodySize, focusZones }) {
+export function createRigCloud({ doc, overlay, placement, unit, media, state, viewport, bodySize, focusZones }) {
+  // The cloud is placed round the point the speech leaves the body (its anchor) and keeps off the whole drawing.
+  let {
+    collision,
+    extent,
+    speech: speechPoint,
+  } = placement;
+  let up = extent.top + speechPoint.y;
+  let down = extent.bottom - speechPoint.y;
+  let aside = Math.max(extent.left + speechPoint.x, extent.right - speechPoint.x);
   let ink = 'var(--robla-ink)';
   // Theme-bound: the cloud's fill is the panel surface, its text the theme ink.
   let fill = 'var(--robla-paper)';
@@ -68,8 +78,12 @@ export function createRigCloud({ doc, overlay, radius, unit, media, state, viewp
     });
   };
 
-  let place = (time, dt, shown, anchor) => {
+  let place = (time, dt, shown, centre) => {
     let { cursorPoint, scale } = state;
+    let anchor = {
+      x: centre.x + speechPoint.x * scale,
+      y: centre.y + speechPoint.y * scale,
+    };
     let goalScale = shown ? 1 : 0;
     cloudState.scale = media.matches ? goalScale
       : cloudState.scale + (goalScale - cloudState.scale) * (1 - Math.exp(-dt / (shown ? 0.09 : 0.14)));
@@ -97,14 +111,14 @@ export function createRigCloud({ doc, overlay, radius, unit, media, state, viewp
     let height = cloudState.height;
     let sideAway = cursorPoint ? (anchor.x >= cursorPoint.x ? 1 : -1) : 1;
     let wantBelow = cloudState.below
-      ? anchor.y - radius - height - 36 * unit < 8 + height
-      : anchor.y - radius - height - 36 * unit < 8;
+      ? anchor.y - up - height - 36 * unit < 8 + height
+      : anchor.y - up - height - 36 * unit < 8;
     cloudState.below = wantBelow;
     let fitX = (x) => clamp(x, width / 2 + 8, view.width - width / 2 - 8);
     let fitY = (y) => clamp(y, height / 2 + 8, view.height - height / 2 - 8);
-    let above = anchor.y - radius - 22 * unit - height / 2;
-    let below = anchor.y + radius + 22 * unit + height / 2;
-    let near = radius + 22 * unit + width / 2;
+    let above = anchor.y - up - 22 * unit - height / 2;
+    let below = anchor.y + down + 22 * unit + height / 2;
+    let near = aside + 22 * unit + width / 2;
     let preferredY = wantBelow ? below : above;
     let otherY = wantBelow ? above : below;
     // The preferred spot first, then the other places round the body: the cloud
@@ -123,8 +137,13 @@ export function createRigCloud({ doc, overlay, radius, unit, media, state, viewp
       { x: centreX, y: otherY },
     ].map((c) => ({ x: fitX(c.x), y: fitY(c.y) }));
     // The cloud never covers what is marked, nor the robot's own body.
-    let bodyR = radius * Math.max(scale, 0.02) + 6;
-    let body = { left: anchor.x - bodyR, right: anchor.x + bodyR, top: anchor.y - bodyR, bottom: anchor.y + bodyR };
+    let drawn = Math.max(scale, 0.02);
+    let body = {
+      left: centre.x - (extent.left * drawn + 6),
+      right: centre.x + (extent.right * drawn + 6),
+      top: centre.y - (extent.top * drawn + 6),
+      bottom: centre.y + (extent.bottom * drawn + 6),
+    };
     let zones = [...focusZones(time), body];
     let covered = (c) => zones.reduce((sum, zone) => sum + overlapArea(c.x, c.y, width, height, zone, 8), 0);
     // Keep the spot already in use while it stays clear and close to the robot, so the cloud does not hop; the
@@ -166,19 +185,19 @@ export function createRigCloud({ doc, overlay, radius, unit, media, state, viewp
       cloudState.reachW += (width - cloudState.reachW) * grow;
       cloudState.reachH += (height - cloudState.reachH) * grow;
     }
-    let halfBody = bodyR;
-    let vx = cloudState.x - anchor.x;
-    let vy = cloudState.y - anchor.y;
+    let halfBody = Math.max(extent.left, extent.right, extent.top, extent.bottom) * drawn + 6;
+    let vx = cloudState.x - centre.x;
+    let vy = cloudState.y - centre.y;
     let reachX = halfBody + cloudState.reachW / 2 + 8;
     let reachY = halfBody + cloudState.reachH / 2 + 8;
     if (Math.abs(vx) < reachX && Math.abs(vy) < reachY) {
       let k = Infinity;
       if (Math.abs(vx) > 1e-6) k = Math.min(k, reachX / Math.abs(vx));
       if (Math.abs(vy) > 1e-6) k = Math.min(k, reachY / Math.abs(vy));
-      if (k === Infinity) cloudState.y = anchor.y - reachY;
+      if (k === Infinity) cloudState.y = centre.y - reachY;
       else {
-        cloudState.x = anchor.x + vx * k;
-        cloudState.y = anchor.y + vy * k;
+        cloudState.x = centre.x + vx * k;
+        cloudState.y = centre.y + vy * k;
       }
     }
     let wobble = media.matches ? 0 : Math.sin(time / 480) * 2.2;
@@ -190,8 +209,8 @@ export function createRigCloud({ doc, overlay, radius, unit, media, state, viewp
     // Thought-bubble puffs trail from the avatar up to the cloud.
     let toward = Math.hypot(cloudState.x - anchor.x, cloudState.y - anchor.y) || 1;
     let from = {
-      x: anchor.x + (cloudState.x - anchor.x) / toward * (radius + 6),
-      y: anchor.y + (cloudState.y - anchor.y) / toward * (radius + 6),
+      x: anchor.x + (cloudState.x - anchor.x) / toward * (collision + 6),
+      y: anchor.y + (cloudState.y - anchor.y) / toward * (collision + 6),
     };
     let faceX = anchor.x - cloudState.x;
     let faceY = anchor.y - cloudState.y;

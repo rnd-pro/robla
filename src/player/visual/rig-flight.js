@@ -1,5 +1,5 @@
 import { routeAround as routeBodyAround } from './rig-route.js';
-import { EDGE_MARGIN } from './rig-perch.js';
+import { keepInside } from './rig-perch.js';
 
 // The web has no length limit; only an absurd distance is held back.
 const MAX_WEB_PX = 1100;
@@ -15,11 +15,11 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  * out, rolls with its acceleration and hovers. The character's motion profile sets every spring, time constant and
  * limit.
  *
- * @param {{ state: any, character: import('./rig-character.js').PresenterCharacter, radius: number,
+ * @param {{ state: any, character: import('./rig-character.js').PresenterCharacter, collision: number,
  *   media: { matches: boolean }, perch: ReturnType<typeof import('./rig-perch.js').createRigPerch>,
  *   viewport: () => { width: number, height: number }, bodySize: () => number, startFreeArm: () => void }} rig
  */
-export function createRigFlight({ state, character, radius, media, perch, viewport, bodySize, startFreeArm }) {
+export function createRigFlight({ state, character, collision, media, perch, viewport, bodySize, startFreeArm }) {
   let { motion } = character;
   let reel = 1;
   let clawPrev = null;
@@ -57,7 +57,7 @@ export function createRigFlight({ state, character, radius, media, perch, viewpo
         state.clawSlow.y += (look.y - state.clawSlow.y) * ease;
         state.aim = state.plan
           ? routeBodyAround(pos, perch.planPerch(state.clawSlow), perch.planFrame(), {
-            gap: radius + 14, view: viewport(), low: radius + EDGE_MARGIN,
+            gap: collision + 14, view: viewport(), low: Math.max(...Object.values(perch.edges())),
           })
           : perch.fit(state.clawSlow);
         if (state.plan) {
@@ -78,8 +78,8 @@ export function createRigFlight({ state, character, radius, media, perch, viewpo
       } else {
         // A body sitting over the selection frame always hurries out of it.
         let frameRect = state.active !== null && !drag ? perch.selectionRect() : null;
-        overFrame = Boolean(frameRect && pos.x > frameRect.left - radius && pos.x < frameRect.right + radius
-          && pos.y > frameRect.top - radius && pos.y < frameRect.bottom + radius);
+        overFrame = Boolean(frameRect && pos.x > frameRect.left - collision && pos.x < frameRect.right + collision
+          && pos.y > frameRect.top - collision && pos.y < frameRect.bottom + collision);
         let { phase } = state.free;
         let landed = overFrame ? true : phase === 'throw' ? false : (phase === 'push' || drag || pinned) ? true
           : state.gripClosed || !state.cursorPoint || state.active === null || clawSpeed < motion.landedSpeedPxS;
@@ -109,6 +109,17 @@ export function createRigFlight({ state, character, radius, media, perch, viewpo
           pos.vx *= cap / speed;
           pos.vy *= cap / speed;
         }
+      }
+      // The layer's edges are a wall: a spring that overshoots, or a shove, stops there instead of carrying the drawing
+      // off screen.
+      let inside = keepInside(pos, viewport(), perch.edges());
+      if (inside.x !== pos.x) {
+        pos.x = inside.x;
+        pos.vx = 0;
+      }
+      if (inside.y !== pos.y) {
+        pos.y = inside.y;
+        pos.vy = 0;
       }
       moving = (aim && Math.hypot(aim.x - goal.x, aim.y - goal.y) > 0.4) || Math.hypot(goal.x - pos.x, goal.y - pos.y) > 0.4 || Math.hypot(pos.vx, pos.vy) > 4;
     }

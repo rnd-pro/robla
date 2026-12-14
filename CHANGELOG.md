@@ -6,6 +6,10 @@ All notable changes to `robla` are documented in this file.
 
 ### Changed
 - `robla/player/visual`: the presenter rig takes a character (`character` option, `PRESENTER_CHARACTERS`, `resolvePresenterCharacter`, `presenterCharacterProblems`): its look and motion profile are data of the character, and the Robla Robot is the first and default one, drawn and moving as before frame for frame. The rig is split by responsibility (flight, perching, arms, face, speech, cloud, drag, trace).
+- `robla/player/visual`: a presenter character declares its placement (collision radius, drawn extent, eye point, speech anchor) and its claw and hose width; the edge clamps keep the drawn extent on screen at the body's scale and stop an overshooting body at the edge, for the Robla Robot too (scaled above 1 it could be cut by a few pixels at the window edge).
+
+### Added
+- `robla/player/visual`: the Scout Robla Robot (`scout-robla-robot`), a compact presenter character with an LED-matrix face (three face plates), fans that spin with its speed, an antenna light, three-prong grabbers and a quicker motion profile.
 
 ## [0.4.0] - 2026-12-13
 

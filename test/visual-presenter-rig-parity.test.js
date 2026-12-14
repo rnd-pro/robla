@@ -29,6 +29,11 @@ globalThis.DOMRect ??= class DOMRect {
   }
 };
 
+// The last bits of a computed float differ between Node versions (the CI runs older ones than a developer may), so
+// every decimal is recorded to a thousandth of a px, far below anything a browser draws.
+const DECIMAL = /-?\d+\.\d+(?:e[-+]?\d+)?|-?\d+e[-+]?\d+/g;
+const roundNumbers = (text) => text.replace(DECIMAL, (number) => String(Math.round(Number(number) * 1000) / 1000));
+
 function polygonLength(d) {
   let numbers = (d ?? '').match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number) ?? [];
   let length = 0;
@@ -111,7 +116,7 @@ function playInDom() {
     if (hands.length) shown.add(`arms:${hands.length}`);
     for (let trace of frame.traces) if (trace.type === 'mask-change') shown.add(`mask:${trace.mask}`);
     let styles = [...window.document.head.querySelectorAll('style')].map((style) => style.textContent).join('\n');
-    let drawn = `${overlay.outerHTML}\n${styles}\n${JSON.stringify(frame.traces)}`;
+    let drawn = roundNumbers(`${overlay.outerHTML}\n${styles}\n${JSON.stringify(frame.traces)}`);
     let digest = createHash('sha256').update(drawn).digest('hex');
     let scenario = scenarios[frame.scenario] ??= {
       frames: 0,

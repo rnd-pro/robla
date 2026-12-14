@@ -17,7 +17,7 @@ const VALUE_OF = {
 /**
  * One field as a label and its input.
  *
- * @param {import('../scene-fields.js').SceneFieldRow} row
+ * @param {import('../scene-field-rows.js').SceneFieldRow} row
  */
 function fieldElement(row) {
   let input = row.type === 'choice' ? document.createElement('select') : document.createElement('input');

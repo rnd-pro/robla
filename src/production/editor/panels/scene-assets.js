@@ -21,8 +21,9 @@ async function base64Of(file) {
 /**
  * `<robla-scene-assets>`: what the scene can show. The registered assets, each placed as a new layer by its button;
  * the images in layers/ the document does not register yet, and an upload of a new one, registered with the origin
- * chosen; and the avatars on offer: the packed avatars of the character tabs (copied in when added) and those
- * already in the scene folder.
+ * chosen; the avatars on offer: the packed avatars of the character tabs (copied in when added) and those already in
+ * the scene folder; and the sound library, each sound added as a new source (its clips copied into sounds/), with the
+ * folder's sound files.
  */
 export class RoblaSceneAssets extends Symbiote {
   init$ = {
@@ -34,6 +35,9 @@ export class RoblaSceneAssets extends Symbiote {
     avatarRows: [],
     noAssets: true,
     noAvatars: true,
+    soundRows: [],
+    soundFileRows: [],
+    noSounds: true,
   };
 
   #origin() {
@@ -86,6 +90,19 @@ export class RoblaSceneAssets extends Symbiote {
       }).catch(() => {}),
     }));
     this.$.noAvatars = !offered.length;
+    let { sounds = [], files: soundFiles = [] } = session?.state.sounds ?? {};
+    this.$.soundRows = sounds.map((entry) => ({
+      label: entry.label,
+      detail: TEXT.sound.sounds(entry.files.length, entry.files.reduce((sum, file) => sum + file.bytes, 0)),
+      credit: `${TEXT.origins[entry.files[0]?.origin] ?? entry.files[0]?.origin}, ${entry.files[0]?.license}`,
+      canEdit,
+      onAdd: () => session.addSound(entry.id).catch(() => {}),
+    }));
+    this.$.noSounds = !sounds.length;
+    this.$.soundFileRows = soundFiles.map((file) => ({
+      file: file.file,
+      detail: file.clip ? `${Math.round(file.bytes / 1024)} KB` : `${Math.round(file.bytes / 1024)} KB, ${TEXT.sound.unused}`,
+    }));
   }
 
   renderCallback() {
@@ -134,6 +151,22 @@ RoblaSceneAssets.template = html`
         <span>{{title}} <small>{{detail}}</small></span>
         <sn-button size="sm" ${{onclick: 'onAdd', '@hidden': '!canAdd'}}>${TEXT.addActor}</sn-button>
       </li>
+    </template>
+  </ul>
+  <h3>${TEXT.sound.library}</h3>
+  <p ${{'@hidden': '!noSounds'}}>${TEXT.sound.noLibrary}</p>
+  <ul itemize="soundRows">
+    <template>
+      <li>
+        <span>{{label}} <small>{{detail}}; {{credit}}</small></span>
+        <sn-button size="sm" ${{onclick: 'onAdd', '@hidden': '!canEdit'}}>${TEXT.sound.add}</sn-button>
+      </li>
+    </template>
+  </ul>
+  <h3>${TEXT.sound.folder}</h3>
+  <ul itemize="soundFileRows">
+    <template>
+      <li><span><code>{{file}}</code> {{detail}}</span></li>
     </template>
   </ul>
 `;

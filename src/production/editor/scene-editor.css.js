@@ -172,6 +172,26 @@ export default css`
         & .selection {
           outline: 2px solid var(--sn-sys-accent);
         }
+
+        & .sounds button {
+          position: absolute;
+          display: grid;
+          place-items: center;
+          width: var(--sn-button-min-height);
+          height: var(--sn-button-min-height);
+          padding: 0;
+          translate: -50% -50%;
+          border: 1px solid var(--sn-sys-on-surface-faint);
+          border-radius: var(--sn-radius-full);
+          background: var(--sn-sys-surface);
+          color: var(--sn-sys-on-surface);
+          cursor: grab;
+
+          &[data-selected] {
+            border-color: var(--sn-sys-accent);
+            color: var(--sn-sys-accent);
+          }
+        }
       }
     }
 

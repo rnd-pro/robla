@@ -1,13 +1,14 @@
 // What the Scene workspace's panels show of a scene document: the timeline's tracks and the scene layers tree. Pure;
 // the ids are the item keys of scene-edits.js, so a choice in either names the item to select or edit.
 import { frameOf, TIMELINE_FPS } from './scene-edits.js';
+import { soundTimeline, soundTreeGroup } from './scene-sound-edits.js';
 
 /** How long a key or cue is drawn on the timeline, in frames. */
 const MARK_FRAMES = 6;
 
 /**
- * The timeline's tracks for a composition: the camera keys, each layer with keys, and each actor's cues; with a
- * marker at the rest frame.
+ * The timeline's tracks for a composition: the camera keys, each layer with keys, each actor's cues and each sound
+ * track's sources; with a marker at the rest frame.
  *
  * @param {any} doc
  * @param {'desktop' | 'portrait'} composition
@@ -43,6 +44,7 @@ export function timelineOf(doc, composition, text) {
         label: actor.id,
         clips: (doc.cues ?? []).filter((cue) => cue.actor === actor.id).map((cue) => mark(`cue:${cue.id}`, cue.atMs, `${text.cueKinds[cue.kind]} ${cue.kind === 'line' ? cue.turn : JSON.stringify(cue.value)}`)),
       })),
+      ...soundTimeline(doc, frameOf),
     ],
     markers: [
       {
@@ -54,8 +56,8 @@ export function timelineOf(doc, composition, text) {
 }
 
 /**
- * The scene layers tree: the scene and camera, the layers far to near, the actors and the atmosphere, each with its
- * preview visibility and, for layers, its depth order.
+ * The scene layers tree: the scene and camera, the layers far to near, the actors, the atmosphere and the sound
+ * tracks with their sources, each with its preview visibility and, for layers, its depth order.
  *
  * @param {any} doc
  * @param {Set<string>} hidden
@@ -143,5 +145,6 @@ export function sceneTreeItems(doc, hidden, text) {
         },
       ],
     },
+    soundTreeGroup(doc, visibility, text),
   ];
 }

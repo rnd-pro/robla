@@ -5,49 +5,10 @@ import { placed } from '../../scene/format.js';
 import { SCENE_CUE_KINDS, SCENE_GAZES } from '../../scene/validate.js';
 import { EDITOR_TEXT } from './editor-text.js';
 import { itemOf, keyAt, parseKey } from './scene-edits.js';
+import { choices, removing, row } from './scene-field-rows.js';
+import { SOUND_KINDS, soundSceneRows } from './scene-sound-fields.js';
 
 const TEXT = EDITOR_TEXT.scene;
-
-/**
- * @typedef {{
- *   field: string,
- *   label: string,
- *   type: 'number' | 'text' | 'flag' | 'choice',
- *   value: unknown,
- *   options?: { value: string, label: string }[],
- *   set: (value: any) => void,
- * }} SceneFieldRow
- * @typedef {{ id: string, label: string, run: () => void }} SceneFieldAction
- */
-
-/**
- * @param {string} field
- * @param {unknown} value
- * @param {(value: any) => void} set
- * @param {Partial<SceneFieldRow>} [more]
- * @returns {SceneFieldRow}
- */
-function row(field, value, set, more = {}) {
-  return {
-    field,
-    label: TEXT.fields[field] ?? field,
-    type: 'number',
-    value,
-    set,
-    ...more,
-  };
-}
-
-/**
- * @param {string[]} values
- * @param {Record<string, string>} [labels]
- */
-function choices(values, labels = {}) {
-  return values.map((value) => ({
-    value,
-    label: labels[value] ?? value,
-  }));
-}
 
 /**
  * The keyed fields of the camera or a layer at the playhead, with the action that adds or removes the key there.
@@ -75,18 +36,6 @@ function keyed(session, target, labels) {
     rows,
     actions: target === 'camera' && keys.length < 2 && index >= 0 ? [] : [action],
     note: index < 0 ? TEXT.noKeyHere : TEXT.keyAt(keys[index].atMs),
-  };
-}
-
-/**
- * @param {import('./scene-session.js').SceneSession} session
- * @param {string} key
- */
-function removing(session, key) {
-  return {
-    id: 'remove',
-    label: TEXT.remove,
-    run: () => session.remove(key),
   };
 }
 
@@ -120,6 +69,7 @@ const KINDS = {
         }),
         row('pointerReach', doc.interaction?.pointer?.reach ?? 0, sway('pointer')),
         row('tiltReach', doc.interaction?.tilt?.reach ?? 0, sway('tilt')),
+        ...soundSceneRows(session),
       ],
     };
   },
@@ -322,6 +272,7 @@ const KINDS = {
       actions: [removing(session, key)],
     };
   },
+  ...SOUND_KINDS,
 };
 
 /**
@@ -339,7 +290,12 @@ function avatarOf(session, actor) {
  * or the item is gone.
  *
  * @param {import('./scene-session.js').SceneSession} session
- * @returns {{ title: string, rows: SceneFieldRow[], actions?: SceneFieldAction[], note?: string } | null}
+ * @returns {{
+ *   title: string,
+ *   rows: import('./scene-field-rows.js').SceneFieldRow[],
+ *   actions?: import('./scene-field-rows.js').SceneFieldAction[],
+ *   note?: string,
+ * } | null}
  */
 export function sceneFieldsOf(session) {
   let { doc, selected } = session.state;

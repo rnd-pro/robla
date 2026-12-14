@@ -92,7 +92,7 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
   let browser = await launchChrome(profile, { webgl: true });
   let inspector = (expression) => browser.evaluate(`(() => {
     let inspector = document.querySelector('robla-avatar-inspector');
-    let live = document.querySelector('robla-avatar');
+    let live = document.querySelector('robla-editor-viewport robla-avatar');
     return ${expression};
   })()`);
   let slide = (path, value) => inspector(`(() => {
@@ -107,9 +107,9 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     await waitFor(() => browser.evaluate(`Boolean(${mode('live')})`), 'the live mode');
     await browser.evaluate(`${mode('live')}.click()`);
     await waitFor(() => inspector('inspector.querySelectorAll("sn-slider").length > 0'), 'the inspector rows', 30000);
-    // The fit switch shows only for a rig that stands on the stage's bottom edge: not for this full-body one.
+    // The placement editor edits a rig that stands on the stage's bottom edge: not this full-body one.
     assert.equal(await inspector('Boolean(live.stance)'), false);
-    assert.equal(await inspector('inspector.ref.fit.closest("section").hidden'), true);
+    assert.equal(await inspector('document.querySelector("robla-placement-editor").$.noTarget'), true);
     // Given a stance, it stands on the element's bottom edge, again after the element is resized narrower.
     let { width, height } = avatar.canvas;
     let standGap = () => inspector(`(() => {

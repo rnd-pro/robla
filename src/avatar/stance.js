@@ -101,10 +101,11 @@ function motionSamples(avatar, rig) {
  * Where an avatar's eyes are at rest (see `avatarEyes`) and how far its head reaches up and to the sides over all the
  * motion the engine can give it: the head turned, nodded and tilted to the ends of its rig's ranges, the body turned,
  * breathing, its hair and other physics swung out, and its own gestures. In canvas units, rounded outwards; null
- * without eyes. A page keeps it with the avatar, so a still can be placed before the avatar loads.
+ * without eyes (a page then keeps its own framing), and `reach` null when no layer moves with `head.pitch`. A page
+ * keeps it with the avatar, so a still can be placed before the avatar loads.
  *
  * @param {any} avatar a valid `avatar.json`
- * @returns {{ eyes: [number, number], reach: { top: number, left: number, right: number } } | null}
+ * @returns {{ eyes: [number, number], reach: { top: number, left: number, right: number } | null } | null}
  */
 export function measureStance(avatar) {
   let rig = createRig(avatar);
@@ -117,19 +118,13 @@ export function measureStance(avatar) {
     right: -Infinity,
   };
   for (let values of motionSamples(avatar, rig)) extend(rig.evaluate(values), head, bounds);
-  if (!(bounds.right >= bounds.left)) {
-    bounds = {
-      left: eyes[0],
-      top: eyes[1],
-      right: eyes[0],
-    };
-  }
   return {
     eyes: [Math.round(eyes[0]), Math.round(eyes[1])],
-    reach: {
+    // No layer moves with `head.pitch`: the reach is unknown, and `standAvatar` counts the whole region as the head.
+    reach: bounds.right >= bounds.left ? {
       top: Math.floor(bounds.top),
       left: Math.floor(bounds.left),
       right: Math.ceil(bounds.right),
-    },
+    } : null,
   };
 }

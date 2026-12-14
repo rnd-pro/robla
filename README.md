@@ -113,7 +113,7 @@ node ./examples/minimal-tour/run.mjs
 | `robla/lesson` | `parseShowMd`, `parseCourseGraph`, `resolveSemanticTarget`, `createStrokeEngine`, `createShowMdRuntime` |
 | `robla/voice` | `createSpeechEngine`, `prepareSpeech`, `createVoiceListener`, `matchVoiceIntent`, `matchAnswer` |
 | `robla/avatar` | `createSkeletalAvatar`, `loadAvatar`, `fitAvatarHead`, `measureStance`, `pickAtlas`, `validateAvatar`, `checkAvatar`, `robotPortraitMarkup` |
-| `robla/avatar/layout` | `placeAvatar`, `standAvatar`, `fitAvatarHead`, `avatarEyes` (placement without the engine) |
+| `robla/avatar/layout` | `placeAvatar`, `standAvatar`, `standAvatarPlacement`, `resolvePlacement`, `fitAvatarHead`, `avatarEyes` (placement without the engine) |
 | `robla/avatar/pack` | `packAvatar`, `readSkin` |
 | `robla/avatar/png` | PNG encoder / decoder |
 | `robla/logo` | `createRoblaLogoController`, `randomRoblaLogoDesign`, `buildRoblaLogo`, `ROBLA_LOGO_VIEWBOX`, `ROBLA_LOGO_DEFAULTS` |

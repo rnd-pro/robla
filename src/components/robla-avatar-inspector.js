@@ -59,9 +59,7 @@ function inspectorGroups(described, section, state, thumbOf) {
  * and builds on symbiote-ui controls (an optional peer dependency) and their `--sn-*` theme tokens. The page around
  * it may check each change (the `robla-overrides-change` event, `detail: { overrides }`) and show the result through
  * `showCheck`; with `savable` set it offers to save them (the `robla-overrides-save` event). Beside the moods it plays
- * the avatar's own gestures (`gestures.custom`), which are not tuned. For an avatar that stands on the element's bottom
- * edge (its `stance`), it switches the horizontal fit (`fit`: `contain` or `crop`) to compare them on the page's
- * proportions; the page hears of it by the `robla-fit-change` event (`detail: { fit }`). Its text comes from
+ * the avatar's own gestures (`gestures.custom`), which are not tuned. Its text comes from
  * `label-<key>` attributes (`ROBLA_INSPECTOR_LABELS_EN`).
  */
 export class RoblaAvatarInspector extends Symbiote {
@@ -71,9 +69,6 @@ export class RoblaAvatarInspector extends Symbiote {
     '@label-effects': '',
     '@label-moods': '',
     '@label-gestures': '',
-    '@label-fit': '',
-    '@label-fit-contain': '',
-    '@label-fit-crop': '',
     '@label-no-physics': '',
     '@label-no-parallax': '',
     '@label-no-effects': '',
@@ -92,7 +87,6 @@ export class RoblaAvatarInspector extends Symbiote {
     findings: [],
     findingsText: '',
     noTarget: true,
-    standing: false,
     savable: false,
     onExport: () => this.#export(),
     onSave: () => this.dispatchEvent(new CustomEvent('robla-overrides-save', {
@@ -123,8 +117,6 @@ export class RoblaAvatarInspector extends Symbiote {
     this.#thumbs.clear();
     this.$.groups = [];
     this.$.noTarget = false;
-    this.$.standing = Boolean(target.stance);
-    this.ref.fit.value = target.getAttribute('fit') === 'crop' ? 'crop' : 'contain';
     this.#overrides = createOverrides(target.avatar, target.avatarSha256);
     this.#fillMoods();
     if (overrides) {
@@ -247,20 +239,6 @@ export class RoblaAvatarInspector extends Symbiote {
     this.#change(setOverride(this.#target.avatar, this.#overrides, slider.name, value));
   }
 
-  /**
-   * @param {string} fit
-   */
-  #setFit(fit) {
-    if (!this.#target) return;
-    this.#target.setAttribute('fit', fit);
-    this.dispatchEvent(new CustomEvent('robla-fit-change', {
-      bubbles: true,
-      detail: {
-        fit,
-      },
-    }));
-  }
-
   #export() {
     if (!this.#overrides) return;
     let url = URL.createObjectURL(new Blob([`${JSON.stringify(this.#overrides, null, 2)}\n`], {
@@ -284,7 +262,6 @@ export class RoblaAvatarInspector extends Symbiote {
       this.$.groups = [];
       this.#renderRows();
     });
-    this.ref.fit.addEventListener('sn-segmented-change', () => this.#setFit(this.ref.fit.value));
     this.ref.mood.addEventListener('sn-segmented-change', () => {
       this.#state = this.ref.mood.value;
       this.#renderRows();
@@ -293,13 +270,6 @@ export class RoblaAvatarInspector extends Symbiote {
 }
 
 RoblaAvatarInspector.template = html`
-  <section ${{'@hidden': '!standing'}}>
-    <h4 ${{textContent: '@label-fit'}}></h4>
-    <sn-segmented-control ref="fit" value="contain" process-inner-html="false">
-      <button type="button" value="contain" ${{textContent: '@label-fit-contain'}}></button>
-      <button type="button" value="crop" ${{textContent: '@label-fit-crop'}}></button>
-    </sn-segmented-control>
-  </section>
   <sn-segmented-control ref="section" value="physics" process-inner-html="false">
     <button type="button" value="physics" ${{textContent: '@label-physics'}}></button>
     <button type="button" value="parallax" ${{textContent: '@label-parallax'}}></button>

@@ -28,9 +28,10 @@ function parseView(text) {
  * `eyeLevel()` and `aim(point)` give where its eyes are drawn and how it turns to a point of the viewport.
  * The `framing` property, `(avatar, { width, height }) => view`, frames it from its own size instead, again on every
  * resize, or when `reframe()` is called. A partial-body avatar given a `stance` (see `standAvatar`) stands on the
- * element's bottom edge instead, as large as its head's reach allows, and `fit` chooses the horizontal fit: `contain`
- * (the default) keeps the stance's whole width in view, `crop` enlarges it around the eyes and lets the body pass the
- * sides; `stand` measures the stance from the loaded avatar itself (see `measureStance`: up to a couple of seconds of
+ * element's bottom edge instead, as large as its head's reach allows, as its `placement` settings say (see
+ * `resolvePlacement`: horizontal fit, vertical anchor, eye target, clearance, bottom offset, scale, zoom limit), and the
+ * `fit` attribute, when set, chooses the horizontal fit over them: `contain` (the default) keeps the stance's whole
+ * width in view, `crop` enlarges it around the eyes and lets the body pass the sides; `stand` measures the stance from the loaded avatar itself (see `measureStance`: up to a couple of seconds of
  * the main thread, once per load), standing it on its lowest bottom cut, for a page that keeps none. The atlas is
  * loaded at the density the element shows it at, or the densest with `full-atlas` (for a recording). With a `ctx`
  * shared with a `<robla-player>` (or its `player` property set to an engine player) it speaks the tour's lines, takes
@@ -52,6 +53,8 @@ export class RoblaAvatar extends Symbiote {
   #framing = null;
   #stance = null;
   #measuredStance = null;
+  /** @type {Partial<import('../avatar/placement.js').PlacementSettings>} */
+  #placement = {};
   #player = null;
   #unfollow = null;
   #stopGaze = null;
@@ -141,6 +144,22 @@ export class RoblaAvatar extends Symbiote {
     this.reframe();
   }
 
+  /**
+   * How a standing avatar is presented (see `resolvePlacement`), over the engine defaults.
+   *
+   * @returns {Partial<import('../avatar/placement.js').PlacementSettings>}
+   */
+  get placement() {
+    return this.#placement;
+  }
+
+  set placement(settings) {
+    this.#placement = {
+      ...settings,
+    };
+    this.reframe();
+  }
+
   /** @param {string} state */
   setState(state) {
     this.#perform().state = state;
@@ -215,8 +234,12 @@ export class RoblaAvatar extends Symbiote {
 
   #viewOf(avatar) {
     let stance = this.stance;
-    return this.#framing?.(avatar, this.#box()) ?? (stance && standAvatar(stance, this.#box(), {
+    let fit = this.$.fit ? {
       fit: this.$.fit === 'crop' ? 'crop' : 'contain',
+    } : {};
+    return this.#framing?.(avatar, this.#box()) ?? (stance && standAvatar(stance, this.#box(), {
+      ...this.#placement,
+      ...fit,
     })) ?? this.#ownView(avatar);
   }
 

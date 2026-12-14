@@ -252,7 +252,7 @@ test('a standing figure follows a free region, a size cap and its eyes', async (
     top: 100,
     centre: 300,
     align: 'eyes',
-    scale: 0.3,
+    maxScale: 0.3,
   };
   let view = standAvatar(STANCE, box, options);
   let [eyeX] = drawnAt(view, box, STANCE.eyes);
@@ -266,6 +266,7 @@ test('a standing figure follows a free region, a size cap and its eyes', async (
   // Eyes that would fall below the floor lift the figure off its line, onto the floor.
   let lifted = standAvatar(STANCE, box, {
     ...options,
+    anchor: 'stand',
     floor: 400,
   });
   let [, liftedEyes] = drawnAt(lifted, box, STANCE.eyes);
@@ -273,11 +274,18 @@ test('a standing figure follows a free region, a size cap and its eyes', async (
   assert.ok(Math.abs(liftedEyes - 400) < 1e-9 && liftedBottom < 700);
   assert.deepEqual(standAvatar(STANCE, box, {
     ...options,
+    anchor: 'stand',
     floor: 1000,
   }), view, 'a floor below the eyes changes nothing');
+  assert.deepEqual(standAvatar(STANCE, box, {
+    ...options,
+    floor: 400,
+    rise: 500,
+  }), view, 'the bottom anchor keeps its line');
   // A line allowed to rise lets the figure up into the room above its head, at its size.
   let risen = standAvatar(STANCE, box, {
     ...options,
+    anchor: 'stand',
     rise: 500,
   });
   let [, risenTop] = drawnAt(risen, box, [0, STANCE.reach.top]);
@@ -295,7 +303,7 @@ test('the stance is measured from the rig: eyes at rest, the head reach over its
   let { avatar } = bottomCutAvatar('full');
   let stance = measureStance(avatar);
   assert.deepEqual(stance.eyes, EYES.map(Math.round));
-  assert.ok(stance.reach.top <= stance.eyes[1] && stance.reach.left <= stance.eyes[0] && stance.reach.right >= stance.eyes[0]);
+  assert.equal(stance.reach, null, 'no layer moves with head.pitch: the reach is unknown');
   let host = JSON.parse(readFileSync(new URL('../examples/dialog-tour/assets/host/avatar.json', import.meta.url), 'utf8'));
   let measured = measureStance(host);
   let rest = createRig(host).evaluate({});

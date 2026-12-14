@@ -1,8 +1,8 @@
 // A scene's sound played with Web Audio: its loops, its seeded one-shots, and the strokes of a gesture, each source
 // placed by the camera (pan, gain and air) and its tracks ducked under speech. Nothing is made before `unlock`, which
-// a page calls from the reader's gesture; nothing sounds while muted. The scene player drives it once per frame
-// (`step`) and stops it on pause, seek and hidden pages (`halt`): what should sound is worked out again on every
-// frame from the scene's time, so a pause, a seek or a replay never leaves a second copy of a loop.
+// a page calls from the reader's gesture, and nothing is made, fetched or heard while muted. The scene player drives
+// it once per frame (`step`) and stops it on pause, seek and hidden pages (`halt`): what should sound is worked out
+// again on every frame from the scene's time, so a pause, a seek or a replay never leaves a second copy of a loop.
 import { SOUND_DEFAULTS } from './sound-format.js';
 import { hearing, loopOffsetMs, loopsAt, soundPlaysBetween, sourcePoint } from './sound-timeline.js';
 
@@ -66,7 +66,10 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
   let master = null;
   /** @type {Map<string, AudioBuffer>} */
   let buffers = new Map();
-  let loading = null;
+  /** @type {Map<string, Promise<void>>} the fetches under way, by clip */
+  let fetching = new Map();
+  /** Whether the page asked for the sound (`unlock`): a muted scene makes and fetches nothing until it is on. */
+  let wanted = false;
   /** @type {Map<string, { gain: GainNode, duck: GainNode }>} */
   let tracks = new Map();
   /** @type {Map<string, { input: AudioNode, filter?: BiquadFilterNode, panner?: StereoPannerNode, gain?: GainNode }>} */
@@ -145,23 +148,34 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
     return true;
   };
 
-  /** Fetches and decodes the clips the scene in use names and has not decoded yet. */
-  let load = () => {
-    let wanted = (sound()?.clips ?? []).filter((clip) => !buffers.has(clip.id));
-    loading = Promise.all(wanted.map(async (clip) => {
-      try {
-        let response = await fetch(new URL(clip.src, base));
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        let buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-        if (!disposed) buffers.set(clip.id, buffer);
-      } catch (error) {
-        trace('clip-error', {
-          clip: clip.id,
-          message: String(error?.message ?? error),
-        });
-      }
-    }));
-    return loading;
+  /** Fetches and decodes the clips the scene in use names, each once: decoded already or on its way is not asked again. */
+  let load = () => Promise.all((sound()?.clips ?? []).filter((clip) => !buffers.has(clip.id)).map((clip) => {
+    if (!fetching.has(clip.id)) {
+      fetching.set(clip.id, (async () => {
+        try {
+          let response = await fetch(new URL(clip.src, base));
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          let buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          if (!disposed) buffers.set(clip.id, buffer);
+        } catch (error) {
+          trace('clip-error', {
+            clip: clip.id,
+            message: String(error?.message ?? error),
+          });
+        }
+        fetching.delete(clip.id);
+      })());
+    }
+    return fetching.get(clip.id);
+  })).then(() => {});
+
+  /** Makes the context and loads the clips once the sound is asked for and on; resolves when they are decoded. */
+  let start = () => {
+    if (disposed || !wanted || muted) return Promise.resolve();
+    if (!ctx && !build()) return Promise.resolve();
+    master.gain.setTargetAtTime(masterLevel(), ctx.currentTime, SMOOTH_S);
+    if (live()) ctx.resume?.()?.catch(() => {});
+    return load();
   };
 
   let stopVoice = (voice, seconds = STOP_S) => {
@@ -367,31 +381,29 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
 
   return {
     /**
-     * Makes the audio context and loads the clips. Call it from the reader's gesture (a click on Play): browsers
-     * start sound only then. Resolves when the clips are decoded.
+     * Asks for the sound: makes the audio context and loads the clips. Call it from the reader's gesture (a click on
+     * Play): browsers start sound only then. While muted nothing is made or fetched; `setMuted(false)`, from the click
+     * that turns the sound on, starts it then. Resolves when the clips are decoded.
      */
     unlock() {
-      if (disposed) return Promise.resolve();
-      if (!ctx && !build()) return Promise.resolve();
-      if (live()) (muted ? ctx.suspend?.() : ctx.resume?.())?.catch(() => {});
-      return loading ?? load();
+      wanted = true;
+      return start();
     },
     unlocked: () => Boolean(ctx),
     /**
      * Mutes or unmutes the scene's sound at once; a muted scene schedules nothing and its context is suspended.
+     * Unmuting a scene whose sound was asked for starts it as `unlock` does (call it from the reader's click).
      *
      * @param {boolean} next
      */
     setMuted(next) {
       muted = Boolean(next);
-      if (!ctx) return;
+      if (!muted) return start();
+      if (!ctx) return Promise.resolve();
       master.gain.setTargetAtTime(masterLevel(), ctx.currentTime, SMOOTH_S);
-      if (muted) {
-        halt();
-        if (live()) globalThis.setTimeout(() => muted && ctx?.state === 'running' && ctx.suspend(), (STOP_S + 0.1) * 1000);
-      } else if (live()) {
-        ctx.resume?.().catch(() => {});
-      }
+      halt();
+      if (live()) globalThis.setTimeout(() => muted && ctx?.state === 'running' && ctx.suspend(), (STOP_S + 0.1) * 1000);
+      return Promise.resolve();
     },
     muted: () => muted,
     /**
@@ -425,7 +437,7 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
       if (!ctx) return;
       master.gain.setTargetAtTime(masterLevel(), ctx.currentTime, SMOOTH_S);
       wire();
-      loading = load();
+      if (!muted) load();
     },
     /** What is going on, for checks: the context's state, voices sounding, clips decoded. */
     stats: () => ({
@@ -434,6 +446,7 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
       loops: [...loops.keys()],
       shots: shots.size,
       clips: buffers.size,
+      fetching: fetching.size,
     }),
     /** The audio context, once unlocked. */
     context: () => ctx,

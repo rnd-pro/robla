@@ -301,7 +301,7 @@ export const COMMAND_INPUTS = Object.freeze({
     properties: {
       scene: {
         type: 'object',
-        description: 'The whole robla-scene-v0 document, as robla_scene_get returned it with your changes.',
+        description: 'The whole robla-scene-v1 document, as robla_scene_get returned it with your changes.',
       },
     },
     required: ['scene'],
@@ -375,6 +375,21 @@ export const COMMAND_INPUTS = Object.freeze({
         description: 'Actor id ([a-z0-9-]+); the avatar id by default.',
       },
     },
+  },
+  'scene.sounds': noInput,
+  'scene.sound.add': {
+    type: 'object',
+    properties: {
+      sound: {
+        ...text,
+        description: 'A library sound id, as robla_scene_sounds lists them.',
+      },
+      id: {
+        ...text,
+        description: 'Source id ([a-z0-9-]+); the sound id by default (with -2, -3 when taken).',
+      },
+    },
+    required: ['sound'],
   },
   'scene.actor.refresh': {
     type: 'object',

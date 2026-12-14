@@ -2,9 +2,10 @@ import Symbiote, { html, css } from '@symbiotejs/symbiote';
 import { DEFAULT_APERTURE } from '../scene/focus.js';
 import { compositionFor } from '../scene/format.js';
 import { createScenePlayer, loadScene } from '../scene/player.js';
+import { isSceneSoundOn } from '../scene/sound.js';
 
 /**
- * `<robla-scene>`: a `robla-scene-v0` scene played on one WebGL2 canvas, sized by the page's CSS. Attributes: `src`
+ * `<robla-scene>`: a `robla-scene-v1` scene played on one WebGL2 canvas, sized by the page's CSS. Attributes: `src`
  * (scene.json), `still` (reduced motion whatever the reader's preference) and `label-scene` (its accessible name).
  * The poster of the composition that fits the element's aspect shows first, and the stage's files load after it; the
  * live stage replaces it after its first frame (attribute `live`). Without WebGL2, when the scene cannot load, or
@@ -13,6 +14,9 @@ import { createScenePlayer, loadScene } from '../scene/player.js';
  * cues; set it before `src`. `player` is the scene player (play, pause, seek, position, onCue). `depth-of-field` blurs
  * what lies away from the focus, which starts on the camera's focus depth; `focusAt(clientX, clientY)` moves the
  * focus to the depth of what the scene shows at that point (it eases there) and returns it, or null for nothing.
+ * `sound` plays the scene's own sound (its `sound` part), muted when the visitor's saved choice is off
+ * (isSceneSoundOn): it stays silent until `unlockSound()` is called from the visitor's gesture, and
+ * `setSoundMuted(muted)` switches it.
  */
 export class RoblaScene extends Symbiote {
   init$ = {
@@ -27,6 +31,7 @@ export class RoblaScene extends Symbiote {
   #base = null;
   #voice = null;
   #resize = null;
+  #soundMuted = !isSceneSoundOn();
 
   /** The scene player once live: `play`, `pause`, `seek`, `position`, `onCue`, ... */
   get player() {
@@ -90,6 +95,17 @@ export class RoblaScene extends Symbiote {
     return hit;
   }
 
+  /** Starts the scene's sound; call it from the visitor's gesture (a click on Play). */
+  unlockSound() {
+    return this.#player?.sound?.unlock() ?? Promise.resolve();
+  }
+
+  /** @param {boolean} muted */
+  setSoundMuted(muted) {
+    this.#soundMuted = muted;
+    this.#player?.sound?.setMuted(muted);
+  }
+
   #ready(live) {
     this.toggleAttribute('live', live);
     this.toggleAttribute('fallback', !live);
@@ -123,6 +139,9 @@ export class RoblaScene extends Symbiote {
         base,
         reducedMotion: this.hasAttribute('still') || undefined,
         voice: this.#voice,
+        sound: this.hasAttribute('sound') ? {
+          muted: this.#soundMuted,
+        } : null,
         onFail: () => {
           if (current()) this.#fallback();
         },

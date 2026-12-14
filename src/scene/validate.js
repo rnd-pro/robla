@@ -1,7 +1,14 @@
-// Validation of a `robla-scene-v0` document: its vocabulary, the shape of every part (unknown keys are refused with
-// their path) and the rules between the parts. Pure, with no imports, so every scene module can read its constants.
+// Validation of a `robla-scene-v1` document: its vocabulary, the shape of every part (unknown keys are refused with
+// their path) and the rules between the parts; `migrateScene` brings an older document up to it. Pure, importing only
+// the sound part's shapes, so every scene module can read its constants.
+import { SOUND_FIELDS, SOUND_SHAPES, soundErrors } from './sound-format.js';
 
-export const SCENE_SCHEMA = 'robla-scene-v0';
+export const SCENE_SCHEMA = 'robla-scene-v1';
+/** The versions `migrateScene` reads: v0 is v1 without `sound`. */
+export const SCENE_SCHEMAS = Object.freeze([
+  'robla-scene-v0',
+  SCENE_SCHEMA,
+]);
 /** Cue kinds of v0: `mood` (setState), `gesture` (playGesture, or `wave`), `look` (lookAt), `line` (a ShowMD turn). */
 export const SCENE_CUE_KINDS = Object.freeze([
   'mood',
@@ -87,6 +94,7 @@ const FIELD = {
   kind: (value) => (SCENE_CUE_KINDS.includes(value) ? '' : `must be one of ${SCENE_CUE_KINDS.join(', ')}`),
   overrides: (value) => (value === null ? '' : pathError(value)),
   cueValue: () => '',
+  ...SOUND_FIELDS,
 };
 
 /**
@@ -146,7 +154,9 @@ const SHAPES = {
     compositions: ['compositions', true],
     motion: ['motion', false],
     fallback: ['fallback', false],
+    sound: ['sound', false],
   },
+  ...SOUND_SHAPES,
   asset: {
     id: ['id', true],
     ...IMAGE,
@@ -330,12 +340,14 @@ function duplicateErrors(doc) {
   seen(doc.atmosphere?.fog, 'atmosphere.fog', stage);
   seen(doc.atmosphere?.dust, 'atmosphere.dust', stage);
   seen(doc.cues, 'cues', stage);
+  seen(doc.sound?.sources, 'sound.sources', stage);
   return errors;
 }
 
 function referenceErrors(doc) {
   let errors = [];
   let { assets, layers, actors } = namespaces(doc);
+  let sources = new Set((doc.sound?.sources ?? []).map((source) => source.id));
   doc.layers.forEach((layer, index) => {
     if (!assets.has(layer.asset)) errors.push(`layers[${index}].asset: no asset "${layer.asset}"`);
     if (layer.crossing !== undefined && !actors.has(layer.crossing)) {
@@ -347,8 +359,10 @@ function referenceErrors(doc) {
   });
   for (let name of SCENE_COMPOSITIONS) {
     for (let [id, override] of Object.entries(doc.compositions[name].place ?? {})) {
-      if (!layers.has(id) && !actors.has(id)) errors.push(`compositions.${name}.place.${id}: no layer or actor "${id}"`);
+      if (!layers.has(id) && !actors.has(id) && !sources.has(id)) errors.push(`compositions.${name}.place.${id}: no layer, actor or sound source "${id}"`);
       if (actors.has(id) && override.keys) errors.push(`compositions.${name}.place.${id}.keys: an actor has no keys`);
+      let extra = sources.has(id) ? Object.keys(override).filter((key) => key !== 'x' && key !== 'y') : [];
+      if (extra.length) errors.push(`compositions.${name}.place.${id}: a sound source places x and y only, not ${extra.join(', ')}`);
     }
   }
   return errors;
@@ -379,10 +393,13 @@ function timingErrors(doc) {
   return errors;
 }
 
+/** The nearest z any composition's camera comes to. */
+const nearestOf = (doc) => Math.max(...SCENE_COMPOSITIONS.flatMap((name) => doc.compositions[name].camera.keys.map((key) => key.z)));
+
 /** Every item stays farther than the nearest the camera comes, so the projection never divides by zero or flips. */
 function depthErrors(doc) {
   let errors = [];
-  let nearest = Math.max(...SCENE_COMPOSITIONS.flatMap((name) => doc.compositions[name].camera.keys.map((key) => key.z)));
+  let nearest = nearestOf(doc);
   if (!Number.isFinite(nearest)) return errors;
   let items = [
     ...doc.layers.map((item, index) => [item, `layers[${index}]`]),
@@ -433,8 +450,22 @@ function cueErrors(doc) {
 }
 
 /**
- * Validates a `robla-scene-v0` document: its shape (unknown keys are refused with their path), unique ids, references
- * between its parts, timing, depth against the camera, compositions and cue values. Files are not read here.
+ * An older version's document as the current one; v1 only adds the optional `sound` part. Any other document is
+ * returned as it is (validateScene says what is wrong with it).
+ *
+ * @param {any} doc
+ */
+export function migrateScene(doc) {
+  if (!isObject(doc) || doc.schemaVersion !== SCENE_SCHEMAS[0]) return doc;
+  return {
+    ...doc,
+    schemaVersion: SCENE_SCHEMA,
+  };
+}
+
+/**
+ * Validates a `robla-scene-v1` document (migrateScene reads older ones): its shape (unknown keys are refused with their
+ * path), unique ids, references between its parts, timing, depth, compositions, cues and sound. Files are not read.
  *
  * @param {unknown} doc
  * @returns {{ valid: boolean, errors: string[] }}
@@ -446,7 +477,7 @@ export function validateScene(doc) {
     errors: ['scene: must be an object'],
   };
   let scene = /** @type {any} */ (doc);
-  if (scene.schemaVersion !== SCENE_SCHEMA) errors.push(`schemaVersion: must be "${SCENE_SCHEMA}"`);
+  if (scene.schemaVersion !== SCENE_SCHEMA) errors.push(`schemaVersion: must be "${SCENE_SCHEMA}"${SCENE_SCHEMAS.includes(scene.schemaVersion) ? ' (migrateScene reads this version)' : ''}`);
   checkValue(scene, 'document', 'scene', errors);
   errors = errors.map((error) => error.replace(/^scene\./u, ''));
   // The cross-checks read the parts the shape check has passed.
@@ -458,6 +489,7 @@ export function validateScene(doc) {
       ...depthErrors(scene),
       ...compositionErrors(scene),
       ...cueErrors(scene),
+      ...soundErrors(scene, nearestOf(scene), MIN_DEPTH_GAP),
     );
   }
   return {

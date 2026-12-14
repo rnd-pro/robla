@@ -34,7 +34,7 @@ test('the fixture is a valid scene and survives a JSON round trip unchanged', ()
 
 test('rule 1: the schema version, unknown keys with their path, id form and unique ids', () => {
   has(refused((doc) => {
-    doc.schemaVersion = 'robla-scene-v1';
+    doc.schemaVersion = 'robla-scene-v2';
   }), 'schemaVersion');
   let unknown = refused((doc) => {
     doc.layers[1].keys[0].blur = 2;
@@ -78,7 +78,7 @@ test('rule 3: references name an existing asset, actor or layer', () => {
   }), 'cues[0].actor: no actor "crow"');
   has(refused((doc) => {
     doc.compositions.portrait.place.tree = { x: 1 };
-  }), 'compositions.portrait.place.tree: no layer or actor');
+  }), 'compositions.portrait.place.tree: no layer, actor or sound source');
 });
 
 test('rule 4: a positive duration, finite numbers, times within the timeline, keys in order', () => {

@@ -1,14 +1,15 @@
-// Playback of a scene without any authoring code: loads a `robla-scene-v0` document and its files, hosts its actors in
+// Playback of a scene without any authoring code: loads a `robla-scene-v1` document and its files, hosts its actors in
 // the compositor's one WebGL2 context and runs one frame loop. Play, pause and seek move the scene clock; seeking is
-// pure state at that time (camera, layers, moods, looks), with no gesture replayed and no line spoken. An editor
-// shows each change of the document at once with setScene, without starting the player again.
+// pure state at that time (camera, layers, moods, looks), with no gesture replayed and no line spoken. Its sound, when
+// asked for, follows the same clock. An editor shows each change of the document at once with setScene.
 import { atlasAlpha, createSkeletalAvatar, loadAvatar } from '../avatar/avatar.js';
 import { findBottomCuts } from '../avatar/cut.js';
-import { avatarSha256 } from '../avatar/overrides.js';
 import { createSceneCompositor } from './compositor.js';
 import { createFocusEase } from './focus.js';
 import { nearestScale, plateChoices, stageFit } from './geometry.js';
 import { compositionFor, placed, validateScene } from './format.js';
+import { loadImage } from './load.js';
+import { createSceneSound } from './sound.js';
 import { actorStatesAt, cuesBetween, reducedMotionOf, sceneTime, stateAt } from './timeline.js';
 import { watchTilt } from './tilt.js';
 import { createSceneVoice } from './voice.js';
@@ -18,35 +19,7 @@ const SWAY_S = 0.2;
 
 const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-/**
- * Loads and validates a scene document. `sha256` is the hash of its bytes (its revision; null without WebCrypto) and
- * `base` the URL its file references resolve against.
- *
- * @param {string | URL} url of scene.json
- * @returns {Promise<{ scene: import('./format.js').SceneDocument, sha256: string | null, base: URL }>}
- */
-export async function loadScene(url) {
-  let response = await fetch(url);
-  if (!response.ok) throw new Error(`scene ${url}: HTTP ${response.status}`);
-  let bytes = await response.arrayBuffer();
-  let scene = JSON.parse(new TextDecoder().decode(bytes));
-  let { valid, errors } = validateScene(scene);
-  if (!valid) throw new Error(`scene ${url}: ${errors.join('; ')}`);
-  return {
-    scene,
-    sha256: await avatarSha256(bytes),
-    base: new URL(response.url || String(url), globalThis.location?.href),
-  };
-}
-
-/** @param {string} url */
-async function loadImage(url) {
-  let image = new Image();
-  image.crossOrigin = 'anonymous';
-  image.src = url;
-  await image.decode();
-  return image;
-}
+export { loadScene } from './load.js';
 
 /**
  * @typedef {{
@@ -54,11 +27,13 @@ async function loadImage(url) {
  *   reducedMotion?: boolean,
  *   autoplay?: boolean,
  *   voice?: import('./voice.js').SceneVoiceOptions | null,
+ *   sound?: { muted?: boolean, createContext?: () => BaseAudioContext, onTrace?: (type: string, detail: any) => void } | null,
  *   lostTimeoutMs?: number,
  *   onFail?: (reason: 'lost') => void,
  *   onFrame?: (frame: { nowMs: number, cpuMs: number, timeMs: number, composition: string }) => void,
  * }} ScenePlayerOptions `base` resolves the scene's file references; `voice` speaks its line cues (without it they
- *   are skipped); `onFail` is called when a lost context has not come back after `lostTimeoutMs`; `onFrame` reports
+ *   are skipped); `sound` plays the scene's sound part (see createSceneSound; silent until `player.sound.unlock()` from a
+ *   gesture); `onFail` is called when a lost context has not come back after `lostTimeoutMs`; `onFrame` reports
  *   each drawn frame with the CPU time of its update and draw.
  */
 
@@ -77,6 +52,7 @@ export async function createScenePlayer(canvas, scene, {
   reducedMotion = prefersReducedMotion(),
   autoplay = true,
   voice: voiceOptions = null,
+  sound: soundOptions = null,
   lostTimeoutMs = 3000,
   onFail,
   onFrame,
@@ -171,6 +147,11 @@ export async function createScenePlayer(canvas, scene, {
   });
   let actorById = new Map(actors.map((actor) => [actor.id, actor]));
   let voice = voiceOptions ? createSceneVoice(voiceOptions) : null;
+  let sound = soundOptions ? createSceneSound(scene, {
+    base,
+    ...soundOptions,
+  }) : null;
+  let liveOf = (id) => actorById.get(id)?.live;
   let lineTurns = (doc) => doc.cues.filter((cue) => cue.kind === 'line').map((cue) => cue.turn);
   let focus = createFocusEase({
     depth: scene.compositions[name].camera.focusDepth,
@@ -313,6 +294,15 @@ export async function createScenePlayer(canvas, scene, {
     state.camera.y += sway.y;
     state.focus = focus.step(dt, reducedMotion);
     compositor.draw(state, name, now);
+    sound?.step({
+      elapsedMs: ran,
+      timeMs,
+      playing,
+      composition: name,
+      camera: state.camera,
+      speaking: Boolean(voice?.speaking()),
+      actor: liveOf,
+    });
     let cpuMs = performance.now() - begin;
     firstFrame();
     onFrame?.({
@@ -335,6 +325,7 @@ export async function createScenePlayer(canvas, scene, {
       frame = 0;
       if (playing) position = elapsed(performance.now());
       voice?.stop();
+      sound?.halt();
     } else if (!frame) {
       if (playing) anchor = performance.now() - position;
       last = null;
@@ -353,6 +344,8 @@ export async function createScenePlayer(canvas, scene, {
     compositor,
     /** Resolves when the first frame is drawn. */
     ready,
+    /** The scene's sound (createSceneSound), or null when not asked for: `unlock()` it from a gesture, `setMuted`. */
+    sound,
     /** Plays from the current position; a scene that ended starts again. */
     play() {
       if (playing) return;
@@ -366,6 +359,7 @@ export async function createScenePlayer(canvas, scene, {
       position = elapsed(performance.now());
       playing = false;
       voice?.stop();
+      sound?.halt();
     },
     /**
      * Shows the scene at a time: the camera, layers and each actor's mood and look as they are then.
@@ -377,6 +371,7 @@ export async function createScenePlayer(canvas, scene, {
       anchor = performance.now() - position;
       firedTo = position;
       voice?.stop();
+      sound?.halt();
       applyStates(position);
     },
     /** The scene time now, in ms. */
@@ -437,6 +432,7 @@ export async function createScenePlayer(canvas, scene, {
       for (let actor of actors) actor.gaze = next.actors.find((item) => item.id === actor.id).gaze ?? 'pointer';
       actorById = new Map(actors.map((actor) => [actor.id, actor]));
       compositor.setScene(scene, nextImages, actors);
+      sound?.setScene(scene);
       readInteraction();
       voice?.preload(lineTurns(scene));
       position = at;
@@ -463,6 +459,7 @@ export async function createScenePlayer(canvas, scene, {
       canvas.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       voice?.dispose();
+      sound?.dispose();
       tilt?.stop();
       listeners.clear();
       for (let actor of actors) actor.live.dispose();

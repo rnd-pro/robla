@@ -17,6 +17,7 @@ export const SCENE_READS = new Set([
   'scene.avatars',
   'scene.assets',
   'scene.check',
+  'scene.sounds',
 ]);
 
 /** Scene commands that write the scene folder. */
@@ -27,6 +28,7 @@ export const SCENE_WRITES = new Set([
   'scene.poster.save',
   'scene.actor.add',
   'scene.actor.refresh',
+  'scene.sound.add',
 ]);
 
 /**

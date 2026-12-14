@@ -1,9 +1,9 @@
-// A small valid `robla-scene-v0` document for the scene tests: two plates, one actor between them, fog and dust,
+// A small valid `robla-scene-v1` document for the scene tests: two plates, one actor between them, fog and dust,
 // a camera dolly, a crossing foreground and one cue of each kind. Each call returns a fresh copy to change.
 
 export function sceneFixture() {
   return {
-    schemaVersion: 'robla-scene-v0',
+    schemaVersion: 'robla-scene-v1',
     id: 'test-scene',
     title: 'Test scene',
     durationMs: 10000,
@@ -232,4 +232,102 @@ export function sceneFixture() {
       },
     },
   };
+}
+
+/** The fixture with a sound part: a looping bed, birds at a place, a rustle bound to a layer and a wing on the actor. */
+export function soundSceneFixture() {
+  let scene = sceneFixture();
+  scene.sound = {
+    gain: 0.9,
+    duck: {
+      gain: 0.3,
+      attackMs: 200,
+      releaseMs: 800,
+    },
+    clips: [
+      {
+        id: 'bed',
+        src: 'sounds/bed.m4a',
+        durationMs: 4000,
+        origin: 'synthesized',
+      },
+      {
+        id: 'chirp-1',
+        src: 'sounds/chirp-1.m4a',
+        durationMs: 600,
+        origin: 'synthesized',
+      },
+      {
+        id: 'chirp-2',
+        src: 'sounds/chirp-2.m4a',
+        durationMs: 700,
+        origin: 'synthesized',
+      },
+      {
+        id: 'flap',
+        src: 'sounds/flap.m4a',
+        durationMs: 300,
+        origin: 'synthesized',
+      },
+    ],
+    tracks: [
+      {
+        id: 'ambience',
+        gain: 0.8,
+        duck: true,
+      },
+      {
+        id: 'birds',
+        duck: true,
+      },
+      {
+        id: 'actions',
+      },
+    ],
+    sources: [
+      {
+        id: 'bed',
+        track: 'ambience',
+        clips: ['bed'],
+        trigger: 'start',
+        loop: true,
+        gain: 0.7,
+      },
+      {
+        id: 'bird-left',
+        track: 'birds',
+        clips: ['chirp-1', 'chirp-2'],
+        trigger: 'random',
+        every: [1500, 3000],
+        at: {
+          x: 200,
+          y: 300,
+          depth: 12,
+        },
+        range: 6,
+        vary: {
+          gain: [0.5, 1],
+          pitch: [0.95, 1.05],
+        },
+      },
+      {
+        id: 'rustle',
+        track: 'actions',
+        clips: ['chirp-1'],
+        trigger: 'at',
+        times: [3000, 7000],
+        bind: 'grass',
+        range: 3,
+      },
+      {
+        id: 'wing',
+        track: 'actions',
+        clips: ['flap'],
+        trigger: 'gesture',
+        bind: 'host',
+        range: 4,
+      },
+    ],
+  };
+  return scene;
 }

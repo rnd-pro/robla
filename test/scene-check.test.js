@@ -123,6 +123,38 @@ test('rules 9 and 10: sizes, hashes and variants against the files, avatars as p
   ]);
 });
 
+test('sound clips: each file in the folder and as registered', (t) => {
+  let folder = sceneFolder(t, (scene, dir) => {
+    mkdirSync(join(dir, 'sounds'));
+    writeFileSync(join(dir, 'sounds', 'a.m4a'), 'a');
+    writeFileSync(join(dir, 'sounds', 'b.m4a'), 'b');
+    let clip = (id, extra) => ({
+      id,
+      src: `sounds/${id}.m4a`,
+      durationMs: 1000,
+      origin: 'synthesized',
+      ...extra,
+    });
+    scene.sound = {
+      clips: [
+        clip('a', { sha256: sha256(Buffer.from('a')) }),
+        clip('b', { sha256: '0'.repeat(64) }),
+        clip('c', { origin: 'placeholder' }),
+        clip('d'),
+      ],
+      tracks: [],
+      sources: [],
+    };
+    writeFileSync(join(dir, 'sounds', 'd.m4a'), 'd');
+  });
+  assert.deepEqual(ids(checkSceneFolder(folder)), [
+    'gate sound.changed',
+    'gate sound.placeholder',
+    'hard sound.missing',
+    'gate sound.unpinned',
+  ]);
+});
+
 test('rules 11 to 15: line cues against a tour, placeholders, the bottom cut, the crossing and the posters', (t) => {
   let line = sceneFolder(t, (scene) => {
     scene.cues[1] = {

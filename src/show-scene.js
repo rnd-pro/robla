@@ -1,11 +1,12 @@
-// The stage scene of a tour: `@scene <path>` in a locale's show.md names a `robla-scene-v0` document. The compiler
-// pins it by the hash of its bytes and checks it against the tour: its line cues are turns of the tour spoken by their
-// actor, every speaking actor is a `@cast` member, and an actor whose `@cast` avatar is a local file is that file.
+// The stage scene of a tour: `@scene <path>` in a locale's show.md names a scene document (`robla-scene-v1`, or an
+// older version read as it). The compiler pins it by the hash of its bytes and checks it against the tour: its line
+// cues are turns of the tour spoken by their actor, every speaking actor is a `@cast` member, and an actor whose
+// `@cast` avatar is a local file is that file.
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { sha256Hex } from './hash.js';
-import { sceneShowErrors, validateScene } from './scene/format.js';
+import { migrateScene, sceneShowErrors, validateScene } from './scene/format.js';
 
 const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/iu;
 
@@ -60,7 +61,7 @@ export function compileShowScene({ root, show, turns }) {
   let bytes = readFileSync(file);
   let scene;
   try {
-    scene = JSON.parse(bytes.toString('utf8'));
+    scene = migrateScene(JSON.parse(bytes.toString('utf8')));
   } catch (error) {
     return fail(`not JSON: ${error.message}`);
   }

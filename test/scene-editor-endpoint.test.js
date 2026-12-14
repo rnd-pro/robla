@@ -355,3 +355,24 @@ test('MCP offers the scene commands as robla_scene_ tools for the scene folders,
   assert.equal(saved.error, undefined, saved.error);
   assert.equal(JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8')).title, 'Saved by an agent');
 });
+
+test('scene.sound.add copies a library sound with its provenance, binds a gesture sound to an actor, and keeps other files', async () => {
+  let { result: library } = (await post('scene.sounds')).body;
+  let wing = library.sounds.find((entry) => entry.id === 'wing');
+  assert.ok(wing.files.every((file) => file.origin === 'synthesized' && file.license && file.credit));
+  let added = await write('scene.sound.add', { sound: 'wing' });
+  assert.equal(added.status, 200, added.body.error);
+  assert.equal(added.body.result.source.bind, JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8')).actors[0].id);
+  let saved = JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8'));
+  assert.equal(saved.schemaVersion, 'robla-scene-v1');
+  for (let clip of saved.sound.clips) assert.equal(sha256Hex(readFileSync(join(scene, clip.src))), clip.sha256);
+  assert.deepEqual((await post('scene.sounds')).body.result.files.map((file) => file.clip).sort(), [...wing.clips].sort());
+  assert.match((await write('scene.sound.add', { sound: 'thunder' })).body.error, /no library sound thunder/);
+  // A file of the folder under a library file's name is never overwritten.
+  writeFileSync(join(scene, 'sounds', 'warbler-1.m4a'), 'my own recording');
+  assert.match((await write('scene.sound.add', { sound: 'warbler' })).body.error, /another file already/);
+  assert.equal(readFileSync(join(scene, 'sounds', 'warbler-1.m4a'), 'utf8'), 'my own recording');
+  assert.equal(JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8')).sound.sources.length, 1);
+  let check = (await post('scene.check', { uncut: ['rocker', 'second'] })).body.result;
+  assert.deepEqual(check.findings.filter((finding) => finding.id.startsWith('sound.')), []);
+});

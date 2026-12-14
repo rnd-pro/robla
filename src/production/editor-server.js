@@ -53,6 +53,7 @@ const CONTENT_TYPES = {
   '.ogg': 'audio/ogg',
   '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
 };
 
 /**

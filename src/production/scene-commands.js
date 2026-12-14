@@ -1,4 +1,4 @@
-// The commands of a scene folder (`robla-scene-v0`), for the editor's Scene workspace and its agent tools. The page
+// The commands of a scene folder (`robla-scene-v1`), for the editor's Scene workspace and its agent tools. The page
 // edits a copy of the document and saves it whole; the other writes bring files into the folder: an image under
 // `layers/`, or a served character's packed avatar under `avatars/<avatarId>/`, copied so that the scene plays on
 // any static server. A character folder is only ever read. Every write validates the whole document first and
@@ -9,10 +9,11 @@ import { basename, dirname, extname, join, relative, sep } from 'node:path';
 
 import { resolveGestures, resolveMoods } from '../avatar/moods.js';
 import { sha256Hex } from '../hash.js';
-import { SCENE_COMPOSITIONS, SCENE_SCHEMA, validateScene } from '../scene/validate.js';
+import { SCENE_COMPOSITIONS, SCENE_SCHEMA, migrateScene, validateScene } from '../scene/validate.js';
 import { LIVE_AVATAR, LIVE_OVERRIDES } from './commands.js';
 import { assertWriter, writeAtomic } from './lock.js';
 import { checkSceneFolder, imageSize, SCENE_FILE } from './scene-check.js';
+import { createSoundCommands } from './scene-sound-commands.js';
 
 /** The writer lock of a scene folder (lock.js). */
 export const SCENE_LOCK = 'scene.lock';
@@ -138,7 +139,8 @@ function inside(folder, path) {
 export function createSceneCommands({ characters = () => [] } = {}) {
   let readScene = (folder) => {
     let file = join(folder, SCENE_FILE);
-    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+    // An older version is read as the current one, and saved as it.
+    return existsSync(file) ? migrateScene(JSON.parse(readFileSync(file, 'utf8'))) : null;
   };
   let sceneOf = (folder) => {
     let scene = readScene(folder);
@@ -461,6 +463,12 @@ export function createSceneCommands({ characters = () => [] } = {}) {
         };
       },
     },
+    ...createSoundCommands({
+      readScene,
+      sceneOf,
+      writeScene,
+      assertWriter: (folder) => assertWriter(folder, SCENE_LOCK),
+    }),
   };
   return {
     commands,

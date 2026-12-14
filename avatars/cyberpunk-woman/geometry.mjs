@@ -161,7 +161,9 @@ export const ARMS = {
   r: {
     shape: [
       [0, 1180], [240, 1150], [330, 1200], [350, 1330], [345, 1500], [340, 1700], [325, 1900], [305, 2100], [290, 2300],
-      [280, 2440], [270, 2592], [0, 2592],
+      // Below the wrist the inner edge follows her hip's outline: the edit draws a strip of the hip beside the fingers,
+      // which would swing away with the hand.
+      [280, 2440], [277, 2476], [269, 2508], [263, 2540], [256, 2592], [0, 2592],
     ],
     shoulder: [225, 1290],
     elbow: [200, 1820],

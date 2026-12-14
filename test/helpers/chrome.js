@@ -70,6 +70,8 @@ export async function launchChrome(profile, { webgl = false, args = [] } = {}) {
     ...(webgl ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-gpu']),
     '--no-first-run',
     '--no-default-browser-check',
+    // Silent: a check reads sound by its events and data, never through the speakers.
+    '--mute-audio',
     `--user-data-dir=${profile}`,
     '--remote-debugging-port=0',
     '--window-size=1400,900',

@@ -58,8 +58,10 @@ On the page, `data-tour="media/home/diagram"` identifies the target. See [`docs/
 ## Quick start
 
 ```sh
-npm install github:rnd-pro/robla
+npm install github:rnd-pro/robla --allow-git=all
 ```
+
+Robla depends on symbiote-ui pinned to a Git commit, and npm 12 fetches Git dependencies only when allowed (`--allow-git`, or `allow-git` in the project's `.npmrc`).
 
 Create a starter Markdown scene, check it, and compile it:
 

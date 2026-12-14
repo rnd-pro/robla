@@ -106,16 +106,27 @@ export const tabCapture = {
   },
 };
 
+/** How long a canvas capture waits for an animation frame before it reports that the page is not drawing. */
+export const DRAW_WAIT_MS = 3000;
+
 /**
  * A canvas's own pixels: the layer viewport at the source's resolution, or the avatar as drawn (its drawing buffer
  * follows its displayed size, so the viewport zoom raises it). A WebGL canvas keeps its picture only until the
- * frame is shown, so it is read in an animation frame after the avatar has drawn.
+ * frame is shown, so it is read in an animation frame after the avatar has drawn. A page the browser gives no
+ * animation frames draws nothing to read, which is reported after a while instead of waiting for the relay's timeout.
  *
  * @param {HTMLCanvasElement} canvas
  */
 export function captureCanvas(canvas) {
   if (canvas.getContext('2d')) return Promise.resolve(encode(canvas));
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => resolve(encode(canvas)));
+  return new Promise((resolve, reject) => {
+    let timer = setTimeout(() => {
+      cancelAnimationFrame(frame);
+      reject(new Error(`the page drew no frame in ${DRAW_WAIT_MS / 1000} s: the browser is not drawing it now (a hidden window or a sleeping display); try again`));
+    }, DRAW_WAIT_MS);
+    let frame = requestAnimationFrame(() => {
+      clearTimeout(timer);
+      resolve(encode(canvas));
+    });
   });
 }

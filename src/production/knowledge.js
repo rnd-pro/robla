@@ -90,8 +90,15 @@ function fileInside(root, path) {
  * @returns {(reference: { doc: string, anchor: string }) => Knowledge}
  */
 export function createKnowledgeReader({ teamMemory, teamMemoryEntry } = {}) {
-  let teamMemoryRead = (path, anchor) => [
-    `Team Memory document ${path}, section ${anchor}: the editor has no local copy of it.`,
+  /**
+   * @param {string} path
+   * @param {string} anchor
+   * @param {boolean} copied the local copy has the document but not the section, so it may be older than the source
+   */
+  let teamMemoryRead = (path, anchor, copied) => [
+    copied
+      ? `Team Memory document ${path}, section ${anchor}: the editor's local copy of the document has no such section; it may be out of date.`
+      : `Team Memory document ${path}, section ${anchor}: the editor has no local copy of it.`,
     `Read it yourself through your Team Memory access${teamMemoryEntry ? ` (entry point ${teamMemoryEntry})` : ''}: the documents are named by their paths.`,
     'If you cannot reach it, say so and work from the catalog item\'s summary.',
   ].join(' ');
@@ -116,7 +123,7 @@ export function createKnowledgeReader({ teamMemory, teamMemoryEntry } = {}) {
       anchor,
       source,
       text: null,
-      read: source === 'team-memory' ? teamMemoryRead(path, anchor) : `${doc} has no section ${anchor} the editor can read.`,
+      read: source === 'team-memory' ? teamMemoryRead(path, anchor, Boolean(file)) : `${doc} has no section ${anchor} the editor can read.`,
     };
   };
 }

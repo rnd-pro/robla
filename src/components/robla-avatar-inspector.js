@@ -56,7 +56,7 @@ function inspectorGroups(described, section, state, thumbOf) {
 /**
  * `<robla-avatar-inspector>`: tunes a loaded `<robla-avatar>` live with overrides (physics, parallax, effects and
  * moods), within the engine's bounds, and exports them as overrides.json. It knows only the public avatar runtime,
- * and builds on symbiote-ui controls (an optional peer dependency) and their `--sn-*` theme tokens. The page around
+ * and builds on symbiote-ui controls (a dependency pinned to a Git commit) and their `--sn-*` theme tokens. The page around
  * it may check each change (the `robla-overrides-change` event, `detail: { overrides }`) and show the result through
  * `showCheck`; with `savable` set it offers to save them (the `robla-overrides-save` event). Beside the moods it plays
  * the avatar's own gestures (`gestures.custom`), which are not tuned. Its text comes from

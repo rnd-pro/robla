@@ -1,6 +1,6 @@
 {
   "name": "robla",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "ShowMD v1 parser, catalog compiler, rhythm analyzer, and audio-alignment CLI for interactive guided tours.",
   "type": "module",
   "license": "MIT",
@@ -72,20 +72,18 @@
   "scripts": {
     "test": "node --test test/*.test.js"
   },
-  "devDependencies": {
-    "@symbiotejs/symbiote": "^3.11.5",
-    "linkedom": "^0.18.15",
+  "dependencies": {
     "symbiote-ui": "github:rnd-pro/symbiote-ui#ccf2d5e0882bd94fa56b16345645339476740e7c"
   },
-  "peerDependencies": {
+  "devDependencies": {
     "@symbiotejs/symbiote": "^3.11.5",
-    "symbiote-ui": ">=0.3.0-alpha.71"
+    "linkedom": "^0.18.15"
+  },
+  "peerDependencies": {
+    "@symbiotejs/symbiote": "^3.11.5"
   },
   "peerDependenciesMeta": {
     "@symbiotejs/symbiote": {
-      "optional": true
-    },
-    "symbiote-ui": {
       "optional": true
     }
   }

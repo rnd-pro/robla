@@ -11,6 +11,7 @@ import { sha256Hex } from '../src/hash.js';
 import { startEditorServer } from '../src/production/editor-server.js';
 import { acquireWriter, assertWriter, LOCK_FILE, readLock } from '../src/production/lock.js';
 import { createProductionCommands } from '../src/production/commands.js';
+import { createEditorClient } from '../src/production/editor/editor-client.js';
 import { addLiveAvatar, makeCharacter } from './helpers/character.js';
 import { waitFor } from './helpers/chrome.js';
 
@@ -81,6 +82,36 @@ test('a write needs the revision it was based on, and is refused when the file c
   assert.equal(underneath.status, 412);
   assert.match(underneath.body.error, /changed on disk/);
   assert.equal(readWorkspace().snapshots.length, 1);
+});
+
+test('a workspace read answered after a write the page made meanwhile keeps the page on the written revision', async (t) => {
+  let realFetch = globalThis.fetch;
+  /** @type {Array<(revision: string) => void>} */
+  let answers = [];
+  globalThis.fetch = () => new Promise((resolve) => answers.push((revision) => resolve(new Response(JSON.stringify({
+    result: {},
+    revision,
+  })))));
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  let client = createEditorClient('/');
+  let read = client.call('workspace.get');
+  let write = client.call('snapshot.take', {
+    label: 'during a read',
+  }, {
+    write: true,
+  });
+  await waitFor(() => answers.length === 2, 'the read and the write sent');
+  answers[1]('written');
+  await write;
+  answers[0]('before the write');
+  await read;
+  assert.equal(client.revision, 'written');
+  let next = client.call('workspace.get');
+  answers[2]('changed later');
+  await next;
+  assert.equal(client.revision, 'changed later', 'a read with no write meanwhile still moves the revision');
 });
 
 test('the endpoint validates write input and records who acted', async () => {

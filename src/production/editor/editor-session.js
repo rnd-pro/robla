@@ -80,6 +80,8 @@ export class EditorSession {
   #previewed = '';
   #focus = null;
   #checkTimer = null;
+  /** Loads started so far: only the latest one is shown, as an earlier one may answer later with an older workspace. */
+  #loads = 0;
 
   /**
    * @param {{ id: string, name: string, folder: string, base: string }} entry a workspace the server lists
@@ -146,11 +148,13 @@ export class EditorSession {
   }
 
   async load() {
+    let ticket = ++this.#loads;
     try {
       let [workspace, suggestions] = await Promise.all([
         this.client.call('workspace.get'),
         this.client.call('stage.suggest'),
       ]);
+      if (ticket !== this.#loads) return;
       if (!workspace) {
         this.set({
           statusText: EDITOR_TEXT.noWorkspace,

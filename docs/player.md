@@ -71,6 +71,8 @@ Pass an `avatarAdapter` (a `<robla-avatar>`, `createSkeletalAvatar` or any `{ se
 
 `robla/player/visual` exports the presenter cursor overlay, kinematics, marker geometry, robot rig, hose arms, and Web Audio soundscape (`createShowSoundscape`). On-screen gesture sizes (focus ants, drag handles, marker strokes, symbols) scale uniformly with viewport width via `gestureScale(viewport)`.
 
+The robot rig flies a presenter character: a look (body parts, face plates, mouth, arm style, radius) and a motion profile (springs, reach, roll, hover, blink) over the same flight, perching, arms, speech and gestures. The Robla Robot (`robla-robot`) is the default; the rig option `character` takes a known id from `PRESENTER_CHARACTERS` or a definition, which `presenterCharacterProblems` checks.
+
 ## Lessons & Voice (`robla/lesson`, `robla/voice`)
 
 - `robla/lesson` runs interactive lessons: `parseShowMd`, `parseCourseGraph`, `resolveSemanticTarget`, `createStrokeEngine`, and `createShowMdRuntime` (which re-exports `robla/voice`).

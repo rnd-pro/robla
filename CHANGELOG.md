@@ -4,6 +4,9 @@ All notable changes to `robla` are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- `robla/player/visual`: the presenter rig takes a character (`character` option, `PRESENTER_CHARACTERS`, `resolvePresenterCharacter`, `presenterCharacterProblems`): its look and motion profile are data of the character, and the Robla Robot is the first and default one, drawn and moving as before frame for frame. The rig is split by responsibility (flight, perching, arms, face, speech, cloud, drag, trace).
+
 ## [0.4.0] - 2026-12-13
 
 The production avatar editor as a release: its functional audit fixes (workspace revisions, live avatar visibility, viewport capture, the guide's Team Memory reader and the editor CLI's folder checks), `symbiote-ui` pinned to the Git commit the editor needs, and the setup of more MCP clients in the skill.

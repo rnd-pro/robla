@@ -1,8 +1,9 @@
 // Cyberpunk Woman (cyberpunk-woman) - a layered photoreal human (skills/robla/photoreal-human.md "Layered human"): the
-// approved master kept pixel for pixel, extended to her hands, and cut into every part a real head and body keep apart.
-// Face base, mouth, nose, eyes, brows, ear, hoop, visor, hair masses and pink strands each move at their own depth
-// (avatars/tools/human-rig.mjs); her hands switch to gesture arms (a hand on the chest, a raised palm for the greeting
-// wave, an open palm offered); the pink neon of her implant, visor and shoulder chevrons flares in a custom gesture.
+// approved master kept pixel for pixel, extended to her hands, with her arms relaxed at her sides (generated edits),
+// and cut into every part a real head and body keep apart. Face base, mouth, nose, eyes, brows, ear, hoop, visor, hair
+// masses and pink strands each move at their own depth (avatars/tools/human-rig.mjs); her arms bend at shoulder, elbow
+// and wrist: the greeting lifts her right hand a little, explaining and offering are small motions of the forearms; the
+// pink neon of her implant, visor and shoulder chevrons flares in a custom gesture.
 // Sources are read from tmp/avatar-cyberpunk (or CYBER_SOURCES), her character folder (see sources.mjs). avatar.json,
 // the atlases and master.png go to tmp/avatar-cyberpunk/out (or CYBER_OUT).
 //   node avatars/cyberpunk-woman/build.mjs
@@ -14,8 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { packAvatar } from '../../src/avatar/pack.js';
 import { encodePng } from '../../src/avatar/png.js';
 import { writeAvatar } from '../tools/atlas.mjs';
-import { humanRig } from '../tools/human-rig.mjs';
-import { cutBody } from './body.mjs';
+import { humanRig, photorealMoods, photorealPendantChain } from '../tools/human-rig.mjs';
+import { cutBody, restFrame } from './body.mjs';
 import { ARMS, BROWS, EAR, EYES, HEAD, NECK, TORSO } from './geometry.mjs';
 import { cutHair, hairMask } from './hair.mjs';
 import { cutHead, withoutVisor } from './head.mjs';
@@ -71,14 +72,15 @@ const NOD = {
     ],
   },
 };
-/** Her right hand to her chest while she explains, the head tilted a little toward it. */
+/** Her right forearm comes forward a little while she explains, the head tilted a little toward it. */
 const EXPLAIN = {
   durationMs: 2600,
   tracks: {
     'arm.r': [
       [0, 0],
-      [0.18, 0.5],
-      [0.82, 0.5],
+      [0.2, 0.6],
+      [0.5, 0.45],
+      [0.8, 0.6],
       [1, 0],
     ],
     'head.roll': [
@@ -89,14 +91,14 @@ const EXPLAIN = {
     ],
   },
 };
-/** Her left hand offered, palm up, toward the listener. */
+/** Her left forearm comes forward, the hand offered toward the listener, her body turned a little to it. */
 const OFFER = {
   durationMs: 2400,
   tracks: {
-    'arm.l.raise': [
+    'arm.l.wave': [
       [0, 0],
-      [0.2, 1],
-      [0.8, 1],
+      [0.25, -0.7],
+      [0.8, -0.7],
       [1, 0],
     ],
     'body.yaw': [
@@ -113,23 +115,48 @@ const plain = withoutVisor(master, edits);
 const hair = hairMask(plain, edits);
 const head = cutHead(master, edits, hair);
 const hairs = cutHair(plain, edits, hair, master, head.faceMask);
-const body = cutBody(master, edits, head.jaw);
+// At rest her arms hang relaxed: the rig follows the master with those arms.
+const frame = restFrame(master, edits);
+const body = cutBody(frame, edits, head.jaw);
 
-/** Her arms at rest move little at the shoulder: the sleeves' inner edges lie on the jacket. */
-const armAnchors = (side) => ({
-  ...ARMS[side],
-  behind: false,
-  raiseAngle: 12,
-  waveAngle: (side === 'r' ? 1 : -1) * 2,
-  forearmWaveAngle: (side === 'r' ? 1 : -1) * 5,
-  handWaveAngle: (side === 'r' ? 1 : -1) * 7,
-});
+/**
+ * Her arms at rest bend a little at shoulder, elbow and wrist: the greeting (arm.r) brings her right forearm forward
+ * and lifts the hand; her left forearm comes forward as far when the wave input turns it inward (the offer), and a mood's
+ * or the speech beat's small waves sway both. Past these angles a hand leaves the canvas at her side.
+ */
+const ARM_ANGLES = {
+  r: {
+    raiseAngle: 3,
+    forearmRaiseAngle: -26,
+    handRaiseAngle: -12,
+    waveAngle: 2,
+    forearmWaveAngle: 6,
+    handWaveAngle: 8,
+  },
+  l: {
+    waveAngle: -2,
+    forearmWaveAngle: -22,
+    handWaveAngle: -10,
+    inwardScale: 1,
+  },
+};
+const armAnchors = (side) => {
+  let { shoulder, elbow, wrist, hand } = ARMS[side];
+  return {
+    shoulder,
+    elbow,
+    wrist,
+    hand,
+    behind: false,
+    ...ARM_ANGLES[side],
+  };
+};
 
 const { rig, skin } = humanRig({
   id: 'cyberpunk-woman',
   name: 'Cyberpunk Woman',
   canvas: CANVAS,
-  master,
+  master: frame,
   mouthMechanics: 'anatomical',
   anchors: {
     head: {
@@ -190,54 +217,18 @@ const { rig, skin } = humanRig({
       pivot: EAR.piercing,
       on: 'ear.r',
       swing: 14,
+      ...photorealPendantChain(),
     },
   ],
   hair: hairs,
-  poses: {
-    'arm.r': [
-      {
-        id: 'arm.r.chest',
-        image: body.poses['arm-r-mid'],
-        from: 0.3,
-        pivot: ARMS.r.shoulder,
-        wrist: [470, 1860],
-        hand: 340,
-        toward: [1, -0.25],
-        lift: 8,
-        wave: 4,
-      },
-      {
-        id: 'arm.r.palm',
-        image: body.poses['arm-r-raised'],
-        from: 0.7,
-        pivot: ARMS.r.shoulder,
-        wrist: [300, 1660],
-        hand: 370,
-        // Her raised fingertips reach her shoulder: the shoulder beside and above them stays with the arm.
-        hold: [
-          [245, 1300, -1, 0],
-          [300, 1282, 0, -1],
-        ],
-        toward: [0, -1],
-        lift: 10,
-        wave: 10,
-      },
-    ],
-    'arm.l': [
-      {
-        id: 'arm.l.offer',
-        image: body.poses['arm-l-open'],
-        from: 0.5,
-        pivot: ARMS.l.shoulder,
-        wrist: [1530, 2040],
-        hand: 330,
-        toward: [-1, 0.25],
-        lift: 8,
-        wave: 8,
-      },
-    ],
-  },
 });
+
+// Her catchlights are broad window reflections on the iris's top, next to the upper lid (the rig's default keeps a glint
+// nearly still, which leaves them on the white): they move with the iris aside and down; up they rise a third as far,
+// staying on the iris (it rises past them) instead of a light line under the lid.
+const GLINT_UP = 0.3;
+rig.nodes.find((node) => node.id === 'glint').keyforms = rig.nodes.find((node) => node.id === 'gaze').keyforms
+  .map(([angle, x, y, scaleX, scaleY]) => [angle, x, y < 0 ? y * GLINT_UP : y, scaleX, scaleY]);
 
 // The neon: an added glow over the implant (with the face), the visor (with it) and the chevrons (with the body).
 rig.parameters.push({
@@ -282,6 +273,7 @@ rig.gestures = {
 // Responsive head framing: the head with its hair and motion allowance, and the eye line inside it.
 rig.head = [380, 40, 1020, 1000];
 rig.eyeLine = 584;
+rig.moods = photorealMoods(rig.moods);
 
 // Mouth frames swap for one another: aligned, the scaled atlas copies sample them alike and the lips do not flicker.
 const packed = packAvatar({

@@ -44,7 +44,13 @@ export function createEditorClient(base = '/') {
       body: JSON.stringify(input),
     });
     let body = await response.json();
-    if (!response.ok) throw new Error(body.error ?? `${name} failed`);
+    if (!response.ok) {
+      // The refusal's status and body (a stale save's conflict among them) travel with the error.
+      throw Object.assign(new Error(body.error ?? `${name} failed`), {
+        status: response.status,
+        body,
+      });
+    }
     if (write) {
       revision = body.revision;
       accepted += 1;

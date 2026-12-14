@@ -9,16 +9,22 @@ import './panels/editor-settings.js';
 import './panels/editor-tours.js';
 import './panels/editor-perform.js';
 import './panels/editor-issues.js';
+import './panels/editor-changes.js';
+import './panels/editor-import.js';
+import './panels/editor-quality.js';
+import './panels/editor-handoffs.js';
 import './panels/scene-stage.js';
 import './panels/scene-layers.js';
 import './panels/scene-inspector.js';
 import './panels/scene-assets.js';
 import './panels/scene-timeline.js';
 import { EDITOR_TEXT } from './editor-text.js';
+import { PRODUCTION_TEXT } from './production-text.js';
 
 /**
  * Each tool set of the editor is a panel of the layout: title, icon and the element it shows. The `scene-` panels
- * act on the scene tab in front (scene-session.js), the others on the character tab in front.
+ * act on the scene tab in front (scene-session.js), `changes`, `quality` and `handoffs` on the tab in front of either kind, the others on the
+ * character tab in front.
  */
 export const PANELS = {
   layers: {
@@ -70,6 +76,26 @@ export const PANELS = {
     title: EDITOR_TEXT.issuesPanel,
     icon: 'checklist',
     component: 'robla-editor-issues',
+  },
+  changes: {
+    title: PRODUCTION_TEXT.changesPanel,
+    icon: 'manage_history',
+    component: 'robla-editor-changes',
+  },
+  import: {
+    title: PRODUCTION_TEXT.importPanel,
+    icon: 'upload_file',
+    component: 'robla-editor-import',
+  },
+  quality: {
+    title: PRODUCTION_TEXT.qualityPanel,
+    icon: 'rule',
+    component: 'robla-editor-quality',
+  },
+  handoffs: {
+    title: PRODUCTION_TEXT.handoffsPanel,
+    icon: 'assignment_return',
+    component: 'robla-editor-handoffs',
   },
   settings: {
     title: EDITOR_TEXT.settingsPanel,

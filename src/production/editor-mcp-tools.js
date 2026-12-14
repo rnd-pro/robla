@@ -119,7 +119,7 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
     workspace: {
       type: 'string',
       enum: list.map((entry) => entry.id),
-      description: `The ${KIND_NOUNS[list[0].endpoint.kind]} to act on, by workspace id (default ${list[0].id})`,
+      description: `The ${[...new Set(list.map((entry) => KIND_NOUNS[entry.endpoint.kind]))].join(' or ')} to act on, by workspace id (default ${list[0].id})`,
     },
   });
   let workspaceInput = characters.length ? inputFor(characters) : {};
@@ -138,13 +138,25 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
     };
   };
 
-  let commands = [...new Set(workspaces.map((entry) => entry.endpoint.kind))].flatMap((kind) => {
+  // A command every kind offers (the history) is one tool over the workspaces of all of them.
+  let byName = new Map();
+  for (let kind of new Set(workspaces.map((entry) => entry.endpoint.kind))) {
     let list = ofKind(kind);
-    return list[0].endpoint.commands().filter((command) => !command.person).map((command) => ({
-      ...command,
-      list,
-    }));
-  });
+    for (let command of list[0].endpoint.commands().filter((entry) => !entry.person)) {
+      let known = byName.get(command.name);
+      byName.set(command.name, known ? {
+        ...known,
+        list: [
+          ...known.list,
+          ...list,
+        ],
+      } : {
+        ...command,
+        list,
+      });
+    }
+  }
+  let commands = [...byName.values()];
 
   /**
    * The guide of a workspace for this session, which then bases its writes on the revision it read.
@@ -230,7 +242,10 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
         let { status, body } = workspace.endpoint.run(command.name, rest, {
           actor: 'agent',
           revision: session.revisions.get(workspace.id) ?? null,
+          via: 'mcp',
+          session: session.id,
         });
+        if (body.conflict) return errorResult(`${body.error}\n${JSON.stringify({ conflict: body.conflict }, null, 2)}`);
         if (status === 412 || status === 428) return errorResult(`${body.error}. ${READ_HINT}`);
         if (status !== 200) return errorResult(body.error);
         if (command.write || STATE_READS.has(command.name)) session.revisions.set(workspace.id, body.revision);
@@ -257,8 +272,13 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
         readOnlyHint: Boolean(readOnly),
       },
       call: async (input) => {
-        if (!relay.attached) return errorResult('No editor page is open. Ask the person to open the editor URL in a browser, or use the command tools, which need no page.');
-        return pageResult(await relay.call(name, input ?? {}));
+        // A page that is reloading is waited for (editor-relay.js); only a page that stays closed is an error.
+        let answer = await relay.call(name, input ?? {}).catch((error) => {
+          if (relay.attached) throw error;
+          return null;
+        });
+        if (answer === null && !relay.attached) return errorResult('No editor page is open. Ask the person to open the editor URL in a browser, or use the command tools, which need no page.');
+        return pageResult(answer);
       },
     })),
   ];

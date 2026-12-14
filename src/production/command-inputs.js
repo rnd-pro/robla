@@ -4,6 +4,7 @@
 
 import { SCENE_ASSET_ORIGINS, SCENE_COMPOSITIONS } from '../scene/validate.js';
 import { STAGES } from './catalog.js';
+import { BASE_INPUT, OPERATION_INPUTS } from './operation-inputs.js';
 import { STAGE_STATUSES, VARIANT_STATUSES } from './workspace.js';
 
 const text = {
@@ -145,7 +146,15 @@ export const COMMAND_INPUTS = Object.freeze({
       },
       preset: {
         ...text,
-        description: 'A catalog preset id to lock the catalog with, for a folder without a workspace yet.',
+        description: 'A catalog preset id to lock the catalog with, for a folder without a workspace yet, such as preset/clay-stop-motion (the preset/ prefix may be left out).',
+      },
+      sheets: {
+        type: 'array',
+        description: 'Slot ids that are sprite sheets: kept with the master as parent but not registered on it or held to its canvas size.',
+      },
+      parents: {
+        type: 'object',
+        description: 'A layer slot\'s parent slot, by slot id (default: the master).',
       },
     },
   },
@@ -208,8 +217,12 @@ export const COMMAND_INPUTS = Object.freeze({
         type: 'object',
         description: 'A robla-avatar-overrides v1 object pinned to out/avatar.json.',
       },
+      base: {
+        ...BASE_INPUT,
+        description: 'The revision of out/overrides.json your overrides are based on, as robla_overrides_get returned it ("none" when there was none). A save on an older revision is refused and kept as a draft to recover.',
+      },
     },
-    required: ['overrides'],
+    required: ['overrides', 'base'],
   },
   'tour.link': {
     type: 'object',
@@ -256,6 +269,10 @@ export const COMMAND_INPUTS = Object.freeze({
         description: 'The finding subject it covers (a file, or a tour scene file and line), or "avatar" for every finding of the check.',
       },
       reason: text,
+      message: {
+        type: 'string',
+        description: 'The finding\'s message as the check reported it, recorded with the waiver.',
+      },
     },
     required: ['check', 'reason'],
   },
@@ -386,6 +403,7 @@ export const COMMAND_INPUTS = Object.freeze({
     },
     required: ['character'],
   },
+  ...OPERATION_INPUTS,
 });
 
 const TYPES = {

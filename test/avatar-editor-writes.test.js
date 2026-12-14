@@ -13,6 +13,7 @@ import { acquireWriter, assertWriter, LOCK_FILE, readLock } from '../src/product
 import { createProductionCommands } from '../src/production/commands.js';
 import { createEditorClient } from '../src/production/editor/editor-client.js';
 import { readOnlyNotice } from '../src/production/editor/editor-model.js';
+import { decideWaiver } from '../src/production/workspace.js';
 import { addLiveAvatar, makeCharacter } from './helpers/character.js';
 import { waitFor } from './helpers/chrome.js';
 
@@ -193,12 +194,62 @@ test('an agent\'s waiver stays proposed until a person confirms it; an agent can
   decision = readWorkspace().decisions.find((entry) => entry.id === id);
   assert.equal(decision.state, 'granted');
   assert.equal(decision.grantedBy, 'owner');
+  assert.deepEqual(decision.finding, {
+    check: 'check/layer.alpha-noise',
+    subject: 'layers/head.png',
+    message: '',
+  });
+  assert.equal(decision.decision.verdict, 'granted');
+  assert.equal(decision.decision.by, 'owner');
 
   let own = await post('decision.waive', {
     check: 'check/layer.alpha-noise',
     reason: 'a person waives it at once',
   }, { revision: byPerson.body.revision });
   assert.equal(readWorkspace().decisions.find((entry) => entry.id === own.body.result).state, 'granted');
+});
+
+test('self-approval is refused on the shared path: an agent never decides a waiver, a proposer never decides its own', async () => {
+  let { revision } = (await post('workspace.get')).body;
+  let proposed = await post('decision.waive', {
+    check: 'layer.alpha-noise',
+    reason: 'agent says it is invisible',
+    message: 'noise in the alpha',
+  }, {
+    actor: 'agent',
+    revision,
+  });
+  let id = proposed.body.result;
+  for (let name of ['decision.grant', 'decision.decline']) {
+    let refused = await post(name, { id }, {
+      actor: 'agent',
+      revision: proposed.body.revision,
+    });
+    assert.equal(refused.status, 403, `${name} by an agent`);
+  }
+  let decision = readWorkspace().decisions.find((entry) => entry.id === id);
+  assert.equal(decision.state, 'proposed');
+  assert.equal(decision.finding.message, 'noise in the alpha');
+  // Whatever the request claims, the one who proposed cannot decide it.
+  assert.throws(() => decideWaiver(readWorkspace(), id, 'granted', {
+    by: 'agent',
+    role: 'human',
+  }), /proposed waiver dec-\d+ and cannot also decide it/);
+  let declined = await post('decision.decline', {
+    id,
+    note: 'visible on a dark stage',
+  }, { revision: proposed.body.revision });
+  assert.equal(declined.status, 200);
+  decision = readWorkspace().decisions.find((entry) => entry.id === id);
+  assert.equal(decision.state, 'declined');
+  assert.deepEqual(decision.decision, {
+    ...decision.decision,
+    verdict: 'declined',
+    by: 'owner',
+    note: 'visible on a dark stage',
+  });
+  let twice = await post('decision.grant', { id }, { revision: declined.body.revision });
+  assert.match(twice.body.error, /is declined already/);
 });
 
 test('overrides are saved to out/overrides.json only when they fit the packed avatar', async () => {
@@ -218,11 +269,15 @@ test('overrides are saved to out/overrides.json only when they fit the packed av
       ...overrides,
       avatarSha256: 'a'.repeat(64),
     },
+    base: 'none',
   }, { revision });
   assert.equal(refused.status, 400);
   assert.match(refused.body.error, /overrides refused: avatar hash mismatch/);
   assert.throws(() => readFileSync(join(folder, 'out', 'overrides.json')));
-  let saved = await post('overrides.save', { overrides }, {
+  let saved = await post('overrides.save', {
+    overrides,
+    base: 'none',
+  }, {
     actor: 'agent',
     revision,
   });
@@ -230,6 +285,114 @@ test('overrides are saved to out/overrides.json only when they fit the packed av
   assert.equal(saved.body.result.file, 'out/overrides.json');
   assert.deepEqual(JSON.parse(readFileSync(join(folder, 'out', 'overrides.json'), 'utf8')), overrides);
   assert.equal((await (await fetch(`${url}editor.json`)).json()).liveOverrides, '/character/out/overrides.json');
+});
+
+test('a stale overrides save is refused and kept as a draft; the tuning saved meanwhile stays', async () => {
+  let avatar = addLiveAvatar(folder);
+  let sha256 = sha256Hex(readFileSync(join(folder, 'out', 'avatar.json')));
+  let { revision } = (await post('workspace.get')).body;
+  let tuned = (stiffness) => ({
+    ...createOverrides(avatar, sha256),
+    physics: {
+      [avatar.physics[0].id]: {
+        stiffness,
+      },
+    },
+  });
+  let read = await post('overrides.get');
+  assert.deepEqual(read.body.result, {
+    overrides: null,
+    revision: 'none',
+  });
+  // The agent reads, then a person saves first.
+  let byPerson = await post('overrides.save', {
+    overrides: tuned(40),
+    base: 'none',
+  }, { revision });
+  assert.equal(byPerson.status, 200);
+  let personRevision = byPerson.body.result.revision;
+  assert.equal(personRevision, sha256Hex(readFileSync(join(folder, 'out', 'overrides.json'))));
+
+  // The audit's probe: the agent's object on its old base, after a fresh workspace read, is refused.
+  let stale = await post('overrides.save', {
+    overrides: tuned(70),
+    base: 'none',
+  }, {
+    actor: 'agent',
+    revision: (await post('workspace.get')).body.revision,
+  });
+  assert.equal(stale.status, 412);
+  assert.match(stale.body.error, /kept as a draft/);
+  assert.equal(JSON.parse(readFileSync(join(folder, 'out', 'overrides.json'), 'utf8')).physics[avatar.physics[0].id].stiffness, 40, 'the person\'s tuning stays');
+  let { conflict } = stale.body;
+  assert.equal(conflict.resource, 'overrides');
+  assert.equal(conflict.revision, personRevision);
+  assert.ok(conflict.conflicts.length, 'both changed the same values');
+  let missing = await post('overrides.save', { overrides: tuned(70) }, { actor: 'agent' });
+  assert.equal(missing.status, 400, 'a save names the revision it is based on');
+
+  // The draft survives in the history and is settled deliberately.
+  let history = (await post('history.list')).body.result;
+  assert.deepEqual(history.resume.drafts.map((entry) => entry.seq), [conflict.draft]);
+  assert.equal(history.resume.drafts[0].actor.kind, 'agent');
+  assert.equal(history.resume.drafts[0].actor.trust, 'local');
+  let workspaceRevision = (await post('workspace.get')).body.revision;
+  let recovered = await post('history.recover', {
+    seq: conflict.draft,
+    prefer: 'mine',
+  }, { revision: workspaceRevision });
+  assert.equal(recovered.status, 200);
+  assert.equal(JSON.parse(readFileSync(join(folder, 'out', 'overrides.json'), 'utf8')).physics[avatar.physics[0].id].stiffness, 70);
+  assert.deepEqual((await post('history.list')).body.result.resume.drafts, []);
+  // Saved on the current revision, the next save is accepted.
+  let current = (await post('overrides.get')).body.result;
+  let again = await post('overrides.save', {
+    overrides: tuned(55),
+    base: current.revision,
+  }, { revision: workspaceRevision });
+  assert.equal(again.status, 200);
+});
+
+test('an agent\'s edit is undone on its own; a person\'s later change stays', async () => {
+  let { revision } = (await post('workspace.get')).body;
+  let agentIssue = await post('issue.add', {
+    text: 'brow too high',
+    subject: 'head',
+  }, {
+    actor: 'agent',
+    revision,
+  });
+  let agentStage = await post('stage.set', {
+    stage: 'S4',
+    status: 'IN_PROGRESS',
+    note: 'agent tuning',
+  }, {
+    actor: 'agent',
+    revision: agentIssue.body.revision,
+  });
+  let personIssue = await post('issue.add', {
+    text: 'mouth seam',
+  }, { revision: agentStage.body.revision });
+  let entries = (await post('history.list')).body.result.entries;
+  let stageEntry = entries.find((entry) => entry.command === 'stage.set');
+  assert.equal(stageEntry.actor.kind, 'agent');
+  assert.equal(stageEntry.actor.via, 'page');
+  let refused = await post('history.undo', { seq: entries.find((entry) => entry.command === 'issue.add' && entry.actor.kind === 'person').seq }, {
+    actor: 'agent',
+    revision: personIssue.body.revision,
+  });
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /a person's change/);
+  let undone = await post('history.undo', { seq: stageEntry.seq }, { revision: personIssue.body.revision });
+  assert.equal(undone.status, 200);
+  let workspace = readWorkspace();
+  assert.equal(workspace.stages.S4.status, 'NOT_STARTED');
+  assert.deepEqual(workspace.issues.map((issue) => issue.text), [
+    'brow too high',
+    'mouth seam',
+  ]);
+  let again = await post('history.undo', { seq: stageEntry.seq }, { revision: undone.body.revision });
+  assert.match(again.body.error, /nothing of entry/);
 });
 
 test('one writer per folder: a second editor is read-only, other writers are refused, a dead holder is replaced', async () => {

@@ -14,6 +14,10 @@ export const SPECK_PIXELS = 50;
 /** A speck with a pixel at or over this alpha is drawn content (a glint, a dot), not noise. */
 export const SPECK_CONTENT_ALPHA = 128;
 
+/** Marks of `alphaNoise`'s mask. */
+export const NOISE_FAINT = 1;
+export const NOISE_SPECK = 2;
+
 const cleanedImages = new WeakMap();
 
 /** A copy with the alpha the build tools load (generatedLayers): noise to 0, near-opaque to 255; cached per image. */
@@ -39,12 +43,14 @@ function cleanCopy(image) {
  * The alpha noise of a generated image as it comes from the generator: `faint` pixels of the baseline (alpha 1..20,
  * anywhere), `specks` pixels of faint specks over it (islands of alpha over 20, 8-connected, under `SPECK_PIXELS`
  * pixels, none of them at `SPECK_CONTENT_ALPHA` or over), and `max`, the highest alpha of either. Soft edges, hair
- * wisps and shadows belong to larger islands and are not noise.
+ * wisps and shadows belong to larger islands and are not noise. With `mask` (one byte per pixel), the noise is also
+ * marked where it is: `NOISE_FAINT` for a faint pixel, `NOISE_SPECK` for a pixel of a speck.
  *
  * @param {{ width: number, height: number, data: Uint8Array }} image
+ * @param {Uint8Array | null} [mask]
  * @returns {{ faint: number, specks: number, max: number }}
  */
-export function alphaNoise({ width, height, data }) {
+export function alphaNoise({ width, height, data }, mask = null) {
   let pixels = width * height;
   let alphaAt = (p) => data[p * 4 + 3];
   let faint = 0;
@@ -54,10 +60,12 @@ export function alphaNoise({ width, height, data }) {
     if (alpha > 0 && alpha <= ALPHA_NOISE_MAX) {
       faint += 1;
       max = Math.max(max, alpha);
+      if (mask) mask[p] = NOISE_FAINT;
     }
   }
   let seen = new Uint8Array(pixels);
   let stack = new Int32Array(pixels);
+  let members = mask ? new Int32Array(pixels) : null;
   let specks = 0;
   for (let start = 0; start < pixels; start += 1) {
     if (seen[start] || alphaAt(start) <= ALPHA_NOISE_MAX) continue;
@@ -68,6 +76,7 @@ export function alphaNoise({ width, height, data }) {
     let peak = 0;
     while (top) {
       let p = stack[--top];
+      if (members) members[size] = p;
       size += 1;
       peak = Math.max(peak, alphaAt(p));
       let x = p % width;
@@ -82,6 +91,7 @@ export function alphaNoise({ width, height, data }) {
       }
     }
     if (size >= SPECK_PIXELS || peak >= SPECK_CONTENT_ALPHA) continue;
+    if (members) for (let i = 0; i < size; i += 1) mask[members[i]] = NOISE_SPECK;
     specks += size;
     max = Math.max(max, peak);
   }

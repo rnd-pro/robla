@@ -103,7 +103,7 @@ test('a scene folder is a workspace of its own kind with its own writer lock', a
   assert.equal(info.writable, true);
   assert.deepEqual(info.workspaces.map((entry) => entry.kind), ['character', 'scene']);
   assert.ok(existsSync(join(scene, 'scene.lock')));
-  assert.ok(info.commands.every((command) => command.name.startsWith('scene.')));
+  assert.ok(info.commands.every((command) => /^(scene|history|handoff|quality)\./.test(command.name)));
   assert.equal((await post('workspace.get')).status, 403, 'a scene endpoint offers no character commands');
 });
 
@@ -335,8 +335,10 @@ test('MCP offers the scene commands as robla_scene_ tools for the scene folders,
   let { commands, id } = await (await fetch(`${base}editor.json`)).json();
   let { tools } = await rpc('tools/list');
   let sceneTools = tools.filter((tool) => tool.name.startsWith('robla_scene_'));
-  assert.deepEqual(sceneTools.map((tool) => tool.name).sort(), commands.map((command) => toolName(command.name)).sort());
+  assert.deepEqual(sceneTools.map((tool) => tool.name).sort(), commands.filter((command) => command.name.startsWith('scene.')).map((command) => toolName(command.name)).sort());
   for (let tool of sceneTools) assert.deepEqual(tool.inputSchema.properties.workspace.enum, [id]);
+  // The history is one tool over every workspace, of both kinds.
+  assert.ok(tools.find((tool) => tool.name === 'robla_history_list').inputSchema.properties.workspace.enum.includes(id));
   assert.ok(tools.some((tool) => tool.name === 'robla_workspace_get'), 'the character tools stay');
   assert.ok(tools.find((tool) => tool.name === 'robla_workspace_get').inputSchema.properties.workspace.enum.every((entry) => entry !== id));
 

@@ -10,8 +10,9 @@ import { tabCapture } from './editor-capture.js';
 import { PANELS } from './editor-panels.js';
 import { editor, EDITOR_STATE, editorContext, EditorSession, RIG_MODES } from './editor-session.js';
 import { EDITOR_TEXT } from './editor-text.js';
-import { connectRelay } from 'symbiote-ui/webmcp/relay-client';
-import { registerEditorTools, runEditorTool } from './editor-tools.js';
+import { linkAgents } from './editor-agent-link.js';
+import { overridesDraftOf, showHistoryOf } from './editor-history.js';
+import { readHandoffs } from './editor-handoff.js';
 import { findWorkspace, forgetWorkspace, keepWorkspaceView, UI_WORKSPACES, WORKSPACE_STORAGE, workspaceLayout, workspaceView } from './editor-workspaces.js';
 import sceneStyles from './scene-editor.css.js';
 import { sceneContext, sceneEditor, SceneSession } from './scene-session.js';
@@ -78,10 +79,8 @@ export class RoblaAvatarEditor extends Symbiote {
     onLogo: () => this.ref.logo.next(),
   };
 
-  /** @type {{ unregister: () => void } | null} */
-  #tools = null;
-  /** @type {{ close: () => void } | null} */
-  #relay = null;
+  /** @type {{ close: () => void } | null} the agent tools and the relay */
+  #agents = null;
   /** @type {string[]} the character tabs */
   #ids = [];
   /** @type {string[]} the scene tabs */
@@ -128,6 +127,8 @@ export class RoblaAvatarEditor extends Symbiote {
       homeIcon: iconOf(home),
     });
     this.$.sceneFront = this.#sceneFront();
+    showHistoryOf(this.#front());
+    readHandoffs();
     this.$.place = this.#front()?.folder ?? '';
   }
 
@@ -361,36 +362,31 @@ export class RoblaAvatarEditor extends Symbiote {
       this.#showSections(sceneWorkspaces);
       if (!this.#sceneFront()) this.selectWorkspace(sceneWorkspaces[0].id);
     }
+    // Agents reach the page before its panels ask the server for their state and while its folders open, so a reload
+    // keeps an agent waiting no longer than the page load.
+    let commandsOf = (session) => (session ? fetch(`${session.base}editor.json`).then((response) => response.json()).then((info) => info.commands) : []);
+    let [characterCommands, sceneCommands] = await Promise.all([
+      commandsOf(sessions[0]),
+      commandsOf(scenes[0]),
+    ]);
+    let opened = Promise.withResolvers();
+    this.#agents = linkAgents({
+      ready: opened.promise,
+      characterCommands,
+      sceneCommands,
+      front: () => this.#front(),
+      shell: this,
+      hasDraft: (session) => (session.kind === 'scene' ? session.state.dirty : Boolean(overridesDraftOf(session).overrides)),
+    });
     this.#showTabs();
     this.#restore();
     await Promise.all([...sessions, ...scenes].map((session) => session.open().catch((error) => session.set({
       statusText: error.message,
     }))));
+    opened.resolve();
     this.#showTabs();
     this.#opened = true;
     this.#restore();
-    // A scene command acts on the scene tab last in front, every other one on the character tab last in front.
-    this.#tools = registerEditorTools([
-      ...(sessions[0]?.commands ?? []),
-      ...(scenes[0]?.commands ?? []),
-    ], (name, input, write) => {
-      let scene = name.startsWith('scene.');
-      let session = scene ? sceneEditor.active : editor.active;
-      if (!session) throw new Error(`no tab for ${name}`);
-      if (!write) return session.client.call(name, input, { actor: 'agent' });
-      return scene ? session.command(name, input) : session.write(name, input, 'agent');
-    }, this);
-    this.#relay = connectRelay({
-      run: runEditorTool,
-      on: {
-        revision: ({ workspace, revision }) => {
-          let session = editor.sessions.get(workspace) ?? sceneEditor.sessions.get(workspace);
-          // Opened again, not only reloaded: a write outside the page may come with a newly packed avatar. The news of
-          // the page's own write can arrive before its answer, and opening then would drop edits made meanwhile.
-          if (session && !session.client.writing && session.client.revision !== revision) session.open();
-        },
-      },
-    });
   }
 
   /**
@@ -441,8 +437,7 @@ export class RoblaAvatarEditor extends Symbiote {
   }
 
   destroyCallback() {
-    this.#tools?.unregister();
-    this.#relay?.close();
+    this.#agents?.close();
     tabCapture.onchange = null;
   }
 }

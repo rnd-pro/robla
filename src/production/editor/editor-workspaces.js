@@ -1,5 +1,6 @@
 import { createPanel, createSplit } from 'symbiote-ui/layout/LayoutTree.js';
 import { EDITOR_TEXT } from './editor-text.js';
+import { PRODUCTION_TEXT } from './production-text.js';
 
 /**
  * The editor's workspaces, as in Blender: one preset per kind of work, chosen in the left sidebar. Each names the
@@ -20,7 +21,7 @@ export const UI_WORKSPACES = [
     layout: () => createSplit('horizontal',
       createSplit('vertical', createPanel('layers'), createPanel('stages'), 0.62),
       createSplit('horizontal',
-        createSplit('vertical', createPanel('viewport'), createPanel('snapshots'), 0.74),
+        createSplit('vertical', createPanel('viewport'), createSplit('horizontal', createPanel('snapshots'), createPanel('changes'), 0.5), 0.74),
         createSplit('vertical', createPanel('inspector'), createSplit('vertical', createPanel('passport'), createPanel('catalog'), 0.6), 0.5),
         0.64),
       0.26),
@@ -33,7 +34,7 @@ export const UI_WORKSPACES = [
       mode: 'onion',
     },
     layout: () => createSplit('horizontal',
-      createPanel('layers'),
+      createSplit('vertical', createPanel('layers'), createPanel('import'), 0.6),
       createSplit('horizontal',
         createSplit('vertical', createPanel('viewport'), createPanel('snapshots'), 0.76),
         createSplit('vertical', createPanel('passport'), createPanel('catalog'), 0.62),
@@ -63,10 +64,10 @@ export const UI_WORKSPACES = [
       mode: 'assembled',
     },
     layout: () => createSplit('horizontal',
-      createSplit('vertical', createPanel('stages'), createPanel('snapshots'), 0.55),
+      createSplit('vertical', createPanel('stages'), createPanel('quality'), 0.34),
       createSplit('horizontal',
-        createPanel('viewport'),
-        createSplit('vertical', createPanel('issues'), createSplit('vertical', createPanel('passport'), createPanel('catalog'), 0.6), 0.45),
+        createSplit('vertical', createPanel('viewport'), createPanel('handoffs'), 0.6),
+        createSplit('vertical', createPanel('issues'), createSplit('vertical', createPanel('passport'), createPanel('changes'), 0.5), 0.4),
         0.6),
       0.26),
   },
@@ -106,9 +107,25 @@ export const UI_WORKSPACES = [
       createSplit('vertical', createPanel('scene-layers'), createPanel('scene-assets'), 0.55),
       createSplit('horizontal',
         createSplit('vertical', createPanel('scene-stage'), createPanel('scene-timeline'), 0.68),
-        createPanel('scene-inspector'),
+        createSplit('vertical', createPanel('scene-inspector'), createPanel('changes'), 0.62),
         0.72),
       0.22),
+  },
+  {
+    id: 'scene-review',
+    icon: 'rate_review',
+    kind: 'scene',
+    view: {
+      stage: '',
+      mode: 'onion',
+    },
+    layout: () => createSplit('horizontal',
+      createSplit('vertical', createPanel('scene-layers'), createPanel('quality'), 0.4),
+      createSplit('horizontal',
+        createSplit('vertical', createPanel('scene-stage'), createPanel('scene-timeline'), 0.72),
+        createSplit('vertical', createPanel('handoffs'), createPanel('changes'), 0.55),
+        0.68),
+      0.24),
   },
   {
     id: 'settings',
@@ -126,7 +143,7 @@ export const UI_WORKSPACES = [
     ...workspace.view,
     background: 'checker',
   },
-  label: EDITOR_TEXT.workspaces[workspace.id],
+  label: EDITOR_TEXT.workspaces[workspace.id] ?? PRODUCTION_TEXT.workspaces[workspace.id],
 }));
 
 const STORAGE_PREFIX = 'robla-avatar-editor:';
@@ -138,7 +155,7 @@ export const WORKSPACE_STORAGE = {
    * @param {string} folder
    * @param {string} id
    */
-  layout: (folder, id) => `${STORAGE_PREFIX}layout:${id}:${folder}:v2`,
+  layout: (folder, id) => `${STORAGE_PREFIX}layout:${id}:${folder}:v3`,
   /**
    * @param {string} folder
    * @param {string} id

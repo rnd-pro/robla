@@ -3,6 +3,7 @@
 // variant or a snapshot here only changes what is shown.
 
 import { EDITOR_TEXT } from './editor-text.js';
+import { PRODUCTION_TEXT } from './production-text.js';
 
 /**
  * @param {number | null | undefined} value share 0..1
@@ -285,9 +286,9 @@ export function decisionRows(workspace) {
   return workspace.decisions.map((decision) => ({
     id: decision.id,
     summary: decision.type === 'waiver'
-      ? `${decision.check} (${decision.scope}): ${decision.reason}`
+      ? `${decision.check} (${decision.scope}): ${decision.reason}${PRODUCTION_TEXT.findingOf(decision)}`
       : `${decision.item} ${decision.from ?? ''} -> ${decision.to}`,
-    meta: [decision.state, decision.by, decision.grantedBy ? `granted by ${decision.grantedBy}` : ''].filter(Boolean).join(', '),
+    meta: decision.type === 'waiver' ? PRODUCTION_TEXT.decisionMeta(decision) : [decision.state, decision.by].filter(Boolean).join(', '),
     proposed: decision.state === 'proposed',
   }));
 }

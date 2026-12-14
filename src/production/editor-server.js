@@ -12,6 +12,7 @@
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { userInfo } from 'node:os';
 import { createRequire } from 'node:module';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -126,7 +127,7 @@ export function createEditorHandler(folders, options = {}) {
       id: ids[index],
       folder,
       kind,
-      endpoint: kind === 'scene' ? createSceneEndpoint(folder, { characters }) : createCommandEndpoint(folder, options),
+      endpoint: kind === 'scene' ? createSceneEndpoint(folder, { characters, person: options.person ?? userInfo().username }) : createCommandEndpoint(folder, options),
     };
   });
   let packages = Object.fromEntries(BROWSER_PACKAGES.map((name) => [name, packageRoot(name)]));
@@ -138,7 +139,7 @@ export function createEditorHandler(folders, options = {}) {
    * @param {import('./editor-mcp.js').WorkspaceChange} change
    */
   let changed = (workspace, revision, change) => {
-    relay.changed(workspace, revision);
+    relay.changed(workspace, revision, change);
     handleMcp.changed(workspace, revision, change);
   };
   let handleMcp = createMcpHandler(workspaces, {

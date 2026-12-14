@@ -1,11 +1,10 @@
 import { PubSub } from '@symbiotejs/symbiote';
 import { createEditorClient } from './editor-client.js';
 import { EDITOR_TEXT } from './editor-text.js';
+import { PRODUCTION_TEXT } from './production-text.js';
 import { decisionRows, passportRows, readOnlyNotice, rigTreeItems, slotTreeItems, snapshotSelection, TREE_IDS, variantView } from './editor-model.js';
 
 const STAGE_DONE = 'PASSED';
-/** The inspector's changes are checked on the server once the sliders rest this long. */
-const CHECK_DELAY_MS = 300;
 
 /** Views that draw the packed rig rather than one source layer. */
 export const RIG_MODES = [
@@ -79,7 +78,6 @@ export class EditorSession {
   /** The snapshot whose selection is in view; empty for the current selection. */
   #previewed = '';
   #focus = null;
-  #checkTimer = null;
   /** Loads started so far: only the latest one is shown, as an earlier one may answer later with an older workspace. */
   #loads = 0;
 
@@ -325,11 +323,20 @@ export class EditorSession {
     this.set({
       decisions: decisionRows(this.workspace).map((row) => ({
         ...row,
+        writable: this.state.writable,
         onConfirm: () => {
           // An agent driving the page gets no dialog: the server refuses it a grant.
           if (!editor.agentDriving && !globalThis.confirm(`${EDITOR_TEXT.confirmGrant} ${row.id}: ${row.summary}`)) return;
           this.write('decision.grant', {
             id: row.id,
+          }).catch(() => {});
+        },
+        onDecline: () => {
+          let note = editor.agentDriving ? '' : globalThis.prompt(`${PRODUCTION_TEXT.declineAsk} ${row.id}: ${row.summary}`, '');
+          if (note === null) return;
+          this.write('decision.decline', {
+            id: row.id,
+            ...(note ? { note } : {}),
           }).catch(() => {});
         },
       })),
@@ -339,7 +346,7 @@ export class EditorSession {
   /**
    * A person waives a finding of the variant in view, for its subject.
    *
-   * @param {{ check: string, subject?: string }} finding
+   * @param {{ check: string, subject?: string, message?: string }} finding
    * @param {string} reason
    */
   waive(finding, reason) {
@@ -347,6 +354,7 @@ export class EditorSession {
       check: finding.check,
       scope: finding.subject ?? 'avatar',
       reason,
+      ...(finding.message ? { message: finding.message } : {}),
     });
   }
 
@@ -436,34 +444,6 @@ export class EditorSession {
       hiddenLayers: [...hidden],
     });
     this.#renderTree();
-  }
-
-  /**
-   * Check overrides on the server once the sliders rest.
-   *
-   * @param {any} overrides
-   * @param {(result: any) => void} show
-   */
-  checkOverrides(overrides, show) {
-    clearTimeout(this.#checkTimer);
-    this.#checkTimer = setTimeout(() => {
-      this.client.call('overrides.check', {
-        overrides,
-      }).then(show).catch((error) => show({
-        errors: [error.message],
-      }));
-    }, CHECK_DELAY_MS);
-  }
-
-  /**
-   * @param {any} overrides
-   */
-  async saveOverrides(overrides) {
-    let saved = await this.write('overrides.save', {
-      overrides,
-    });
-    this.liveOverrides = `${this.base}character/${saved.file}`;
-    return saved;
   }
 }
 

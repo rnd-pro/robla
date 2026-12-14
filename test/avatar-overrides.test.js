@@ -25,7 +25,7 @@ import {
   validateOverrides,
 } from '../src/avatar/index.js';
 import { createProductionCommands } from '../src/production/commands.js';
-import { checkOverrides } from '../src/production/overrides.js';
+import { avatarFindings, checkOverrides } from '../src/production/overrides.js';
 import { sha256Hex } from '../src/hash.js';
 import { addLiveAvatar, ROCKER } from './helpers/character.js';
 
@@ -407,6 +407,24 @@ test('production checks overrides next to the avatar, and the command checks a c
       force: true,
     });
   }
+});
+
+test('the production findings of an unchanged avatar are kept, and a changed one is checked again', () => {
+  let expected = checkAvatar(rocker).findings;
+  let first = avatarFindings(structuredClone(rocker));
+  assert.deepEqual(first, expected);
+  first.length = 0;
+  assert.deepEqual(avatarFindings(structuredClone(rocker)), expected, 'a caller changing its findings leaves the kept ones');
+  let flat = applyOverrides(rocker, rockerOverrides({
+    moods: {
+      wrong: {
+        ...AVATAR_MOODS.idle,
+        arms: [...AVATAR_MOODS.idle.arms],
+      },
+    },
+  }), { sha256: rockerSha }).avatar;
+  assert.deepEqual(avatarFindings(flat), checkAvatar(flat).findings);
+  assert.ok(avatarFindings(flat).some((finding) => finding.check === 'mood.flat' && finding.subject === 'wrong'));
 });
 
 /**

@@ -13,6 +13,27 @@ export const OVERRIDES_FILE = 'overrides.json';
 
 const findingKey = (finding) => `${finding.check}:${finding.subject}`;
 
+/** The editor checks the same packed avatar on every refresh, and its motion checks simulate a turn frame by frame. */
+const CHECKED_KEEP = 8;
+/** @type {Map<string, Array<{ check: string, subject: string | null, message: string }>>} */
+const checked = new Map();
+
+/**
+ * The findings of `checkAvatar` without an atlas, kept for the last avatars checked by their JSON text: the check is
+ * pure, so an unchanged avatar is not checked again.
+ *
+ * @param {any} avatar
+ * @returns {Array<{ check: string, subject: string | null, message: string }>}
+ */
+export function avatarFindings(avatar) {
+  let key = sha256Hex(JSON.stringify(avatar));
+  let findings = checked.get(key) ?? checkAvatar(avatar).findings;
+  checked.delete(key);
+  checked.set(key, findings);
+  if (checked.size > CHECKED_KEEP) checked.delete(checked.keys().next().value);
+  return findings.map((finding) => ({ ...finding }));
+}
+
 /**
  * @param {Object} options
  * @param {string} options.avatarFile avatar.json
@@ -46,8 +67,8 @@ export function checkOverrides({ avatarFile, overrides }) {
       avatar: null,
     };
   }
-  let findings = checkAvatar(applied.avatar).findings;
-  let before = new Set(given ? checkAvatar(avatar).findings.map(findingKey) : findings.map(findingKey));
+  let findings = avatarFindings(applied.avatar);
+  let before = new Set(given ? avatarFindings(avatar).map(findingKey) : findings.map(findingKey));
   return {
     sha256,
     overrides: given,

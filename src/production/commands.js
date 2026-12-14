@@ -6,12 +6,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { checkAvatar } from '../avatar/check.js';
 import { AVATAR_EFFECTS } from '../avatar/effects.js';
 import { validateAvatar } from '../avatar/format.js';
 import { checkSeverities, diffCatalogItem, loadCatalog, searchCatalog } from './catalog.js';
 import { assertWriter, writeAtomic } from './lock.js';
-import { checkOverrides, OVERRIDES_FILE } from './overrides.js';
+import { avatarFindings, checkOverrides, OVERRIDES_FILE } from './overrides.js';
 import { inventoryCharacter } from './passport.js';
 import { reviewCommands } from './review-commands.js';
 import { assertTour, judgeTourFindings, tourFindings, tourPath } from './tour-checks.js';
@@ -65,7 +64,7 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       subject: null,
       message,
     }));
-    if (format.valid) findings.push(...(measured ?? checkAvatar(avatar).findings));
+    if (format.valid) findings.push(...(measured ?? avatarFindings(avatar)));
     let lock = workspace?.catalog.lock ?? {};
     let severities = checkSeverities(catalog, lock);
     let results = ws.judgeFindings(workspace ?? ws.createWorkspace({ id: avatar.id ?? 'avatar', canvas: avatar.canvas }), findings, severities);

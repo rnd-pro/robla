@@ -15,6 +15,7 @@ import {
   wavBytes, whiteNoise,
 } from './sound-synth.js';
 import { SOUNDS, TRACKS } from './scene-sounds-library.js';
+import { addPeaks } from './scene-sound-peaks.mjs';
 
 const OUT = fileURLToPath(new URL('../assets/sounds/', import.meta.url));
 const LIBRARY_SCHEMA = 'robla-sound-library-v1';
@@ -321,12 +322,12 @@ let files = FILES.map(({ id, make, kind = 'one-shot' }) => {
   };
 });
 
-let library = {
+let library = addPeaks({
   schemaVersion: LIBRARY_SCHEMA,
   files,
   tracks: TRACKS,
   sounds: SOUNDS,
-};
+}, OUT, work);
 writeFileSync(join(OUT, 'library.json'), `${JSON.stringify(library, null, 2)}\n`);
 writeFileSync(join(OUT, 'CREDITS.md'), [
   '# Scene sound library: credits and rights',

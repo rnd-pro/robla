@@ -79,7 +79,7 @@ export function removeSound(doc, kind, id) {
 }
 
 /**
- * The timeline's sound rows: one per source, in the order of its track, named by track and source, with its window
+ * The timeline's sound rows: one per source, in the order of its track, named by source and track, with its window
  * (a gesture source's too, which sounds only when its actor moves) or each time of an `at` source. Sources of one
  * track share a row only in the tree: their windows would hide each other on one timeline row.
  *
@@ -105,7 +105,7 @@ export function soundTimeline(doc, frameOf) {
     return {
       id: `track:${track.id}:${source.id}`,
       type: 'audio',
-      label: `${track.label ?? track.id}: ${source.id}`,
+      label: `${source.id} (${track.label ?? track.id})`,
       clips,
     };
   }));

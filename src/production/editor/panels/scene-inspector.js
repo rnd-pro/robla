@@ -3,6 +3,7 @@ import 'symbiote-ui/control/button';
 import { EDITOR_TEXT } from '../editor-text.js';
 import { sceneFieldsOf } from '../scene-fields.js';
 import { sceneContext, sceneEditor } from '../scene-session.js';
+import './scene-sound-lanes.js';
 
 const TEXT = EDITOR_TEXT.scene;
 
@@ -51,7 +52,8 @@ function fieldElement(row) {
 /**
  * `<robla-scene-inspector>`: the fields of the item selected in the scene layers, on the stage or on the timeline,
  * for the composition in front (placement goes to its `place` override outside the desktop one) and, for the camera
- * and layers, their keys at the playhead. Below: why the page's copy is not valid yet, and the folder's checks.
+ * and layers, their keys at the playhead; for a sound, a track or a cue, the sound lanes. Below: why the page's copy is
+ * not valid yet, and the folder's checks.
  */
 export class RoblaSceneInspector extends Symbiote {
   init$ = {
@@ -116,6 +118,7 @@ RoblaSceneInspector.template = html`
   <div class="fields" ref="fields"></div>
   <p ${{'@hidden': '!note'}}>{{note}}</p>
   <div class="actions" ref="actions"></div>
+  <robla-scene-sound-lanes></robla-scene-sound-lanes>
   <div ${{'@hidden': '!hasErrors'}}>
     <h3>${TEXT.invalid}</h3>
     <ul itemize="errorRows">

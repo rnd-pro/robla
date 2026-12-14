@@ -9,6 +9,7 @@ export { DEFAULT_APERTURE, MAX_BLUR, blurOf, createFocusEase } from './focus.js'
 export * from './player.js';
 export * from './voice.js';
 export * from './sound-format.js';
+export * from './sound-peaks.js';
 export * from './sound-timeline.js';
 export * from './sound.js';
 export { watchTilt } from './tilt.js';

@@ -111,7 +111,7 @@ export function addLibrarySound(scene, entry, id) {
 export function createSoundCommands({ readScene, sceneOf, writeScene, assertWriter }) {
   return {
     'scene.sounds': {
-      description: 'The sound library robla ships (its tracks, and its sounds: variant clips with their length, bytes, origin, credit and license, and the source fields a scene uses them with) and the sound files in the scene folder\'s sounds/ with the clip that registers each.',
+      description: 'The sound library robla ships (its tracks, and its sounds: variant clips with their length, bytes, origin, credit, license and waveform outline, and the source fields a scene uses them with) and the sound files in the scene folder\'s sounds/ with the clip that registers each and, for a library file, its outline.',
       run: ({ folder }) => {
         let shipped = readSoundLibrary();
         let scene = readScene(folder);
@@ -121,7 +121,7 @@ export function createSoundCommands({ readScene, sceneOf, writeScene, assertWrit
           sounds: shipped.sounds.map((entry) => ({
             ...entry,
             files: entry.clips.map((clipId) => {
-              let { id, durationMs, bytes, origin, credit, license } = shipped.files.find((file) => file.id === clipId);
+              let { id, durationMs, bytes, origin, credit, license, peaks } = shipped.files.find((file) => file.id === clipId);
               return {
                 id,
                 durationMs,
@@ -129,17 +129,20 @@ export function createSoundCommands({ readScene, sceneOf, writeScene, assertWrit
                 origin,
                 credit,
                 license,
+                peaks,
               };
             }),
           })),
           files: (existsSync(root) ? readdirSync(root) : []).sort().map((name) => {
             let bytes = readFileSync(join(root, name));
             let src = `${SOUNDS_DIR}/${name}`;
+            let sha256 = sha256Hex(bytes);
             return {
               file: src,
               bytes: bytes.length,
-              sha256: sha256Hex(bytes),
+              sha256,
               clip: scene?.sound?.clips.find((clip) => clip.src === src)?.id ?? null,
+              peaks: shipped.files.find((file) => file.sha256 === sha256)?.peaks ?? null,
             };
           }),
         };

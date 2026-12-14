@@ -14,7 +14,8 @@
       "recipe": "scripts/scene-sounds.mjs: stereoLoop",
       "seed": "robla-sound:forest-bed",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "WFlfPUg/PkFyTU1JTEpYSDtiUDY7UmJgRkZVWjs8SDtcQ0RURlI8Yl1BUF9JP0BHQkJOUVJLS01TPkNFUVphSEU+Nk5GWE9KREg+R0ZTUE5EYENRR0dDW0JQYWdLUEVPUEtoXEhiVk9fTU1gXj1KTDhYREBLR0FVSlNCTEhHRWU9Tk1DWWJwSVRLVkQzXExCOkQ+Sz81NjtCQkNETDs2PkY+T0BATkxMOEpSQEEzPFlHOkVdQ0g8Oj9BQUJePT1CLjNPV043NzI1SE9KQDBTQDZJPzs8QlY6PDM7Q0ZUWEdGVjZRRURIPDosT0pKPkRQW0c/P1c7O0BHO0NCOkxEQEJJPj1HSDZLUD5GQ05GQ09JVj84RkpATkJMQElTU09JTkk7PU45NUUwNEY1M0NDOE5CQjM2OlZbOjRRRUA3QFlIPUVVOD45Sjc3WTY1PT1KNzcvM1c0NEFOO0g/NERIPzk1KTpCQ0A3WTNBNzU2NEQyNjQqOD0sTzw9RTVMRzM5QzJCNTQ2MjQvPTo8Pj46MC5BPTBEN0U0MT85QjxAOj4+RjM1NDVHPiw+KFBBMy49PUE3ODQ6RjQ+Sz4vLjRQPDA3QkU8NzAzMidHMTw8OT46Oz00RjVPMjI3MTI+PDk0Uy83MTA5UDQwM0NBQy85SjI2QTUuOEJLQ0YxODdDLC47SzRFP0E9Pz1MOjpDQUY+QTlDPElCRzY4MlM8Njc4NTc2Ri8/OT1PTzxCN01BLzhGVD04REVBOC9BRzhFTDk0PjlGQjk7QkFDQDtAPjs1O01ARkdJPEM/REI5MU46QVM7Szs+QEM1RUU9PDY1TUE4Okg2W0c3Pjs7PD4yNDs8Uk1APD41NzUyMUQ9RDJGLDc9YVBCMT82P0IyU0I0OUBLQ1lAOT5YSEUwTEM8P0xBPV1mLEhEREZBOFUxMzhDQElDRUFDTkY9V0dSOz44QD9FP0NBNDVAM1BMRm1KTEQ8SENVQDw/RkE7Wkc5RT1fUGFdTXFTO1NHOEdOND5MTjc/O1lSSExFRTtQREo7RlhfTTdYTDw9PD9JOUxHUzlGQlg="
     },
     {
       "id": "wind",
@@ -29,7 +30,8 @@
       "recipe": "scripts/scene-sounds.mjs: stereoLoop",
       "seed": "robla-sound:wind",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "X01LTFRJTFJyUFNyVlVVXF9YUlRnUGZyYUlVR1xdVWRMTVNZWlVTXlRVVlNUSmJRUGdMV0pPZ2haWltVUlRTRkZGVWJPSlpSRE9FUGNKRVdQTlZGUFBQXlJJRk9LUlBESk1aWFNfR1NVUk9JUk5LU0tJXUZCWEpBRF9XQFJSUUxZUnBKWUlOS0tORUdFXFBGSU5TUklTTldXYUlYQ0RHTVxUU0tdTWBTTFVQUFZVUGlHUk1oVU1aT0tTWW09SlBOQldNTktWQkZMVkpWQUhITlRbVk1PUz9DRT9RS0JMVkxTQ0BGTE5LSD48PkZGO0I8Ojs1Q049PDs5OTBCQjo5NjYxNjoxOj0+MDQqJzMyLy0tISwzKTIrISkqJC8jIyAjIiUhISMeIyUkHx4fHR0gHB4gHiQdIhwbGRgYGxgaGBcZHxoWFhgYFRkbJBcYFhwUFxoaHBgcFxwYHRkgGxsaHCAbGRsjGR8ZHiAaHBchHiIhISQbKiImIyElJSkmIyUqIScuKS8uJzUoJywzNDtALTIxMCkrOi82Mzk8Mi4wND86NjYvLjY6Rzs9ODgyPzVLPj1CQTRATzw7Pj09PDs7RkM8S0lHQ1I8TUNDPj1EOkVKSUA+QT9SR05LQElHUj5JQk9CVlE+UFhKVFNLR1ZgSVdORkNbUldDS1NMV0FZWkhbTVBSd15YZk5DVFFUUFlEXW1MSFdQXGFUXlpMZWJgX2pUWWhsVA=="
     },
     {
       "id": "warbler-1",
@@ -44,7 +46,8 @@
       "recipe": "scripts/scene-sounds.mjs: warbler",
       "seed": "robla-sound:warbler-1",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "ACUmIRwLBARBOy0JUoV5cEkWd6qQSwyZjHxIFpGRfT4UpZVjG7WqpYI9N4iAb0kbpKiYg0QWH4F4bFUWPT85KQsJCywnFAUEAwMBAgEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     },
     {
       "id": "warbler-2",
@@ -59,7 +62,8 @@
       "recipe": "scripts/scene-sounds.mjs: warbler",
       "seed": "robla-sound:warbler-2",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "AS0rKSIQBVxpZVhGFg5+cGcyChOun4osDXC0hhcWsKibi2YvKKKXjmompJmHZDEeUE4kCR40LCgcCAYEAwICAQIBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
     },
     {
       "id": "warbler-3",
@@ -74,7 +78,8 @@
       "recipe": "scripts/scene-sounds.mjs: warbler",
       "seed": "robla-sound:warbler-3",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "ACMiIBUFBWJcRxd8dm5pQRIQopmDZCkSqaKBGld1Z1tGHwh8fHNYIguBgHNICwxYWEURMC0eBAUDAwMCAgEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
     },
     {
       "id": "whistle-1",
@@ -89,7 +94,8 @@
       "recipe": "scripts/scene-sounds.mjs: whistle",
       "seed": "robla-sound:whistle-1",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "AE+gpKypp7uiknp5a1QxKRYPEAkGGGSlpauoopWDmpGZgXBeRDwpDgsRDAgEByp9paenpaOMjYFyY0MrEhYVCwcICQYGBQMBAwEBAQEBAQEBAQABAAAAAAAAAAAAAAA="
     },
     {
       "id": "whistle-2",
@@ -104,7 +110,8 @@
       "recipe": "scripts/scene-sounds.mjs: whistle",
       "seed": "robla-sound:whistle-2",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "AFCepamiqJ6OoaGKiGBeXkUnGRINCwUIW6azsqOksqCIh1tFPj0iCgsKCQYCU56im6qnmZOZfmdbRjMRDQwSBgUFBgMEAwICAgEBAQEBAQEBAAAAAAAAAAAAAAAAAAAA"
     },
     {
       "id": "trill-1",
@@ -119,7 +126,8 @@
       "recipe": "scripts/scene-sounds.mjs: trill",
       "seed": "robla-sound:trill-1",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "HRMNQSUhXjFDdERpgz+Qk0Geljumqz26rjWtsDatqSqwnSK4phCijQ6XgwyIeQ13YAtaVgpBQQgiHQQFAgICAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     },
     {
       "id": "trill-2",
@@ -134,7 +142,8 @@
       "recipe": "scripts/scene-sounds.mjs: trill",
       "seed": "robla-sound:trill-2",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "GxE3NRZRTAhoVwt1W1ePQZeHJJyMEKSWFK11qKQ7qZkYpJkitIturFOemCGQhRGPdBR7VWVmK01UCjk1ChsXBAMDAgIBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     },
     {
       "id": "dove-1",
@@ -149,7 +158,8 @@
       "recipe": "scripts/scene-sounds.mjs: dove",
       "seed": "robla-sound:dove-1",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "AAAZUHugrrKtmp2cY3FcPTgTFhMMDwsXToqno6ilopySpZ10g4BpVFBmYjwyGRkNCg0TEzlpm6+rppaGh4iEhV9MGxQREBYUDQsKBgMEBAQEBAMCAwMDAwICAQEBAgECAQEBAAAAAAE="
     },
     {
       "id": "fern-rustle-1",
@@ -164,7 +174,8 @@
       "recipe": "scripts/scene-sounds.mjs: rustle",
       "seed": "robla-sound:fern-rustle-1",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "Ag4FIRIXDhYjGBwZTT49Kh4jI5MsLicvK3YtmGAmICFNMx5ZRKhxXyFrkT9PKBwXGRQTIBwfDhEQDR0NKCIgIxoMCwUDBAMAAAAAAAAAAAAAAAAAAAAA"
     },
     {
       "id": "fern-rustle-2",
@@ -179,7 +190,8 @@
       "recipe": "scripts/scene-sounds.mjs: rustle",
       "seed": "robla-sound:fern-rustle-2",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "AgMIBhUcTxQVX1s3YG05TWkmaTUXG01RVmgyHTpbIScZNUlJHhUMNBwyDRATFxMREAUKAgEAAAAAAAAAAAAAAAAAAAA="
     },
     {
       "id": "fern-rustle-3",
@@ -194,7 +206,8 @@
       "recipe": "scripts/scene-sounds.mjs: rustle",
       "seed": "robla-sound:fern-rustle-3",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "AgkLCBIeERMtERo3hDVMRygchkVNnJxiUlIuXx4gRWxsKSMabRYwSFQ6TiMzHSsUDSIMCSIQChEFEAoDAgEAAAAAAAAAAAAAAAAAAAA="
     },
     {
       "id": "wing-raise",
@@ -209,7 +222,8 @@
       "recipe": "scripts/scene-sounds.mjs: wingRaise",
       "seed": "robla-sound:wing-raise",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "ECw4hI+BqZaPcm1RPjs6PUY4OzQjKhwZFgwKAgEBAQAAAAAAAAA="
     },
     {
       "id": "wing-flap-1",
@@ -224,7 +238,8 @@
       "recipe": "scripts/scene-sounds.mjs: wing",
       "seed": "robla-sound:wing-flap-1",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "ZsG5sW9qUUxDOkE3IhwYEwwHAgEBAQEBAAAAAAA="
     },
     {
       "id": "wing-flap-2",
@@ -239,7 +254,8 @@
       "recipe": "scripts/scene-sounds.mjs: wing",
       "seed": "robla-sound:wing-flap-2",
       "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
-      "license": "MIT, as the robla repository"
+      "license": "MIT, as the robla repository",
+      "peaks": "a7G3oIdhW0xEOTlPPTMqGhwTCwMBAQEBAQAAAAAA"
     }
   ],
   "tracks": [

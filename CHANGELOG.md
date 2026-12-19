@@ -4,6 +4,8 @@ All notable changes to `robla` are documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
 ### Added
 - Robla Studio components for tabs, layouts, asset selection, scene creation and viewport controls. The current editor does not mount the Studio shell yet.
 - Avatar tools: `bipedRig({ rigid })` builds a cutout of stiff pieces (paper, felt, card): head depths slide as whole pieces, the body slides and breathes without bending, no inner parallax. New optional roles: `head.ears`, `head.ears.front`, `head.antenna` (on a spring at its root), `head.shell`, `head.rim`, arm pieces with joint pins (`arm.<side>.upper`, `.fore`, `.hand`, `.elbow`, `.shoulder`) and `dial.needle` with optional speech and breath motion. `cut.mjs` adds `mergeVisible` (a generated piece keeps the pixels its parent shows of it) and `solidRegion` (a flat piece of one colour cut whole); catalog recipes `merge-visible` and `solid-region`.
@@ -44,6 +46,7 @@ All notable changes to `robla` are documented in this file.
 - `humanRig`: the closed smile (`mouth.smile`) shows only while the mood smiles (`eyes.smile` at least 0.5), so a spoken vowel passing a wide form between syllables no longer flashes it.
 
 ### Changed
+- Robla installs `symbiote-ui@0.3.0-alpha.78` from npm. The editor no longer needs a Git dependency or an npm Git permission flag.
 - `robla/player/visual`: the presenter rig takes a character (`character` option, `PRESENTER_CHARACTERS`, `resolvePresenterCharacter`, `presenterCharacterProblems`): its look and motion profile are data of the character, and the Robla Robot is the first and default one, drawn and moving as before frame for frame. The rig is split by responsibility (flight, perching, arms, face, speech, cloud, drag, trace).
 - `robla/player/visual`: a presenter character declares its placement (collision radius, drawn extent, eye point, speech anchor) and its claw and hose (width, stripes, colours); the edge clamps keep the drawn extent on screen at the body's scale and stop an overshooting body at the edge, for the Robla Robot too (scaled above 1 it could be cut by a few pixels at the window edge).
 - Avatar editor: an agent's interface call made while the page reloads waits up to 5 s for the page to come back instead of timing out after 20 s, and a closing page leaves the relay at once. One editor tab of a browser holds the relay and passes its news to the others, so with many editor tabs open a button no longer waits for one of the browser's six connections to the editor (a Confirm in the Passport seemed to do nothing). The Review workspace shows the quality review, the handoffs and the changes.

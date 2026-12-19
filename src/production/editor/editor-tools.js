@@ -21,9 +21,10 @@ export const EDITOR_TOOLS_CTX = 'ROBLA_TOOLS';
  *   from the server's `/editor.json`
  * @param {(command: string, input: Record<string, unknown>, write: boolean) => Promise<unknown>} execute
  * @param {import('./editor-ui-tools.js').EditorShell} shell
+ * @param {Promise<void>} ready Resolves when the initial folders and their views are available.
  * @returns {{ unregister: () => void }}
  */
-export function registerEditorTools(commands, execute, shell) {
+export function registerEditorTools(commands, execute, shell, ready) {
   let tools = {};
   for (let command of commands.filter((entry) => !entry.person)) {
     tools[toolName(command.name)] = new ToolDescriptor({
@@ -39,6 +40,10 @@ export function registerEditorTools(commands, execute, shell) {
   for (let { readOnly, stages, ...tool } of [...createUiTools(shell), ...createPerformTools()]) {
     tools[tool.name] = new ToolDescriptor({
       ...tool,
+      execute: async (input) => {
+        await ready;
+        return tool.execute(input);
+      },
       annotations: {
         readOnlyHint: Boolean(readOnly),
       },

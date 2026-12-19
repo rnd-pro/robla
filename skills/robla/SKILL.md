@@ -383,7 +383,7 @@ When wiring compiled `robla` output into a browser player:
 **Driving the avatar editor as an external agent:** the editor is the agent's harness. It holds the character folder's state, says which stage to work on and what is still open, and runs the same commands for an agent and for the person in the page. The agent works without asking for each action; a person's decisions stay theirs.
 
 - Start or find the editor:
-  - Install `robla@0.5.0` or later from npm for `avatar-editor`. Run `npx robla --help` to check the commands. From a source checkout, run `npm ci` and use `node <robla>/bin/robla.js` wherever this section says `robla`.
+  - Install `robla@0.5.1` or later from npm for `avatar-editor`. Run `npx robla --help` to check the commands. From a source checkout, run `npm ci` and use `node <robla>/bin/robla.js` wherever this section says `robla`.
   - `robla avatar-editor <characterDir>... [--port <n>]` serves one or more folders on 127.0.0.1, preferring port 47817 (or `--port`, or `ROBLA_EDITOR_PORT`) and taking a free port when that one is busy. For folders an editor already serves, it reports that editor and starts nothing.
   - `--team-memory <dir>` (or `ROBLA_TEAM_MEMORY`) names a local folder holding Team Memory documents under their paths, so the guide serves the skill text they cite; `--team-memory-entry <url>` (or `ROBLA_TEAM_MEMORY_ENTRY`) names the entry point an agent reads them from otherwise. The editor holds no credentials for the team's document store.
   - `robla avatar-editors [--json]` lists the running editors (URL, pid, folders). The desktop app (`desktop/`) runs the same editor in its own window.

@@ -4,6 +4,11 @@ All notable changes to `robla` are documented in this file.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-19
+
+### Fixed
+- The editor waits for folders and saved views to load before running interface and performance tools. A workspace switch, scene edit or capture requested during startup now uses the restored session.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added

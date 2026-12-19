@@ -383,10 +383,10 @@ export class RoblaAvatarEditor extends Symbiote {
     await Promise.all([...sessions, ...scenes].map((session) => session.open().catch((error) => session.set({
       statusText: error.message,
     }))));
-    opened.resolve();
     this.#showTabs();
     this.#opened = true;
     this.#restore();
+    opened.resolve();
   }
 
   /**

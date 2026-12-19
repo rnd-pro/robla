@@ -45,7 +45,7 @@ export function linkAgents({ characterCommands, sceneCommands, front, shell, has
     if (!session) throw new Error(`no tab for ${name}`);
     if (!write) return session.client.call(name, input, { actor: 'agent' });
     return scene ? session.command(name, input) : session.write(name, input, 'agent');
-  }, shell);
+  }, shell, ready);
   let revision = ({ workspace, revision, by, command }) => {
     let session = editor.sessions.get(workspace) ?? sceneEditor.sessions.get(workspace);
     readHistory();

@@ -102,3 +102,14 @@ npx robla avatar-check <avatar.json> [--atlas <atlas.png>] [--json]
 ```
 
 Inspect poses, state faces, and individual layers in the browser with `examples/avatar/check.html?avatar=<url>` and `examples/avatar/live.html?avatar=<url>` (served from the repo root via `node avatars/tools/serve.mjs`).
+
+## Continuous face controls
+
+Use `speechPose(clock)` from `robla/avatar` for independent sequence samples or
+`let sample = createFaceMotion()` per live performer. Call
+`sample(now, { clock, mood, turn, tilt, gazeX, gazeY, gestureAt, reduced })`
+on each animation frame. Use the frame timestamp and gesture onset in monotonic
+milliseconds, normalized axes from −1 to 1 and the player's word clock.
+The returned pose includes bilateral weights (0–1), head angles in radians
+and signed jawLag and turnLag offsets for tissue deformation. Set reduced
+to suppress spontaneous motion and gestures while retaining speech.

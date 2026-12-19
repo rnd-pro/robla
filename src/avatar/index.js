@@ -19,3 +19,4 @@ export * from './layout.js';
 export * from './stance.js';
 export * from './cut.js';
 export * from './coordinates.js';
+export * from './face-motion.js';

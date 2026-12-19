@@ -102,9 +102,12 @@ test('an avatar created in a hidden box draws once the box is shown', { skip: !C
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
   let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
-  t.after(() => rmSync(profile, { recursive: true, force: true }));
-  let browser = await launchChrome(profile, { webgl: true });
-  t.after(() => browser.close());
+  let browser;
+  t.after(async () => {
+    await browser?.close();
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
+  });
+  browser = await launchChrome(profile, { webgl: true });
   let { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
   await browser.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
   await waitFor(() => browser.evaluate('window.ready === true'), 'the page');

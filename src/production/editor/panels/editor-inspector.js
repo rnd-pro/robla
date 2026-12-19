@@ -35,15 +35,16 @@ export class RoblaEditorInspector extends Symbiote {
     let session = editor.active;
     let target = editor.liveElement;
     if (!session || !target?.avatar) return;
+    this.ref.placement.attach(target);
     let draft = overridesDraftOf(session);
     if (draft.overrides) {
       this.ref.inspector.attach(target, draft.overrides);
       return;
     }
     let { overrides, revision } = await session.client.call('overrides.get');
+    if (session !== editor.active || target !== editor.liveElement) return;
     draft.base = revision;
     this.ref.inspector.attach(target, overrides);
-    this.ref.placement.attach(target);
   }
 
   /**

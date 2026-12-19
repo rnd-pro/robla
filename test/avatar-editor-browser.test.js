@@ -324,7 +324,7 @@ test('the editor writes through its buttons and its WebMCP tools; an agent\'s wa
       reason: 'faint noise, invisible on the stage',
     });
     assert.equal(disk().decisions.find((entry) => entry.id === waiver.result).state, 'proposed');
-    let confirm = `[...document.querySelectorAll('robla-editor-passport sn-button')].find((button) => button.textContent.trim() === 'Confirm' && !button.hidden)`;
+    let confirm = `[...document.querySelectorAll('robla-editor-passport sn-button')].find((button) => button.textContent.trim() === 'Confirm' && !button.closest('[hidden]'))`;
     await waitFor(() => browser.evaluate(`Boolean(${confirm})`), 'the confirm button');
     await browser.evaluate(`${confirm}.click()`);
     await waitFor(() => disk().decisions.find((entry) => entry.id === waiver.result).state === 'granted', 'the granted waiver');

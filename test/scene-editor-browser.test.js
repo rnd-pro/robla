@@ -138,6 +138,8 @@ test('a scene is built in the Scene workspace, saved, and reopens as saved after
     await waitFor(() => browser.evaluate(`document.querySelector('robla-scene-stage .status').textContent === 'Saved'`), 'the saved state');
 
     // The server restarted on the same folders: the scene opens as saved.
+    await browser.send('Page.navigate', { url: 'about:blank' });
+    await waitFor(() => browser.evaluate("location.href === 'about:blank'"), 'the old editor to unload');
     await new Promise((resolve) => editor.server.close(resolve));
     editor = await start();
     await open(editor.url);
@@ -191,7 +193,7 @@ test('an editor of a scene folder alone opens on the Scene workspace and builds 
     let ui = await state();
     assert.equal(ui.workspace, 'scene');
     assert.deepEqual(ui.tabs.map((entry) => [entry.kind, entry.active]), [['scene', true]]);
-    assert.deepEqual(await browser.evaluate(`document.querySelector('layout-sidebar').$.sections.map((section) => section.sectionId)`), ['scene']);
+    assert.deepEqual(await browser.evaluate(`document.querySelector('layout-sidebar').$.sections.map((section) => section.sectionId)`), ['scene', 'scene-review']);
     assert.match((await tool('robla_ui_workspace_select', { workspace: 'rig' })).error, /no character folder/);
 
     await click('scene-stage', 'New scene');

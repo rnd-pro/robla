@@ -2,20 +2,8 @@ import Symbiote, { html, css } from '@symbiotejs/symbiote';
 import { createSkeletalAvatar, loadAvatar } from '../avatar/avatar.js';
 import { createAvatarBridge } from '../player/avatar-bridge.js';
 import { defaultResolveTarget } from '../player/presenter.js';
+import { stanceOnCut, viewOfAvatar } from './avatar-framing.js';
 import { followGaze } from './avatar-gaze.js';
-
-/**
- * @param {string} text `x y width height` in the avatar's canvas units
- */
-function parseView(text) {
-  let [x, y, width, height] = String(text).trim().split(/[\s,]+/u).map(Number);
-  return [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0 ? {
-    x,
-    y,
-    width,
-    height,
-  } : null;
-}
 
 /**
  * `<robla-avatar>`: a living skeletal avatar on a WebGL2 canvas, sized by the page's CSS.
@@ -25,10 +13,15 @@ function parseView(text) {
  * rest: no breath, blinks, drift or physics) and `label-avatar`. `hiddenLayers` leaves layers out by id. `eyes()`,
  * `eyeLevel()` and `aim(point)` give where its eyes are drawn and how it turns to a point of the viewport.
  * The `framing` property, `(avatar, { width, height }) => view`, frames it from its own size instead, again on every
- * resize, or when `reframe()` is called. The atlas is loaded at the density the element shows it at, or the densest
- * with `full-atlas` (for a recording). With a `ctx` shared with a `<robla-player>`
- * (or its `player` property set to an engine player) it speaks the tour's lines, takes its moods and turns to each
- * gesture's target. It is also an `avatarAdapter` for a narrated tour (`setState`, `setSpeechClock`, `onCue`,
+ * resize, or when `reframe()` is called. A partial-body avatar given a `stance` (see `standAvatar`) stands on the
+ * element's bottom edge instead, as large as its head's reach allows, as its `placement` settings say (see
+ * `resolvePlacement`: horizontal fit, vertical anchor, eye target, clearance, bottom offset, scale, zoom limit), and the
+ * `fit` attribute, when set, chooses the horizontal fit over them: `contain` (the default) keeps the stance's whole
+ * width in view, `crop` enlarges it around the eyes and lets the body pass the sides; `stand` measures the stance from the loaded avatar itself (see `measureStance`: up to a couple of seconds of
+ * the main thread, once per load), standing it on its lowest bottom cut, for a page that keeps none. The atlas is
+ * loaded at the density the element shows it at, or the densest with `full-atlas` (for a recording). With a `ctx`
+ * shared with a `<robla-player>` (or its `player` property set to an engine player) it speaks the tour's lines, takes
+ * its moods and turns to each gesture's target. It is also an `avatarAdapter` for a narrated tour (`setState`, `setSpeechClock`, `onCue`,
  * `onCueEnd`, `playGesture`): once a tour performs with it, it stops following a player itself. When drawn it gets the `ready`
  * attribute and dispatches `robla-ready`. `overrides` (a `robla-avatar-overrides` file) tunes the loaded avatar's
  * physics, parallax, effects and moods; the `robla-overrides` event tells whether they were applied or refused (a
@@ -43,7 +36,13 @@ export class RoblaAvatar extends Symbiote {
   #avatar = null;
   #adapter = null;
   #view = null;
+  /** A reframe was asked for while the avatar loaded (its view is chosen before its atlas loads). */
+  #reframeAsked = false;
   #framing = null;
+  #stance = null;
+  #measuredStance = null;
+  /** @type {Partial<import('../avatar/placement.js').PlacementSettings>} */
+  #placement = {};
   #player = null;
   #unfollow = null;
   #stopGaze = null;
@@ -115,6 +114,37 @@ export class RoblaAvatar extends Symbiote {
 
   set framing(framing) {
     this.#framing = framing;
+    this.reframe();
+  }
+
+  /**
+   * How the avatar stands on the element's bottom edge (see `standAvatar`), as given or as `stand` measured it; null
+   * shows its `view` as it is.
+   *
+   * @returns {import('../avatar/layout.js').AvatarStance | null}
+   */
+  get stance() {
+    return this.#stance ?? this.#measuredStance;
+  }
+
+  set stance(stance) {
+    this.#stance = stance ?? null;
+    this.reframe();
+  }
+
+  /**
+   * How a standing avatar is presented (see `resolvePlacement`), over the engine defaults.
+   *
+   * @returns {Partial<import('../avatar/placement.js').PlacementSettings>}
+   */
+  get placement() {
+    return this.#placement;
+  }
+
+  set placement(settings) {
+    this.#placement = {
+      ...settings,
+    };
     this.reframe();
   }
 
@@ -191,11 +221,20 @@ export class RoblaAvatar extends Symbiote {
   }
 
   #viewOf(avatar) {
-    return this.#framing?.(avatar, this.#box()) ?? parseView(this.$.view) ?? {
-      x: 0,
-      y: 0,
-      ...avatar.canvas,
-    };
+    return viewOfAvatar(avatar, {
+      framing: this.#framing,
+      stance: this.stance,
+      placement: this.#placement,
+      fit: this.$.fit,
+      viewText: this.$.view,
+      box: () => this.#box(),
+    });
+  }
+
+  /** With `stand`, the stance of the loaded avatar on its lowest bottom cut; null for a figure without one. */
+  #measureStance() {
+    let cut = this.#adapter?.bottomCut();
+    this.#measuredStance = this.hasAttribute('stand') ? stanceOnCut(this.#avatar, cut, this.$.view) : null;
   }
 
   /**
@@ -238,6 +277,7 @@ export class RoblaAvatar extends Symbiote {
     let loaded = await loadAvatar(url, {
       pixelsPerUnit: (avatar) => {
         view = this.#viewOf(avatar);
+        this.#reframeAsked = false;
         if (this.hasAttribute('full-atlas')) return undefined;
         let box = this.#box();
         return Math.min(box.width / view.width, box.height / view.height) * devicePixelRatio || undefined;
@@ -254,6 +294,8 @@ export class RoblaAvatar extends Symbiote {
       view: this.#view,
     });
     this.#adapter.setHiddenLayers(this.#hiddenLayers);
+    this.#measureStance();
+    if (this.#reframeAsked || (this.#measuredStance && !this.#stance)) this.reframe();
     if (this.hasAttribute('still')) this.#adapter.setReducedMotion(true);
     await this.#loadOverrides(this.$.overrides, load);
     if (load !== this.#loads || !this.isConnected) return;
@@ -302,12 +344,16 @@ export class RoblaAvatar extends Symbiote {
     this.#adapter = null;
     this.#avatar = null;
     this.#sha256 = null;
+    this.#measuredStance = null;
     this.removeAttribute('ready');
   }
 
   /** Frames the avatar again: for a `framing` that depends on more than the element's own size. */
   reframe() {
-    if (!this.#adapter) return;
+    if (!this.#adapter) {
+      this.#reframeAsked = true;
+      return;
+    }
     this.#view = this.#viewOf(this.#avatar);
     this.#adapter.setView(this.#view);
   }
@@ -369,7 +415,15 @@ export class RoblaAvatar extends Symbiote {
       });
     }
     this.sub('src', (url) => this.#load(url));
-    this.sub('view', () => this.reframe(), false);
+    this.sub('view', () => {
+      this.#measureStance();
+      this.reframe();
+    }, false);
+    this.sub('fit', () => this.reframe(), false);
+    this.sub('stand', () => {
+      this.#measureStance();
+      this.reframe();
+    }, false);
     this.sub('gaze', () => this.#gaze(), false);
     this.sub('still', () => this.#adapter?.setReducedMotion(this.hasAttribute('still') || null), false);
     this.sub('overrides', (url) => {
@@ -380,7 +434,7 @@ export class RoblaAvatar extends Symbiote {
       if (!this.#player && !this.#performance) this.#adapter?.setState(mood || 'idle');
     }, false);
     this.#resize = new ResizeObserver(() => {
-      if (this.#framing) this.reframe();
+      if (this.#framing || this.stance) this.reframe();
     });
     this.#resize.observe(this);
   }
@@ -395,6 +449,8 @@ export class RoblaAvatar extends Symbiote {
 RoblaAvatar.bindAttributes({
   src: 'src',
   view: 'view',
+  fit: 'fit',
+  stand: 'stand',
   face: 'face',
   mood: 'mood',
   gaze: 'gaze',

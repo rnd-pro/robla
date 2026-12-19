@@ -80,7 +80,8 @@ test('the base report lists every criterion of the standard, and the issues name
     });
     assert.equal(report.standard.met, true);
 
-    writeFileSync(join(folder, 'out', 'avatar.json'), JSON.stringify({ ...avatar, mouthMechanics: 'jaw' }));
+    // Without a head rectangle, where the mouth stays is left to a person.
+    writeFileSync(join(folder, 'out', 'avatar.json'), JSON.stringify({ ...avatar, mouthMechanics: 'jaw', head: undefined, eyeLine: undefined }));
     let jaw = production.run('base.report', { folder });
     assert.equal(jaw.standard.criteria.find((criterion) => criterion.id === 'mouth.mechanics').status, 'missing');
     assert.equal(jaw.standard.met, false);

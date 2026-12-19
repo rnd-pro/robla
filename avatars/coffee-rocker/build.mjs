@@ -300,6 +300,11 @@ addMass(rig, furTipMask, {
   motion: { x: 22, y: 16, swell: 12 },
 });
 
+// Responsive head framing: the head the rig turns (`anchors.head`, its centre and half size, goggles to chin), and the
+// eye line in the middle of the layers the gaze moves (avatarEyes); with it a tour stands the rocker by its stance.
+rig.head = [225, 340, 550, 550];
+rig.eyeLine = 513;
+
 const packed = packAvatar({ rig, skin });
 writeAvatar(OUT, packed, { density: 1, widths: [1536, 1024] });
 process.stdout.write(`${packed.avatar.id}: ${packed.avatar.layers.length} layers, atlas ${packed.atlas.width}x${packed.atlas.height}\n`);

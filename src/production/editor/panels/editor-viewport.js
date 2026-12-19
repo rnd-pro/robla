@@ -19,7 +19,8 @@ function segmentButtonsFor(values, labels) {
 
 /**
  * `<robla-editor-viewport>`: the stage. A source layer alone, over its faded parent (onion) or flipping with a
- * sibling or the parent (A/B); or the packed rig assembled at rest or live, without the layers hidden in the tree.
+ * sibling or the parent (A/B); or the packed rig assembled at rest or live, without the layers hidden in the tree. A
+ * partial-body rig stands on the stage's bottom edge as a page shows it (`stand`); the Inspector switches its fit.
  * The background (checker, light, dark) is the same for every view. The zoom (Settings) draws the stage larger and
  * scrolls it: a source layer up to its own pixel size, the avatar at a drawing resolution that follows.
  */
@@ -99,7 +100,7 @@ RoblaEditorViewport.template = html`
   </div>
   <div class="stage" ref="stage" background="checker">
     <robla-layer-viewport ref="layer" mode="onion"></robla-layer-viewport>
-    <robla-avatar ref="rig" hidden></robla-avatar>
+    <robla-avatar ref="rig" stand hidden></robla-avatar>
     <p ${{'@hidden': '!EDITOR/statusText'}}>{{EDITOR/statusText}}</p>
   </div>
 `;

@@ -50,3 +50,41 @@ export function applyLabels(element, labels) {
     element.setAttribute(`label-${key}`, text);
   }
 }
+
+/** The English text of `<robla-placement-editor>`, by label key. */
+export const ROBLA_PLACEMENT_LABELS_EN = Object.freeze({
+  'profile': 'Placement profile',
+  'profile-catalog': 'Catalog',
+  'profile-card': 'Avatar card',
+  'profile-tour-desktop': 'Tour desktop',
+  'profile-tour-mobile': 'Tour mobile',
+  'fit': 'Horizontal fit',
+  'fit-contain': 'Contain',
+  'fit-crop': 'Crop',
+  'anchor': 'Vertical placement',
+  'anchor-bottom': 'Bottom',
+  'anchor-stand': 'Stand',
+  'anchor-head-top': 'Head top',
+  'anchor-eye-line': 'Eye line',
+  'anchor-adaptive': 'Adaptive eye line',
+  'eye-target': 'Eye target',
+  'clearance': 'Head clearance',
+  'bottom-offset': 'Bottom offset',
+  'scale': 'Scale',
+  'max-zoom': 'Zoom limit',
+  'min-scale': 'Minimum scale (of head top)',
+  'eye-deviation': 'Allowed eye deviation',
+  'head-guard': 'Head clipping protection',
+  'head-guard-on': 'On',
+  'head-guard-off': 'Off',
+  'size': 'size',
+  'clip': 'head clipped',
+  'fallback': 'fallback to head top',
+  'screen': 'Preview screen',
+  'compare': 'Compare with',
+  'compare-off': 'Off',
+  'target': 'target',
+  'eyes': 'eyes',
+  'save': 'Save placement',
+  'reset': 'Reset placement',
+});

@@ -92,7 +92,7 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
   let browser = await launchChrome(profile, { webgl: true });
   let inspector = (expression) => browser.evaluate(`(() => {
     let inspector = document.querySelector('robla-avatar-inspector');
-    let live = document.querySelector('robla-avatar');
+    let live = document.querySelector('robla-editor-viewport robla-avatar');
     return ${expression};
   })()`);
   let slide = (path, value) => inspector(`(() => {
@@ -107,6 +107,72 @@ test('the inspector tunes the live avatar within bounds, checks the overrides an
     await waitFor(() => browser.evaluate(`Boolean(${mode('live')})`), 'the live mode');
     await browser.evaluate(`${mode('live')}.click()`);
     await waitFor(() => inspector('inspector.querySelectorAll("sn-slider").length > 0'), 'the inspector rows', 30000);
+    // The placement editor edits a rig that stands on the stage's bottom edge: not this full-body one.
+    assert.equal(await inspector('Boolean(live.stance)'), false);
+    assert.equal(await inspector('document.querySelector("robla-placement-editor").$.noTarget'), true);
+    // Given a stance, it stands on the element's bottom edge, again after the element is resized narrower.
+    let { width, height } = avatar.canvas;
+    let standGap = () => inspector(`(() => {
+      let foot = live.adapter.toClient([${width / 2}, ${height}]);
+      return Math.abs(live.getBoundingClientRect().bottom - foot.y);
+    })()`);
+    await inspector(`live.stance = ${JSON.stringify({
+      view: {
+        x: 0,
+        y: 0,
+        width,
+        height,
+      },
+      eyes: [
+        width / 2,
+        height * 0.2,
+      ],
+      reach: {
+        top: height * 0.05,
+        left: width * 0.3,
+        right: width * 0.7,
+      },
+    })}`);
+    assert.ok(await standGap() < 1);
+    await inspector(`(() => {
+      let { width, height } = live.getBoundingClientRect();
+      live.style.width = width * 0.6 + 'px';
+      live.style.height = height + 'px';
+    })()`);
+    await waitFor(async () => await standGap() < 1, 'the stance after a resize', 3000);
+    await inspector(`(() => {
+      live.style.width = '';
+      live.style.height = '';
+      live.stance = null;
+    })()`);
+    // A framing given while the avatar loads (after its view is chosen, before its atlas is in) still frames it.
+    await inspector(`(() => {
+      let late = document.createElement('robla-avatar');
+      late.id = 'late-framing';
+      late.style.cssText = 'position: fixed; width: 200px; height: 300px';
+      window.framings = [];
+      let whole = (avatar) => ({
+        x: 0,
+        y: 0,
+        width: avatar.canvas.width,
+        height: avatar.canvas.height,
+      });
+      late.framing = (avatar) => {
+        window.framings.push('first');
+        queueMicrotask(() => {
+          late.framing = (avatar) => {
+            window.framings.push('second');
+            return whole(avatar);
+          };
+        });
+        return whole(avatar);
+      };
+      late.setAttribute('src', live.getAttribute('src'));
+      document.body.append(late);
+    })()`);
+    await waitFor(() => inspector('document.getElementById("late-framing").hasAttribute("ready")'), 'the late-framed avatar', 15000);
+    assert.equal(await inspector('window.framings.at(-1)'), 'second');
+    await inspector('document.getElementById("late-framing").remove()');
 
     // Groups start collapsed, each with a thumbnail of the layer it tunes, cut from the atlas.
     assert.equal(await inspector('inspector.querySelectorAll("details[open]").length'), 0);

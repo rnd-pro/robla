@@ -10,7 +10,9 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
+import { standAvatar } from '../src/avatar/layout.js';
 import { encodePng } from '../src/avatar/png.js';
+import { measureStance } from '../src/avatar/stance.js';
 import { CUT_BOTTOM, CUT_LEFT, CUT_RIGHT, HEIGHT, WIDTH, bottomCutAvatar } from './helpers/bottom-cut.js';
 import { CHROME, launchChrome, waitFor } from './helpers/chrome.js';
 
@@ -215,6 +217,27 @@ test('a partial-body avatar meets the bottom edge at every size, pixel ratio and
         };
         let { live } = await browser.evaluate(`window.draw(${JSON.stringify({ body: 'partial', css, view: whole, values })})`);
         assert.equal(bottomGap(live, whole), 0, `letterboxed, dpr ${dpr}, box ${box}, pose ${JSON.stringify(values)}`);
+      }
+    }
+    // Far taller than the canvas, past the drop's reach: a stance stands it on the edge in either fit.
+    let stance = {
+      view: {
+        ...whole,
+        height: CUT_BOTTOM,
+      },
+      ...measureStance(bottomCutAvatar('partial').avatar),
+    };
+    for (let box of [[120, 300], [100, 330]]) {
+      for (let fit of ['contain', 'crop']) {
+        let css = {
+          width: box[0],
+          height: box[1],
+        };
+        let view = standAvatar(stance, css, {
+          fit,
+        });
+        let { live } = await browser.evaluate(`window.draw(${JSON.stringify({ body: 'partial', css, view, values: { breath: 1 } })})`);
+        assert.equal(bottomGap(live, view), 0, `standing, ${fit}, dpr ${dpr}, box ${box}`);
       }
     }
     for (let box of BOXES) {

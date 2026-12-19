@@ -1,6 +1,6 @@
 // What the editor offers an agent over MCP: the same tools the editor page registers through WebMCP, from the same
-// sources, plus the reverse-harness guide. Command tools come from each workspace's command endpoint (the list the
-// page gets in /editor.json) and run in this server, so an agent and the person at the editor share one writer and
+// sources, plus the reverse-harness guide. Command tools come from the command endpoints of each kind of workspace,
+// character and scene (the lists the page gets in /editor.json), and run in this server, so an agent and the person at the editor share one writer and
 // one revision check. Interface tools come from editor-ui-tools.js, defined once; they run in the open editor page,
 // reached through the page relay. Person-only commands are never offered. The guide is also a resource per workspace
 // and per stage, which a client may subscribe to (editor-mcp.js tells it when the workspace changes).
@@ -26,13 +26,20 @@ const READ_HINT = 'Read the workspace again (robla_workspace_get or robla_guide)
 /** Commands whose answer is the state an agent bases its next write on. */
 const STATE_READS = new Set([
   'workspace.get',
+  'scene.get',
 ]);
+/** What each kind of workspace is, for the tools' input descriptions. */
+const KIND_NOUNS = {
+  character: 'character folder',
+  scene: 'scene folder',
+};
 
 /**
  * @typedef {Object} McpWorkspace
  * @property {string} id
  * @property {string} folder
- * @property {ReturnType<typeof import('./editor-endpoint.js').createCommandEndpoint>} endpoint
+ * @property {ReturnType<typeof import('./editor-endpoint.js').createCommandEndpoint>
+ *   | ReturnType<typeof import('./scene-endpoint.js').createSceneEndpoint>} endpoint
  */
 
 /**
@@ -103,29 +110,53 @@ function pageResult(answer) {
  *   text the guide cites
  */
 export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
-  let ids = workspaces.map((entry) => entry.id);
-  let workspaceInput = {
+  /** @param {string} kind */
+  let ofKind = (kind) => workspaces.filter((entry) => entry.endpoint.kind === kind);
+  let characters = ofKind('character');
+  let ids = characters.map((entry) => entry.id);
+  /** @param {McpWorkspace[]} list */
+  let inputFor = (list) => ({
     workspace: {
       type: 'string',
-      enum: ids,
-      description: `The character folder to act on, by workspace id (default ${ids[0]})`,
+      enum: list.map((entry) => entry.id),
+      description: `The ${[...new Set(list.map((entry) => KIND_NOUNS[entry.endpoint.kind]))].join(' or ')} to act on, by workspace id (default ${list[0].id})`,
     },
-  };
+  });
+  let workspaceInput = characters.length ? inputFor(characters) : {};
 
   /**
    * @param {Record<string, unknown>} input
+   * @param {McpWorkspace[]} [list] the workspaces of the tool's kind
    */
-  let pick = (input) => {
+  let pick = (input, list = characters) => {
     let { workspace: id, ...rest } = input ?? {};
-    let workspace = id ? workspaces.find((entry) => entry.id === id) : workspaces[0];
-    if (!workspace) throw new Error(`no workspace ${id}; the workspaces are ${ids.join(', ')}`);
+    let workspace = id ? list.find((entry) => entry.id === id) : list[0];
+    if (!workspace) throw new Error(`no workspace ${id}; the workspaces are ${list.map((entry) => entry.id).join(', ')}`);
     return {
       workspace,
       rest,
     };
   };
 
-  let commands = workspaces[0].endpoint.commands().filter((command) => !command.person);
+  // A command every kind offers (the history) is one tool over the workspaces of all of them.
+  let byName = new Map();
+  for (let kind of new Set(workspaces.map((entry) => entry.endpoint.kind))) {
+    let list = ofKind(kind);
+    for (let command of list[0].endpoint.commands().filter((entry) => !entry.person)) {
+      let known = byName.get(command.name);
+      byName.set(command.name, known ? {
+        ...known,
+        list: [
+          ...known.list,
+          ...list,
+        ],
+      } : {
+        ...command,
+        list,
+      });
+    }
+  }
+  let commands = [...byName.values()];
 
   /**
    * The guide of a workspace for this session, which then bases its writes on the revision it read.
@@ -172,7 +203,7 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
 
   /** @type {Array<{ name: string, description: string, inputSchema: any, annotations: object, call: (input: any, session: McpSession) => Promise<any> | any }>} */
   let tools = [
-    {
+    ...(characters.length ? [{
       name: GUIDE_TOOL,
       description: 'Start here. Where a character folder stands and what to do next: the workspace revision (and the writes of others since your last read), the stages with their status and tools, the stage to work on, the base level (the avatar criteria of the base standard), your next actions (open issues, base-standard gaps, blocking findings and the workflow, each with its tool when one settles it), what waits for a person or the owner, the stage\'s catalog items and the skill text they cite (or where to read it), the tools of that stage and the rules every agent keeps. Pass stage to read another stage\'s guide.',
       inputSchema: {
@@ -192,7 +223,7 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
         let { workspace, rest } = pick(input);
         return textResult(guideFor(workspace, session, /** @type {string | undefined} */ (rest.stage)));
       },
-    },
+    }] : []),
     ...commands.map((command) => ({
       name: toolName(command.name),
       description: command.description,
@@ -200,18 +231,21 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
         ...command.input,
         properties: {
           ...command.input.properties,
-          ...workspaceInput,
+          ...inputFor(command.list),
         },
       },
       annotations: {
         readOnlyHint: !command.write,
       },
       call: (input, session) => {
-        let { workspace, rest } = pick(input);
+        let { workspace, rest } = pick(input, command.list);
         let { status, body } = workspace.endpoint.run(command.name, rest, {
           actor: 'agent',
           revision: session.revisions.get(workspace.id) ?? null,
+          via: 'mcp',
+          session: session.id,
         });
+        if (body.conflict) return errorResult(`${body.error}\n${JSON.stringify({ conflict: body.conflict }, null, 2)}`);
         if (status === 412 || status === 428) return errorResult(`${body.error}. ${READ_HINT}`);
         if (status !== 200) return errorResult(body.error);
         if (command.write || STATE_READS.has(command.name)) session.revisions.set(workspace.id, body.revision);
@@ -238,14 +272,19 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
         readOnlyHint: Boolean(readOnly),
       },
       call: async (input) => {
-        if (!relay.attached) return errorResult('No editor page is open. Ask the person to open the editor URL in a browser, or use the command tools, which need no page.');
-        return pageResult(await relay.call(name, input ?? {}));
+        // A page that is reloading is waited for (editor-relay.js); only a page that stays closed is an error.
+        let answer = await relay.call(name, input ?? {}).catch((error) => {
+          if (relay.attached) throw error;
+          return null;
+        });
+        if (answer === null && !relay.attached) return errorResult('No editor page is open. Ask the person to open the editor URL in a browser, or use the command tools, which need no page.');
+        return pageResult(answer);
       },
     })),
   ];
 
   let resources = () => [
-    ...workspaces.flatMap((workspace) => [
+    ...characters.flatMap((workspace) => [
       {
         uri: `${GUIDE_URI}${workspace.id}`,
         name: `guide-${workspace.id}`,
@@ -287,7 +326,7 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
    */
   let guideTarget = (uri) => {
     let match = new RegExp(`^${GUIDE_URI}([^/]+)(?:/(S\\d))?$`).exec(String(uri));
-    let workspace = match && workspaces.find((entry) => entry.id === match[1]);
+    let workspace = match && characters.find((entry) => entry.id === match[1]);
     if (!workspace || (match[2] && !Object.hasOwn(STAGES, match[2]))) return null;
     return {
       workspace,
@@ -409,7 +448,8 @@ export function createMcpCatalog(workspaces, relay, { knowledge } = {}) {
     /** Called after every write an agent makes here; the server tells the open pages. */
     onWrite: (/** @type {string} */ workspace, /** @type {string} */ revision, /** @type {import('./editor-mcp.js').WorkspaceChange} */ change) => {},
     instructions: [
-      `Robla production editor for the character folders ${ids.join(', ')}. A person may have the same folders open in the editor; you share their state.`,
+      `Robla production editor for the character folders ${ids.join(', ') || 'none'}. A person may have the same folders open in the editor; you share their state.`,
+      ...(ofKind('scene').length ? [`Scene folders: ${ofKind('scene').map((entry) => entry.id).join(', ')}. Read one with robla_scene_get (it sets the revision your writes are based on), change the document and save it whole with robla_scene_save.`] : []),
       `Call ${GUIDE_TOOL} first: it tells you the stage to work on, the next actions and the tools for them.`,
       `When a workspace changes, the editor tells connected sessions on their event stream: notifications/resources/updated for a subscribed ${GUIDE_URI}<workspace> resource and a notifications/message entry (workspace.changed). Read the guide again before building on the old state.`,
       ...GUIDE_RULES,

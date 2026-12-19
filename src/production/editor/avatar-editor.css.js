@@ -256,7 +256,7 @@ export default css`
     }
 
     /* Findings, decisions, phrases and issues: a line of text with its action. */
-    & :is(robla-editor-passport, robla-editor-tours, robla-editor-perform, robla-editor-issues) {
+    & :is(robla-editor-passport, robla-editor-tours, robla-editor-perform, robla-editor-issues, robla-editor-changes, robla-editor-import, robla-editor-quality, robla-editor-handoffs) {
       & sn-field {
         margin-block-end: var(--editor-gap);
       }
@@ -274,7 +274,7 @@ export default css`
       }
     }
 
-    & :is(robla-editor-tours, robla-editor-issues) {
+    & :is(robla-editor-tours, robla-editor-issues, robla-editor-changes, robla-editor-quality, robla-editor-handoffs) {
       & .link {
         display: flex;
         flex-wrap: wrap;
@@ -298,6 +298,61 @@ export default css`
       }
 
       & :is([data-severity='advisory'], [data-severity='waived']) {
+        color: var(--sn-sys-on-surface-faint);
+      }
+    }
+
+    /* The problem pixels of a variant: before and after side by side, the marks laid over each. */
+    & robla-editor-quality {
+      & section > header {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--editor-gap);
+      }
+
+      & .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--editor-gap);
+        margin-block-end: var(--editor-gap);
+
+        &:not([data-marks='true']) .marks {
+          display: none;
+        }
+      }
+
+      & figure {
+        position: relative;
+        margin: 0;
+        background: repeating-conic-gradient(var(--checker-light) 0 25%, var(--checker-dark) 0 50%) 0 0 / var(--checker-size) var(--checker-size);
+
+        & img {
+          display: block;
+          width: 100%;
+          image-rendering: pixelated;
+        }
+
+        & .marks {
+          position: absolute;
+          inset: 0;
+          opacity: 0.8;
+        }
+      }
+    }
+
+    & robla-editor-handoffs {
+      & li img {
+        display: block;
+        max-width: 100%;
+        margin-block: var(--editor-gap);
+      }
+
+      & .responses {
+        display: block;
+        white-space: pre-line;
+      }
+
+      & [data-state='accepted'] {
         color: var(--sn-sys-on-surface-faint);
       }
     }

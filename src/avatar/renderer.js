@@ -155,22 +155,31 @@ function link(gl, fragmentSource) {
 
 /**
  * @param {{
- *   canvas: HTMLCanvasElement,
+ *   canvas?: HTMLCanvasElement,
+ *   gl?: WebGL2RenderingContext,
  *   rig: ReturnType<typeof import('./rig.js').createRig>,
  *   size: { width: number, height: number },
  *   atlas: TexImageSource,
  *   view?: { x: number, y: number, width: number, height: number },
  *   cuts?: Map<string, import('./cut.js').BottomCut>,
+ *   mask?: () => { texture: WebGLTexture, framebuffer: WebGLFramebuffer },
+ *   target?: () => WebGLFramebuffer | null,
  * }} options `size` is the avatar's own canvas size in its units. `view` is the region shown, in the same units
  * (default: the whole canvas); it is fitted into the canvas, centred. A view larger than the avatar's canvas keeps
  * a pose that reaches past its edges from being cut; one that ends above the bottom sinks the figure into the
  * page's edge. `cuts` are the layers that end in a bottom cut (see cut.js): near the bottom edge of the canvas the
- * figure stands on it and the cut is drawn reaching past it, so no gap opens under the body.
+ * figure stands on it and the cut is drawn reaching past it, so no gap opens under the body. `gl` is a context the
+ * renderer shares with a host that draws a scene around it, instead of one of its own on `canvas`: it then draws over
+ * what the host drew before it without clearing, leaves the canvas size to the host (`resize` takes the host's drawing
+ * buffer size) and rebuilds its own resources when the host's canvas restores a lost context. `mask` gives a host's
+ * mask buffer the size of the drawing buffer, shared by the avatars it hosts, in place of one of the renderer's own.
+ * `target` gives the framebuffer a host has the avatar drawn into, the size of the drawing buffer (null: the canvas).
  */
-export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cuts = new Map() }) {
+export function createAvatarRenderer({ canvas, gl: shared, rig, size, atlas, view: shown, cuts = new Map(), mask: hostMask = null, target = () => null }) {
   let view = shown ?? { x: 0, y: 0, width: size.width, height: size.height };
-  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
+  const gl = shared ?? canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
   if (!gl) throw new Error('avatar: WebGL2 is not available');
+  const surface = shared ? /** @type {HTMLCanvasElement} */ (shared.canvas) : canvas;
   const layerInfo = rig.layers;
   let plain = null;
   let masked = null;
@@ -180,8 +189,8 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
   let maskBuffer = null;
   let layers = [];
   let lost = false;
-  let width = canvas.width;
-  let height = canvas.height;
+  let width = surface.width;
+  let height = surface.height;
 
   function build() {
     plain = link(gl, FRAGMENT);
@@ -226,6 +235,7 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
   }
 
   function freeMask() {
+    if (hostMask) return;
     if (maskTexture) gl.deleteTexture(maskTexture);
     if (maskBuffer) gl.deleteFramebuffer(maskBuffer);
     maskTexture = null;
@@ -233,6 +243,7 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
   }
 
   function resizeMask() {
+    if (hostMask) return;
     freeMask();
     maskTexture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, maskTexture);
@@ -263,15 +274,15 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
     return [(2 * scale) / width, (2 * x) / width - 1, (-2 * scale) / height, 1 - (2 * y) / height];
   }
 
-  function drawLayer(index, program, opacity, blend, maskIndex) {
+  function drawLayer(index, program, opacity, blend, maskTarget) {
     const state = layers[index];
     gl.useProgram(program);
     gl.uniform4fv(gl.getUniformLocation(program, 'u_xform'), xform);
     gl.uniform1f(gl.getUniformLocation(program, 'u_opacity'), opacity);
     gl.uniform1i(gl.getUniformLocation(program, 'u_atlas'), 0);
-    if (maskIndex !== null) {
+    if (maskTarget !== null) {
       gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, maskTexture);
+      gl.bindTexture(gl.TEXTURE_2D, maskTarget);
       gl.uniform1i(gl.getUniformLocation(program, 'u_mask'), 1);
       gl.uniform2f(gl.getUniformLocation(program, 'u_resolution'), width, height);
       gl.activeTexture(gl.TEXTURE0);
@@ -386,13 +397,17 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
         state.frame = out.frame;
       }
     });
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const output = target();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, output);
     gl.viewport(0, 0, width, height);
     gl.disable(gl.SCISSOR_TEST);
     gl.enable(gl.BLEND);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!shared) {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
     const byId = new Map(outputs.map((out) => [out.id, out.index]));
+    const mask = hostMask?.() ?? { texture: maskTexture, framebuffer: maskBuffer };
     outputs.forEach((out) => {
       const i = out.index;
       if (out.opacity <= 0) return;
@@ -402,14 +417,14 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
         // An effect this renderer does not know is not drawn: its layer only holds a placeholder frame.
       } else if (out.clip !== null && byId.has(out.clip)) {
         const maskIndex = byId.get(out.clip);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, maskBuffer);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, mask.framebuffer);
         gl.viewport(0, 0, width, height);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         drawLayer(maskIndex, plain, 1, 'normal', null);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, output);
         gl.viewport(0, 0, width, height);
-        drawLayer(i, masked, out.opacity, out.blend, maskIndex);
+        drawLayer(i, masked, out.opacity, out.blend, mask.texture);
       } else {
         drawLayer(i, plain, out.opacity, out.blend, null);
       }
@@ -417,14 +432,16 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
     gl.bindVertexArray(null);
   }
 
-  canvas.addEventListener('webglcontextlost', (event) => {
+  const onLost = (event) => {
     event.preventDefault();
     lost = true;
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
+  };
+  const onRestored = () => {
     lost = false;
     build();
-  });
+  };
+  surface.addEventListener('webglcontextlost', onLost);
+  surface.addEventListener('webglcontextrestored', onRestored);
   build();
 
   return {
@@ -433,8 +450,10 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
       if (nextWidth === width && nextHeight === height) return;
       width = nextWidth;
       height = nextHeight;
-      canvas.width = nextWidth;
-      canvas.height = nextHeight;
+      if (!shared) {
+        canvas.width = nextWidth;
+        canvas.height = nextHeight;
+      }
       if (!lost && plain) resizeMask();
     },
     /** Shows another region from the next draw on. */
@@ -446,6 +465,8 @@ export function createAvatarRenderer({ canvas, rig, size, atlas, view: shown, cu
     draw,
     dispose() {
       lost = true;
+      surface.removeEventListener('webglcontextlost', onLost);
+      surface.removeEventListener('webglcontextrestored', onRestored);
       if (!plain) return;
       for (const state of layers) {
         gl.deleteBuffer(state.position);

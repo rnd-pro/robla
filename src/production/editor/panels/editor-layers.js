@@ -4,6 +4,7 @@ import 'symbiote-ui/tree/TreePanel';
 import { editor } from '../editor-session.js';
 import { EDITOR_TEXT } from '../editor-text.js';
 import { parseTreeId, TREE_IDS } from '../editor-model.js';
+import { nameTreeRows } from '../tree-names.js';
 
 /**
  * `<robla-editor-layers>`: the layer tree. The packed rig's layers with their visibility (it shows in the assembled
@@ -31,6 +32,7 @@ export class RoblaEditorLayers extends Symbiote {
   renderCallback() {
     let tree = this.ref.tree;
     tree.storageKey = 'robla-avatar-editor-tree';
+    nameTreeRows(tree);
     tree.defaultExpandedIds = [
       TREE_IDS.rig,
       TREE_IDS.slots,

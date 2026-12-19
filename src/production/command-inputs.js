@@ -2,7 +2,9 @@
 // (the subset `checkInput` reads: object properties, types, enums, required keys, no other keys). The character
 // folder is never an input: the endpoint supplies its own.
 
+import { SCENE_ASSET_ORIGINS, SCENE_COMPOSITIONS } from '../scene/validate.js';
 import { STAGES } from './catalog.js';
+import { BASE_INPUT, OPERATION_INPUTS } from './operation-inputs.js';
 import { STAGE_STATUSES, VARIANT_STATUSES } from './workspace.js';
 
 const text = {
@@ -144,7 +146,15 @@ export const COMMAND_INPUTS = Object.freeze({
       },
       preset: {
         ...text,
-        description: 'A catalog preset id to lock the catalog with, for a folder without a workspace yet.',
+        description: 'A catalog preset id to lock the catalog with, for a folder without a workspace yet, such as preset/clay-stop-motion (the preset/ prefix may be left out).',
+      },
+      sheets: {
+        type: 'array',
+        description: 'Slot ids that are sprite sheets: kept with the master as parent but not registered on it or held to its canvas size.',
+      },
+      parents: {
+        type: 'object',
+        description: 'A layer slot\'s parent slot, by slot id (default: the master).',
       },
     },
   },
@@ -207,8 +217,12 @@ export const COMMAND_INPUTS = Object.freeze({
         type: 'object',
         description: 'A robla-avatar-overrides v1 object pinned to out/avatar.json.',
       },
+      base: {
+        ...BASE_INPUT,
+        description: 'The revision of out/overrides.json your overrides are based on, as robla_overrides_get returned it ("none" when there was none). A save on an older revision is refused and kept as a draft to recover.',
+      },
     },
-    required: ['overrides'],
+    required: ['overrides', 'base'],
   },
   'tour.link': {
     type: 'object',
@@ -255,6 +269,10 @@ export const COMMAND_INPUTS = Object.freeze({
         description: 'The finding subject it covers (a file, or a tour scene file and line), or "avatar" for every finding of the check.',
       },
       reason: text,
+      message: {
+        type: 'string',
+        description: 'The finding\'s message as the check reported it, recorded with the waiver.',
+      },
     },
     required: ['check', 'reason'],
   },
@@ -268,6 +286,124 @@ export const COMMAND_INPUTS = Object.freeze({
     },
     required: ['id'],
   },
+  'scene.get': noInput,
+  'scene.avatars': noInput,
+  'scene.assets': noInput,
+  'scene.check': {
+    type: 'object',
+    properties: {
+      uncut: {
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+        description: 'Actor ids whose avatars have no bottom cut (the page reads the atlas alpha); every other actor is checked as cut.',
+      },
+    },
+  },
+  'scene.create': {
+    type: 'object',
+    properties: {
+      id: {
+        ...text,
+        description: 'Scene id ([a-z0-9-]+); the folder name by default.',
+      },
+      title: {
+        type: 'string',
+      },
+    },
+  },
+  'scene.save': {
+    type: 'object',
+    properties: {
+      scene: {
+        type: 'object',
+        description: 'The whole robla-scene-v0 document, as robla_scene_get returned it with your changes.',
+      },
+    },
+    required: ['scene'],
+  },
+  'scene.asset.add': {
+    type: 'object',
+    properties: {
+      file: {
+        ...text,
+        description: 'An unregistered image already in the folder\'s layers/ (as robla_scene_assets lists it).',
+      },
+      name: {
+        ...text,
+        description: 'For an upload: the file name to keep it under in layers/ (.png or .webp).',
+      },
+      data: {
+        ...text,
+        description: 'For an upload: the image bytes in base64.',
+      },
+      id: {
+        ...text,
+        description: 'Asset id ([a-z0-9-]+); from the file name by default.',
+      },
+      origin: {
+        type: 'string',
+        enum: [...SCENE_ASSET_ORIGINS],
+        description: 'How the image was made; a placeholder blocks acceptance.',
+      },
+      note: {
+        type: 'string',
+        description: 'Provenance in words, without secrets or local paths.',
+      },
+      variants: {
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+        description: 'Smaller copies of the image with the same proportions, already in layers/ (paths as robla_scene_assets lists them); the player loads the smallest that is sharp enough.',
+      },
+    },
+    required: ['origin'],
+  },
+  'scene.poster.save': {
+    type: 'object',
+    properties: {
+      composition: {
+        type: 'string',
+        enum: [...SCENE_COMPOSITIONS],
+        description: 'The composition the poster shows.',
+      },
+      data: {
+        ...text,
+        description: 'The poster, a WebP of the composition\'s rest frame, in base64.',
+      },
+    },
+    required: ['composition', 'data'],
+  },
+  'scene.actor.add': {
+    type: 'object',
+    properties: {
+      character: {
+        ...text,
+        description: 'A character tab whose packed avatar to copy in (as robla_scene_avatars lists it).',
+      },
+      avatar: {
+        ...text,
+        description: 'Or an avatar id already in the folder\'s avatars/.',
+      },
+      id: {
+        ...text,
+        description: 'Actor id ([a-z0-9-]+); the avatar id by default.',
+      },
+    },
+  },
+  'scene.actor.refresh': {
+    type: 'object',
+    properties: {
+      character: {
+        ...text,
+        description: 'The character tab whose rebuilt packed avatar to copy in again.',
+      },
+    },
+    required: ['character'],
+  },
+  ...OPERATION_INPUTS,
 });
 
 const TYPES = {
@@ -275,6 +411,7 @@ const TYPES = {
   boolean: (value) => typeof value === 'boolean',
   number: (value) => typeof value === 'number' && Number.isFinite(value),
   object: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
+  array: (value) => Array.isArray(value),
 };
 
 /**

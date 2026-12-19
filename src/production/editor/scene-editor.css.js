@@ -1,0 +1,191 @@
+import { css } from '@symbiotejs/symbiote';
+
+/** The Scene workspace's panels, on the editor's tokens (avatar-editor.css.js). */
+export default css`
+  robla-avatar-editor {
+    & :is(robla-scene-inspector, robla-scene-assets) {
+      display: block;
+      height: 100%;
+      box-sizing: border-box;
+      overflow: auto;
+      padding: var(--editor-pad);
+
+      & h2 {
+        color: var(--sn-sys-on-surface);
+        font-family: var(--sn-font-mono);
+        text-transform: none;
+      }
+
+      & li {
+        display: flex;
+        align-items: start;
+        justify-content: space-between;
+        gap: var(--editor-gap);
+        overflow-wrap: anywhere;
+
+        & sn-button {
+          flex: none;
+        }
+      }
+
+      & small {
+        color: var(--sn-sys-on-surface-faint);
+      }
+
+      & .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--editor-gap);
+        margin-block: var(--editor-gap);
+      }
+
+      & [data-severity] {
+        flex: none;
+        font-family: var(--sn-font-mono);
+        font-size: var(--sn-text-sm);
+      }
+
+      & [data-severity='blocking'] {
+        color: var(--sn-sys-danger, var(--sn-sys-accent));
+      }
+
+      & [data-severity='advisory'] {
+        color: var(--sn-sys-on-surface-faint);
+      }
+    }
+
+    & robla-scene-inspector .fields,
+    & robla-scene-assets .origin {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+      align-items: center;
+      gap: var(--sn-space-xs) var(--editor-gap);
+      margin-block-end: var(--editor-gap);
+      font-size: var(--sn-text-sm);
+
+      & label {
+        display: contents;
+      }
+
+      & span {
+        color: var(--sn-sys-on-surface-dim);
+      }
+
+      & :is(input, select) {
+        min-width: 0;
+        box-sizing: border-box;
+        padding: var(--sn-space-xs) var(--sn-space-sm);
+        border: 1px solid var(--sn-sys-outline, var(--sn-sys-surface-sunken));
+        border-radius: var(--sn-radius-sm, 0);
+        background: var(--sn-sys-surface-sunken);
+        color: var(--sn-sys-on-surface);
+        font: inherit;
+      }
+
+      & [data-flag] input {
+        justify-self: start;
+      }
+    }
+
+    & robla-scene-assets sn-file-upload {
+      display: block;
+      margin-block: var(--editor-gap);
+    }
+
+    & robla-scene-layers {
+      --sn-empty-state-height: auto;
+
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+
+      & sn-tree-panel {
+        flex: 1;
+        min-height: 0;
+      }
+    }
+
+    & robla-scene-stage {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100%;
+
+      & .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--editor-gap);
+        padding: var(--editor-gap);
+        font-size: var(--sn-text-sm);
+
+        & .status {
+          flex: 1;
+          color: var(--sn-sys-on-surface-faint);
+          text-align: end;
+
+          &[data-dirty] {
+            color: var(--sn-sys-accent);
+          }
+        }
+      }
+
+      & .area {
+        display: grid;
+        place-items: center;
+        min-height: 0;
+        padding: var(--editor-gap);
+        container-type: size;
+      }
+
+      & .empty {
+        display: grid;
+        justify-items: center;
+        gap: var(--editor-gap);
+      }
+
+      & .frame {
+        --stage-aspect: 16 / 9;
+
+        position: relative;
+        aspect-ratio: var(--stage-aspect);
+        width: min(100cqw, calc(100cqh * (var(--stage-aspect))));
+        max-height: 100cqh;
+        touch-action: none;
+
+        & canvas {
+          display: block;
+          width: 100%;
+          height: 100%;
+          background: var(--sn-sys-surface-sunken);
+        }
+
+        & :is(.safe, .selection) {
+          position: absolute;
+          box-sizing: border-box;
+          pointer-events: none;
+        }
+
+        & .safe {
+          border: 1px dashed var(--sn-sys-on-surface-faint);
+        }
+
+        & .selection {
+          outline: 2px solid var(--sn-sys-accent);
+        }
+      }
+    }
+
+    & robla-scene-timeline {
+      --sn-empty-state-height: auto;
+
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+
+      & sn-timeline-editor {
+        flex: 1;
+        min-height: 0;
+      }
+    }
+  }
+`;

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Robla scene</title>
+  <script type="importmap">{ "imports": { "@symbiotejs/symbiote": "/node_modules/@symbiotejs/symbiote/core/index.js" } }</script>
+  <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #1d1b18;
+      overflow: hidden;
+    }
+
+    robla-scene {
+      width: 100vw;
+      height: 100vh;
+      aspect-ratio: auto;
+    }
+  </style>
+</head>
+<body>
+  <robla-scene label-scene="Scene"></robla-scene>
+  <script type="module">
+    // A scene played by <robla-scene>, and the frame statistics measure.mjs reads. Query: `src` (scene.json, default
+    // the placeholder scene of prepare.mjs), `voice` (a narration release manifest for the line cues), `project` (the
+    // compiled tour of those lines), `still` (reduced motion), `sync` (each frame waits for the GPU).
+    // A click replays the scene from the start; browsers allow its voice only after such a click.
+    let params = new URL(location.href).searchParams;
+    let element = document.querySelector('robla-scene');
+    let stats = {
+      intervals: [],
+      cpu: [],
+      lastAt: null,
+      posterAt: null,
+      liveAt: null,
+    };
+    let lines = [];
+    let audios = [];
+
+    // Every frame callback is timed, which for the player is its update and draw; the page's own loop below is not.
+    let requestFrame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => requestFrame((now) => {
+      let begin = performance.now();
+      callback(now);
+      let gl = element.player?.gl;
+      if (params.has('sync') && gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      if (element.player) stats.cpu.push(performance.now() - begin);
+    });
+    let count = (now) => {
+      if (element.player && stats.lastAt !== null) stats.intervals.push(now - stats.lastAt);
+      stats.lastAt = now;
+      requestFrame(count);
+    };
+    requestFrame(count);
+    document.addEventListener('visibilitychange', () => {
+      stats.lastAt = null;
+    });
+
+    await import('../../src/components/robla-scene.js');
+    element.ref.poster.addEventListener('load', () => {
+      stats.posterAt ??= performance.now();
+    });
+    element.toggleAttribute('still', params.has('still'));
+    if (params.has('voice')) {
+      let project = params.has('project') ? await (await fetch(params.get('project'))).json() : null;
+      element.voice = {
+        recordings: await (await import('../../src/player/recording.js')).loadRecordings(params.get('voice')),
+        project,
+        createAudio() {
+          let audio = new Audio();
+          audios.push(audio);
+          return audio;
+        },
+      };
+    }
+    element.addEventListener('robla-ready', (event) => {
+      stats.liveAt = event.detail.live ? performance.now() : null;
+      // For each line, how far its audio is behind the scene: the time since its cue less the audio's own position.
+      element.player?.onCue((cue) => {
+        if (cue.kind !== 'line' || !element.voice) return;
+        let line = {
+          id: cue.id,
+          cueAt: performance.now(),
+          src: null,
+          behindMs: [],
+        };
+        lines.push(line);
+        let audio = audios.at(-1);
+        let sample = () => {
+          let elapsed = performance.now() - line.cueAt;
+          if (audio.currentTime > 0) {
+            line.src ??= audio.src;
+            line.behindMs.push(elapsed - audio.currentTime * 1000);
+          }
+          if (elapsed < 3000) requestFrame(sample);
+        };
+        requestFrame(sample);
+      });
+      document.documentElement.dataset.ready = event.detail.live ? 'live' : 'fallback';
+    });
+    element.addEventListener('click', () => {
+      element.player?.seek(0);
+      element.player?.play();
+    });
+    element.setAttribute('src', new URL(params.get('src') ?? 'scene.json', location.href).href);
+
+    window.sceneMeasure = {
+      element,
+      stats,
+      lines,
+      reset() {
+        stats.intervals = [];
+        stats.cpu = [];
+        stats.lastAt = null;
+      },
+    };
+  </script>
+</body>
+</html>

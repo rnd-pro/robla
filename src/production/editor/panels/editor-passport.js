@@ -5,6 +5,7 @@ import 'symbiote-ui/control/button';
 import 'symbiote-ui/control/Field/Field.js';
 import { editor } from '../editor-session.js';
 import { EDITOR_TEXT } from '../editor-text.js';
+import { PRODUCTION_TEXT } from '../production-text.js';
 
 /**
  * `<robla-editor-passport>`: the variant in view (its passport, "Use this variant"), its findings with a waiver
@@ -86,7 +87,10 @@ RoblaEditorPassport.template = html`
     <template>
       <li>
         <span><code>{{id}}</code> {{summary}} <small>{{meta}}</small></span>
-        <sn-button size="sm" ${{onclick: 'onConfirm', '@hidden': '!proposed'}}>${EDITOR_TEXT.confirm}</sn-button>
+        <span ${{'@hidden': '!proposed'}}>
+          <sn-button size="sm" ${{onclick: 'onConfirm', '@disabled': '!writable'}}>${EDITOR_TEXT.confirm}</sn-button>
+          <sn-button size="sm" ${{onclick: 'onDecline', '@disabled': '!writable'}}>${PRODUCTION_TEXT.decline}</sn-button>
+        </span>
       </li>
     </template>
   </ul>

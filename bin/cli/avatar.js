@@ -131,11 +131,15 @@ export const AVATAR_COMMANDS = {
   },
 
   async 'avatar-editor'(positionals, flags) {
-    if (!positionals.length) {
-      process.stderr.write('robla avatar-editor requires <characterDir>...\n');
+    let scenes = (flags['--scene'] ?? []).map((folder) => resolve(folder));
+    // Avatars are optional: a scene folder alone is enough to start.
+    if (!positionals.length && !scenes.length) {
+      process.stderr.write('robla avatar-editor requires <characterDir>... or --scene <sceneDir>\n');
       process.exitCode = 1;
       return;
     }
+    // A scene folder the person names is theirs to start in, so it is made when missing.
+    for (let folder of scenes) mkdirSync(folder, { recursive: true });
     let folders = positionals.map((folder) => resolve(folder));
     // Refused before anything listens: a folder that is missing or is a file has no workspace to serve or lock.
     let unusable = folders.find((folder) => !statSync(folder, { throwIfNoEntry: false })?.isDirectory());
@@ -154,7 +158,10 @@ export const AVATAR_COMMANDS = {
         '',
       ].join('\n'));
     // One editor per folder: a second launch points at the one already running.
-    let running = editorFor(folders);
+    let running = editorFor([
+      ...folders,
+      ...scenes,
+    ]);
     if (running) {
       report({
         ...running,
@@ -168,6 +175,7 @@ export const AVATAR_COMMANDS = {
       import('symbiote-ui/desktop/node'),
     ]);
     let { server, url, mcpUrl } = await startEditorServer(folders, {
+      scenes,
       port: Number(flags['--port'] ?? process.env.ROBLA_EDITOR_PORT ?? EDITOR_PORT),
       token: flags['--token'] || editorToken(),
       teamMemory: flags['--team-memory'] ?? process.env.ROBLA_TEAM_MEMORY,
@@ -184,7 +192,10 @@ export const AVATAR_COMMANDS = {
       url,
       mcpUrl,
       pid: process.pid,
-      folders,
+      folders: [
+        ...folders,
+        ...scenes,
+      ],
       existing: false,
       states: states.join('; '),
     });

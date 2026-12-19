@@ -10,9 +10,12 @@ import { AVATAR_EFFECTS } from '../avatar/effects.js';
 import { validateAvatar } from '../avatar/format.js';
 import { checkSeverities, diffCatalogItem, loadCatalog, searchCatalog } from './catalog.js';
 import { assertWriter, writeAtomic } from './lock.js';
+import { sha256Hex } from '../hash.js';
 import { avatarFindings, checkOverrides, OVERRIDES_FILE } from './overrides.js';
 import { inventoryCharacter } from './passport.js';
+import { qualityCommands } from './quality-commands.js';
 import { reviewCommands } from './review-commands.js';
+import { sourceCommands } from './source-commands.js';
 import { assertTour, judgeTourFindings, tourFindings, tourPath } from './tour-checks.js';
 import * as ws from './workspace.js';
 
@@ -83,6 +86,15 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
       checkResults,
       suggestions: (workspace) => suggest(workspace, checkSeverities(catalog, workspace.catalog.lock)),
       liveAvatar: LIVE_AVATAR,
+    }),
+    ...sourceCommands({
+      liveOverrides: LIVE_OVERRIDES,
+    }),
+    ...qualityCommands({
+      readWorkspace,
+      severitiesOf: (workspace) => checkSeverities(catalog, workspace.catalog.lock),
+      checkResults,
+      packed: (folder) => (existsSync(join(folder, LIVE_AVATAR)) ? JSON.parse(readFileSync(join(folder, LIVE_AVATAR), 'utf8')) : null),
     }),
     'catalog.search': {
       stages: [],
@@ -157,10 +169,12 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
         });
         if (!checked.valid) throw new Error(`overrides refused: ${checked.errors.join('; ')}`);
         assertWriter(folder);
-        writeAtomic(join(folder, LIVE_OVERRIDES), `${JSON.stringify(overrides, null, 2)}\n`);
+        let text = `${JSON.stringify(overrides, null, 2)}\n`;
+        writeAtomic(join(folder, LIVE_OVERRIDES), text);
         return {
           file: LIVE_OVERRIDES,
           sha256: checked.sha256,
+          revision: sha256Hex(text),
           added: checked.added,
         };
       },
@@ -172,9 +186,14 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
         'S3',
       ],
       description: 'Build or refresh the workspace of a character folder: passports for every master, candidate and layer.',
-      run: ({ folder, id, preset, parents = {}, at }) => {
+      run: ({ folder, id, preset, sheets = [], parents = {}, at }) => {
         let previous = readWorkspace(folder);
-        let lock = preset && !previous ? ws.lockFromPreset(catalog, preset) : {};
+        let presetId = preset && !preset.startsWith('preset/') && !catalog.get(preset) ? `preset/${preset}` : preset;
+        let lock = presetId && !previous ? ws.lockFromPreset(catalog, presetId) : {};
+        parents = {
+          ...parents,
+          ...Object.fromEntries(sheets.map((slot) => [slot, null])),
+        };
         let { workspace, findings } = inventoryCharacter(folder, {
           id: id ?? previous?.id ?? folder.split(/[\\/]/).filter(Boolean).at(-1),
           previous,
@@ -323,9 +342,17 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
     },
     'decision.grant': {
       stages: [],
-      description: 'Grant a proposed waiver (people only).',
+      description: 'Grant a proposed waiver (people only, never its proposer).',
       run: ({ folder, id, by, role }) => {
-        change(folder, (workspace) => ws.grantWaiver(workspace, id, { by, role }));
+        change(folder, (workspace) => ws.decideWaiver(workspace, id, 'granted', { by, role }));
+        return id;
+      },
+    },
+    'decision.decline': {
+      stages: [],
+      description: 'Decline a proposed waiver with a note (people only, never its proposer); the finding stays open.',
+      run: ({ folder, id, note, by, role }) => {
+        change(folder, (workspace) => ws.decideWaiver(workspace, id, 'declined', { by, role, note }));
         return id;
       },
     },
@@ -391,7 +418,7 @@ export function suggest(workspace, severities = new Map()) {
   }));
   let now = new Date().toISOString();
   // A waiver a person granted, or one an agent proposed and a person has yet to decide, needs no further action.
-  let waived = (check, subject) => workspace.decisions.some((decision) => decision.type === 'waiver'
+  let waived = (check, subject) => workspace.decisions.some((decision) => decision.type === 'waiver' && decision.state !== 'declined'
     && decision.check === check && (decision.scope === 'avatar' || decision.scope === subject)
     && (!decision.expires || decision.expires > now));
   for (let [slotId, slot] of Object.entries(workspace.slots)) {

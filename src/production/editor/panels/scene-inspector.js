@@ -1,0 +1,139 @@
+import Symbiote, { html } from '@symbiotejs/symbiote';
+import 'symbiote-ui/control/button';
+import { EDITOR_TEXT } from '../editor-text.js';
+import { sceneFieldsOf } from '../scene-fields.js';
+import { sceneContext, sceneEditor } from '../scene-session.js';
+
+const TEXT = EDITOR_TEXT.scene;
+
+/** How a field's input gives its value: an empty optional field is left out of the document. */
+const VALUE_OF = {
+  number: (input) => (input.value === '' ? undefined : Number(input.value)),
+  text: (input) => input.value,
+  flag: (input) => input.checked,
+  choice: (input) => (input.value === '' ? undefined : input.value),
+};
+
+/**
+ * One field as a label and its input.
+ *
+ * @param {import('../scene-fields.js').SceneFieldRow} row
+ */
+function fieldElement(row) {
+  let input = row.type === 'choice' ? document.createElement('select') : document.createElement('input');
+  if (input instanceof HTMLSelectElement) {
+    input.replaceChildren(...row.options.map(({ value, label }) => new Option(label, value)));
+    input.value = String(row.value ?? '');
+  } else if (row.type === 'flag') {
+    input.type = 'checkbox';
+    input.checked = Boolean(row.value);
+  } else {
+    input.type = row.type;
+    if (row.type === 'number') input.step = 'any';
+    input.value = String(row.value ?? '');
+  }
+  input.name = row.field;
+  input.setAttribute('aria-label', row.label);
+  input.disabled = !sceneContext.read('writable');
+  input.addEventListener('change', () => {
+    let value = VALUE_OF[row.type](input);
+    if (row.type === 'number' && value !== undefined && !Number.isFinite(value)) return;
+    row.set(value);
+  });
+  let label = document.createElement('label');
+  label.toggleAttribute('data-flag', row.type === 'flag');
+  label.append(Object.assign(document.createElement('span'), {
+    textContent: row.label,
+  }), input);
+  return label;
+}
+
+/**
+ * `<robla-scene-inspector>`: the fields of the item selected in the scene layers, on the stage or on the timeline,
+ * for the composition in front (placement goes to its `place` override outside the desktop one) and, for the camera
+ * and layers, their keys at the playhead. Below: why the page's copy is not valid yet, and the folder's checks.
+ */
+export class RoblaSceneInspector extends Symbiote {
+  init$ = {
+    'SCENE/hasScene': false,
+    'SCENE/errors': [],
+    'SCENE/findings': [],
+    'SCENE/writable': false,
+    title: '',
+    note: '',
+    errorRows: [],
+    hasErrors: false,
+    findingRows: [],
+    noFindings: true,
+    onCheck: () => sceneEditor.active?.check(),
+  };
+
+  #fill() {
+    let session = sceneEditor.active;
+    let shown = session ? sceneFieldsOf(session) : null;
+    this.$.title = shown?.title ?? TEXT.nothingSelected;
+    this.$.note = shown?.note ?? '';
+    this.ref.fields.replaceChildren(...(shown?.rows ?? []).map(fieldElement));
+    let writable = sceneContext.read('writable');
+    this.ref.actions.replaceChildren(...(writable ? shown?.actions ?? [] : []).map(({ id, label, run }) => {
+      let button = document.createElement('sn-button');
+      button.setAttribute('size', 'sm');
+      button.dataset.action = id;
+      button.textContent = label;
+      button.addEventListener('click', run);
+      return button;
+    }));
+  }
+
+  renderCallback() {
+    for (let key of ['shown', 'selected', 'writable']) this.sub(`SCENE/${key}`, () => this.#fill(), false);
+    this.sub('SCENE/playheadMs', () => {
+      if (!sceneContext.read('playing')) this.#fill();
+    }, false);
+    this.sub('SCENE/playing', (playing) => {
+      if (!playing) this.#fill();
+    }, false);
+    this.sub('SCENE/errors', (errors) => {
+      this.$.errorRows = errors.map((text) => ({
+        text,
+      }));
+      this.$.hasErrors = errors.length > 0;
+    });
+    this.sub('SCENE/findings', (findings) => {
+      this.$.findingRows = findings.map((finding) => ({
+        ...finding,
+        severityText: TEXT.severity[finding.severity] ?? finding.severity,
+        severityKey: finding.severity === 'hard' ? 'blocking' : 'advisory',
+      }));
+      this.$.noFindings = !findings.length;
+    });
+    this.#fill();
+  }
+}
+
+RoblaSceneInspector.template = html`
+  <h2>{{title}}</h2>
+  <div class="fields" ref="fields"></div>
+  <p ${{'@hidden': '!note'}}>{{note}}</p>
+  <div class="actions" ref="actions"></div>
+  <div ${{'@hidden': '!hasErrors'}}>
+    <h3>${TEXT.invalid}</h3>
+    <ul itemize="errorRows">
+      <template>
+        <li><code>{{text}}</code></li>
+      </template>
+    </ul>
+  </div>
+  <h3>${TEXT.checks}</h3>
+  <div class="actions">
+    <sn-button size="sm" ${{onclick: 'onCheck', '@disabled': '!SCENE/hasScene'}}>${TEXT.runCheck}</sn-button>
+  </div>
+  <p ${{'@hidden': '!noFindings'}}>${TEXT.noFindings}</p>
+  <ul itemize="findingRows">
+    <template>
+      <li><span><code>{{id}}</code> {{message}}</span><span ${{'@data-severity': 'severityKey'}}>{{severityText}}</span></li>
+    </template>
+  </ul>
+`;
+
+RoblaSceneInspector.reg('robla-scene-inspector');

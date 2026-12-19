@@ -15,9 +15,36 @@ import { checkShowCatalog } from '../../src/check.js';
 import { compileShowCatalog } from '../../src/compile.js';
 import { SUPPORTED_AUDIO_EXTENSIONS, buildAudioManifest } from '../../src/manifest.js';
 import { parseShowMdV1 } from '../../src/parser.js';
+import { checkSceneFolder } from '../../src/production/scene-check.js';
 import { analyzeTourRhythm, formatRhythmReport } from '../../src/rhythm.js';
 import { formatScrollReport, watchTourScroll } from '../../src/rhythm-live.js';
 import { scaffoldStarterTour } from './starter.js';
+
+/**
+ * The file findings of the stage scene each show.md names with `@scene` (its document and the tour's cast and turns
+ * are checked by the compiler): hard ones as check errors, the rest as notes.
+ */
+function stageSceneFindings(catalogDir, locale) {
+  let errors = [];
+  let notes = [];
+  for (let [showLocale, show] of Object.entries(readShowCatalog(catalogDir).shows)) {
+    if (!show.scene || (locale && showLocale !== locale)) continue;
+    let file = resolve(catalogDir, dirname(show.file), show.scene);
+    if (!existsSync(file)) continue;
+    for (let finding of checkSceneFolder(dirname(file)).findings) {
+      let entry = {
+        file: show.file,
+        line: 1,
+        message: `@scene ${finding.severity} ${finding.id}: ${finding.message}`,
+      };
+      (finding.severity === 'hard' ? errors : notes).push(entry);
+    }
+  }
+  return {
+    errors,
+    notes,
+  };
+}
 
 function resolveCatalogLocale(catalogDir, requestedLocale) {
   let catalog = readShowCatalog(catalogDir);
@@ -167,15 +194,27 @@ export const TOUR_COMMANDS = {
 
   check(positionals, flags) {
     let dir = resolve(positionals[0] || '.');
-    let result = checkShowCatalog(dir, {
+    let checked = checkShowCatalog(dir, {
       locale: flags['--locale'] || '',
       requireAudio: Boolean(flags['--require-audio']),
     });
+    let stage = stageSceneFindings(dir, flags['--locale'] || '');
+    let result = {
+      ...checked,
+      errors: [
+        ...checked.errors,
+        ...stage.errors,
+      ],
+      notes: stage.notes,
+    };
     if (flags['--json']) {
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     } else {
       for (let error of result.errors) {
         process.stderr.write(`${error.file}:${error.line}: ${error.message}\n`);
+      }
+      for (let note of result.notes) {
+        process.stdout.write(`${note.file}:${note.line}: ${note.message}\n`);
       }
       if (result.errors.length > 0) {
         process.stderr.write(

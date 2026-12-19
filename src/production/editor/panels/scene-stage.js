@@ -1,0 +1,294 @@
+import Symbiote, { html } from '@symbiotejs/symbiote';
+import 'symbiote-ui/control/button';
+import 'symbiote-ui/control/segmented-control';
+import 'symbiote-ui/display/EmptyState/EmptyState.js';
+import { placed } from '../../../scene/format.js';
+import { actorRect, layerRect } from '../../../scene/geometry.js';
+import { createScenePlayer } from '../../../scene/player.js';
+import { stateAt } from '../../../scene/timeline.js';
+import { EDITOR_TEXT } from '../editor-text.js';
+import { sceneContext, sceneEditor } from '../scene-session.js';
+
+const TEXT = EDITOR_TEXT.scene;
+/** How much one wheel step scales the selected item. */
+const WHEEL_SCALE = 0.0015;
+
+/**
+ * The rectangles of the layers and actors at a time, in stage units, nearest first (the order a click finds them).
+ *
+ * @param {any} doc
+ * @param {'desktop' | 'portrait'} name
+ * @param {number} timeMs
+ * @param {any[]} avatars scene.avatars
+ */
+function itemRects(doc, name, timeMs, avatars) {
+  let state = stateAt(doc, name, timeMs);
+  let layers = doc.layers.map((layer) => ({
+    key: `layer:${layer.id}`,
+    depth: placed(doc, name, layer).depth,
+    rect: layerRect(doc, name, layer, state),
+  }));
+  let actors = doc.actors.flatMap((actor) => {
+    let canvas = avatars.find((entry) => entry.source === 'scene' && entry.src === actor.src)?.canvas;
+    return canvas ? [{
+      key: `actor:${actor.id}`,
+      depth: actor.depth,
+      rect: actorRect(doc, name, actor, canvas, state),
+    }] : [];
+  });
+  return [...layers, ...actors].sort((a, b) => a.depth - b.depth);
+}
+
+/**
+ * @param {HTMLElement} element
+ * @param {{ x: number, y: number, width: number, height: number } | null} rect
+ * @param {{ width: number, height: number }} stage
+ */
+function outline(element, rect, stage) {
+  element.hidden = !rect;
+  if (!rect) return;
+  Object.assign(element.style, {
+    left: `${(rect.x / stage.width) * 100}%`,
+    top: `${(rect.y / stage.height) * 100}%`,
+    width: `${(rect.width / stage.width) * 100}%`,
+    height: `${(rect.height / stage.height) * 100}%`,
+  });
+}
+
+/**
+ * `<robla-scene-stage>`: the scene in front as it plays, drawn by the runtime player (robla/scene) on the page's only
+ * WebGL2 context in this workspace, in the aspect of the composition chosen, with its safe area and the selected item
+ * outlined. A click selects the nearest layer or actor under it; dragging moves the selected one, the wheel scales it.
+ * Every valid edit of the page's copy shows at once; the save button writes it.
+ */
+export class RoblaSceneStage extends Symbiote {
+  init$ = {
+    'SCENE/hasScene': false,
+    'SCENE/writable': false,
+    'SCENE/dirty': false,
+    'SCENE/statusText': '',
+    saveText: TEXT.saved,
+    canCreate: false,
+    stageText: '',
+    onSave: () => sceneEditor.active?.save().catch(() => {}),
+    onCreate: () => sceneEditor.active?.create().catch(() => {}),
+  };
+
+  /** @type {any} */
+  #player = null;
+  /** @type {import('../scene-session.js').SceneSession | null} */
+  #session = null;
+  /** Counts player builds, so a slower build for an older scene is dropped. */
+  #build = 0;
+  #frame = 0;
+  /** The item being dragged: where the drag began, how far it has moved it, and stage units per pixel at its depth. */
+  /** @type {{ key: string, x: number, y: number, dx: number, dy: number, unit: number } | null} */
+  #drag = null;
+
+  #stage() {
+    let session = sceneEditor.active;
+    let doc = session?.state.doc;
+    return doc ? doc.compositions[session.state.composition].stage : null;
+  }
+
+  async #show() {
+    let session = sceneEditor.active;
+    let preview = session?.preview();
+    let stage = this.#stage();
+    if (stage) this.ref.frame.style.setProperty('--stage-aspect', `${stage.width} / ${stage.height}`);
+    this.#outline();
+    if (!preview || session.state.errors.length) return;
+    if (this.#player && this.#session === session) {
+      await this.#player.setScene(preview).catch((error) => session.set({
+        notice: error.message,
+      }));
+      return;
+    }
+    this.#dispose();
+    let build = ++this.#build;
+    let player = await createScenePlayer(this.ref.canvas, preview, {
+      base: session.state.filesUrl,
+      autoplay: false,
+      reducedMotion: false,
+    }).catch((error) => {
+      session.set({
+        notice: error.message,
+      });
+      return undefined;
+    });
+    if (build !== this.#build) {
+      player?.dispose();
+      return;
+    }
+    this.$.stageText = player === null ? TEXT.noWebGl : '';
+    if (!player) return;
+    this.#player = player;
+    this.#session = session;
+    session.player = player;
+    player.seek(session.state.playheadMs);
+    this.#follow();
+  }
+
+  /** While the scene plays, the playhead follows it. */
+  #follow() {
+    let tick = () => {
+      this.#frame = requestAnimationFrame(tick);
+      let session = this.#session;
+      if (!session?.state.playing || !this.#player) return;
+      session.set({
+        playheadMs: Math.round(this.#player.position()),
+        playing: this.#player.playing(),
+      });
+    };
+    cancelAnimationFrame(this.#frame);
+    this.#frame = requestAnimationFrame(tick);
+  }
+
+  #dispose() {
+    this.#build += 1;
+    cancelAnimationFrame(this.#frame);
+    this.#player?.dispose();
+    // A stage made again for the same scene may have given the session its own player already.
+    if (this.#session?.player === this.#player) this.#session.player = null;
+    this.#player = null;
+    this.#session = null;
+  }
+
+  #outline() {
+    let session = sceneEditor.active;
+    let stage = this.#stage();
+    if (!session || !stage) {
+      this.ref.safe.hidden = true;
+      this.ref.selection.hidden = true;
+      return;
+    }
+    let { doc, composition, playheadMs, avatars, selected } = session.state;
+    outline(this.ref.safe, doc.compositions[composition].safe ?? null, stage);
+    outline(this.ref.selection, itemRects(doc, composition, playheadMs, avatars).find((item) => item.key === selected)?.rect ?? null, stage);
+  }
+
+  /**
+   * The stage point under a pointer event, in stage units.
+   *
+   * @param {PointerEvent | WheelEvent} event
+   */
+  #pointAt(event) {
+    let stage = this.#stage();
+    let box = this.ref.frame.getBoundingClientRect();
+    return {
+      x: ((event.clientX - box.left) / box.width) * stage.width,
+      y: ((event.clientY - box.top) / box.height) * stage.height,
+      perPixel: stage.width / box.width,
+    };
+  }
+
+  /**
+   * @param {PointerEvent} event
+   */
+  #onDown(event) {
+    let session = sceneEditor.active;
+    if (!session?.state.doc || event.button !== 0) return;
+    let { doc, composition, playheadMs, avatars } = session.state;
+    let point = this.#pointAt(event);
+    let hit = itemRects(doc, composition, playheadMs, avatars).find(({ rect }) => point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height);
+    session.select(hit?.key ?? 'scene');
+    if (!hit) return;
+    this.ref.frame.setPointerCapture(event.pointerId);
+    let at = placed(doc, composition, doc.layers.find((layer) => `layer:${layer.id}` === hit.key) ?? doc.actors.find((actor) => `actor:${actor.id}` === hit.key));
+    // A move on the screen is a smaller one at the item's own depth when the camera is nearer.
+    let size = hit.key.startsWith('actor:') ? at.height : at.width;
+    let screenSize = hit.key.startsWith('actor:') ? hit.rect.height : hit.rect.width;
+    this.#drag = {
+      key: hit.key,
+      x: event.clientX,
+      y: event.clientY,
+      dx: 0,
+      dy: 0,
+      unit: point.perPixel * (size / screenSize),
+    };
+  }
+
+  /**
+   * @param {PointerEvent} event
+   */
+  #onMove(event) {
+    let drag = this.#drag;
+    if (!drag) return;
+    let dx = Math.round((event.clientX - drag.x) * drag.unit);
+    let dy = Math.round((event.clientY - drag.y) * drag.unit);
+    if (dx === drag.dx && dy === drag.dy) return;
+    sceneEditor.active?.move(drag.key, dx - drag.dx, dy - drag.dy);
+    drag.dx = dx;
+    drag.dy = dy;
+  }
+
+  /**
+   * @param {WheelEvent} event
+   */
+  #onWheel(event) {
+    let session = sceneEditor.active;
+    let { selected } = session?.state ?? {};
+    if (!selected || !/^(layer|actor):/u.test(selected)) return;
+    event.preventDefault();
+    session.scale(selected, Math.exp(-event.deltaY * WHEEL_SCALE));
+  }
+
+  renderCallback() {
+    let compositions = this.ref.composition;
+    compositions.replaceChildren(...Object.entries(TEXT.compositions).map(([value, label]) => Object.assign(document.createElement('button'), {
+      type: 'button',
+      value,
+      textContent: label,
+    })));
+    compositions.addEventListener('sn-segmented-change', () => sceneEditor.active?.showComposition(compositions.value));
+    let frame = this.ref.frame;
+    frame.addEventListener('pointerdown', (event) => this.#onDown(event));
+    frame.addEventListener('pointermove', (event) => this.#onMove(event));
+    frame.addEventListener('pointerup', () => {
+      this.#drag = null;
+    });
+    frame.addEventListener('pointercancel', () => {
+      this.#drag = null;
+    });
+    frame.addEventListener('wheel', (event) => this.#onWheel(event), {
+      passive: false,
+    });
+    this.sub('SCENE/composition', (composition) => {
+      compositions.value = composition;
+    });
+    this.sub('SCENE/shown', () => this.#show());
+    this.sub('SCENE/selected', () => this.#outline(), false);
+    this.sub('SCENE/playheadMs', () => this.#outline(), false);
+    let status = () => {
+      this.$.saveText = sceneContext.read('dirty') ? TEXT.unsaved : TEXT.saved;
+      this.$.canCreate = !sceneContext.read('hasScene') && sceneContext.read('writable');
+    };
+    for (let key of ['dirty', 'hasScene', 'writable']) this.sub(`SCENE/${key}`, status);
+  }
+
+  destroyCallback() {
+    this.#dispose();
+  }
+}
+
+RoblaSceneStage.template = html`
+  <div class="toolbar">
+    <sn-segmented-control ref="composition" value="desktop" aria-label="${TEXT.composition}"></sn-segmented-control>
+    <span class="status" ${{'@data-dirty': 'SCENE/dirty'}}>{{saveText}}</span>
+    <sn-button size="sm" ${{onclick: 'onSave', '@disabled': '!SCENE/dirty', '@hidden': '!SCENE/writable'}}>${TEXT.save}</sn-button>
+  </div>
+  <div class="area">
+    <div class="frame" ref="frame" ${{'@hidden': '!SCENE/hasScene'}}>
+      <canvas ref="canvas" aria-label="${TEXT.stage}"></canvas>
+      <div class="safe" ref="safe" hidden></div>
+      <div class="selection" ref="selection" hidden></div>
+    </div>
+    <div class="empty" ${{'@hidden': 'SCENE/hasScene'}}>
+      <sn-empty-state>{{SCENE/statusText}}</sn-empty-state>
+      <sn-button size="sm" ${{onclick: 'onCreate', '@hidden': '!canCreate'}}>${TEXT.newScene}</sn-button>
+    </div>
+    <p ${{'@hidden': '!stageText'}}>{{stageText}}</p>
+  </div>
+`;
+
+RoblaSceneStage.reg('robla-scene-stage');

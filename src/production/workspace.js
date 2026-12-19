@@ -244,26 +244,42 @@ export function setStage(workspace, stage, status, note = '') {
 }
 
 /**
- * Records a waiver of a check. Only a person grants one: an agent's waiver is stored as `proposed` and does not
- * lower any result until a person grants it.
+ * Records a waiver of a check with the finding it answers. Only a person decides one: an agent's waiver is stored as
+ * `proposed` and does not lower any result until a person grants it; a person's own waiver is granted at once.
  *
- * @param {{ check: string, scope?: string, reason: string, by: string, role: 'owner' | 'human' | 'agent', at?: string, expires?: string | null }} waiver
+ * @param {{ check: string, scope?: string, reason: string, message?: string, by: string, role: 'owner' | 'human' | 'agent', at?: string, expires?: string | null }} waiver
  */
-export function recordWaiver(workspace, { check, scope = 'avatar', reason, by, role, at = new Date().toISOString(), expires = null }) {
+export function recordWaiver(workspace, { check, scope = 'avatar', reason, message = '', by, role, at = new Date().toISOString(), expires = null }) {
   if (!isText(reason)) throw new Error('workspace: a waiver needs a reason');
   let next = clone(workspace);
   let id = `dec-${String(next.decisions.length + 1).padStart(3, '0')}`;
+  let proposed = role === 'agent';
   next.decisions.push({
     id,
     type: 'waiver',
     check,
     scope,
     reason,
+    finding: {
+      check,
+      subject: scope,
+      message,
+    },
     by,
     role,
-    state: role === 'agent' ? 'proposed' : 'granted',
+    state: proposed ? 'proposed' : 'granted',
     at,
     expires,
+    ...(proposed ? {} : {
+      grantedBy: by,
+      decision: {
+        verdict: 'granted',
+        by,
+        role,
+        at,
+        note: '',
+      },
+    }),
   });
   return {
     workspace: next,
@@ -271,17 +287,39 @@ export function recordWaiver(workspace, { check, scope = 'avatar', reason, by, r
   };
 }
 
-/** Grants a proposed waiver; only a person may. */
-export function grantWaiver(workspace, decisionId, { by, role }) {
-  if (role === 'agent') throw new Error('workspace: an agent cannot grant a waiver');
+/**
+ * A person's decision on a proposed waiver. Refused for an agent, for a decision already made, and for whoever
+ * proposed it (no self-approval, whatever the role the request claims).
+ *
+ * @param {any} workspace
+ * @param {string} decisionId
+ * @param {'granted' | 'declined'} verdict
+ * @param {{ by: string, role: string, note?: string, at?: string }} decider
+ */
+export function decideWaiver(workspace, decisionId, verdict, { by, role, note = '', at = new Date().toISOString() }) {
+  if (role === 'agent') throw new Error('workspace: an agent cannot decide a waiver; it stays proposed for a person');
   let next = clone(workspace);
   let decision = next.decisions.find((entry) => entry.id === decisionId && entry.type === 'waiver');
   if (!decision) throw new Error(`workspace: no waiver ${decisionId}`);
+  if (decision.state !== 'proposed') throw new Error(`workspace: waiver ${decisionId} is ${decision.state} already`);
+  if (decision.by === by) throw new Error(`workspace: ${by} proposed waiver ${decisionId} and cannot also decide it`);
   Object.assign(decision, {
-    state: 'granted',
-    grantedBy: by,
+    state: verdict,
+    ...(verdict === 'granted' ? { grantedBy: by } : {}),
+    decision: {
+      verdict,
+      by,
+      role,
+      at,
+      note,
+    },
   });
   return next;
+}
+
+/** Grants a proposed waiver; only a person other than its proposer may. */
+export function grantWaiver(workspace, decisionId, decider) {
+  return decideWaiver(workspace, decisionId, 'granted', decider);
 }
 
 /**

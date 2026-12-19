@@ -6,11 +6,13 @@
 // editor's own origin, so another site the browser has open cannot send them. Agents outside the browser connect to
 // `/mcp` (editor-mcp.js) with the bearer token the server makes at start; the page listens on `/relay/` for the
 // interface tools they call and for writes made outside it (editor-relay.js). Every accepted write is told to both: the
-// open pages and the agents' MCP event streams.
+// open pages and the agents' MCP event streams. A folder with a scene.json, or one named as a scene, is a scene
+// workspace (scene-endpoint.js) whose files are served under `/w/<id>/scene/`; every other folder is a character.
 
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { userInfo } from 'node:os';
 import { createRequire } from 'node:module';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,11 +20,13 @@ import { fileURLToPath } from 'node:url';
 import { STAGES } from './catalog.js';
 import { LIVE_AVATAR, LIVE_OVERRIDES } from './commands.js';
 import { announceEditor } from './editor-discovery.js';
-import { ACTOR_HEADER, createCommandEndpoint, WRITE_COMMANDS } from './editor-endpoint.js';
+import { ACTOR_HEADER, createCommandEndpoint } from './editor-endpoint.js';
 import { createMcpHandler } from './editor-mcp.js';
 import { createEditorRelay } from './editor-relay.js';
 import { createKnowledgeReader } from './knowledge.js';
 import { BASE_VOICE_DIR } from './phrases.js';
+import { SCENE_FILE } from './scene-check.js';
+import { createSceneEndpoint } from './scene-endpoint.js';
 
 const ROBLA_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const EDITOR_DIR = fileURLToPath(new URL('./editor/', import.meta.url));
@@ -92,8 +96,10 @@ function workspaceIds(folders) {
 }
 
 /**
- * @param {string | string[]} folders the character folders, each a workspace (a tab of the editor)
+ * @param {string | string[]} folders the character folders, each a workspace (a tab of the editor); one with a
+ *   scene.json is a scene folder
  * @param {Object} [options]
+ * @param {string[]} [options.scenes] more scene folders, which may have no scene.json yet
  * @param {string} [options.catalogFolder]
  * @param {string} [options.person] the name a person's decisions are recorded with
  * @param {string} [options.token] the MCP bearer token (default: a new random one)
@@ -105,13 +111,25 @@ function workspaceIds(folders) {
  *   `closePages` ends the open pages' and agents' event streams
  */
 export function createEditorHandler(folders, options = {}) {
-  let roots = [folders].flat().map((folder) => resolve(folder));
+  let named = [folders].flat().map((folder) => resolve(folder));
+  let roots = [
+    ...named,
+    ...(options.scenes ?? []).map((folder) => resolve(folder)),
+  ];
   let ids = workspaceIds(roots);
-  let workspaces = roots.map((folder, index) => ({
-    id: ids[index],
+  let characters = () => workspaces.filter((entry) => entry.kind === 'character').map(({ id, folder }) => ({
+    id,
     folder,
-    endpoint: createCommandEndpoint(folder, options),
   }));
+  let workspaces = roots.map((folder, index) => {
+    let kind = index >= named.length || existsSync(join(folder, SCENE_FILE)) ? 'scene' : 'character';
+    return {
+      id: ids[index],
+      folder,
+      kind,
+      endpoint: kind === 'scene' ? createSceneEndpoint(folder, { characters, person: options.person ?? userInfo().username }) : createCommandEndpoint(folder, options),
+    };
+  });
   let packages = Object.fromEntries(BROWSER_PACKAGES.map((name) => [name, packageRoot(name)]));
   let token = options.token ?? randomBytes(24).toString('hex');
   let relay = createEditorRelay();
@@ -121,7 +139,7 @@ export function createEditorHandler(folders, options = {}) {
    * @param {import('./editor-mcp.js').WorkspaceChange} change
    */
   let changed = (workspace, revision, change) => {
-    relay.changed(workspace, revision);
+    relay.changed(workspace, revision, change);
     handleMcp.changed(workspace, revision, change);
   };
   let handleMcp = createMcpHandler(workspaces, {
@@ -165,26 +183,33 @@ export function createEditorHandler(folders, options = {}) {
       return name && packages[name] ? resolveInside(packages[name], rest.slice(name.length + 1)) : null;
     }
     let target = route(pathname);
-    if (target?.inner.startsWith('/character/')) return resolveInside(target.workspace.folder, target.inner.slice('/character/'.length));
+    let files = target && (target.workspace.kind === 'scene' ? '/scene/' : '/character/');
+    if (files && target.inner.startsWith(files)) return resolveInside(target.workspace.folder, target.inner.slice(files.length));
     return null;
   };
 
   /**
-   * What the page needs to open a workspace: its live avatar, the writer, the commands, the stage titles and every
- * workspace.
+   * What the page needs to open a workspace: its kind, its live avatar (a character) or where its files are served (a
+   * scene), the writer, the commands, the stage titles and every workspace.
    *
    * @param {typeof workspaces[number]} workspace
    * @param {string} base
    */
   let info = (workspace, base) => ({
     id: workspace.id,
-    liveAvatar: resolveInside(workspace.folder, LIVE_AVATAR) ? `${base}character/${LIVE_AVATAR}` : null,
-    liveOverrides: resolveInside(workspace.folder, LIVE_OVERRIDES) ? `${base}character/${LIVE_OVERRIDES}` : null,
+    kind: workspace.kind,
+    ...(workspace.kind === 'scene' ? {
+      files: `${base}scene/`,
+    } : {
+      liveAvatar: resolveInside(workspace.folder, LIVE_AVATAR) ? `${base}character/${LIVE_AVATAR}` : null,
+      liveOverrides: resolveInside(workspace.folder, LIVE_OVERRIDES) ? `${base}character/${LIVE_OVERRIDES}` : null,
+    }),
     ...workspace.endpoint.writer(),
     commands: workspace.endpoint.commands(),
     stages: STAGES,
     workspaces: workspaces.map((entry) => ({
       id: entry.id,
+      kind: entry.kind,
       name: basename(entry.folder),
       folder: entry.folder,
       base: `/w/${entry.id}/`,
@@ -277,7 +302,7 @@ function sameOrigin(request) {
 }
 
 /**
- * @param {ReturnType<typeof createCommandEndpoint>} endpoint
+ * @param {ReturnType<typeof createCommandEndpoint> | ReturnType<typeof createSceneEndpoint>} endpoint
  * @param {string} name
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
@@ -308,7 +333,7 @@ async function runCommand(endpoint, name, request, response, changed) {
     revision: request.headers['if-match'] ?? null,
   });
   send(response, status, result);
-  if (status === 200 && WRITE_COMMANDS.has(name)) {
+  if (status === 200 && endpoint.writes(name)) {
     changed(String(result.revision), {
       by: actor,
       command: name,
@@ -334,6 +359,7 @@ function send(response, status, body) {
  *
  * @param {string | string[]} folders
  * @param {Object} [options]
+ * @param {string[]} [options.scenes] scene folders, which may have no scene.json yet
  * @param {number} [options.port] 0 picks a free port
  * @param {string} [options.catalogFolder]
  * @param {string} [options.person]
@@ -380,7 +406,10 @@ export function startEditorServer(folders, { port = 0, announce = false, fallbac
         forget = announceEditor({
           url,
           mcpUrl,
-          folders: [folders].flat().map((folder) => resolve(folder)),
+          folders: [
+            ...[folders].flat(),
+            ...(options.scenes ?? []),
+          ].map((folder) => resolve(folder)),
         });
       }
       done({

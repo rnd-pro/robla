@@ -1,0 +1,22 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/merge-visible",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "mergeVisible",
+  "summary": "Keep the pixels a parent image shows of a generated piece and only its hidden area from the generation, so visible edges and textures match the parent.",
+  "stages": [
+    "S3"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/SKILL.md",
+      "anchor": "Separating pieces"
+    }
+  ],
+  "code": [
+    "avatars/tools/cut.mjs#mergeVisible"
+  ]
+}

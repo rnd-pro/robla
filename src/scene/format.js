@@ -1,5 +1,5 @@
-// The scene document `robla-scene-v0`: plates, avatars, atmosphere, timed cues and per-viewport compositions in one
-// JSON file; its types, and what the runtime reads from it. `validateScene` (validate.js) refuses unknown keys and
+// The scene document `robla-scene-v1`: plates, avatars, atmosphere, timed cues, sound and per-viewport compositions
+// in one JSON file; its types, and what the runtime reads from it. `validateScene` (validate.js) refuses unknown keys and
 // lists every reason. Pure: no DOM, no Node imports; the file checks are in robla/production (scene-check.js).
 
 export * from './validate.js';
@@ -68,6 +68,41 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   value?: string | number[] | null,
  *   turn?: string,
  * }} SceneCue
+ * @typedef {{
+ *   id: string,
+ *   src: string,
+ *   durationMs: number,
+ *   sha256?: string,
+ *   origin: 'synthesized' | 'recorded' | 'derived' | 'generated' | 'placeholder',
+ *   library?: string,
+ *   note?: string,
+ * }} SceneSoundClip
+ * @typedef {{ id: string, label?: string, gain?: number, duck?: boolean, muted?: boolean }} SceneSoundTrack
+ * @typedef {{
+ *   id: string,
+ *   track: string,
+ *   clips: string[],
+ *   trigger: 'start' | 'random' | 'at' | 'gesture',
+ *   loop?: boolean,
+ *   gain?: number,
+ *   at?: { x: number, y: number, depth: number },
+ *   bind?: string,
+ *   range?: number,
+ *   fromMs?: number,
+ *   toMs?: number,
+ *   times?: number[],
+ *   every?: number[],
+ *   vary?: { gain?: number[], pitch?: number[] },
+ *   fadeInMs?: number,
+ *   fadeOutMs?: number,
+ * }} SceneSoundSource
+ * @typedef {{
+ *   gain?: number,
+ *   duck?: { gain: number, attackMs?: number, releaseMs?: number },
+ *   clips: SceneSoundClip[],
+ *   tracks: SceneSoundTrack[],
+ *   sources: SceneSoundSource[],
+ * }} SceneSound
  * @typedef {{ atMs: number, x: number, y: number, z: number }} SceneCameraKey
  * @typedef {{
  *   stage: { width: number, height: number },
@@ -78,7 +113,7 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   place?: Record<string, Partial<SceneLayer & SceneActor>>,
  * }} SceneComposition
  * @typedef {{
- *   schemaVersion: 'robla-scene-v0',
+ *   schemaVersion: 'robla-scene-v1',
  *   id: string,
  *   title?: string,
  *   durationMs: number,
@@ -92,6 +127,7 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   compositions: { desktop: SceneComposition, portrait: SceneComposition },
  *   motion?: { reduced?: Partial<Record<keyof typeof import('./validate.js').REDUCED_MOTION, string>> },
  *   fallback?: { posters?: Partial<Record<'desktop' | 'portrait', string>> },
+ *   sound?: SceneSound,
  * }} SceneDocument
  */
 

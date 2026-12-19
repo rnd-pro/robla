@@ -57,6 +57,7 @@
     "robla": "bin/robla.js"
   },
   "files": [
+    "assets/sounds/",
     "bin/",
     "catalog/",
     "docs/",

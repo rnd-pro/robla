@@ -1,0 +1,468 @@
+{
+  "schemaVersion": "robla-sound-library-v1",
+  "files": [
+    {
+      "id": "forest-bed",
+      "file": "forest-bed.m4a",
+      "kind": "loop",
+      "durationMs": 16000,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bytes": 105833,
+      "sha256": "5043ded36fe3223ba3d766675588aa0d2e049428578fab45426966302a2e8a4b",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: stereoLoop",
+      "seed": "robla-sound:forest-bed",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "WFlfPUg/PkFyTU1JTEpYSDtiUDY7UmJgRkZVWjs8SDtcQ0RURlI8Yl1BUF9JP0BHQkJOUVJLS01TPkNFUVphSEU+Nk5GWE9KREg+R0ZTUE5EYENRR0dDW0JQYWdLUEVPUEtoXEhiVk9fTU1gXj1KTDhYREBLR0FVSlNCTEhHRWU9Tk1DWWJwSVRLVkQzXExCOkQ+Sz81NjtCQkNETDs2PkY+T0BATkxMOEpSQEEzPFlHOkVdQ0g8Oj9BQUJePT1CLjNPV043NzI1SE9KQDBTQDZJPzs8QlY6PDM7Q0ZUWEdGVjZRRURIPDosT0pKPkRQW0c/P1c7O0BHO0NCOkxEQEJJPj1HSDZLUD5GQ05GQ09JVj84RkpATkJMQElTU09JTkk7PU45NUUwNEY1M0NDOE5CQjM2OlZbOjRRRUA3QFlIPUVVOD45Sjc3WTY1PT1KNzcvM1c0NEFOO0g/NERIPzk1KTpCQ0A3WTNBNzU2NEQyNjQqOD0sTzw9RTVMRzM5QzJCNTQ2MjQvPTo8Pj46MC5BPTBEN0U0MT85QjxAOj4+RjM1NDVHPiw+KFBBMy49PUE3ODQ6RjQ+Sz4vLjRQPDA3QkU8NzAzMidHMTw8OT46Oz00RjVPMjI3MTI+PDk0Uy83MTA5UDQwM0NBQy85SjI2QTUuOEJLQ0YxODdDLC47SzRFP0E9Pz1MOjpDQUY+QTlDPElCRzY4MlM8Njc4NTc2Ri8/OT1PTzxCN01BLzhGVD04REVBOC9BRzhFTDk0PjlGQjk7QkFDQDtAPjs1O01ARkdJPEM/REI5MU46QVM7Szs+QEM1RUU9PDY1TUE4Okg2W0c3Pjs7PD4yNDs8Uk1APD41NzUyMUQ9RDJGLDc9YVBCMT82P0IyU0I0OUBLQ1lAOT5YSEUwTEM8P0xBPV1mLEhEREZBOFUxMzhDQElDRUFDTkY9V0dSOz44QD9FP0NBNDVAM1BMRm1KTEQ8SENVQDw/RkE7Wkc5RT1fUGFdTXFTO1NHOEdOND5MTjc/O1lSSExFRTtQREo7RlhfTTdYTDw9PD9JOUxHUzlGQlg="
+    },
+    {
+      "id": "wind",
+      "file": "wind.m4a",
+      "kind": "loop",
+      "durationMs": 11000,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bytes": 77492,
+      "sha256": "6dc53f0c88ffeb62f9bf47ff719a9f17eb846132165dad1a5f91d440bd1e4c71",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: stereoLoop",
+      "seed": "robla-sound:wind",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "X01LTFRJTFJyUFNyVlVVXF9YUlRnUGZyYUlVR1xdVWRMTVNZWlVTXlRVVlNUSmJRUGdMV0pPZ2haWltVUlRTRkZGVWJPSlpSRE9FUGNKRVdQTlZGUFBQXlJJRk9LUlBESk1aWFNfR1NVUk9JUk5LU0tJXUZCWEpBRF9XQFJSUUxZUnBKWUlOS0tORUdFXFBGSU5TUklTTldXYUlYQ0RHTVxUU0tdTWBTTFVQUFZVUGlHUk1oVU1aT0tTWW09SlBOQldNTktWQkZMVkpWQUhITlRbVk1PUz9DRT9RS0JMVkxTQ0BGTE5LSD48PkZGO0I8Ojs1Q049PDs5OTBCQjo5NjYxNjoxOj0+MDQqJzMyLy0tISwzKTIrISkqJC8jIyAjIiUhISMeIyUkHx4fHR0gHB4gHiQdIhwbGRgYGxgaGBcZHxoWFhgYFRkbJBcYFhwUFxoaHBgcFxwYHRkgGxsaHCAbGRsjGR8ZHiAaHBchHiIhISQbKiImIyElJSkmIyUqIScuKS8uJzUoJywzNDtALTIxMCkrOi82Mzk8Mi4wND86NjYvLjY6Rzs9ODgyPzVLPj1CQTRATzw7Pj09PDs7RkM8S0lHQ1I8TUNDPj1EOkVKSUA+QT9SR05LQElHUj5JQk9CVlE+UFhKVFNLR1ZgSVdORkNbUldDS1NMV0FZWkhbTVBSd15YZk5DVFFUUFlEXW1MSFdQXGFUXlpMZWJgX2pUWWhsVA=="
+    },
+    {
+      "id": "warbler-1",
+      "file": "warbler-1.m4a",
+      "kind": "one-shot",
+      "durationMs": 2079,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 10910,
+      "sha256": "4873df2fb9237bbd00d18f57115fd95f427c5eb4e8d0d79571bad653c30bd4a1",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: warbler",
+      "seed": "robla-sound:warbler-1",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "ACUmIRwLBARBOy0JUoV5cEkWd6qQSwyZjHxIFpGRfT4UpZVjG7WqpYI9N4iAb0kbpKiYg0QWH4F4bFUWPT85KQsJCywnFAUEAwMBAgEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    {
+      "id": "warbler-2",
+      "file": "warbler-2.m4a",
+      "kind": "one-shot",
+      "durationMs": 1818,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 8632,
+      "sha256": "ce562f9389020399571d52bf5ce5181b519bfd505ca88e7301cc081af765711a",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: warbler",
+      "seed": "robla-sound:warbler-2",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "AS0rKSIQBVxpZVhGFg5+cGcyChOun4osDXC0hhcWsKibi2YvKKKXjmompJmHZDEeUE4kCR40LCgcCAYEAwICAQIBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "id": "warbler-3",
+      "file": "warbler-3.m4a",
+      "kind": "one-shot",
+      "durationMs": 1752,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 8367,
+      "sha256": "41f21920a145d5327c0490ee06d75b006c4a5d173beeacb46815f19928bd215e",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: warbler",
+      "seed": "robla-sound:warbler-3",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "ACMiIBUFBWJcRxd8dm5pQRIQopmDZCkSqaKBGld1Z1tGHwh8fHNYIguBgHNICwxYWEURMC0eBAUDAwMCAgEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "id": "whistle-1",
+      "file": "whistle-1.m4a",
+      "kind": "one-shot",
+      "durationMs": 1893,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 8170,
+      "sha256": "2cbc5b8a8e7749a17d8d9131eb6a7fa46c74e1df52f49f4eaa78d135d0052e97",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: whistle",
+      "seed": "robla-sound:whistle-1",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "AE+gpKypp7uiknp5a1QxKRYPEAkGGGSlpauoopWDmpGZgXBeRDwpDgsRDAgEByp9paenpaOMjYFyY0MrEhYVCwcICQYGBQMBAwEBAQEBAQEBAQABAAAAAAAAAAAAAAA="
+    },
+    {
+      "id": "whistle-2",
+      "file": "whistle-2.m4a",
+      "kind": "one-shot",
+      "durationMs": 1918,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 8335,
+      "sha256": "9e8367fed6665f4de912e4f911a2c53adc814c1ff49692aa9557d11c4a8ca845",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: whistle",
+      "seed": "robla-sound:whistle-2",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "AFCepamiqJ6OoaGKiGBeXkUnGRINCwUIW6azsqOksqCIh1tFPj0iCgsKCQYCU56im6qnmZOZfmdbRjMRDQwSBgUFBgMEAwICAgEBAQEBAQEBAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "id": "trill-1",
+      "file": "trill-1.m4a",
+      "kind": "one-shot",
+      "durationMs": 1886,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 11536,
+      "sha256": "024a1fa8992978654b7433183846c35f4acb910f1e1e253e8a7e4f7dcd42fc6e",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: trill",
+      "seed": "robla-sound:trill-1",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "HRMNQSUhXjFDdERpgz+Qk0Geljumqz26rjWtsDatqSqwnSK4phCijQ6XgwyIeQ13YAtaVgpBQQgiHQQFAgICAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    {
+      "id": "trill-2",
+      "file": "trill-2.m4a",
+      "kind": "one-shot",
+      "durationMs": 1978,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 9892,
+      "sha256": "75db2231e282812d22e99a19df4e50ae934c467bded5e858ae2323dc00ea2fcb",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: trill",
+      "seed": "robla-sound:trill-2",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "GxE3NRZRTAhoVwt1W1ePQZeHJJyMEKSWFK11qKQ7qZkYpJkitIturFOemCGQhRGPdBR7VWVmK01UCjk1ChsXBAMDAgIBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "id": "dove-1",
+      "file": "dove-1.m4a",
+      "kind": "one-shot",
+      "durationMs": 2080,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 10522,
+      "sha256": "4ef05c750959e7b11fe5f1c174e1bc4f0236455dc97a9a55407713004a12e602",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: dove",
+      "seed": "robla-sound:dove-1",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "AAAZUHugrrKtmp2cY3FcPTgTFhMMDwsXToqno6ilopySpZ10g4BpVFBmYjwyGRkNCg0TEzlpm6+rppaGh4iEhV9MGxQREBYUDQsKBgMEBAQEBAMCAwMDAwICAQEBAgECAQEBAAAAAAE="
+    },
+    {
+      "id": "fern-rustle-1",
+      "file": "fern-rustle-1.m4a",
+      "kind": "one-shot",
+      "durationMs": 1733,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 11431,
+      "sha256": "1cfbaa811f76d2e9cc5b3b8f672cd3f085e7345f01971e6cb78258eb970cff67",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: rustle",
+      "seed": "robla-sound:fern-rustle-1",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "Ag4FIRIXDhYjGBwZTT49Kh4jI5MsLicvK3YtmGAmICFNMx5ZRKhxXyFrkT9PKBwXGRQTIBwfDhEQDR0NKCIgIxoMCwUDBAMAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "id": "fern-rustle-2",
+      "file": "fern-rustle-2.m4a",
+      "kind": "one-shot",
+      "durationMs": 1358,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 9987,
+      "sha256": "7a395306b553fca6acf6d8323e6e665e83939c6271619c86d41ab5e6b7f4f436",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: rustle",
+      "seed": "robla-sound:fern-rustle-2",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "AgMIBhUcTxQVX1s3YG05TWkmaTUXG01RVmgyHTpbIScZNUlJHhUMNBwyDRATFxMREAUKAgEAAAAAAAAAAAAAAAAAAAA="
+    },
+    {
+      "id": "fern-rustle-3",
+      "file": "fern-rustle-3.m4a",
+      "kind": "one-shot",
+      "durationMs": 1526,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 10615,
+      "sha256": "347c372cccd9ac7d888cea0c0bc0937378b3b4a61327701c4310f32af8356cee",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: rustle",
+      "seed": "robla-sound:fern-rustle-3",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "AgkLCBIeERMtERo3hDVMRygchkVNnJxiUlIuXx4gRWxsKSMabRYwSFQ6TiMzHSsUDSIMCSIQChEFEAoDAgEAAAAAAAAAAAAAAAAAAAA="
+    },
+    {
+      "id": "wing-raise",
+      "file": "wing-raise.m4a",
+      "kind": "one-shot",
+      "durationMs": 750,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 7562,
+      "sha256": "0a42714d37aa394df532cbb53c8e8950c1a087e6d07df446a1328e2930df5b9c",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: wingRaise",
+      "seed": "robla-sound:wing-raise",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "ECw4hI+BqZaPcm1RPjs6PUY4OzQjKhwZFgwKAgEBAQAAAAAAAAA="
+    },
+    {
+      "id": "wing-flap-1",
+      "file": "wing-flap-1.m4a",
+      "kind": "one-shot",
+      "durationMs": 560,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 6470,
+      "sha256": "b50a8bf5b30c062ea3fbfdf83d7f5a04b058cc573e77801156157a9ee44a1a05",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: wing",
+      "seed": "robla-sound:wing-flap-1",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "ZsG5sW9qUUxDOkE3IhwYEwwHAgEBAQEBAAAAAAA="
+    },
+    {
+      "id": "wing-flap-2",
+      "file": "wing-flap-2.m4a",
+      "kind": "one-shot",
+      "durationMs": 593,
+      "channels": 1,
+      "sampleRate": 44100,
+      "bytes": 6546,
+      "sha256": "317213a35282cb399d8c54d42c56c3d2ec0d918aa81aacd492f5874d8b4c4d39",
+      "origin": "synthesized",
+      "recipe": "scripts/scene-sounds.mjs: wing",
+      "seed": "robla-sound:wing-flap-2",
+      "credit": "Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services.",
+      "license": "MIT, as the robla repository",
+      "peaks": "a7G3oIdhW0xEOTlPPTMqGhwTCwMBAQEBAQAAAAAA"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "ambience",
+      "label": "Ambience",
+      "gain": 0.8,
+      "duck": true
+    },
+    {
+      "id": "birds",
+      "label": "Birds",
+      "gain": 0.9,
+      "duck": true
+    },
+    {
+      "id": "foley",
+      "label": "Foley",
+      "gain": 1
+    }
+  ],
+  "sounds": [
+    {
+      "id": "forest-bed",
+      "label": "Forest bed",
+      "clips": [
+        "forest-bed"
+      ],
+      "use": {
+        "track": "ambience",
+        "trigger": "start",
+        "loop": true,
+        "gain": 0.55,
+        "fadeInMs": 2500,
+        "fadeOutMs": 1500
+      }
+    },
+    {
+      "id": "wind",
+      "label": "Gentle wind",
+      "clips": [
+        "wind"
+      ],
+      "use": {
+        "track": "ambience",
+        "trigger": "start",
+        "loop": true,
+        "gain": 0.35,
+        "fadeInMs": 3000,
+        "fadeOutMs": 1500
+      }
+    },
+    {
+      "id": "warbler",
+      "label": "Warbler",
+      "clips": [
+        "warbler-1",
+        "warbler-2",
+        "warbler-3"
+      ],
+      "use": {
+        "track": "birds",
+        "trigger": "random",
+        "every": [
+          5000,
+          11000
+        ],
+        "gain": 0.5,
+        "range": 6,
+        "vary": {
+          "gain": [
+            0.6,
+            1
+          ],
+          "pitch": [
+            0.96,
+            1.05
+          ]
+        }
+      }
+    },
+    {
+      "id": "whistler",
+      "label": "Whistler",
+      "clips": [
+        "whistle-1",
+        "whistle-2"
+      ],
+      "use": {
+        "track": "birds",
+        "trigger": "random",
+        "every": [
+          7000,
+          14000
+        ],
+        "gain": 0.45,
+        "range": 6,
+        "vary": {
+          "gain": [
+            0.7,
+            1
+          ],
+          "pitch": [
+            0.97,
+            1.03
+          ]
+        }
+      }
+    },
+    {
+      "id": "trill",
+      "label": "Trill",
+      "clips": [
+        "trill-1",
+        "trill-2"
+      ],
+      "use": {
+        "track": "birds",
+        "trigger": "random",
+        "every": [
+          9000,
+          16000
+        ],
+        "gain": 0.35,
+        "range": 6,
+        "vary": {
+          "gain": [
+            0.6,
+            1
+          ],
+          "pitch": [
+            0.95,
+            1.04
+          ]
+        }
+      }
+    },
+    {
+      "id": "dove",
+      "label": "Far dove",
+      "clips": [
+        "dove-1"
+      ],
+      "use": {
+        "track": "birds",
+        "trigger": "random",
+        "every": [
+          12000,
+          20000
+        ],
+        "gain": 0.4,
+        "range": 10,
+        "vary": {
+          "gain": [
+            0.7,
+            1
+          ],
+          "pitch": [
+            0.98,
+            1.02
+          ]
+        }
+      }
+    },
+    {
+      "id": "fern-rustle",
+      "label": "Fern rustle",
+      "clips": [
+        "fern-rustle-1",
+        "fern-rustle-2",
+        "fern-rustle-3"
+      ],
+      "use": {
+        "track": "foley",
+        "trigger": "random",
+        "every": [
+          6000,
+          12000
+        ],
+        "gain": 0.4,
+        "range": 2,
+        "vary": {
+          "gain": [
+            0.5,
+            1
+          ],
+          "pitch": [
+            0.9,
+            1.1
+          ]
+        }
+      }
+    },
+    {
+      "id": "wing",
+      "label": "Wing",
+      "clips": [
+        "wing-raise",
+        "wing-flap-1",
+        "wing-flap-2"
+      ],
+      "use": {
+        "track": "foley",
+        "trigger": "gesture",
+        "gain": 0.6,
+        "range": 4
+      }
+    }
+  ]
+}

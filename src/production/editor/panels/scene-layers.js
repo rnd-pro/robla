@@ -10,10 +10,10 @@ import { nameTreeRows } from '../tree-names.js';
 const TEXT = EDITOR_TEXT.scene;
 
 /**
- * `<robla-scene-layers>`: the scene in front as a tree: the scene and its camera, the layers far to near, the actors
- * and the atmosphere. Choosing an item selects it for the inspector and the stage; each layer, fog and dust can be
- * hidden in the preview (never in the document), and a layer moved a place farther or nearer (it swaps depths with
- * its neighbour).
+ * `<robla-scene-layers>`: the scene in front as a tree: the scene and its camera, the layers far to near, the actors,
+ * the atmosphere and the sound tracks with their sources. Choosing an item selects it for the inspector and the
+ * stage; each layer, fog, dust and sound track can be hidden (muted) in the preview (never in the document), and a
+ * layer moved a place farther or nearer (it swaps depths with its neighbour).
  */
 export class RoblaSceneLayers extends Symbiote {
   init$ = {
@@ -53,6 +53,7 @@ export class RoblaSceneLayers extends Symbiote {
       'group:layers',
       'group:actors',
       'group:atmosphere',
+      'group:sound',
     ];
     this.sub('SCENE/shown', () => this.#fill());
     this.sub('SCENE/selected', (key) => {

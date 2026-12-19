@@ -1,9 +1,11 @@
 // The edits the Scene workspace makes to its copy of a scene document, and what its panels show of it. Pure: each
 // edit changes the document it is given (the session hands it a copy) and reads nothing else. Items are named by
-// keys: `scene`, `camera`, `layer:<id>`, `actor:<id>`, `fog:<id>`, `dust:<id>`, `cue:<id>`, and the timed keys
-// `key:camera:<index>` (of the composition in view) and `key:layer:<id>:<index>`.
+// keys: `scene`, `camera`, `layer:<id>`, `actor:<id>`, `fog:<id>`, `dust:<id>`, `cue:<id>`, the sound part's
+// `sound:<id>` and `track:<id>` (scene-sound-edits.js), and the timed keys `key:camera:<index>` (of the composition in
+// view) and `key:layer:<id>:<index>`.
 import { placed } from '../../scene/format.js';
 import { sampleKeys } from '../../scene/timeline.js';
+import { moveSoundTimed, previewSound, removeSound } from './scene-sound-edits.js';
 
 /** The timeline shows frames at this rate; the document keeps milliseconds. */
 export const TIMELINE_FPS = 60;
@@ -95,6 +97,8 @@ export function itemOf(doc, key) {
     fog: doc.atmosphere?.fog,
     dust: doc.atmosphere?.dust,
     cue: doc.cues,
+    sound: doc.sound?.sources,
+    track: doc.sound?.tracks,
   };
   return lists[kind]?.find((item) => item.id === id) ?? null;
 }
@@ -283,6 +287,8 @@ export function removeItem(doc, key, composition) {
     cue: () => {
       doc.cues = without(doc.cues);
     },
+    sound: () => removeSound(doc, 'sound', id),
+    track: () => removeSound(doc, 'track', id),
     key: () => {
       let keys = id === 'camera' ? doc.compositions[composition].camera.keys : doc.layers.find((layer) => layer.id === rest[1])?.keys;
       let index = Number(rest.at(-1));
@@ -404,6 +410,10 @@ export function addCue(doc, actorId, atMs, states) {
 export function moveTimed(doc, key, deltaMs, composition) {
   let { kind, id, rest } = parseKey(key);
   let clamp = (ms) => Math.min(doc.durationMs, Math.max(0, Math.round(ms)));
+  if (kind === 'sound') {
+    moveSoundTimed(doc, key, deltaMs);
+    return;
+  }
   if (kind === 'cue') {
     let cue = itemOf(doc, key);
     if (cue) cue.atMs = clamp(cue.atMs + deltaMs);
@@ -419,8 +429,8 @@ export function moveTimed(doc, key, deltaMs, composition) {
 }
 
 /**
- * The document the stage previews: hidden items left out and the pointer and tilt sway off, so that the stage holds
- * still while a person places things on it.
+ * The document the stage previews: hidden items left out (a hidden sound track muted) and the pointer and tilt sway
+ * off, so that the stage holds still while a person places things on it.
  *
  * @param {any} doc
  * @param {Set<string>} hidden keys of hidden items
@@ -436,5 +446,5 @@ export function previewOf(doc, hidden) {
     preview.atmosphere.fog = preview.atmosphere.fog?.filter((fog) => !hidden.has(`fog:${fog.id}`));
     preview.atmosphere.dust = preview.atmosphere.dust?.filter((dust) => !hidden.has(`dust:${dust.id}`));
   }
-  return preview;
+  return previewSound(preview, hidden);
 }

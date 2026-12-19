@@ -27,10 +27,11 @@ const TIMELINE_TEXT = {
 
 /**
  * `<robla-scene-timeline>`: the scene's time (symbiote-ui's sn-timeline-editor at 60 frames a second; the document
- * keeps milliseconds): the camera keys, the keys of each layer that moves, each actor's cues, and the rest frame.
+ * keeps milliseconds): the camera keys, the keys of each layer that moves, each actor's cues, a row per sound source
+ * (its window, or the times of an `at` source), and the rest frame.
  * The scene player is the clock: the transport plays, pauses and stops it, and the playhead follows it; moving the
  * playhead shows the scene at that time (no gesture or line replayed). Choosing a key goes to its time and selects
- * its camera or layer; choosing a cue selects it; dragging either moves it in time.
+ * its camera or layer; choosing a cue or a sound selects it; dragging any of them moves it in time.
  */
 export class RoblaSceneTimeline extends Symbiote {
   init$ = {
@@ -47,7 +48,7 @@ export class RoblaSceneTimeline extends Symbiote {
         rest: TEXT.rest,
         cueKinds: TEXT.cueKinds,
       }),
-      selectedClipId: state.selected.startsWith('cue:') ? state.selected : undefined,
+      selectedClipId: /^(cue|sound):/u.test(state.selected) ? state.selected : undefined,
     });
     timeline.setFrame(frameOf(state.playheadMs), {
       silent: true,
@@ -89,7 +90,7 @@ export class RoblaSceneTimeline extends Symbiote {
       session.select(id === 'camera' ? 'camera' : `layer:${rest[1]}`);
       return;
     }
-    session.select(clipId);
+    session.select(kind === 'sound' ? `sound:${id}` : clipId);
   }
 
   renderCallback() {

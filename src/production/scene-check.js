@@ -1,4 +1,4 @@
-// File checks of a scene folder (`robla-scene-v0`): what the document says against the files beside it, and the
+// File checks of a scene folder (`robla-scene-v1`): what the document says against the files beside it, and the
 // acceptance gates of a finished scene. Findings carry a severity: `hard` (the scene does not play as written),
 // `gate` (it plays, but may not be accepted as it is) and `advisory`. The document's own rules are validateScene's.
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { pickAtlas } from '../avatar/avatar.js';
 import { resolveGestures, resolveMoods } from '../avatar/moods.js';
 import { sha256Hex } from '../hash.js';
 import { actorRect, layerRect, nearestScale, plateChoices, stageFit } from '../scene/geometry.js';
-import { SCENE_COMPOSITIONS, placed, sceneShowErrors, validateScene } from '../scene/format.js';
+import { SCENE_COMPOSITIONS, migrateScene, placed, sceneShowErrors, validateScene } from '../scene/format.js';
 import { stateAt } from '../scene/timeline.js';
 
 export const SCENE_FILE = 'scene.json';
@@ -100,6 +100,18 @@ function assetFindings(folder, scene, add) {
       if (!asset.sha256) add('asset.unpinned', 'gate', `asset "${asset.id}" has no sha256`, where);
       else if (sha256Hex(bytes) !== asset.sha256) add('asset.changed', 'gate', `${asset.src} changed since it was registered`, where);
     }
+  });
+}
+
+/** Each sound clip's file is in the folder and is the one it was registered with. */
+function soundFindings(folder, scene, add) {
+  (scene.sound?.clips ?? []).forEach((clip, index) => {
+    let path = `sound.clips[${index}]`;
+    if (clip.origin === 'placeholder') add('sound.placeholder', 'gate', `sound clip "${clip.id}" is a placeholder`, path);
+    let bytes = readInside(folder, clip.src);
+    if (!bytes) add('sound.missing', 'hard', `${clip.src} is missing`, path);
+    else if (!clip.sha256) add('sound.unpinned', 'gate', `sound clip "${clip.id}" has no sha256`, path);
+    else if (sha256Hex(bytes) !== clip.sha256) add('sound.changed', 'gate', `${clip.src} changed since it was registered`, path);
   });
 }
 
@@ -240,7 +252,7 @@ export function checkSceneFolder(folder, { show = null, uncut = [] } = {}) {
   }
   let scene = null;
   try {
-    scene = JSON.parse(bytes.toString('utf8'));
+    scene = migrateScene(JSON.parse(bytes.toString('utf8')));
   } catch (error) {
     add('scene.json', 'hard', `${SCENE_FILE} is not JSON: ${error.message}`);
   }
@@ -252,6 +264,7 @@ export function checkSceneFolder(folder, { show = null, uncut = [] } = {}) {
   let transferBytes = {};
   if (valid) {
     assetFindings(folder, scene, add);
+    soundFindings(folder, scene, add);
     let avatars = actorFindings(folder, scene, add);
     if (show) for (let error of sceneShowErrors(scene, show)) add('cue.line', 'hard', error);
     bottomCutFindings(scene, avatars, uncut, add);

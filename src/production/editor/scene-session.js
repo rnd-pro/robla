@@ -26,6 +26,8 @@ export const SCENE_STATE = {
   files: [],
   /** @type {any[]} scene.avatars */
   avatars: [],
+  /** @type {any} scene.sounds: the sound library and the folder's sound files */
+  sounds: null,
   /** @type {string[]} keys of the items hidden in the preview */
   hidden: [],
   composition: 'desktop',
@@ -97,10 +99,11 @@ export class SceneSession {
 
   async load() {
     try {
-      let [{ scene }, files, avatars] = await Promise.all([
+      let [{ scene }, files, avatars, sounds] = await Promise.all([
         this.client.call('scene.get'),
         this.client.call('scene.assets'),
         this.client.call('scene.avatars'),
+        this.client.call('scene.sounds'),
       ]);
       this.set({
         doc: scene,
@@ -109,6 +112,7 @@ export class SceneSession {
         errors: scene ? validateScene(scene).errors : [],
         files,
         avatars,
+        sounds,
         statusText: scene ? '' : EDITOR_TEXT.scene.noScene,
         selected: scene && this.state.selected !== 'scene' && !this.#exists(scene, this.state.selected) ? 'scene' : this.state.selected,
       });
@@ -247,6 +251,20 @@ export class SceneSession {
       file,
       origin,
     }, actor);
+  }
+
+  /**
+   * Adds a library sound as a new source and selects it.
+   *
+   * @param {string} sound a library sound id
+   */
+  async addSound(sound) {
+    let by = this.#actor();
+    await this.#flush(by);
+    let { source } = await this.write('scene.sound.add', {
+      sound,
+    }, by);
+    this.select(`sound:${source.id}`);
   }
 
   /**
@@ -424,7 +442,11 @@ export class SceneSession {
   togglePlay() {
     if (!this.player) return;
     if (this.player.playing()) this.player.pause();
-    else this.player.play();
+    else {
+      // The play click is the person's gesture that lets the scene's sound start.
+      this.player.sound?.unlock();
+      this.player.play();
+    }
     this.set({
       playing: this.player.playing(),
     });

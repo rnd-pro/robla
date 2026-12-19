@@ -5,9 +5,11 @@ import 'symbiote-ui/display/EmptyState/EmptyState.js';
 import { placed } from '../../../scene/format.js';
 import { actorRect, layerRect } from '../../../scene/geometry.js';
 import { createScenePlayer } from '../../../scene/player.js';
+import { isSceneSoundOn, saveSceneSound } from '../../../scene/sound.js';
 import { stateAt } from '../../../scene/timeline.js';
 import { EDITOR_TEXT } from '../editor-text.js';
 import { sceneContext, sceneEditor } from '../scene-session.js';
+import { moveSound, soundMarkers } from '../scene-sound-edits.js';
 
 const TEXT = EDITOR_TEXT.scene;
 /** How much one wheel step scales the selected item. */
@@ -58,8 +60,10 @@ function outline(element, rect, stage) {
 /**
  * `<robla-scene-stage>`: the scene in front as it plays, drawn by the runtime player (robla/scene) on the page's only
  * WebGL2 context in this workspace, in the aspect of the composition chosen, with its safe area and the selected item
- * outlined. A click selects the nearest layer or actor under it; dragging moves the selected one, the wheel scales it.
- * Every valid edit of the page's copy shows at once; the save button writes it.
+ * outlined, and a marker on each placed sound. A click selects the nearest layer or actor under it, or a sound by its
+ * marker; dragging moves the selected one (a sound that follows an item moves with it), the wheel scales it. Every
+ * valid edit of the page's copy shows at once; the save button writes it. The scene's sound plays with it once the
+ * timeline's play is pressed, unless the Sound switch (saved as the Robla site saves it) is off.
  */
 export class RoblaSceneStage extends Symbiote {
   init$ = {
@@ -70,6 +74,14 @@ export class RoblaSceneStage extends Symbiote {
     saveText: TEXT.saved,
     canCreate: false,
     stageText: '',
+    soundOn: isSceneSoundOn(),
+    onSound: () => {
+      let on = !this.$.soundOn;
+      this.$.soundOn = on;
+      saveSceneSound(on);
+      this.#player?.sound?.setMuted(!on);
+      if (on) this.#player?.sound?.unlock();
+    },
     onSave: () => sceneEditor.active?.save().catch(() => {}),
     onCreate: () => sceneEditor.active?.create().catch(() => {}),
   };
@@ -110,6 +122,9 @@ export class RoblaSceneStage extends Symbiote {
       base: session.state.filesUrl,
       autoplay: false,
       reducedMotion: false,
+      sound: {
+        muted: !this.$.soundOn,
+      },
     }).catch((error) => {
       session.set({
         notice: error.message,
@@ -165,6 +180,19 @@ export class RoblaSceneStage extends Symbiote {
     let { doc, composition, playheadMs, avatars, selected } = session.state;
     outline(this.ref.safe, doc.compositions[composition].safe ?? null, stage);
     outline(this.ref.selection, itemRects(doc, composition, playheadMs, avatars).find((item) => item.key === selected)?.rect ?? null, stage);
+    this.ref.sounds.replaceChildren(...soundMarkers(doc, composition, playheadMs).map((marker) => {
+      let button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.sound = marker.key;
+      button.toggleAttribute('data-selected', marker.key === selected);
+      button.setAttribute('aria-label', TEXT.sound.marker(marker.key.slice('sound:'.length)));
+      button.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">graphic_eq</span>';
+      Object.assign(button.style, {
+        left: `${(marker.x / stage.width) * 100}%`,
+        top: `${(marker.y / stage.height) * 100}%`,
+      });
+      return button;
+    }));
   }
 
   /**
@@ -190,6 +218,22 @@ export class RoblaSceneStage extends Symbiote {
     if (!session?.state.doc || event.button !== 0) return;
     let { doc, composition, playheadMs, avatars } = session.state;
     let point = this.#pointAt(event);
+    let marker = /** @type {HTMLElement} */ (event.target).closest?.('[data-sound]');
+    if (marker) {
+      let key = marker.getAttribute('data-sound');
+      session.select(key);
+      if (!doc.sound.sources.find((source) => `sound:${source.id}` === key)?.at) return;
+      this.ref.frame.setPointerCapture(event.pointerId);
+      this.#drag = {
+        key,
+        x: event.clientX,
+        y: event.clientY,
+        dx: 0,
+        dy: 0,
+        unit: point.perPixel,
+      };
+      return;
+    }
     let hit = itemRects(doc, composition, playheadMs, avatars).find(({ rect }) => point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height);
     session.select(hit?.key ?? 'scene');
     if (!hit) return;
@@ -217,7 +261,9 @@ export class RoblaSceneStage extends Symbiote {
     let dx = Math.round((event.clientX - drag.x) * drag.unit);
     let dy = Math.round((event.clientY - drag.y) * drag.unit);
     if (dx === drag.dx && dy === drag.dy) return;
-    sceneEditor.active?.move(drag.key, dx - drag.dx, dy - drag.dy);
+    let session = sceneEditor.active;
+    if (drag.key.startsWith('sound:')) session?.edit((doc) => moveSound(doc, drag.key, dx - drag.dx, dy - drag.dy, session.state.composition));
+    else session?.move(drag.key, dx - drag.dx, dy - drag.dy);
     drag.dx = dx;
     drag.dy = dy;
   }
@@ -275,6 +321,7 @@ RoblaSceneStage.template = html`
   <div class="toolbar">
     <sn-segmented-control ref="composition" value="desktop" aria-label="${TEXT.composition}"></sn-segmented-control>
     <span class="status" ${{'@data-dirty': 'SCENE/dirty'}}>{{saveText}}</span>
+    <sn-button size="sm" ${{onclick: 'onSound', '@aria-pressed': 'soundOn', '@hidden': '!SCENE/hasScene'}}>${TEXT.sound.toggle}</sn-button>
     <sn-button size="sm" ${{onclick: 'onSave', '@disabled': '!SCENE/dirty', '@hidden': '!SCENE/writable'}}>${TEXT.save}</sn-button>
   </div>
   <div class="area">
@@ -282,6 +329,7 @@ RoblaSceneStage.template = html`
       <canvas ref="canvas" aria-label="${TEXT.stage}"></canvas>
       <div class="safe" ref="safe" hidden></div>
       <div class="selection" ref="selection" hidden></div>
+      <div class="sounds" ref="sounds"></div>
     </div>
     <div class="empty" ${{'@hidden': 'SCENE/hasScene'}}>
       <sn-empty-state>{{SCENE/statusText}}</sn-empty-state>

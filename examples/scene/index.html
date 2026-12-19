@@ -20,15 +20,24 @@
       height: 100vh;
       aspect-ratio: auto;
     }
+
+    button {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      font: 14px system-ui, sans-serif;
+    }
   </style>
 </head>
 <body>
   <robla-scene label-scene="Scene"></robla-scene>
+  <button type="button" hidden></button>
   <script type="module">
     // A scene played by <robla-scene>, and the frame statistics measure.mjs reads. Query: `src` (scene.json, default
     // the placeholder scene of prepare.mjs), `voice` (a narration release manifest for the line cues), `project` (the
-    // compiled tour of those lines), `still` (reduced motion), `sync` (each frame waits for the GPU).
-    // A click replays the scene from the start; browsers allow its voice only after such a click.
+    // compiled tour of those lines), `still` (reduced motion), `sync` (each frame waits for the GPU), `sound` (the
+    // scene's own sound, with a Sound button that saves the choice the way the Robla site does).
+    // A click replays the scene from the start; browsers allow its voice and sound only after such a click.
     let params = new URL(location.href).searchParams;
     let element = document.querySelector('robla-scene');
     let stats = {
@@ -65,6 +74,24 @@
       stats.posterAt ??= performance.now();
     });
     element.toggleAttribute('still', params.has('still'));
+    element.toggleAttribute('sound', params.has('sound'));
+    if (params.has('sound')) {
+      let { isSceneSoundOn, saveSceneSound } = await import('../../src/scene/sound.js');
+      let button = document.querySelector('button');
+      let show = (on) => {
+        button.textContent = on ? 'Sound on' : 'Sound off';
+        button.setAttribute('aria-pressed', String(on));
+      };
+      show(isSceneSoundOn());
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        let on = !isSceneSoundOn();
+        saveSceneSound(on);
+        element.setSoundMuted(!on);
+        if (on) element.unlockSound();
+        show(on);
+      });
+    }
     if (params.has('voice')) {
       let project = params.has('project') ? await (await fetch(params.get('project'))).json() : null;
       element.voice = {
@@ -103,6 +130,7 @@
       document.documentElement.dataset.ready = event.detail.live ? 'live' : 'fallback';
     });
     element.addEventListener('click', () => {
+      element.unlockSound();
       element.player?.seek(0);
       element.player?.play();
     });

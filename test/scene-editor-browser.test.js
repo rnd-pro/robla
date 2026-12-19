@@ -216,3 +216,65 @@ test('an editor of a scene folder alone opens on the Scene workspace and builds 
     }
   }
 });
+
+test('library sounds are added in the Scene workspace, shown on the timeline and the stage, and reopen as saved', { skip: !CHROME || typeof WebSocket === 'undefined' }, async (t) => {
+  let scene = mkdtempSync(join(tmpdir(), 'robla-scene-'));
+  let profile = mkdtempSync(join(tmpdir(), 'robla-chrome-'));
+  let port = Number(process.env.ROBLA_TEST_PORT) || 0;
+  let start = () => startEditorServer([], {
+    scenes: [scene],
+    person: 'owner',
+    port,
+  });
+  let editor = await start();
+  t.after(() => editor.server.close());
+  let { browser, tool, click, open } = await openBrowser(profile);
+  let read = () => JSON.parse(readFileSync(join(scene, 'scene.json'), 'utf8'));
+  try {
+    await open(editor.url);
+    await click('scene-stage', 'New scene');
+    await waitFor(() => existsSync(join(scene, 'scene.json')), 'scene.json');
+    let library = (await tool('robla_scene_sounds')).result;
+    assert.ok(library.sounds.some((entry) => entry.id === 'warbler'));
+
+    // The person adds the first library sound through the panel; an agent adds a placed one through its tool.
+    await click('scene-assets', 'Add sound');
+    let first = await waitFor(() => read().sound?.sources[0], 'the first sound');
+    let added = await tool('robla_scene_sound_add', { sound: 'warbler' });
+    assert.equal(added.error, undefined);
+    let saved = read();
+    let warbler = saved.sound.sources.find((source) => source.id === 'warbler');
+    assert.ok(warbler.at, 'a library bird is placed on the stage');
+    for (let clip of saved.sound.clips) assert.ok(existsSync(join(scene, clip.src)), `${clip.src} is copied into the folder`);
+    assert.equal(saved.schemaVersion, 'robla-scene-v1');
+
+    let audioTracks = await waitFor(() => browser.evaluate(`document.querySelector('sn-timeline-editor').timelineData.tracks
+      .filter((track) => track.type === 'audio').map((track) => track.clips.map((clip) => clip.id))`)
+      .then((tracks) => (tracks.flat().length >= 2 ? tracks : null)), 'the sound tracks');
+    assert.ok(audioTracks.flat().includes(`sound:${first.id}`));
+    await waitFor(() => browser.evaluate(`Boolean(document.querySelector('robla-scene-stage .sounds [data-sound="sound:warbler"]'))`), 'the warbler marker');
+
+    // The Sound button keeps the visitor's choice where the site keeps it.
+    await click('scene-stage', 'Sound');
+    assert.equal(await browser.evaluate(`localStorage.getItem('robla.scene-sound.v1')`), 'off');
+
+    // The server restarted on the same folder: the sounds open as saved, with no finding about their files.
+    await new Promise((resolve) => editor.server.close(resolve));
+    editor = await start();
+    await open(editor.url);
+    let reopened = (await tool('robla_scene_get')).result;
+    assert.deepEqual(reopened.scene.sound, saved.sound);
+    assert.deepEqual(reopened.errors, []);
+    let checked = (await tool('robla_scene_check', { uncut: [] })).result;
+    assert.deepEqual(checked.findings.filter((finding) => finding.id.startsWith('sound.')), []);
+    assert.deepEqual(browser.errors, []);
+  } finally {
+    await browser.close();
+    for (let folder of [scene, profile]) {
+      rmSync(folder, {
+        recursive: true,
+        force: true,
+      });
+    }
+  }
+});

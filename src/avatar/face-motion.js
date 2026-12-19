@@ -3,26 +3,27 @@ import { mouthFormForState, mouthOpenForClock, mouthTongueForClock } from './mou
 let unit = (x) => Math.max(0, Math.min(1, x));
 let axis = (x) => Math.max(-1, Math.min(1, x));
 
-// Nine triangular taps, centred 20 ms ahead to compensate for lip response.
+// Restore vowel range while spreading the transition over ±96 ms.
+// The 17 triangular weights sum to 81. Lead the live lip response by 24 ms.
 // Select the active word first so a previous vowel's hold cannot mask the next onset.
 export function speechPose(clock) {
   let open = 0, pucker = 0, smile = 0, tongue = 0;
   if (clock?.playing && Array.isArray(clock.words)) {
-    for (let i = -4; i <= 4; i++) {
-      let positionMs = (clock.positionMs ?? 0) + 20 + i * 14;
+    for (let i = -8; i <= 8; i++) {
+      let positionMs = (clock.positionMs ?? 0) + 24 + i * 12;
       let word = clock.words.find((w) => positionMs >= w.startMs && positionMs < w.endMs);
       if (!word) continue;
       let sample = { playing: true, words: [word], positionMs };
-      let weight = (5 - Math.abs(i)) / 25;
+      let weight = (9 - Math.abs(i)) / 81;
       let form = mouthFormForState('speaking', sample, 0) - .25;
       open += weight * unit(mouthOpenForClock(sample) - .03);
-      pucker += weight * unit(-form * .82);
+      pucker += weight * unit(-form * .93);
       smile += weight * unit(form * .74);
       tongue += weight * unit(mouthTongueForClock(sample));
     }
   }
   return {
-    jawOpen: open * .44, mouthPucker: pucker, tongueOut: tongue * .16,
+    jawOpen: open * .59, mouthPucker: pucker, tongueOut: tongue * .16,
     mouthSmileLeft: smile, mouthSmileRight: smile,
     mouthUpperUpLeft: open * .34, mouthUpperUpRight: open * .34,
   };

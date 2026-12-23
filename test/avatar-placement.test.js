@@ -54,7 +54,7 @@ test('settings resolve from the engine defaults through the profile, the avatar,
   assert.deepEqual(resolvePlacement(), PLACEMENT_DEFAULTS);
   assert.equal(resolvePlacement({
     profile: 'tour-mobile',
-  }).anchor, 'stand');
+  }).anchor, 'adaptive');
   let avatar = {
     eyeTarget: 0.4,
     profiles: {

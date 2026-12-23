@@ -67,6 +67,8 @@ export const ROBLA_PLACEMENT_LABELS_EN = Object.freeze({
   'anchor-head-top': 'Head top',
   'anchor-eye-line': 'Eye line',
   'anchor-adaptive': 'Adaptive eye line',
+  'anchor-center': 'Center',
+  'anchor-top': 'Top',
   'eye-target': 'Eye target',
   'clearance': 'Head clearance',
   'bottom-offset': 'Bottom offset',

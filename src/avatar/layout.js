@@ -114,9 +114,15 @@ export function placeAvatar(view, buffer, cuts = new Map()) {
  * would pass the clearance. `crop` then enlarges the figure around its eyes, up to `maxZoom` times, while its head's
  * reach stays `margin` of the box width inside `left` and `right` (and below the clearance): shoulders and body may pass
  * the sides. `head-top` and `eye-line` move the figure down if its region's bottom would rise above `rise`, so no gap
- * opens under it. `adaptive` starts from the `head-top` placement (see adaptiveEyeLine). Constraints: `width`, `head` or
- * `max-scale` (what set the size), `eye-floor`, `head-scale` (the head made an `eye-line` figure smaller),
- * `crop:<limit>` (what stopped the zoom), `rise` and `gap` (a figure moved to keep its region's bottom at the line).
+ * opens under it. `adaptive` starts from the `head-top` placement (see adaptiveEyeLine). `center` puts the middle of the
+ * region at the middle of the free region (`top` to `panel`); its size is also held by its head at that middle, and
+ * `crop` keeps it there. `top` puts the region's top edge on the stage's top edge (box 0), so the size is capped where
+ * its bottom would pass the line (`line`), and `crop` keeps that cap; it has no head clearance, so the head may pass
+ * under a header. Neither moves for `rise` or `gap`. `scale` multiplies the size of every anchor and stays within the
+ * caps; `bottomOffset` only moves the line, so it can limit the size of `top` but never shifts the middle or the top edge.
+ * Constraints: `width`, `head`, `line` or `max-scale` (what set the size), `eye-floor`, `head-scale` (the head made an
+ * `eye-line` figure smaller), `crop:<limit>` (what stopped the zoom), `rise` and `gap` (a figure moved to keep its
+ * region's bottom at the line).
  * `fallback` names why an `adaptive` figure took the `head-top` placement, else it is null. A box without a size shows
  * the region itself.
  *
@@ -163,13 +169,18 @@ export function standAvatarPlacement(stance, box, options = {}) {
     right: view.x + view.width,
   };
   let base = view.y + view.height;
+  let centreY = view.y + view.height / 2;
+  let middle = (top + panel) / 2;
   let line = bottom - bottomOffset * (bottom - top);
   let limit = top + (bottom - top) * clearance;
   let riseTo = anchor === 'bottom' ? line : rise ?? line;
   let sized = Math.min(box.width / view.width, maxScale) * factor;
   let headFit = (line - limit) / (base - reach.top);
-  let scale = Math.min(sized, headFit);
-  let constraints = [headFit < sized ? 'head' : box.width / view.width <= maxScale ? 'width' : 'max-scale'];
+  let cap = anchor === 'center' ? (middle - limit) / (centreY - reach.top)
+    : anchor === 'top' ? line / view.height
+      : headFit;
+  let scale = Math.min(sized, cap);
+  let constraints = [cap < sized ? (anchor === 'top' ? 'line' : 'head') : box.width / view.width <= maxScale ? 'width' : 'max-scale'];
   let target = anchor === 'eye-line' ? top + eyeTarget * (panel - top) : null;
   let y = line - base * scale;
   if (anchor === 'eye-line' && (target - limit) / (eyes[1] - reach.top) < scale) {
@@ -178,6 +189,8 @@ export function standAvatarPlacement(stance, box, options = {}) {
   }
   if (anchor === 'eye-line') y = target - eyes[1] * scale;
   if (anchor === 'head-top') y = limit - reach.top * scale;
+  if (anchor === 'center') y = middle - centreY * scale;
+  if (anchor === 'top') y = -view.y * scale;
   if (anchor === 'stand' && y + eyes[1] * scale > floor) {
     scale = Math.min(scale, (floor - limit) / (eyes[1] - reach.top));
     y = floor - eyes[1] * scale;
@@ -205,8 +218,12 @@ export function standAvatarPlacement(stance, box, options = {}) {
     let zooms = {
       'zoom-limit': maxZoom,
       'max-scale': (maxScale * factor) / scale,
-      // A head-top figure keeps its head at the clearance as it grows: only the others are held by it.
-      head: anchor === 'head-top' ? Infinity : (eyeY - limit) / ((eyes[1] - reach.top) * scale),
+      // A head-top figure keeps its head at the clearance as it grows: only the others are held by it. A top figure has
+      // no clearance, and a centred figure is held by its head at its middle.
+      head: anchor === 'head-top' || anchor === 'top' ? Infinity
+        : anchor === 'center' ? (middle - limit) / ((centreY - reach.top) * scale)
+          : (eyeY - limit) / ((eyes[1] - reach.top) * scale),
+      line: anchor === 'top' ? line / (view.height * scale) : Infinity,
       sides: Math.min(
         (eyeX - left - side) / ((eyes[0] - reach.left) * scale),
         (right - side - eyeX) / ((reach.right - eyes[0]) * scale),
@@ -216,7 +233,9 @@ export function standAvatarPlacement(stance, box, options = {}) {
     if (zoom > 1 + 1e-9) {
       scale *= zoom;
       x = eyeX - eyes[0] * scale;
-      y = anchor === 'head-top' ? limit - reach.top * scale : eyeY - eyes[1] * scale;
+      if (anchor === 'center') y = middle - centreY * scale;
+      else if (anchor === 'top') y = -view.y * scale;
+      else y = anchor === 'head-top' ? limit - reach.top * scale : eyeY - eyes[1] * scale;
       constraints.push(`crop:${bound}`);
     }
   }
@@ -225,7 +244,7 @@ export function standAvatarPlacement(stance, box, options = {}) {
     let up = Math.max(0, Math.min(y + reach.top * scale - limit, y + base * scale - riseTo));
     if (up > 0) constraints.push('rise');
     y -= up;
-  } else if (y + base * scale < riseTo) {
+  } else if (anchor !== 'center' && anchor !== 'top' && y + base * scale < riseTo) {
     y = riseTo - base * scale;
     constraints.push('gap');
   }

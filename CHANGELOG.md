@@ -4,6 +4,12 @@ All notable changes to `robla` are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `robla/avatar/layout`: the `center` and `top` placement anchors of `standAvatarPlacement`: `center` puts the middle of the region at the middle of the free region, limited by the head's reach; `top` puts the top of the region on the stage's top edge, with no head clearance. Both join the vertical anchors of `<robla-placement-editor>`.
+
+### Changed
+- `robla/avatar/layout`: the `tour-mobile` placement profile takes the `adaptive` anchor by default (it was `stand`); `tour-desktop` keeps `stand`.
+
 ## [0.5.1] - 2026-12-19
 
 ### Fixed

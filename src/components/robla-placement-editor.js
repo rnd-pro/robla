@@ -101,6 +101,8 @@ export class RoblaPlacementEditor extends Symbiote {
     '@label-anchor-head-top': '',
     '@label-anchor-eye-line': '',
     '@label-anchor-adaptive': '',
+    '@label-anchor-center': '',
+    '@label-anchor-top': '',
     '@label-eye-target': '',
     '@label-clearance': '',
     '@label-bottom-offset': '',
@@ -392,6 +394,8 @@ RoblaPlacementEditor.template = html`
     <button type="button" value="head-top" ${{textContent: '@label-anchor-head-top'}}></button>
     <button type="button" value="eye-line" ${{textContent: '@label-anchor-eye-line'}}></button>
     <button type="button" value="adaptive" ${{textContent: '@label-anchor-adaptive'}}></button>
+    <button type="button" value="center" ${{textContent: '@label-anchor-center'}}></button>
+    <button type="button" value="top" ${{textContent: '@label-anchor-top'}}></button>
   </sn-segmented-control>
   ${SLIDER_ROWS}
   <h4 ${{textContent: '@label-head-guard'}}></h4>
@@ -408,6 +412,8 @@ RoblaPlacementEditor.template = html`
     <button type="button" value="eye-line" ${{textContent: '@label-anchor-eye-line'}}></button>
     <button type="button" value="stand" ${{textContent: '@label-anchor-stand'}}></button>
     <button type="button" value="adaptive" ${{textContent: '@label-anchor-adaptive'}}></button>
+    <button type="button" value="center" ${{textContent: '@label-anchor-center'}}></button>
+    <button type="button" value="top" ${{textContent: '@label-anchor-top'}}></button>
   </sn-segmented-control>
   <section ref="previews" ${{'@data-comparing': 'comparing'}}>
     <figure>

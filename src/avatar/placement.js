@@ -25,9 +25,11 @@ export const PLACEMENT_FITS = Object.freeze(['contain', 'crop']);
  * the line it may rise to (a tour's stand hidden behind its content); `head-top` puts the top of the head's reach at
  * the clearance under the top of the free region; `eye-line` puts the eyes at `eyeTarget` of the free region;
  * `adaptive` (Adaptive Eye Line) aims the eyes at that target without making the figure smaller than `minScale` of
- * its `head-top` size, and lets the eyes sit lower, at most `eyeDeviation`, where its head would not fit otherwise.
+ * its `head-top` size, and lets the eyes sit lower, at most `eyeDeviation`, where its head would not fit otherwise;
+ * `center` puts the middle of the region at the middle of the free region; `top` puts the top of the region on the top
+ * edge of the stage, for a figure that hangs from above.
  */
-export const PLACEMENT_ANCHORS = Object.freeze(['bottom', 'stand', 'head-top', 'eye-line', 'adaptive']);
+export const PLACEMENT_ANCHORS = Object.freeze(['bottom', 'stand', 'head-top', 'eye-line', 'adaptive', 'center', 'top']);
 
 /** The numeric settings, their bounds and editor steps. */
 export const PLACEMENT_TUNING = Object.freeze({
@@ -84,7 +86,7 @@ export const PLACEMENT_TUNING = Object.freeze({
 /**
  * @typedef {{
  *   fit: 'contain' | 'crop',
- *   anchor: 'bottom' | 'stand' | 'head-top' | 'eye-line' | 'adaptive',
+ *   anchor: 'bottom' | 'stand' | 'head-top' | 'eye-line' | 'adaptive' | 'center' | 'top',
  *   eyeTarget: number,
  *   clearance: number,
  *   bottomOffset: number,
@@ -114,9 +116,9 @@ export const PLACEMENT_DEFAULTS = Object.freeze({
 });
 
 /**
- * The context profiles: what each surface changes from the engine defaults. A tour's lead keeps its stand (with the
- * eye floor and, on a portrait screen, the rise under the header) until a default for tours is chosen; `head-top`,
- * `eye-line` and `adaptive` are there to compare.
+ * The context profiles: what each surface changes from the engine defaults. A tour's lead on desktop keeps its stand (with
+ * the eye floor and, on a portrait screen, the rise under the header); a phone tour uses `adaptive`. Per-character
+ * desktop anchors are publication settings, not profile defaults.
  */
 export const PLACEMENT_PROFILES = Object.freeze({
   catalog: Object.freeze({}),
@@ -127,7 +129,7 @@ export const PLACEMENT_PROFILES = Object.freeze({
   }),
   'tour-mobile': Object.freeze({
     fit: 'crop',
-    anchor: 'stand',
+    anchor: 'adaptive',
   }),
 });
 

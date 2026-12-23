@@ -18,6 +18,7 @@ const TEXT = EDITOR_TEXT.scene;
 export class RoblaSceneLayers extends Symbiote {
   init$ = {
     'SCENE/hasScene': false,
+    'SCENE/statusText': '',
   };
 
   /**
@@ -72,11 +73,12 @@ RoblaSceneLayers.template = html`
   <sn-tree-panel
     ref="tree"
     aria-label="${TEXT.layersPanel}"
-    placeholder="${EDITOR_TEXT.loading}"
+    placeholder="${TEXT.loadingScene}"
+    ${{'@hidden': '!SCENE/hasScene'}}
     filter-placeholder="${TEXT.filter}"
     collapse-title="${EDITOR_TEXT.collapseAll}"
   ></sn-tree-panel>
-  <sn-empty-state ${{'@hidden': 'SCENE/hasScene'}}>${TEXT.noScene}</sn-empty-state>
+  <sn-empty-state ${{'@hidden': 'SCENE/hasScene'}}>{{SCENE/statusText}}</sn-empty-state>
 `;
 
 RoblaSceneLayers.reg('robla-scene-layers');

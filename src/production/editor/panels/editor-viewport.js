@@ -1,5 +1,6 @@
 import Symbiote, { html } from '@symbiotejs/symbiote';
 import 'symbiote-ui/control/segmented-control';
+import 'symbiote-ui/display/Progress/Progress.js';
 import '../../../components/robla-avatar.js';
 import '../layer-viewport.js';
 import { editor, editorContext, RIG_MODES } from '../editor-session.js';
@@ -22,12 +23,14 @@ function segmentButtonsFor(values, labels) {
  * sibling or the parent (A/B); or the packed rig assembled at rest or live, without the layers hidden in the tree. A
  * partial-body rig stands on the stage's bottom edge as a page shows it (`stand`); the Inspector switches its fit.
  * The background (checker, light, dark) is the same for every view. The zoom (Settings) draws the stage larger and
- * scrolls it: a source layer up to its own pixel size, the avatar at a drawing resolution that follows.
+ * scrolls it: a source layer up to its own pixel size, the avatar at a drawing resolution that follows. While the view
+ * in front loads (another avatar, layer or variant) a progress bar runs over it.
  */
 export class RoblaEditorViewport extends Symbiote {
   init$ = {
     'EDITOR/statusText': '',
     rigMode: false,
+    loading: false,
     onCompare: () => editor.active?.setCompare(this.ref.compare.value),
   };
 
@@ -38,6 +41,7 @@ export class RoblaEditorViewport extends Symbiote {
     this.ref.mode.value = mode;
     this.ref.layer.hidden = rigMode;
     this.ref.rig.hidden = !rigMode;
+    this.#showLoading();
     this.ref.rig.toggleAttribute('still', mode === 'assembled');
     if (!rigMode) this.ref.layer.setAttribute('mode', mode);
   }
@@ -51,7 +55,24 @@ export class RoblaEditorViewport extends Symbiote {
     this.#showMode();
   }
 
+  /** Whether the view in front is still loading: the avatar until it is drawn, a source layer until its images are. */
+  #showLoading() {
+    let { rig, layer } = this.ref;
+    let loading = rig.hidden ? layer.hasAttribute('loading') : rig.hasAttribute('src') && !rig.hasAttribute('ready');
+    if (loading !== this.$.loading) {
+      this.$.loading = loading;
+    }
+  }
+
+  #loadingObserver = new MutationObserver(() => this.#showLoading());
+
+  destroyCallback() {
+    this.#loadingObserver.disconnect();
+  }
+
   renderCallback() {
+    this.#loadingObserver.observe(this.ref.rig, { attributeFilter: ['src', 'ready', 'hidden'] });
+    this.#loadingObserver.observe(this.ref.layer, { attributeFilter: ['loading', 'hidden'] });
     this.ref.background.replaceChildren(...segmentButtonsFor(Object.keys(EDITOR_TEXT.backgrounds), EDITOR_TEXT.backgrounds));
     this.ref.mode.addEventListener('sn-segmented-change', () => editor.active?.set({
       mode: this.ref.mode.value,
@@ -101,6 +122,7 @@ RoblaEditorViewport.template = html`
   <div class="stage" ref="stage" background="checker">
     <robla-layer-viewport ref="layer" mode="onion"></robla-layer-viewport>
     <robla-avatar ref="rig" stand hidden></robla-avatar>
+    <sn-progress-bar indeterminate aria-label="${EDITOR_TEXT.loadingView}" ${{'@hidden': '!loading'}}></sn-progress-bar>
     <p ${{'@hidden': '!EDITOR/statusText'}}>{{EDITOR/statusText}}</p>
   </div>
 `;

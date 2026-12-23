@@ -6,8 +6,12 @@ All notable changes to `robla` are documented in this file.
 
 ### Added
 - `robla/avatar/layout`: the `center` and `top` placement anchors of `standAvatarPlacement`: `center` puts the middle of the region at the middle of the free region, limited by the head's reach; `top` puts the top of the region on the stage's top edge, with no head clearance. Both join the vertical anchors of `<robla-placement-editor>`.
+- `robla/editor`: the layers and timeline panels show the scene's loading, empty and failed states as the stage does; the save states (saving, not saved) and the folder check states (outdated after a save) are told apart; a progress bar runs while a scene, the stage or a view loads.
+- `robla/editor`: the scene timeline opens fitted to the panel, keeps the zoom chosen for each scene, and keeps keys and cues wide enough to select when zoomed out.
+- `robla/editor`: a packed layer chosen in the Layer view is shown in the avatar viewport and in the Passport.
 
 ### Changed
+- `robla/editor`: the scene timeline counts frames at 20 per second (50 ms steps; it was 60), and its playhead, keys and drags move in those steps; a second ruler in seconds is drawn over the timeline's own ruler, with finer steps as the zoom grows; the New scene offer appears in the empty state of a writable folder (it appeared for any writable folder without a scene).
 - `robla/avatar/layout`: the `tour-mobile` placement profile takes the `adaptive` anchor by default (it was `stand`); `tour-desktop` keeps `stand`.
 
 ## [0.5.1] - 2026-12-19

@@ -120,11 +120,19 @@ export default css`
 
         & .status {
           flex: 1;
+          min-width: 0;
+          overflow: hidden;
           color: var(--sn-sys-on-surface-faint);
           text-align: end;
+          text-overflow: ellipsis;
+          white-space: nowrap;
 
-          &[data-dirty] {
+          &:is([data-state='dirty'], [data-state='saving']) {
             color: var(--sn-sys-accent);
+          }
+
+          &[data-state='failed'] {
+            color: var(--sn-sys-danger, var(--sn-sys-accent));
           }
         }
       }
@@ -141,6 +149,10 @@ export default css`
         display: grid;
         justify-items: center;
         gap: var(--editor-gap);
+
+        & sn-progress-bar {
+          width: calc(var(--sn-step-12) * 4);
+        }
       }
 
       & .frame {
@@ -192,12 +204,18 @@ export default css`
             color: var(--sn-sys-accent);
           }
         }
+
+        & sn-progress-bar {
+          position: absolute;
+          inset: 0 0 auto;
+        }
       }
     }
 
     & robla-scene-timeline {
       --sn-empty-state-height: auto;
 
+      position: relative;
       display: flex;
       flex-direction: column;
       height: 100%;
@@ -205,6 +223,30 @@ export default css`
       & sn-timeline-editor {
         flex: 1;
         min-height: 0;
+      }
+
+      & .ruler {
+        position: absolute;
+        z-index: 5;
+        pointer-events: none;
+      }
+    }
+
+    /* The avatar viewport's progress bar runs along the top of the view it covers. */
+    & robla-editor-viewport .stage > sn-progress-bar {
+      align-self: start;
+    }
+
+    /* The editor's bars are always indeterminate; the library drops the attribute on connect and leaves the fill at 0 px. */
+    & sn-progress-bar .sn-progress-bar-fill {
+      position: absolute;
+      left: -50%;
+      width: 50% !important;
+      height: 100%;
+      animation: sn-progress-bar-indet var(--sn-transition-slow, 1.2s) infinite linear;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation-duration: var(--sn-animation-duration-slower, 2.5s);
       }
     }
   }

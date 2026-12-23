@@ -9,8 +9,10 @@ const ONION_PARENT_ALPHA = 0.35;
  * `<robla-layer-viewport>`: one layer variant on the avatar canvas, placed by its registration.
  * Attribute `mode`: `layer` (the layer alone), `onion` (over its faded parent) or `flip` (alternating with the
  * `compare` image). The page styles the canvas background.
- * Properties: `view` (a `variantView()` result), `compare` (a placed image for the flip; default the parent) and
- * `baseUrl` (where the character's files are served).
+ * Properties: `view` (a `variantView()` or `packedLayerView()` result), `compare` (a placed image for the flip;
+ * default the parent) and `baseUrl` (where the character's files are served). A placed image with a `url` is read
+ * from there, and one with a `crop` (`[x, y, width, height]` of its image) draws that part at its `width` and
+ * `height`. The `loading` attribute is set while the images of a view are on their way.
  */
 export class RoblaLayerViewport extends Symbiote {
   init$ = {
@@ -45,11 +47,11 @@ export class RoblaLayerViewport extends Symbiote {
   }
 
   /**
-   * @param {string} file
+   * @param {{ file: string, url?: string }} placed
    * @returns {Promise<HTMLImageElement>}
    */
-  #load(file) {
-    let url = `${this.baseUrl}${file.split('/').map(encodeURIComponent).join('/')}`;
+  #load(placed) {
+    let url = placed.url ?? `${this.baseUrl}${placed.file.split('/').map(encodeURIComponent).join('/')}`;
     if (!this.#images.has(url)) {
       let image = new Image();
       image.src = url;
@@ -79,12 +81,15 @@ export class RoblaLayerViewport extends Symbiote {
     if (!context) return;
     let view = this.#view;
     if (!view) {
+      this.toggleAttribute('loading', false);
       context.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
     let layers = this.#layers();
-    let images = await Promise.all(layers.map(([placed]) => this.#load(placed.file))).catch(() => null);
+    this.toggleAttribute('loading', true);
+    let images = await Promise.all(layers.map(([placed]) => this.#load(placed))).catch(() => null);
     if (draw !== this.#draws) return;
+    this.toggleAttribute('loading', false);
     canvas.width = view.canvas.width;
     canvas.height = view.canvas.height;
     context.clearRect(0, 0, canvas.width, canvas.height);
@@ -92,7 +97,8 @@ export class RoblaLayerViewport extends Symbiote {
     layers.forEach(([placed, alpha], index) => {
       let image = images[index];
       context.globalAlpha = alpha;
-      context.drawImage(image, placed.x, placed.y, image.naturalWidth * placed.scale, image.naturalHeight * placed.scale);
+      if (placed.crop) context.drawImage(image, ...placed.crop, placed.x, placed.y, placed.width, placed.height);
+      else context.drawImage(image, placed.x, placed.y, image.naturalWidth * placed.scale, image.naturalHeight * placed.scale);
     });
     context.globalAlpha = 1;
   }

@@ -61,12 +61,13 @@ export class RoblaSceneInspector extends Symbiote {
     'SCENE/errors': [],
     'SCENE/findings': [],
     'SCENE/writable': false,
+    'SCENE/checkText': '',
     title: '',
     note: '',
+    checkText: '',
     errorRows: [],
     hasErrors: false,
     findingRows: [],
-    noFindings: true,
     onCheck: () => sceneEditor.active?.check(),
   };
 
@@ -101,13 +102,15 @@ export class RoblaSceneInspector extends Symbiote {
       }));
       this.$.hasErrors = errors.length > 0;
     });
+    this.sub('SCENE/checkText', (text) => {
+      this.$.checkText = text;
+    });
     this.sub('SCENE/findings', (findings) => {
       this.$.findingRows = findings.map((finding) => ({
         ...finding,
         severityText: TEXT.severity[finding.severity] ?? finding.severity,
         severityKey: finding.severity === 'hard' ? 'blocking' : 'advisory',
       }));
-      this.$.noFindings = !findings.length;
     });
     this.#fill();
   }
@@ -131,7 +134,7 @@ RoblaSceneInspector.template = html`
   <div class="actions">
     <sn-button size="sm" ${{onclick: 'onCheck', '@disabled': '!SCENE/hasScene'}}>${TEXT.runCheck}</sn-button>
   </div>
-  <p ${{'@hidden': '!noFindings'}}>${TEXT.noFindings}</p>
+  <p ${{'@hidden': '!checkText'}}>{{checkText}}</p>
   <ul itemize="findingRows">
     <template>
       <li><span><code>{{id}}</code> {{message}}</span><span ${{'@data-severity': 'severityKey'}}>{{severityText}}</span></li>

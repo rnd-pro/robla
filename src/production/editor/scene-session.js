@@ -1,49 +1,12 @@
-import { PubSub } from '@symbiotejs/symbiote';
 import { validateScene } from '../../scene/validate.js';
 import { createEditorClient } from './editor-client.js';
 import { editor } from './editor-session.js';
 import { EDITOR_TEXT } from './editor-text.js';
 import { addCue, addDust, addFog, itemOf, moveItem, moveTimed, placeAsset, previewOf, removeItem, scaleItem, setField, setKeyAt, shiftDepth } from './scene-edits.js';
+import { SCENE_STATE, sceneContext } from './scene-state.js';
+import { sceneStatus } from './scene-views.js';
 
-/**
- * What the Scene workspace's panels show for the scene tab in front, published as the `SCENE` named context: each
- * panel binds `SCENE/<key>`, and a tab switch publishes the other scene's state at once.
- */
-export const SCENE_STATE = {
-  name: '',
-  notice: '',
-  statusText: EDITOR_TEXT.loading,
-  writable: false,
-  hasScene: false,
-  dirty: false,
-  /** @type {any} the page's copy of the document, which the panels edit and the save button writes */
-  doc: null,
-  /** @type {string[]} why the copy is not valid (then it is neither previewed nor saved) */
-  errors: [],
-  /** @type {any[]} the findings of the last scene.check */
-  findings: [],
-  /** @type {any[]} scene.assets */
-  files: [],
-  /** @type {any[]} scene.avatars */
-  avatars: [],
-  /** @type {any} scene.sounds: the sound library and the folder's sound files */
-  sounds: null,
-  /** @type {string[]} keys of the items hidden in the preview */
-  hidden: [],
-  composition: 'desktop',
-  selected: 'scene',
-  playheadMs: 0,
-  playing: false,
-  filesUrl: '',
-};
-
-/** The scene state of the scene tab in front. */
-export const sceneContext = PubSub.registerCtx({
-  ...SCENE_STATE,
-  activeId: '',
-  /** Counts the documents the stage should show: bumped by every edit, load and visibility change. */
-  shown: 0,
-}, 'SCENE');
+export { SCENE_STATE, sceneContext, sceneEditor } from './scene-state.js';
 
 /**
  * One scene folder the server serves: its command client and the page's copy of its document. Its state is the
@@ -58,6 +21,8 @@ export class SceneSession {
   commands = [];
   /** @type {any} the stage's player (robla/scene), while the stage panel shows this scene */
   player = null;
+  /** The timeline zoom chosen with its buttons (pixels a frame), for a timeline panel that shows this scene again. */
+  timelineZoom = 0;
   /** Counts the edits of the page's copy, so a save answered after later edits does not undo them. */
   #edits = 0;
 
@@ -77,6 +42,14 @@ export class SceneSession {
    */
   set(changes) {
     Object.assign(this.state, changes);
+    let derived = Object.entries(sceneStatus(this.state, EDITOR_TEXT.scene)).filter(([key, value]) => this.state[key] !== value);
+    if (derived.length) {
+      changes = {
+        ...changes,
+        ...Object.fromEntries(derived),
+      };
+      Object.assign(this.state, changes);
+    }
     if (this.active) sceneContext.multiPub(changes);
     if (this.active && ('doc' in changes || 'hidden' in changes || 'composition' in changes)) sceneContext.pub('shown', sceneContext.read('shown') + 1);
   }
@@ -87,14 +60,33 @@ export class SceneSession {
   }
 
   async open() {
-    let info = await fetch(`${this.base}editor.json`).then((response) => response.json());
-    this.commands = info.commands;
-    this.set({
-      writable: info.writable,
-      filesUrl: new URL(info.files, globalThis.location?.href).href,
-      notice: info.writable ? '' : `${EDITOR_TEXT.readOnly} ${info.holder?.owner} (pid ${info.holder?.pid})`,
-    });
+    try {
+      let info = await fetch(`${this.base}editor.json`).then((response) => response.json());
+      this.commands = info.commands;
+      this.set({
+        writable: info.writable,
+        filesUrl: new URL(info.files, globalThis.location?.href).href,
+        notice: info.writable ? '' : `${EDITOR_TEXT.readOnly} ${info.holder?.owner} (pid ${info.holder?.pid})`,
+      });
+    } catch (error) {
+      this.#failed(error);
+      return;
+    }
     await this.load();
+  }
+
+  /**
+   * A scene that could not be read: the panels say why, unless a scene is already shown (then the notice does).
+   *
+   * @param {Error} error
+   */
+  #failed(error) {
+    let shown = Boolean(this.state.doc);
+    this.set({
+      notice: error.message,
+      phase: shown ? this.state.phase : 'failed',
+      loadError: shown ? this.state.loadError : error.message,
+    });
   }
 
   async load() {
@@ -106,9 +98,12 @@ export class SceneSession {
         this.client.call('scene.sounds'),
       ]);
       this.set({
+        phase: scene ? 'ready' : 'empty',
+        loadError: '',
         doc: scene,
         hasScene: Boolean(scene),
         dirty: false,
+        saveError: '',
         errors: scene ? validateScene(scene).errors : [],
         files,
         avatars,
@@ -117,9 +112,7 @@ export class SceneSession {
         selected: scene && this.state.selected !== 'scene' && !this.#exists(scene, this.state.selected) ? 'scene' : this.state.selected,
       });
     } catch (error) {
-      this.set({
-        statusText: error.message,
-      });
+      this.#failed(error);
     }
   }
 
@@ -140,6 +133,10 @@ export class SceneSession {
    */
   async write(name, input, actor = editor.agentDriving ? 'agent' : 'person') {
     let edits = this.#edits;
+    let saving = name === 'scene.save';
+    if (saving) this.set({
+      saving: true,
+    });
     try {
       let result = await this.client.call(name, input, {
         actor,
@@ -147,6 +144,9 @@ export class SceneSession {
       });
       this.set({
         notice: `${EDITOR_TEXT.done} ${name}`,
+        saving: false,
+        saveError: saving ? '' : this.state.saveError,
+        checkState: ['checked', 'failed'].includes(this.state.checkState) ? 'stale' : this.state.checkState,
       });
       // Edits made while a save was on its way stay in the copy, still to be saved.
       if (name === 'scene.save' && edits !== this.#edits) await this.#refreshFiles();
@@ -155,6 +155,8 @@ export class SceneSession {
     } catch (error) {
       this.set({
         notice: error.message,
+        saving: false,
+        saveError: saving ? error.message : this.state.saveError,
       });
       throw error;
     }
@@ -279,16 +281,23 @@ export class SceneSession {
 
   /** The folder checks, with the actors the stage found to have no bottom cut. */
   async check() {
+    this.set({
+      checkState: 'checking',
+    });
     try {
       let { findings } = await this.client.call('scene.check', {
         uncut: this.player?.uncut() ?? [],
       });
       this.set({
         findings,
+        checkState: 'checked',
+        checkError: '',
       });
     } catch (error) {
       this.set({
         notice: error.message,
+        checkState: 'failed',
+        checkError: error.message,
       });
     }
   }
@@ -465,24 +474,3 @@ export class SceneSession {
     this.seek(atMs);
   }
 }
-
-/** The scene sessions the server serves and the one in front; the Scene workspace's panels act on `active`. */
-export const sceneEditor = {
-  /** @type {Map<string, SceneSession>} */
-  sessions: new Map(),
-  /** @type {SceneSession | null} */
-  active: null,
-
-  /**
-   * @param {string} id
-   */
-  activate(id) {
-    let next = this.sessions.get(id);
-    if (!next || next === this.active) return;
-    if (this.active) this.active.active = false;
-    next.active = true;
-    this.active = next;
-    next.publish();
-    sceneContext.pub('activeId', id);
-  },
-};

@@ -2,6 +2,7 @@ import Symbiote, { html } from '@symbiotejs/symbiote';
 import 'symbiote-ui/control/button';
 import 'symbiote-ui/control/segmented-control';
 import 'symbiote-ui/display/EmptyState/EmptyState.js';
+import 'symbiote-ui/display/Progress/Progress.js';
 import { placed } from '../../../scene/format.js';
 import { actorRect, layerRect } from '../../../scene/geometry.js';
 import { createScenePlayer } from '../../../scene/player.js';
@@ -63,7 +64,8 @@ function outline(element, rect, stage) {
  * outlined, and a marker on each placed sound. A click selects the nearest layer or actor under it, or a sound by its
  * marker; dragging moves the selected one (a sound that follows an item moves with it), the wheel scales it. Every
  * valid edit of the page's copy shows at once; the save button writes it. The scene's sound plays with it once the
- * timeline's play is pressed, unless the Sound switch (saved as the Robla site saves it) is off.
+ * timeline's play is pressed, unless the Sound switch (saved as the Robla site saves it) is off. While the player
+ * loads a scene (a tab, workspace or composition switch) a progress bar runs over the stage.
  */
 export class RoblaSceneStage extends Symbiote {
   init$ = {
@@ -71,8 +73,12 @@ export class RoblaSceneStage extends Symbiote {
     'SCENE/writable': false,
     'SCENE/dirty': false,
     'SCENE/statusText': '',
-    saveText: TEXT.saved,
+    'SCENE/saveText': '',
+    'SCENE/saveState': '',
     canCreate: false,
+    canSave: false,
+    opening: true,
+    loading: false,
     stageText: '',
     soundOn: isSceneSoundOn(),
     onSound: () => {
@@ -111,13 +117,17 @@ export class RoblaSceneStage extends Symbiote {
     this.#outline();
     if (!preview || session.state.errors.length) return;
     if (this.#player && this.#session === session) {
+      let build = this.#build;
+      this.$.loading = true;
       await this.#player.setScene(preview).catch((error) => session.set({
         notice: error.message,
       }));
+      if (build === this.#build) this.$.loading = false;
       return;
     }
     this.#dispose();
     let build = ++this.#build;
+    this.$.loading = true;
     let player = await createScenePlayer(this.ref.canvas, preview, {
       base: session.state.filesUrl,
       autoplay: false,
@@ -135,6 +145,7 @@ export class RoblaSceneStage extends Symbiote {
       player?.dispose();
       return;
     }
+    this.$.loading = false;
     this.$.stageText = player === null ? TEXT.noWebGl : '';
     if (!player) return;
     this.#player = player;
@@ -161,6 +172,7 @@ export class RoblaSceneStage extends Symbiote {
 
   #dispose() {
     this.#build += 1;
+    this.$.loading = false;
     cancelAnimationFrame(this.#frame);
     this.#player?.dispose();
     // A stage made again for the same scene may have given the session its own player already.
@@ -305,11 +317,13 @@ export class RoblaSceneStage extends Symbiote {
     this.sub('SCENE/shown', () => this.#show());
     this.sub('SCENE/selected', () => this.#outline(), false);
     this.sub('SCENE/playheadMs', () => this.#outline(), false);
-    let status = () => {
-      this.$.saveText = sceneContext.read('dirty') ? TEXT.unsaved : TEXT.saved;
-      this.$.canCreate = !sceneContext.read('hasScene') && sceneContext.read('writable');
+    let actions = () => {
+      let writable = sceneContext.read('writable');
+      this.$.canCreate = writable && sceneContext.read('phase') === 'empty';
+      this.$.canSave = writable && sceneContext.read('phase') === 'ready';
+      this.$.opening = sceneContext.read('phase') === 'loading';
     };
-    for (let key of ['dirty', 'hasScene', 'writable']) this.sub(`SCENE/${key}`, status);
+    for (let key of ['phase', 'writable']) this.sub(`SCENE/${key}`, actions);
   }
 
   destroyCallback() {
@@ -320,9 +334,9 @@ export class RoblaSceneStage extends Symbiote {
 RoblaSceneStage.template = html`
   <div class="toolbar">
     <sn-segmented-control ref="composition" value="desktop" aria-label="${TEXT.composition}"></sn-segmented-control>
-    <span class="status" ${{'@data-dirty': 'SCENE/dirty'}}>{{saveText}}</span>
+    <span class="status" ${{'@data-state': 'SCENE/saveState', '@title': 'SCENE/saveText'}}>{{SCENE/saveText}}</span>
     <sn-button size="sm" ${{onclick: 'onSound', '@aria-pressed': 'soundOn', '@hidden': '!SCENE/hasScene'}}>${TEXT.sound.toggle}</sn-button>
-    <sn-button size="sm" ${{onclick: 'onSave', '@disabled': '!SCENE/dirty', '@hidden': '!SCENE/writable'}}>${TEXT.save}</sn-button>
+    <sn-button size="sm" ${{onclick: 'onSave', '@disabled': '!SCENE/dirty', '@hidden': '!canSave'}}>${TEXT.save}</sn-button>
   </div>
   <div class="area">
     <div class="frame" ref="frame" ${{'@hidden': '!SCENE/hasScene'}}>
@@ -330,8 +344,10 @@ RoblaSceneStage.template = html`
       <div class="safe" ref="safe" hidden></div>
       <div class="selection" ref="selection" hidden></div>
       <div class="sounds" ref="sounds"></div>
+      <sn-progress-bar indeterminate aria-label="${TEXT.loadingStage}" ${{'@hidden': '!loading'}}></sn-progress-bar>
     </div>
     <div class="empty" ${{'@hidden': 'SCENE/hasScene'}}>
+      <sn-progress-bar indeterminate aria-label="${TEXT.loadingScene}" ${{'@hidden': '!opening'}}></sn-progress-bar>
       <sn-empty-state>{{SCENE/statusText}}</sn-empty-state>
       <sn-button size="sm" ${{onclick: 'onCreate', '@hidden': '!canCreate'}}>${TEXT.newScene}</sn-button>
     </div>

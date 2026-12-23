@@ -356,7 +356,7 @@ export class RoblaAvatarEditor extends Symbiote {
     this.#sceneIds = scenes.map((scene) => scene.id);
     if (sessions.length) editor.activate(sessions[0].id);
     if (scenes.length) sceneEditor.activate(scenes[0].id);
-    else sceneContext.pub('statusText', EDITOR_TEXT.scene.noSceneTab);
+    else sceneContext.multiPub({ phase: 'empty', statusText: EDITOR_TEXT.scene.noSceneTab });
     if (this.#sceneOnly()) {
       let sceneWorkspaces = UI_WORKSPACES.filter((workspace) => workspace.kind === 'scene');
       this.#showSections(sceneWorkspaces);

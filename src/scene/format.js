@@ -28,6 +28,7 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   width: number,
  *   parallax?: number,
  *   opacity?: number,
+ *   windSway?: number,
  *   haze?: boolean,
  *   crossing?: string,
  *   keys?: SceneLayerKey[],
@@ -45,7 +46,7 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   mood?: string,
  *   gaze?: 'pointer' | 'camera' | 'none',
  * }} SceneActor
- * @typedef {{ id: string, depth: number, colour: number[], band: number[], drift?: number }} SceneFog
+ * @typedef {{ id: string, depth: number, colour: number[], band: number[], drift?: number, windSway?: number }} SceneFog
  * @typedef {{
  *   id: string,
  *   depth: number,
@@ -55,10 +56,31 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   drift: number[],
  * }} SceneDust
  * @typedef {{
+ *   id: string,
+ *   kind: 'streaks',
+ *   depth: number,
+ *   count: number,
+ *   length: number[],
+ *   thickness: number[],
+ *   speed: number[],
+ *   colour: number[],
+ *   opacity?: number,
+ *   angle?: number,
+ *   intensity?: number,
+ *   seed?: number,
+ * }} SceneParticles
+ * @typedef {{ strength?: number, direction?: number }} SceneWind
+ * @typedef {{ intervalMs: number[], intensity?: number, durationMs?: number, seed?: number }} SceneLightning
+ * @typedef {{ tint: number[], strength?: number }} SceneGrade
+ * @typedef {{
  *   clear: number[],
  *   haze?: { colour: number[], perDepth: number, max: number },
  *   fog?: SceneFog[],
  *   dust?: SceneDust[],
+ *   particles?: SceneParticles[],
+ *   wind?: SceneWind,
+ *   lightning?: SceneLightning,
+ *   grade?: SceneGrade,
  * }} SceneAtmosphere
  * @typedef {{
  *   id: string,

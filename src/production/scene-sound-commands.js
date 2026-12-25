@@ -42,6 +42,7 @@ function stageIds(scene) {
     ...scene.actors,
     ...(scene.atmosphere?.fog ?? []),
     ...(scene.atmosphere?.dust ?? []),
+    ...(scene.atmosphere?.particles ?? []),
     ...(scene.cues ?? []),
     ...(scene.sound?.sources ?? []),
   ].map((item) => item.id);

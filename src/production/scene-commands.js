@@ -23,6 +23,7 @@ const POSTERS_DIR = 'posters';
 const IMAGE_TYPES = new Set([
   '.png',
   '.webp',
+  '.svg',
 ]);
 /** The largest image an upload may bring, in bytes. */
 export const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
@@ -190,7 +191,7 @@ export function createSceneCommands({ characters = () => [] } = {}) {
     let target = typeof src === 'string' && src.startsWith(`${LAYERS_DIR}/`) ? inside(folder, src) : null;
     if (!target) throw new Error(`variant ${src} is not inside ${LAYERS_DIR}/`);
     let size = existsSync(target) ? imageSize(readFileSync(target)) : null;
-    if (!size) throw new Error(`variant ${src} is not a PNG or WebP image in the folder`);
+    if (!size) throw new Error(`variant ${src} is not a PNG, WebP or SVG image in the folder`);
     return {
       src,
       ...size,
@@ -301,13 +302,13 @@ export function createSceneCommands({ characters = () => [] } = {}) {
           src = `${LAYERS_DIR}/${name}`;
           if (existsSync(join(folder, src))) throw new Error(`${src} exists already; register it by file`);
         }
-        if (!IMAGE_TYPES.has(extname(src).toLowerCase())) throw new Error(`${src}: assets are .png or .webp images`);
+        if (!IMAGE_TYPES.has(extname(src).toLowerCase())) throw new Error(`${src}: assets are .png, .webp or .svg images`);
         let target = src.startsWith(`${LAYERS_DIR}/`) ? inside(folder, src) : null;
         if (!target) throw new Error(`${src} is not inside ${LAYERS_DIR}/`);
         let bytes = upload ?? (existsSync(target) ? readFileSync(target) : null);
         if (!bytes) throw new Error(`${src} is missing`);
         let size = imageSize(bytes);
-        if (!size) throw new Error(`${src} is not a PNG or WebP image`);
+        if (!size) throw new Error(`${src} is not a PNG, WebP or SVG image`);
         if (scene.assets.some((asset) => asset.src === src)) throw new Error(`${src} is registered already`);
         let assetId = id ?? idFrom(basename(src, extname(src)));
         if (scene.assets.some((asset) => asset.id === assetId)) throw new Error(`asset id ${assetId} is taken`);

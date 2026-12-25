@@ -3,6 +3,8 @@
 // seeded random, and itself.
 export * from './format.js';
 export * from './timeline.js';
+export * from './effects.js';
+export * from './effects-format.js';
 export * from './geometry.js';
 export * from './compositor.js';
 export { DEFAULT_APERTURE, MAX_BLUR, blurOf, createFocusEase } from './focus.js';

@@ -11,9 +11,10 @@ const TEXT = EDITOR_TEXT.scene;
 
 /**
  * `<robla-scene-layers>`: the scene in front as a tree: the scene and its camera, the layers far to near, the actors,
- * the atmosphere and the sound tracks with their sources. Choosing an item selects it for the inspector and the
- * stage; each layer, fog, dust and sound track can be hidden (muted) in the preview (never in the document), and a
- * layer moved a place farther or nearer (it swaps depths with its neighbour).
+ * the atmosphere (fog, dust and the effects: particles, wind, lightning, grade) and the sound tracks with their sources.
+ * Choosing an item selects it for the inspector and the stage; each layer, fog, dust, effect and sound track can be
+ * hidden (muted) in the preview (never in the document), and a layer moved a place farther or nearer (it swaps depths
+ * with its neighbour). The atmosphere's actions add fog, dust, rain, hail, wind, lightning or grade.
  */
 export class RoblaSceneLayers extends Symbiote {
   init$ = {
@@ -35,6 +36,11 @@ export class RoblaSceneLayers extends Symbiote {
       nearer: () => session.shiftDepth(id, -1),
       'add-fog': () => session.addFog(),
       'add-dust': () => session.addDust(),
+      'add-rain': () => session.addEffect('rain'),
+      'add-hail': () => session.addEffect('hail'),
+      'add-wind': () => session.addEffect('wind'),
+      'add-lightning': () => session.addEffect('lightning'),
+      'add-grade': () => session.addEffect('grade'),
     };
     actions[action]?.();
   }

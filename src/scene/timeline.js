@@ -1,6 +1,7 @@
 // The scene's state at a time: camera, layer motion, fog and dust time, and each actor's mood and look. Pure, so
 // scrubbing to a time gives the same picture as playing to it; gestures and lines are events of playback only.
 import { REDUCED_MOTION, placed } from './format.js';
+import { flashOf, gradeOf, swayOf, swayPeriodOf, windOf } from './effects.js';
 
 /** Smoothstep easing between two keys. */
 export const ease = (t) => t * t * (3 - 2 * t);
@@ -106,6 +107,11 @@ export function actorStatesAt(scene, timeMs) {
  *   actors: Record<string, { mood: string, look: number[] | null }>,
  *   fogSeconds: number,
  *   dustSeconds: number | null,
+ *   wind: { strength: number, direction: number, push: number },
+ *   fogSway: Record<string, number>,
+ *   particleSeconds: number | null,
+ *   lightning: number,
+ *   grade: { tint: number[], strength: number } | null,
  *   focus?: import('./focus.js').SceneFocus | null,
  * }} SceneState `focus` is set by a player with depth of field on (see createScenePlayer's `setFocus`).
  */
@@ -117,19 +123,27 @@ export function actorStatesAt(scene, timeMs) {
  * @param {import('./format.js').SceneDocument} scene
  * @param {'desktop' | 'portrait'} name
  * @param {number} timeMs
- * @param {{ reducedMotion?: boolean }} [options]
+ * `ambientMs` (default `timeMs`) is the ambient time (see ambient.js): it drives the particles, the wind sway of layers
+ * and fog, and the lightning (wrapped to the scene's duration); the camera, layer keys, actor states and fog drift keep
+ * `timeMs`.
+ *
+ * @param {{ reducedMotion?: boolean, ambientMs?: number }} [options]
  * @returns {SceneState}
  */
-export function stateAt(scene, name, timeMs, { reducedMotion = false } = {}) {
+export function stateAt(scene, name, timeMs, { reducedMotion = false, ambientMs = timeMs } = {}) {
   let composition = scene.compositions[name];
   let rest = composition.restAtMs ?? 0;
   let reduced = reducedMotion ? reducedMotionOf(scene) : null;
   let at = (part, still) => (reduced && reduced[part] === still ? rest : timeMs);
+  let ambientAt = (part, still) => (reduced && reduced[part] === still ? rest : ambientMs);
+  let flashAt = ambientMs >= 0 && ambientMs <= scene.durationMs ? ambientMs : ((ambientMs % scene.durationMs) + scene.durationMs) % scene.durationMs;
   let key = sampleKeys(composition.camera.keys, at('camera', 'rest'), {
     x: 0,
     y: 0,
     z: 0,
   });
+  let wind = windOf(scene);
+  let period = swayPeriodOf(scene);
   let layers = Object.fromEntries(scene.layers.map((layer) => {
     let { keys, opacity = 1 } = placed(scene, name, layer);
     let moved = sampleKeys(keys, at('layers', 'rest'), {
@@ -137,13 +151,18 @@ export function stateAt(scene, name, timeMs, { reducedMotion = false } = {}) {
       dy: 0,
       opacity: 1,
     });
+    let sway = layer.windSway ? swayOf(wind, period, layer.id, layer.windSway, ambientAt('layers', 'rest')) : 0;
     return [layer.id, {
-      dx: moved.dx,
+      dx: layer.windSway ? moved.dx + sway : moved.dx,
       dy: moved.dy,
       opacity: opacity * moved.opacity,
     }];
   }));
+  let fogSway = Object.fromEntries((scene.atmosphere?.fog ?? []).map((fog) => [fog.id, fog.windSway
+    ? swayOf(wind, period, fog.id, fog.windSway, ambientAt('fog', 'still'))
+    : 0]));
   let dust = reduced?.dust === 'off' ? null : at('dust', 'still');
+  let particles = reduced?.particles === 'off' ? null : ambientAt('particles', 'still');
   return {
     timeMs,
     camera: {
@@ -156,5 +175,10 @@ export function stateAt(scene, name, timeMs, { reducedMotion = false } = {}) {
     actors: actorStatesAt(scene, timeMs),
     fogSeconds: at('fog', 'still') / 1000,
     dustSeconds: dust === null ? null : dust / 1000,
+    wind,
+    fogSway,
+    particleSeconds: particles === null ? null : particles / 1000,
+    lightning: reducedMotion ? 0 : flashOf(scene, flashAt),
+    grade: gradeOf(scene),
   };
 }

@@ -4,8 +4,10 @@
 import { placed } from '../../scene/format.js';
 import { SCENE_CUE_KINDS, SCENE_GAZES } from '../../scene/validate.js';
 import { EDITOR_TEXT } from './editor-text.js';
+import { EFFECT_KINDS_FIELDS, reducedParticlesRow } from './scene-effect-fields.js';
 import { itemOf, keyAt, parseKey } from './scene-edits.js';
 import { choices, removing, row } from './scene-field-rows.js';
+import { parameterActions, parameterRows } from './scene-parameter-fields.js';
 import { SOUND_KINDS, soundSceneRows } from './scene-sound-fields.js';
 
 const TEXT = EDITOR_TEXT.scene;
@@ -69,8 +71,11 @@ const KINDS = {
         }),
         row('pointerReach', doc.interaction?.pointer?.reach ?? 0, sway('pointer')),
         row('tiltReach', doc.interaction?.tilt?.reach ?? 0, sway('tilt')),
+        reducedParticlesRow(session),
         ...soundSceneRows(session),
+        ...parameterRows(session),
       ],
+      actions: parameterActions(session),
     };
   },
   /** @param {import('./scene-session.js').SceneSession} session */
@@ -113,6 +118,9 @@ const KINDS = {
       title: `${layer.id} (${layer.asset})`,
       rows: [
         ...['x', 'y', 'width', 'depth', 'parallax', 'opacity'].map((field) => row(field, at[field] ?? (field === 'opacity' || field === 'parallax' ? 1 : ''), set(field))),
+        row('windSway', layer.windSway ?? 0, set('windSway'), {
+          label: TEXT.effects.fields.windSway,
+        }),
         row('haze', layer.haze ?? false, set('haze'), {
           type: 'flag',
         }),
@@ -183,6 +191,9 @@ const KINDS = {
         row('bandWidth', fog.band[1], band(1)),
         row('density', fog.band[2], band(2)),
         row('drift', fog.drift ?? 0, set('drift')),
+        row('windSway', fog.windSway ?? 0, set('windSway'), {
+          label: TEXT.effects.fields.windSway,
+        }),
       ],
       actions: [removing(session, key)],
     };
@@ -273,6 +284,7 @@ const KINDS = {
     };
   },
   ...SOUND_KINDS,
+  ...EFFECT_KINDS_FIELDS,
 };
 
 /**

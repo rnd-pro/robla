@@ -37,12 +37,32 @@ const CROSSING_STEP_MS = 100;
  */
 
 /**
- * The pixel size of a PNG or WebP file from its header; null for any other format.
+ * The pixel size of an SVG document from its root element: numeric width and height, else its viewBox.
+ *
+ * @param {Uint8Array} bytes
+ * @returns {{ width: number, height: number } | null}
+ */
+function svgSize(bytes) {
+  let text = new TextDecoder().decode(bytes).replace(/<!--[\s\S]*?-->/g, '');
+  let root = /<svg\b[^>]*>/i.exec(text);
+  if (!root) return null;
+  let attribute = (name) => new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, 'i').exec(root[0])?.[1] ?? '';
+  let length = /^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/i;
+  let [width, height] = length.test(attribute('width')) && length.test(attribute('height'))
+    ? [parseFloat(attribute('width')), parseFloat(attribute('height'))]
+    : attribute('viewBox').trim().split(/[\s,]+/).slice(2, 4).map(Number);
+  let size = { width: Math.round(width), height: Math.round(height) };
+  return size.width > 0 && size.height > 0 ? size : null;
+}
+
+/**
+ * The pixel size of a PNG, WebP or SVG file from its header or root element; null for any other format.
  *
  * @param {Uint8Array} bytes
  * @returns {{ width: number, height: number } | null}
  */
 export function imageSize(bytes) {
+  if (new TextDecoder().decode(bytes.subarray(0, 512)).trimStart().startsWith('<')) return svgSize(bytes);
   let view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let text = (from, length) => String.fromCharCode(...bytes.subarray(from, from + length));
   if (bytes.length >= 24 && text(1, 3) === 'PNG') return {
@@ -89,7 +109,7 @@ function assetFindings(folder, scene, add) {
         continue;
       }
       let size = imageSize(bytes);
-      if (!size) add('asset.format', 'hard', `${image.src} is not a PNG or WebP image`, where);
+      if (!size) add('asset.format', 'hard', `${image.src} is not a PNG, WebP or SVG image`, where);
       else if (size.width !== image.width || size.height !== image.height) {
         add('asset.size', 'hard', `${image.src} is ${size.width}x${size.height}, the scene says ${image.width}x${image.height}`, where);
       }

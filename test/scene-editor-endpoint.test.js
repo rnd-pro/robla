@@ -216,8 +216,8 @@ test('scene.asset.add registers an image of layers/ or an upload, and refuses pa
   assert.match((await write('scene.asset.add', { file: '../outside.png', origin: 'generated' })).body.error, /not inside layers/);
   assert.match((await write('scene.asset.add', { file: 'outside.png', origin: 'generated' })).body.error, /not inside layers/);
   assert.match((await write('scene.asset.add', { name: 'sub/a.png', data: 'AA==', origin: 'generated' })).body.error, /without folders/);
-  assert.match((await write('scene.asset.add', { name: 'notes.txt', data: 'AA==', origin: 'generated' })).body.error, /\.png or \.webp/);
-  assert.match((await write('scene.asset.add', { name: 'fake.png', data: Buffer.from('not an image').toString('base64'), origin: 'generated' })).body.error, /not a PNG or WebP/);
+  assert.match((await write('scene.asset.add', { name: 'notes.txt', data: 'AA==', origin: 'generated' })).body.error, /\.png, \.webp or \.svg/);
+  assert.match((await write('scene.asset.add', { name: 'fake.png', data: Buffer.from('not an image').toString('base64'), origin: 'generated' })).body.error, /not a PNG, WebP or SVG/);
   assert.equal(existsSync(join(scene, 'layers', 'fake.png')), false, 'a refused upload writes nothing');
   assert.equal((await write('scene.asset.add', { name: 'sky.png', data: png(8, 4).toString('base64') })).status, 400, 'origin is required');
 
@@ -255,7 +255,7 @@ test('scene.asset.add takes smaller copies in layers/ as variants, and scene.pos
   writeFileSync(join(scene, 'layers', 'hills.png'), png(8, 4));
   writeFileSync(join(scene, 'layers', 'hills-half.png'), png(4, 2));
   assert.match((await write('scene.asset.add', { file: 'layers/hills.png', origin: 'generated', variants: ['../outside.png'] })).body.error, /not inside layers/);
-  assert.match((await write('scene.asset.add', { file: 'layers/hills.png', origin: 'generated', variants: ['layers/none.png'] })).body.error, /not a PNG or WebP/);
+  assert.match((await write('scene.asset.add', { file: 'layers/hills.png', origin: 'generated', variants: ['layers/none.png'] })).body.error, /not a PNG, WebP or SVG/);
   let added = await write('scene.asset.add', { file: 'layers/hills.png', origin: 'generated', variants: ['layers/hills-half.png'] });
   assert.equal(added.status, 200, added.body.error);
   assert.deepEqual(added.body.result.asset.variants, [{

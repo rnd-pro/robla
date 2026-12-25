@@ -85,6 +85,29 @@ export default css`
       & [data-flag] input {
         justify-self: start;
       }
+
+      & label > div {
+        display: flex;
+        align-items: center;
+        gap: var(--sn-space-xs);
+        min-width: 0;
+      }
+
+      & input[type='range'] {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        accent-color: var(--sn-sys-primary, currentColor);
+      }
+
+      & output {
+        min-width: 4ch;
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+        color: var(--sn-sys-on-surface-dim);
+      }
     }
 
     & robla-scene-assets sn-file-upload {

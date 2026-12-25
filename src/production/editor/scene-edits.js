@@ -6,6 +6,9 @@
 import { placed } from '../../scene/format.js';
 import { sampleKeys } from '../../scene/timeline.js';
 import { moveSoundTimed, previewSound, removeSound } from './scene-sound-edits.js';
+import { effectItemOf, removeEffect } from './scene-effect-edits.js';
+
+const EFFECT_KINDS = ['particles', 'wind', 'lightning', 'grade'];
 
 /** The timeline shows frames at this rate; the document keeps milliseconds. */
 export const TIMELINE_FPS = 60;
@@ -91,6 +94,7 @@ export function freeId(taken, base) {
  */
 export function itemOf(doc, key) {
   let { kind, id } = parseKey(key);
+  if (EFFECT_KINDS.includes(kind)) return effectItemOf(doc, key);
   let lists = {
     layer: doc.layers,
     actor: doc.actors,
@@ -265,6 +269,10 @@ export function addDust(doc) {
  */
 export function removeItem(doc, key, composition) {
   let { kind, id, rest } = parseKey(key);
+  if (EFFECT_KINDS.includes(kind)) {
+    removeEffect(doc, key);
+    return;
+  }
   let without = (list) => list?.filter((item) => item.id !== id);
   let dropPlace = () => Object.values(doc.compositions).forEach((entry) => delete entry.place?.[id]);
   let kinds = {
@@ -445,6 +453,10 @@ export function previewOf(doc, hidden) {
   if (preview.atmosphere) {
     preview.atmosphere.fog = preview.atmosphere.fog?.filter((fog) => !hidden.has(`fog:${fog.id}`));
     preview.atmosphere.dust = preview.atmosphere.dust?.filter((dust) => !hidden.has(`dust:${dust.id}`));
+    preview.atmosphere.particles = preview.atmosphere.particles?.filter((item) => !hidden.has(`particles:${item.id}`));
+    for (let name of ['wind', 'lightning', 'grade']) {
+      if (hidden.has(name)) delete preview.atmosphere[name];
+    }
   }
   return previewSound(preview, hidden);
 }

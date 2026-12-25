@@ -63,10 +63,35 @@ clay-forest/
 - Compositions: `desktop` and `portrait` are both required; `portrait` is used when the stage is at most `maxAspect` (default 0.8) wide per unit of height. `place` overrides an item's placement and layer keys per composition.
 - Keys are eased (smoothstep) and held before the first and after the last. Layer keys move (`dx`, `dy`) and fade (`opacity`) a plate; camera keys are the shots.
 - Cues: `mood` (a state of the avatar), `gesture` (one of its own gestures, or `wave`), `look` (`[x, y]` in -1..1, or `null` to follow its gaze again) and `line` (a ShowMD turn, by its scene folder name or turn id). Cues fire once per pass of a looping scene.
-- Text: a scene holds no narration or captions; spoken lines stay in ShowMD, so translation stays in its locales.
-- Reduced motion: by default the camera and layers hold the composition's `restAtMs`, fog stands still and dust, pointer sway and tilt are off (`motion.reduced` changes each part); avatars hold still but keep blinking and speaking (mouth and gaze), cues still set their states, and a `wave` gesture cue waves (smaller) only while its actor speaks a line, otherwise it is left out.
+- Text: a scene document holds no narration or captions; spoken lines stay in ShowMD (or are supplied at play time, see Runtime lines), so translation stays in its locales.
+- Reduced motion: by default the camera and layers hold the composition's `restAtMs` (so a layer's wind sway is held at that time), fog stands still (its sway too), and dust and particles are off, pointer sway and tilt are off, and lightning does not flash (`motion.reduced` changes each part: `particles` and `dust` take `still` to hold them at the rest time instead); the grade is not a motion and stays. Avatars hold still but keep blinking and speaking (mouth and gaze), cues still set their states, and a `wave` gesture cue waves (smaller) only while its actor speaks a line, otherwise it is left out.
 
 `validateScene(doc)` refuses unknown keys with their path and lists every reason: ids (unique among assets, and among layers, actors, fog, dust, cues and sound sources), relative paths, references, times within `durationMs` and keys in order, every depth beyond the nearest camera `z`, both compositions, a `safe` area inside its stage, cue values of the right form and the sound rules below. `migrateScene(doc)` reads a `robla-scene-v0` document as v1 (the same document without sound); `loadScene` and the editor apply it, and a save writes v1.
+
+## Effects
+
+The `atmosphere` part adds weather and light to the stage: falling particles, wind, lightning and a colour grade. Each effect is generic, named in the document and not tied to any source of data. Share values are 0..1, and every effect is a pure function of the document and the scene time, so scrubbing matches playing.
+
+```jsonc
+"atmosphere": {
+  "particles": [{ "id": "rain", "kind": "streaks", "depth": 4, "count": 400, "length": [24, 48], "thickness": [1.5, 2.5],
+                  "speed": [1.2, 1.6], "colour": [0.8, 0.86, 0.95], "opacity": 0.5, "angle": 0.12, "intensity": 1, "seed": 7 }],
+  "wind": { "strength": 0.5, "direction": 0 },
+  "lightning": { "intervalMs": [4000, 9000], "intensity": 1, "durationMs": 180, "seed": 3 },
+  "grade": { "tint": [0.62, 0.7, 0.9], "strength": 0.6 }
+}
+```
+
+- Particles: a list of emitters, each `kind: "streaks"` (the only kind). `depth` places the field like any item (the camera scales it and shifts it by depth); `count` is 1..600 per emitter, and all emitters together stay within 1500 (`MAX_PARTICLES`). `length` and `thickness` are `[min, max]` pairs in stage units (length at most 200, thickness at most 20); `speed` is `[min, max]` in stage heights per second (at most 3). `colour` is RGB in 0..1; `opacity` is 0..1 (default 1); `angle` is a streak tilt of -0.6..0.6 radians (default 0); `seed` is an integer in 0..2^31 (default 0). `intensity` (0..1, default 1) draws `floor(count × intensity)` particles. In a looping scene a particle's speed is rounded so that it falls a whole number of fields in one pass, so the loop stays seamless.
+- Presets (editor only, in its Add menu): `rain` is 400 particles, length 24–48, thickness 1.5–2.5, speed 1.2–1.6, angle 0.12, opacity 0.5, colour `[0.8, 0.86, 0.95]`; `hail` is 160 particles, length 8–14, thickness 5–8, speed 2–2.6, angle 0.05, opacity 0.7, colour `[0.9, 0.92, 0.96]`. The engine reads only the document, so a preset is a starting value, not a rule.
+- Wind: `strength` 0..1 (default 0) and `direction` 0..360 degrees (default 0). Its push is `strength × cos(direction)`: 0 pushes right, 180 pushes left, and 90 or 270 give no push. The streaks tilt by 0.3 of the push on top of their own `angle`, clamped to ±0.6 radians. The wind sways what it moves (see `windSway`), and a scene without `wind` has no sway.
+- `windSway` on a layer (stage units, 0..60) and on a fog sheet (`windSway`, 0..0.2) moves it sideways by `amount × push × sin(2π·t / period + phase)`. The phase is set by the item's id, so layers sway out of step. The period is 7000 ms, or, in a loop, the whole number of 7000 ms periods nearest to the loop length (at least one), so the sway is continuous across the seam. A cloud is an ordinary layer (a plate, placed and keyed like any other) with `windSway`; there is no separate cloud object.
+- Lightning: `intervalMs` is `[min, max]` between strikes (4000..30000 ms, min first; strike 0 comes after the first interval). A strike flashes when its hash for `seed` is below `intensity` (0..1, default 0: the strikes come and never flash), so intensity sets how many of the strikes flash and not their timing. A flash lasts `durationMs` (100..400, default 180) and adds white with a peak alpha of 0.35 that falls off with the square of the time left in the flash. A strike that would not end before the pass does is left out.
+- Grade: `tint` is an RGB colour and `strength` 0..1 (default 0, which turns it off). The stage is multiplied by the tint, mixed in by `strength`. The engine has no time-of-day logic: a scene that wants day or night sets its own tint and strength.
+- SVG plates: an `.svg` asset is drawn at the device width of the layers that use it, capped by the texture size, with its proportions kept, so it stays sharp at the size it is shown. It is rasterised when the scene loads and when its document changes. When the canvas grows and a plate would be drawn wider than its raster, the plate is rasterised again at that width once the canvas size has been unchanged for about 200 ms, and the new raster replaces the old one without moving the scene time or the playing state. A shrinking canvas keeps the larger raster, and only an SVG plate is redrawn; a raster plate keeps its own pixels.
+- Intensity 0..1 applies to particles (how many are drawn), lightning (how many strikes flash) and, through `strength`, to wind and grade. Everything else in an effect is fixed by the document.
+- Reduced motion: particles and dust are off by default (`motion.reduced.particles` takes `still` to hold them at the rest time instead), lightning never flashes, the camera and layers hold their rest frame (so their sway is held there too), and fog stands still. The grade is not motion and stays on.
+- Editing: the Scene workspace of the avatar editor shows the effects in the inspector's atmosphere group (fields for each emitter, the wind, lightning and grade, and the sway of a layer or fog sheet), with the presets in the Add menu. Each field is checked before it is kept: a value out of range is refused with its path and the document stays as it was.
 
 ## Sound
 
@@ -74,11 +99,69 @@ The optional `sound` part: `clips` (files in `sounds/`, each with its length, ha
 
 - Triggers: `start` plays from the scene's start or from `fromMs` (`loop` keeps it going, seamless across passes, with `fadeInMs` and `fadeOutMs` at its window's edges); `random` plays every `every: [min, max]` ms within `fromMs`..`toMs`, a seeded draw per scene, source and pass (the same plays on each run of a pass, never the same variant twice in a row; `vary` spreads gain and pitch); `at` plays at `times`; `gesture` sounds with its actor's greeting gesture: the hand going up and each turn of the wrist, louder for a longer stroke, read from what the avatar draws, so a gesture that is not played (reduced motion without a line) makes no sound.
 - Place: `at: { x, y, depth }` (composition `place` overrides x and y), or `bind` to a layer or an actor; without either a source is heard in the middle at its own level. A placed source is panned by where the camera shows it, quieter beyond `range` (a depth difference) and duller with distance, and fades out off the stage.
+- Gain by parameter: a looping source may name `gainParameter` (a declared parameter). Its loop gain is the authored `gain` (default 1) times the parameter's normalised value (0..1), each frame, and it does not rewrite the authored gain. Naming it on a source that does not loop, or naming an undeclared parameter, is refused with its path.
 - Ducking: tracks with `duck` go down to `duck.gain` while a line is spoken and come back after it.
 
 The player (`sound` option of `createScenePlayer`, the `sound` attribute of `<robla-scene>`) makes nothing before `unlock()` (`unlockSound()` on the element), which a page calls from the visitor's click: no audio context and no clip request until then, nor while the sound is muted; `setMuted(false)` from the click that turns it on starts it, and each clip is fetched once. It honours the visitor's saved choice (`isSceneSoundOn` and `saveSceneSound`, the `robla.scene-sound.v1` key, `off` mutes), stops every voice on pause, seek and a hidden page, and works out what should sound from the scene's time on every frame, so a pause, seek or replay never leaves a second copy of a loop. `dispose()` closes its audio context. `createContext` takes an `OfflineAudioContext` to render the same graph without a sound device.
 
 robla ships a small sound library in `assets/sounds/` (`library.json`, `CREDITS.md`): forest ambience, wind, birds, fern rustle and wing flaps, each synthesized by `scripts/scene-sounds.mjs` from a seed, with its recipe, hash, license and waveform outline (`peaks`, base64 bytes at `PEAKS_PER_SECOND`, written by `scripts/scene-sound-peaks.mjs` from the encoded file). Other providers (a generator, a processor, a larger library) hand a scene a file in `sounds/` registered as a clip with its `origin` (`generated`, `recorded`, `derived`) and `note`.
+
+## Run-time parameters
+
+A scene may declare up to eight named parameters that the page sets while it plays, so one authored scene can show data known only when the visitor opens it:
+
+```json
+{
+  "parameters": [
+    { "id": "rain", "min": 0, "max": 1, "default": 0.1, "easeMs": 800 }
+  ],
+  "atmosphere": {
+    "particles": [{ "id": "drops", "kind": "streaks", "depth": 1, "count": 300, "length": [8, 20], "thickness": [0.5, 1.2], "speed": [0.6, 1.1], "colour": [0.8, 0.9, 1], "bind": { "intensity": "rain" } }],
+    "grade": { "tint": [0.7, 0.8, 0.9], "strength": 0.2, "bind": { "strength": "rain" } }
+  }
+}
+```
+
+- `id` matches `[a-z0-9-]+` and is unique; `min < max`; `default` is in `min..max`; `easeMs` (default 800) is the time constant of a change.
+- A bound field takes its value from the parameter and replaces its authored value; with no page values the defaults play. The bound value is the normalised parameter, `(v − min) / (max − min)` clamped to 0..1.
+- Targets: `particles.intensity`, `wind.strength`, `grade.strength`, `lightning.intensity`, the `opacity` of a layer (`layers[].bind`), the `intensity` of a fog sheet and the loop gain of a sound source (`gainParameter`, see Sound) (`atmosphere.fog[].bind`: the sheet's alpha is multiplied by the normalised value, and a fog without a bind draws as before). A bind key that the target does not take, or a parameter that is not declared, is refused with its path. The eased value is written into the player's copy only; an authored `intensity` on fog is refused as an unknown key.
+- Page: `player.setParameters({ rain: 0.6 })` or `<robla-scene>.parameters = { rain: 0.6 }` (before or after `src`; the setter returns nothing) and `player.setParameters` returns `{ applied, clamped, unknown, rejected }`: out-of-range values are clamped, unknown ids are listed and the others still apply, a non-finite value is rejected. `player.parameterValues()` gives the values set. A change eases while the scene draws, so it holds while paused and waits while the page is hidden; reduced motion jumps. In the editor the inspector of a scene with parameters shows one range per parameter, and a reset action returns them to their defaults. The range is a preview: it sets the stage only, it never changes the document or makes it unsaved, and it works in a read-only folder. The editor does not author parameters or bindings; a bound field's authored number has no effect.
+
+## Run-time lines
+
+The page can supply an ordered list of lines that the scene speaks with the browser voice, while it moves the actor's mouth, shows captions, and advances its camera and cues with the speech:
+
+```js
+let result = await player.speak({
+  lines: [
+    { id: 'intro', actor: 'host', atMs: 0, text: 'Welcome to the garden.', lang: 'en-GB' },
+    { id: 'tip', actor: 'host', text: 'Water the beds in the morning.', cues: [{ at: { word: 2 }, kind: 'gesture', value: 'wave' }] },
+  ],
+});
+// result: { status: 'speaking' | 'queued' } or { status: 'refused', errors: ['lines[1].actor: no actor "x" in the scene'] }
+```
+
+- A line: `id` (unique, `[a-z0-9-]+`), `actor` (a scene actor), `text` (non-empty, at most 600 characters), optional `atMs` (scene time; default: where the previous line's speech and pause end, and for the first line the scene time when the list is given; the times do not decrease), `lang` and `voice` (a browser voice name). `cues` are `mood`, `gesture` or `look` (`[x, y]` in −1..1), at `start` or `{ word: n }`.
+- The list's clock is the scene clock: while it speaks, the camera keys, the layers and the document's cues follow the speech. A line ends when its speech ends. When the voice is slower than the line's estimate, the scene time holds at the estimate and the next line waits until the speech has ended. A line that starts before the previous line's estimated end (an explicit `atMs` earlier than that end) replaces it: its speech is cut, the new line is spoken from its first word, and the old one gets `cancel` (reason `replaced`). A line that starts at or after the previous line's estimated end waits for that speech to end, and then starts. If the speech ends before the line's `atMs`, the scene clock runs on in the gap: the cues and camera keys fire at their times, no line is spoken, and the mouths are closed. The first line of a list has no gap.
+- When a run-time line ends, its actor goes back to `idle`, not to the scene's current mood as a compiled line does.
+- Methods: `speak(script)`, `stopLines(reason)` (default `stopped`), `replay()` (the line in progress; after the list ended, its last line again from the current scene time; while the scene is paused the line is rewound and waits for `play()`), `setMuted(muted)` (the lines go on with no sound on their estimate), `onLine(listener)` (returns a stop function). `<robla-scene>` has `speak`, `stopLines`, `replay` and `setMuted`, and each event bubbles as `robla-line`.
+- Events: `start` (`timing`: `voice` or `estimate`, and `text`), `word` (`index`, `text`), `end`, `cancel` (`reason`: `replaced`, `stopped`, `actor-removed`, `disposed`) and `no-voice` (`reason`: `timeout` when no voice starts within 2.5 s, `blocked` when the browser refuses speech, `muted`, or `unavailable` when there is no speech synthesis). A `no-voice` line plays on its estimate, so the captions and the mouth still move. `start.timing` is what the player expects when the line begins: `voice` means speech was requested. A `no-voice` event for the same line later does not change that start; the line continues on its estimate, and the `start` event is not sent again.
+- Captions: the attribute `captions` on `<robla-scene>` shows the text of the line being spoken with its current word in a `span[current]`; style it with `--robla-caption-colour` and `--robla-caption-background`. The caption is not a live region, so the words are not read out one by one. Pages may draw their own captions from `robla-line` events instead.
+- Pause holds the list on the same word, resume continues from it. A pause while the voice runs past the line's estimate resumes from the line's last word, which is spoken again; the speech does not restart from the line's first word. Without a word boundary inside a long number, the position of that word is an estimate. A hidden page holds the list; it resumes when the page is shown, only if the scene is playing. A scene that is not playing never speaks; `speak` and `replay` while hidden or paused wait for `play()`.
+- Each way a list ends (its last line, `stopLines`, a new `speak`, removing its actor, dispose) leaves the scene at the list's last position, playing or paused as it was. A playing non-looping scene holds at its duration while a list runs and finishes after the list ends; a looping scene wraps.
+- `player.seek()` does nothing while a runtime line list is active (it has started and not ended); stop or let the list end first.
+- Replay restarts the line with one speech request. The scene sends speech through `src/scene/line-synth.js`: a request made right after a cancel (pause, stop, mute, hide or a replay) waits until the cancelled utterance has ended or 500 ms have passed, then 150 ms more, and only the latest such request is sent. Any cancel clears a waiting request, and disposing the player drops it, so no speech starts after a pause, mute, stop or `player.dispose()`. Removing `<robla-scene>` from the page disposes its player about 100 ms later: a line that is speaking goes on until then, and a waiting request can still start in that time and is then cut. A page that needs silence at once calls `stopLines()` before it removes the element. If the browser still refuses the restart, the line plays on its estimate with its captions, and `no-voice` says so. A voice that starts and never ends releases its line 15 s after the estimate has passed, while the clock does not move; the list then goes on with the next line, or ends after the last one. A very long unbroken number can take longer than that to speak.
+- Jumps: a list that starts or replays on another scene time moves the scene clock there at once, like a seek. The scene's cues before that time are not fired again, the state of the actors and the layers is that of the new time, and no gesture is replayed. A start at the scene time it is already at is not a jump, so the cues between the last frame and that moment still run. A line that begins a list at an explicit `atMs` in a looping scene is taken within the pass the list starts in: `atMs: 1500` started at scene time 12000 of a 10000 ms loop is at 11500.
+- Ambient time: particles, the wind sway of layers and fog, and the lightning keep their own clock, the ambient time. While a list runs, plays and is not paused, that clock goes on with the real time even when the scene time holds (a line waits, or a non-looping scene holds at its duration), so the motion does not stop during a pause in the speech. The offset stays when the list ends. A jump moves the offset back by the jump, so ambient time does not jump with the scene. A seek (`player.seek`) resets the offset to zero, so a scrubbed scene shows its authored motion at that time. Camera, layer keys, actor states, fog drift and dust keep the scene time. A looping scene wraps ambient time to its duration; a non-looping one does not clamp it for the particles and the sway, and the lightning is wrapped to the duration.
+- `speak` stops a compiled `line` cue that is sounding. Dispose or a new scene that removes the actor cancels its line before the actor is disposed.
+
+Limits of browser speech, which a page must design for:
+- Speech needs a user gesture on most browsers. Call `speak` from the visitor's click; a call before the gesture gives `no-voice` with `blocked`.
+- Voices load late. With no voice for `lang`, the browser speaks with its default voice; if speech does not start within 2.5 s, the line plays on its estimate and `no-voice` (`timeout`) says so.
+- Browsers differ: some give word boundaries, others only the start and end. Without boundaries, words advance on the estimate from the first word.
+- A live voice reports its position from word boundaries, and that position can lag the estimate. The scene time holds until the voice catches up and never goes back during a list, except on a replay or a new list: the camera and cues wait with the voice, and the mouth follows the voice itself. A line that the browser does not start runs on its estimate after 2.5 s, as above.
+- The shared `speechSynthesis` is cancelled only by this player, and only while it has an utterance.
+- The engine does not record or pre-generate voices: the pre-generated voice phase is separate.
 
 ## Playing a scene
 

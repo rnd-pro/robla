@@ -2,6 +2,8 @@
 // their path) and the rules between the parts; `migrateScene` brings an older document up to it. Pure, importing only
 // the sound part's shapes, so every scene module can read its constants.
 import { SOUND_FIELDS, SOUND_SHAPES, soundErrors } from './sound-format.js';
+import { EFFECT_FIELDS, EFFECT_SHAPES, effectErrors } from './effects-format.js';
+import { cueErrors } from './cue-format.js';
 
 export const SCENE_SCHEMA = 'robla-scene-v1';
 /** The versions `migrateScene` reads: v0 is v1 without `sound`. */
@@ -52,6 +54,11 @@ export const REDUCED_MOTION = Object.freeze({
     'still',
     'live',
   ]),
+  particles: Object.freeze([
+    'off',
+    'still',
+    'live',
+  ]),
   pointer: Object.freeze([
     'off',
     'live',
@@ -95,6 +102,7 @@ const FIELD = {
   overrides: (value) => (value === null ? '' : pathError(value)),
   cueValue: () => '',
   ...SOUND_FIELDS,
+  ...EFFECT_FIELDS,
 };
 
 /**
@@ -155,8 +163,10 @@ const SHAPES = {
     motion: ['motion', false],
     fallback: ['fallback', false],
     sound: ['sound', false],
+    parameters: [['parameter'], false],
   },
   ...SOUND_SHAPES,
+  ...EFFECT_SHAPES,
   asset: {
     id: ['id', true],
     ...IMAGE,
@@ -175,9 +185,11 @@ const SHAPES = {
     width: ['positive', true],
     parallax: ['number', false],
     opacity: ['share', false],
+    windSway: ['windSway', false],
     haze: ['flag', false],
     crossing: ['id', false],
     keys: [[LAYER_KEY], false],
+    bind: ['bind', false],
   },
   actor: {
     id: ['id', true],
@@ -205,7 +217,13 @@ const SHAPES = {
       colour: ['colour', true],
       band: ['band', true],
       drift: ['number', false],
+      windSway: ['fogSway', false],
+      bind: ['bind', false],
     }], false],
+    particles: [['particle'], false],
+    wind: ['wind', false],
+    lightning: ['lightning', false],
+    grade: ['grade', false],
     dust: [[{
       id: ['id', true],
       depth: ['positive', true],
@@ -339,6 +357,7 @@ function duplicateErrors(doc) {
   seen(doc.actors, 'actors', stage);
   seen(doc.atmosphere?.fog, 'atmosphere.fog', stage);
   seen(doc.atmosphere?.dust, 'atmosphere.dust', stage);
+  seen(doc.atmosphere?.particles, 'atmosphere.particles', stage);
   seen(doc.cues, 'cues', stage);
   seen(doc.sound?.sources, 'sound.sources', stage);
   return errors;
@@ -406,6 +425,7 @@ function depthErrors(doc) {
     ...doc.actors.map((item, index) => [item, `actors[${index}]`]),
     ...(doc.atmosphere?.fog ?? []).map((item, index) => [item, `atmosphere.fog[${index}]`]),
     ...(doc.atmosphere?.dust ?? []).map((item, index) => [item, `atmosphere.dust[${index}]`]),
+    ...(doc.atmosphere?.particles ?? []).map((item, index) => [item, `atmosphere.particles[${index}]`]),
   ];
   for (let [item, path] of items) {
     if (item.depth < nearest + MIN_DEPTH_GAP) {
@@ -424,28 +444,6 @@ function compositionErrors(doc) {
       errors.push(`compositions.${name}.safe: must lie inside the stage`);
     }
   }
-  return errors;
-}
-
-/** `mood` and `gesture` take a name, `look` two numbers in -1..1 or null, `line` a ShowMD turn. */
-const CUE_VALUE = {
-  mood: (cue) => (typeof cue.value === 'string' && cue.value ? '' : 'value: a mood cue names a state'),
-  gesture: (cue) => (typeof cue.value === 'string' && cue.value ? '' : 'value: a gesture cue names a gesture'),
-  look: (cue) => (cue.value === null || (Array.isArray(cue.value) && cue.value.length === 2
-    && cue.value.every((part) => finite(part) && part >= -1 && part <= 1))
-    ? ''
-    : 'value: a look cue is [x, y] in -1..1, or null'),
-  line: (cue) => (cue.value === undefined ? '' : 'value: a line cue has no value, only its turn'),
-};
-
-function cueErrors(doc) {
-  let errors = [];
-  (doc.cues ?? []).forEach((cue, index) => {
-    let reason = CUE_VALUE[cue.kind]?.(cue);
-    if (reason) errors.push(`cues[${index}].${reason}`);
-    if (cue.kind === 'line' && !(typeof cue.turn === 'string' && cue.turn)) errors.push(`cues[${index}].turn: a line cue names a ShowMD turn`);
-    if (cue.kind !== 'line' && cue.turn !== undefined) errors.push(`cues[${index}].turn: only a line cue names a turn`);
-  });
   return errors;
 }
 
@@ -489,6 +487,7 @@ export function validateScene(doc) {
       ...depthErrors(scene),
       ...compositionErrors(scene),
       ...cueErrors(scene),
+      ...effectErrors(scene),
       ...soundErrors(scene, nearestOf(scene), MIN_DEPTH_GAP),
     );
   }

@@ -21,7 +21,10 @@ const START_TIMEOUT_MS = 2500;
  *   now?: () => number,
  *   setTimer?: (run: () => void, ms: number) => any,
  *   clearTimer?: (timer: any) => void,
- * }} options `audio` plays recorded sources; `lines` maps the sources to speak live to their words.
+ *   onStandIn?: (reason: 'timeout' | 'blocked' | 'muted' | 'unavailable') => void,
+ * }} options `audio` plays recorded sources; `lines` maps the sources to speak live to their words. `onStandIn` says why
+ *   a live line runs on its estimate instead of the voice: no voice starts within the timeout, speech is blocked, the
+ *   line is muted (`setSilent`), or there is no speech synthesis at all.
  */
 export function createLiveVoiceAudio({
   audio,
@@ -31,6 +34,7 @@ export function createLiveVoiceAudio({
   now = () => globalThis.performance.now(),
   setTimer = (run, ms) => globalThis.setTimeout(run, ms),
   clearTimer = (timer) => globalThis.clearTimeout(timer),
+  onStandIn = () => {},
 }) {
   const listeners = { ended: new Set(), error: new Set() };
   let source = '';
@@ -45,6 +49,7 @@ export function createLiveVoiceAudio({
   let anchorAt = 0;
   let utterance = null;
   let timer = null;
+  let silent = false;
 
   const emit = (type) => { for (const listener of listeners[type]) listener(); };
   const forward = Object.fromEntries(Object.keys(listeners).map((type) => [type, () => { if (!line) emit(type); }]));
@@ -71,8 +76,9 @@ export function createLiveVoiceAudio({
   };
 
   /** Plays the current line without the browser voice. */
-  const standIn = () => {
+  const standIn = (reason) => {
     silence();
+    onStandIn(reason);
     if (line.recording) {
       const at = anchorMs;
       const url = line.recording;
@@ -116,7 +122,7 @@ export function createLiveVoiceAudio({
       offsets.push(text.length ? text.length + 1 : 0);
       text += text ? ` ${word.text}` : word.text;
     }
-    if (!synth || !text) return standIn();
+    if (silent || !synth || !text) return standIn(silent ? 'muted' : 'unavailable');
     const next = createUtterance(text);
     next.rate = rate;
     if (line.lang) next.lang = line.lang;
@@ -146,10 +152,10 @@ export function createLiveVoiceAudio({
     };
     next.onerror = () => {
       if (utterance !== next) return;
-      standIn();
+      standIn('blocked');
     };
     utterance = next;
-    timer = setTimer(() => standIn(), START_TIMEOUT_MS);
+    timer = setTimer(() => standIn('timeout'), START_TIMEOUT_MS);
     synth.speak(next);
     return Promise.resolve();
   };
@@ -192,6 +198,23 @@ export function createLiveVoiceAudio({
       anchorMs = position();
       speaking = false;
       silence();
+    },
+    /** While on, a live line is spoken as a stand-in (reason 'muted'); its position is kept. */
+    setSilent(on) {
+      silent = on === true;
+      if (!line || !speaking) return;
+      anchorMs = position();
+      anchorAt = now();
+      speak();
+    },
+    /** Stops the line and removes the listeners this element added. Speech it started is cancelled. */
+    dispose() {
+      silence();
+      speaking = false;
+      for (const type of Object.keys(listeners)) {
+        audio.removeEventListener(type, forward[type]);
+        listeners[type].clear();
+      }
     },
     addEventListener(type, listener) { listeners[type]?.add(listener); },
     removeEventListener(type, listener) { listeners[type]?.delete(listener); },

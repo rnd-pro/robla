@@ -8,12 +8,15 @@ const TEXT = EDITOR_TEXT.scene;
  * @typedef {{
  *   field: string,
  *   label: string,
- *   type: 'number' | 'text' | 'flag' | 'choice',
+ *   type: 'number' | 'text' | 'flag' | 'choice' | 'range',
  *   value: unknown,
  *   options?: { value: string, label: string }[],
+ *   min?: number,
+ *   max?: number,
+ *   step?: string,
  *   set: (value: any) => void,
  * }} SceneFieldRow
- * @typedef {{ id: string, label: string, run: () => void }} SceneFieldAction
+ * @typedef {{ id: string, label: string, run: () => void, preview?: boolean }} SceneFieldAction
  */
 
 /**

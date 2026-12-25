@@ -35,6 +35,7 @@ uniform float u_time;
 uniform float u_drift;
 uniform vec3 u_colour;
 uniform vec3 u_band;
+uniform float u_gain;
 out vec4 o;
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -51,7 +52,7 @@ void main() {
   float n = 0.5 * noise(p) + 0.25 * noise(p * 2.1 + 3.7) + 0.125 * noise(p * 4.3 - 1.3);
   float y = 1.0 - gl_FragCoord.y / u_resolution.y;
   float band = smoothstep(u_band.x - u_band.y, u_band.x, y) * (1.0 - smoothstep(u_band.x + u_band.y, u_band.x + 2.0 * u_band.y, y));
-  float a = clamp(band * (0.55 + 0.9 * n) * u_band.z, 0.0, 1.0);
+  float a = clamp(band * (0.55 + 0.9 * n) * u_band.z * u_gain, 0.0, 1.0);
   o = vec4(u_colour * a, a);
 }`;
 
@@ -133,3 +134,87 @@ export function link(gl, vertex, fragment) {
     uniforms,
   };
 }
+
+// Particles: one instanced draw of streaks. Each instance falls through the 1.5 stage field, its x wrapped at the
+// wind's angle, and is drawn as a soft quad along its motion, projected at the emitter's depth as the dust is.
+export const PARTICLE_VERTEX = `#version 300 es
+layout(location = 0) in vec2 a_unit;
+uniform vec2 u_resolution;
+uniform vec3 u_fit;
+uniform vec2 u_stage;
+uniform vec2 u_shift;
+uniform float u_k;
+uniform float u_time;
+uniform float u_loopSeconds;
+uniform float u_angle;
+uniform vec2 u_speed;
+uniform vec2 u_length;
+uniform vec2 u_thickness;
+uniform float u_seed;
+uniform float u_blur;
+uniform float u_opacity;
+out vec2 v_unit;
+out float v_alpha;
+float hash(float n) {
+  return fract(sin(n) * 43758.5453);
+}
+void main() {
+  float i = float(gl_InstanceID) + u_seed * 0.731;
+  vec2 field = u_stage * 1.5;
+  float x0 = hash(i * 1.17 + 0.3) * field.x;
+  float y0 = hash(i * 2.41 + 1.7) * field.y;
+  float speed = mix(u_speed.x, u_speed.y, hash(i * 3.7 + 2.3));
+  if (u_loopSeconds > 0.0) {
+    float fields = max(1.0, floor(speed * u_loopSeconds / 1.5 + 0.5));
+    speed = fields * 1.5 / u_loopSeconds;
+  }
+  float length = mix(u_length.x, u_length.y, hash(i * 5.1 + 3.3));
+  float thickness = mix(u_thickness.x, u_thickness.y, hash(i * 6.3 + 4.1));
+  float alpha = u_opacity * (0.7 + 0.3 * hash(i * 7.9 + 5.7));
+  float fall = mod(y0 + speed * u_stage.y * u_time, field.y);
+  vec2 stage = vec2(-0.25 * u_stage.x + mod(x0 + tan(u_angle) * fall, field.x), -0.25 * u_stage.y + fall);
+  vec2 centre = u_stage * 0.5;
+  vec2 at = centre + (stage - centre) * u_k - u_shift;
+  vec2 pixel = u_fit.yz + at * u_fit.x;
+  float thick = thickness * u_k * u_fit.x;
+  float across = max(thick, 1.0);
+  alpha *= thick / across;
+  float size = across + 2.0 * u_blur;
+  alpha *= across / size;
+  float along = length * u_k * u_fit.x + 2.0 * u_blur;
+  vec2 dir = vec2(sin(u_angle), cos(u_angle));
+  vec2 side = vec2(cos(u_angle), -sin(u_angle));
+  vec2 corner = side * (a_unit.x - 0.5) * size + dir * (a_unit.y - 0.5) * along;
+  v_unit = a_unit;
+  v_alpha = alpha;
+  gl_Position = vec4((pixel + corner) / u_resolution * 2.0 - 1.0, 0.0, 1.0) * vec4(1.0, -1.0, 1.0, 1.0);
+}`;
+
+export const PARTICLE_FRAGMENT = `#version 300 es
+precision mediump float;
+uniform vec3 u_colour;
+in vec2 v_unit;
+in float v_alpha;
+out vec4 o;
+void main() {
+  float edge = (1.0 - smoothstep(0.3, 1.0, abs(v_unit.x - 0.5) * 2.0)) * (1.0 - smoothstep(0.8, 1.0, abs(v_unit.y - 0.5) * 2.0));
+  float a = edge * v_alpha;
+  o = vec4(u_colour * a, a);
+}`;
+
+// The colour grade multiplies the stage; lightning adds white. Both are full-stage passes over the QUAD_VERTEX rect.
+export const GRADE_FRAGMENT = `#version 300 es
+precision mediump float;
+uniform vec3 u_colour;
+out vec4 o;
+void main() {
+  o = vec4(u_colour, 1.0);
+}`;
+
+export const FLASH_FRAGMENT = `#version 300 es
+precision mediump float;
+uniform float u_flash;
+out vec4 o;
+void main() {
+  o = vec4(vec3(u_flash), 0.0);
+}`;

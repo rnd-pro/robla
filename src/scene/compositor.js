@@ -5,7 +5,19 @@
 // With a focus in the state (see focus.js), plates, avatars and dust are drawn blurred by their distance from it.
 import { PICK_ALPHA, blurOf, createLayerTarget, pickItem } from './focus.js';
 import { actorRect, layerRect, stageFit } from './geometry.js';
-import { DUST_FRAGMENT, DUST_VERTEX, FOG_FRAGMENT, PLATE_FRAGMENT, QUAD_VERTEX, link } from './shaders.js';
+import { drawFlash, drawGrade, drawStreaks } from './effects-draw.js';
+import {
+  DUST_FRAGMENT,
+  DUST_VERTEX,
+  FLASH_FRAGMENT,
+  FOG_FRAGMENT,
+  GRADE_FRAGMENT,
+  PARTICLE_FRAGMENT,
+  PARTICLE_VERTEX,
+  PLATE_FRAGMENT,
+  QUAD_VERTEX,
+  link,
+} from './shaders.js';
 
 /**
  * @typedef {{
@@ -76,6 +88,12 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       depth: dust.depth,
       dust,
     })),
+    ...(atmosphere.particles ?? []).map((particle) => ({
+      kind: 'particles',
+      id: particle.id,
+      depth: particle.depth,
+      particle,
+    })),
   ].sort((a, b) => b.depth - a.depth);
   let items = itemsOf();
 
@@ -126,6 +144,9 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       plate: link(gl, QUAD_VERTEX, PLATE_FRAGMENT),
       fog: link(gl, QUAD_VERTEX, FOG_FRAGMENT),
       dust: link(gl, DUST_VERTEX, DUST_FRAGMENT),
+      particles: link(gl, PARTICLE_VERTEX, PARTICLE_FRAGMENT),
+      grade: link(gl, QUAD_VERTEX, GRADE_FRAGMENT),
+      flash: link(gl, QUAD_VERTEX, FLASH_FRAGMENT),
     };
     let buffer = gl.createBuffer();
     quad = {
@@ -264,15 +285,16 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       gl.useProgram(fog.made);
       gl.uniform4f(fog.uniforms.u_rect, 0, 0, width, height);
       gl.uniform2f(fog.uniforms.u_resolution, width, height);
-      gl.uniform2f(fog.uniforms.u_shift, (-camera.x * camera.focusDepth) / item.depth / stage.width, 0);
+      gl.uniform2f(fog.uniforms.u_shift, (-camera.x * camera.focusDepth) / item.depth / stage.width + (state.fogSway?.[item.id] ?? 0), 0);
       gl.uniform1f(fog.uniforms.u_time, state.fogSeconds);
       gl.uniform1f(fog.uniforms.u_drift, item.fog.drift ?? 0.04);
       gl.uniform3f(fog.uniforms.u_colour, ...item.fog.colour);
       gl.uniform3f(fog.uniforms.u_band, ...item.fog.band);
+      gl.uniform1f(fog.uniforms.u_gain, item.fog.intensity ?? 1);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindVertexArray(quad.vao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    } else if (state.dustSeconds !== null) {
+    } else if (item.kind === 'dust' && state.dustSeconds !== null) {
       let { dust } = programs;
       let k = item.depth / (item.depth - camera.z);
       let shift = camera.focusDepth / (item.depth - camera.z);
@@ -290,6 +312,17 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindVertexArray(quad.vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, item.dust.count);
+    } else if (item.kind === 'particles') {
+      drawStreaks(gl, programs, quad.vao, {
+        particle: item.particle,
+        scene,
+        state,
+        stage,
+        fit,
+        width,
+        height,
+        blur,
+      });
     }
   }
 
@@ -337,6 +370,14 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.enable(gl.BLEND);
       for (let item of items) drawItem(item, name, state, fit, nowMs);
+      if (state.grade) {
+        drawGrade(gl, programs, quad.vao, state.grade, width, height);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      }
+      if (state.lightning > 0) {
+        drawFlash(gl, programs, quad.vao, state.lightning, width, height);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      }
       gl.bindVertexArray(null);
       drawn = {
         state,

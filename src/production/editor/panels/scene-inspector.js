@@ -9,7 +9,11 @@ const TEXT = EDITOR_TEXT.scene;
 
 /** How a field's input gives its value: an empty optional field is left out of the document. */
 const VALUE_OF = {
-  number: (input) => (input.value === '' ? undefined : Number(input.value)),
+  number: (input) => {
+    if (input.validity.badInput) return NaN;
+    return input.value === '' ? undefined : Number(input.value);
+  },
+  range: (input) => Number(input.value),
   text: (input) => input.value,
   flag: (input) => input.checked,
   choice: (input) => (input.value === '' ? undefined : input.value),
@@ -28,6 +32,12 @@ function fieldElement(row) {
   } else if (row.type === 'flag') {
     input.type = 'checkbox';
     input.checked = Boolean(row.value);
+  } else if (row.type === 'range') {
+    input.type = 'range';
+    input.min = String(row.min);
+    input.max = String(row.max);
+    input.step = row.step ?? 'any';
+    input.value = String(row.value);
   } else {
     input.type = row.type;
     if (row.type === 'number') input.step = 'any';
@@ -35,14 +45,28 @@ function fieldElement(row) {
   }
   input.name = row.field;
   input.setAttribute('aria-label', row.label);
+  let label = document.createElement('label');
+  label.toggleAttribute('data-flag', row.type === 'flag');
+  if (row.type === 'range') {
+    let output = document.createElement('output');
+    output.textContent = input.value;
+    input.addEventListener('input', () => {
+      output.textContent = input.value;
+      row.set(VALUE_OF.range(input));
+    });
+    let control = document.createElement('div');
+    control.append(input, output);
+    label.append(Object.assign(document.createElement('span'), {
+      textContent: row.label,
+    }), control);
+    return label;
+  }
   input.disabled = !sceneContext.read('writable');
   input.addEventListener('change', () => {
     let value = VALUE_OF[row.type](input);
     if (row.type === 'number' && value !== undefined && !Number.isFinite(value)) return;
     row.set(value);
   });
-  let label = document.createElement('label');
-  label.toggleAttribute('data-flag', row.type === 'flag');
   label.append(Object.assign(document.createElement('span'), {
     textContent: row.label,
   }), input);
@@ -78,7 +102,7 @@ export class RoblaSceneInspector extends Symbiote {
     this.$.note = shown?.note ?? '';
     this.ref.fields.replaceChildren(...(shown?.rows ?? []).map(fieldElement));
     let writable = sceneContext.read('writable');
-    this.ref.actions.replaceChildren(...(writable ? shown?.actions ?? [] : []).map(({ id, label, run }) => {
+    this.ref.actions.replaceChildren(...(shown?.actions ?? []).filter((action) => writable || action.preview).map(({ id, label, run }) => {
       let button = document.createElement('sn-button');
       button.setAttribute('size', 'sm');
       button.dataset.action = id;

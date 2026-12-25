@@ -2,6 +2,7 @@
 // layers tree. Pure; the ids are the item keys of scene-edits.js, so a choice in either names the item to select or
 // edit.
 
+import { effectTreeItems } from './scene-effect-edits.js';
 import { soundTimeline, soundTreeGroup } from './scene-sound-edits.js';
 
 /**
@@ -232,6 +233,7 @@ export function sceneTreeItems(doc, hidden, text) {
       badges: [`${dust.depth}`],
       actions: [visibility(`dust:${dust.id}`)],
     })),
+    ...effectTreeItems(doc, visibility, text),
   ];
   return [
     {
@@ -263,6 +265,31 @@ export function sceneTreeItems(doc, hidden, text) {
           id: 'add-dust',
           icon: 'grain',
           label: text.addDust,
+        },
+        {
+          id: 'add-rain',
+          icon: 'rainy',
+          label: text.addRain,
+        },
+        {
+          id: 'add-hail',
+          icon: 'weather_hail',
+          label: text.addHail,
+        },
+        {
+          id: 'add-wind',
+          icon: 'air',
+          label: text.addWind,
+        },
+        {
+          id: 'add-lightning',
+          icon: 'bolt',
+          label: text.addLightning,
+        },
+        {
+          id: 'add-grade',
+          icon: 'contrast',
+          label: text.addGrade,
         },
       ],
     },

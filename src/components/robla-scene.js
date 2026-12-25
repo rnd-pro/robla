@@ -16,7 +16,10 @@ import { isSceneSoundOn } from '../scene/sound.js';
  * focus to the depth of what the scene shows at that point (it eases there) and returns it, or null for nothing.
  * `sound` plays the scene's own sound (its `sound` part), muted when the visitor's saved choice is off
  * (isSceneSoundOn): it stays silent until `unlockSound()` is called from the visitor's gesture, and
- * `setSoundMuted(muted)` switches it.
+ * `setSoundMuted(muted)` switches it. `parameters` (`{ id: value }`) sets the scene's run-time parameters, before or after
+ * `src`; `speak(script)`, `stopLines(reason)`, `replay()` and `setMuted(muted)` drive runtime lines (see lines.js; `setMuted` may come before the scene is live), and
+ * each line event bubbles as `robla-line`. The attribute `captions` shows the line being spoken with its current word
+ * marked (`span[current]`); the caption is not a live region, so the words are not announced one by one.
  */
 export class RoblaScene extends Symbiote {
   init$ = {
@@ -32,6 +35,8 @@ export class RoblaScene extends Symbiote {
   #voice = null;
   #resize = null;
   #soundMuted = !isSceneSoundOn();
+  #parameters = null;
+  #linesMuted = false;
 
   /** The scene player once live: `play`, `pause`, `seek`, `position`, `onCue`, ... */
   get player() {
@@ -41,6 +46,61 @@ export class RoblaScene extends Symbiote {
   /** The loaded scene document. */
   get scene() {
     return this.#scene;
+  }
+
+  /** The run-time parameter values set on the element, `{ id: value }`. */
+  get parameters() {
+    return this.#parameters;
+  }
+
+  set parameters(values) {
+    this.#parameters = values;
+    this.#player?.setParameters(values);
+  }
+
+  /** Speaks runtime lines on the live scene; resolves `{ status }`, or the refusal with its `errors`. */
+  speak(script) {
+    return this.#player?.speak(script) ?? {
+      status: 'refused',
+      errors: ['scene is not live'],
+    };
+  }
+
+  /** @param {string} [reason] */
+  stopLines(reason) {
+    this.#player?.stopLines(reason);
+  }
+
+  replay() {
+    return this.#player?.replay() ?? false;
+  }
+
+  /** @param {boolean} muted */
+  setMuted(muted) {
+    this.#linesMuted = muted === true;
+    this.#player?.setMuted(this.#linesMuted);
+  }
+
+  /** Shows the line's text with its current word marked, when `captions` is set; line events bubble as `robla-line`. */
+  #line(event) {
+    let caption = this.ref.caption;
+    if (event.type === 'start') {
+      let words = event.text.split(/\s+/u).filter(Boolean);
+      caption.replaceChildren(...words.map((word) => {
+        let span = document.createElement('span');
+        span.textContent = `${word} `;
+        return span;
+      }));
+    } else if (event.type === 'word') {
+      [...caption.children].forEach((span, index) => span.toggleAttribute('current', index === event.index));
+    } else if (event.type === 'end' || event.type === 'cancel') {
+      caption.replaceChildren();
+    }
+    caption.hidden = !this.hasAttribute('captions') || !caption.childElementCount;
+    this.dispatchEvent(new CustomEvent('robla-line', {
+      bubbles: true,
+      detail: event,
+    }));
   }
 
   get voice() {
@@ -155,6 +215,9 @@ export class RoblaScene extends Symbiote {
         return;
       }
       this.#player = player;
+      if (this.#parameters) player.setParameters(this.#parameters);
+      player.setMuted(this.#linesMuted);
+      player.onLine((event) => this.#line(event));
       this.#applyFocus();
       await player.ready;
       if (current() && this.#player === player) this.#ready(true);
@@ -195,6 +258,7 @@ RoblaScene.bindAttributes({
 RoblaScene.template = html`
   <img ref="poster" ${{src: 'posterSrc', '@alt': '@label-scene', '@hidden': 'noPoster'}}>
   <canvas ref="canvas" role="img" ${{'@aria-label': '@label-scene'}}></canvas>
+  <p ref="caption" hidden></p>
 `;
 
 RoblaScene.rootStyles = css`
@@ -231,6 +295,25 @@ RoblaScene.rootStyles = css`
 
     &[live] img {
       visibility: hidden;
+    }
+
+    & p {
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: 0;
+      margin: 0;
+      padding: 0.5em 1em;
+      color: var(--robla-caption-colour, white);
+      background: var(--robla-caption-background, rgb(0 0 0 / 0.55));
+      text-align: center;
+
+      &[hidden] {
+        display: none;
+      }
+
+      & span[current] {
+        font-weight: 700;
+      }
     }
   }
 `;

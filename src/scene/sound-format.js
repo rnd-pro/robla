@@ -85,6 +85,7 @@ export const SOUND_SHAPES = {
     trigger: ['trigger', true],
     loop: ['flag', false],
     gain: ['share', false],
+    gainParameter: ['id', false],
     at: [{
       x: ['number', true],
       y: ['number', true],
@@ -145,6 +146,10 @@ export function soundErrors(doc, nearest, minDepthGap) {
     if (source.range !== undefined && !source.at && source.bind === undefined) errors.push(`${path}.range: a source with a range needs at or bind`);
     if (source.at && source.at.depth < nearest + minDepthGap) errors.push(`${path}.at.depth: must be at least ${minDepthGap} beyond the nearest camera z (${nearest})`);
     if (source.loop && source.trigger !== 'start') errors.push(`${path}.loop: only a start source loops`);
+    if (source.gainParameter !== undefined && !(doc.parameters ?? []).some((parameter) => parameter.id === source.gainParameter)) {
+      errors.push(`${path}.gainParameter: no parameter "${source.gainParameter}"`);
+    }
+    if (source.gainParameter !== undefined && !source.loop) errors.push(`${path}.gainParameter: only for a looping source`);
     if (source.trigger === 'gesture' && !actors.has(source.bind)) errors.push(`${path}.bind: a gesture source binds an actor`);
     if (source.trigger === 'random' && !source.every) errors.push(`${path}.every: a random source needs [min, max] ms between plays`);
     if (source.trigger === 'at' && !source.times) errors.push(`${path}.times: an at source needs its times`);

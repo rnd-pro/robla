@@ -142,7 +142,7 @@ RoblaSceneAssets.template = html`
       </li>
     </template>
   </ul>
-  <sn-file-upload ref="upload" accept=".png,.webp,image/png,image/webp" placeholder="${TEXT.upload}" ${{'@disabled': '!canEdit'}}></sn-file-upload>
+  <sn-file-upload ref="upload" accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml" placeholder="${TEXT.upload}" ${{'@disabled': '!canEdit'}}></sn-file-upload>
   <h3>${TEXT.avatars}</h3>
   <p ${{'@hidden': '!noAvatars'}}>${TEXT.noAvatars}</p>
   <ul itemize="avatarRows">

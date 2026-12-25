@@ -332,7 +332,7 @@ export const COMMAND_INPUTS = Object.freeze({
       },
       name: {
         ...text,
-        description: 'For an upload: the file name to keep it under in layers/ (.png or .webp).',
+        description: 'For an upload: the file name to keep it under in layers/ (.png, .webp or .svg).',
       },
       data: {
         ...text,

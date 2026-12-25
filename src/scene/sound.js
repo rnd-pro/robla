@@ -60,7 +60,7 @@ const FULL_STROKE = 0.3;
  * }} options `base` resolves the clips' files; `createContext` makes the audio context (an OfflineAudioContext
  *   renders the same graph without a sound device)
  */
-export function createSceneSound(scene, { base, muted = false, createContext, onTrace }) {
+export function createSceneSound(scene, { base, muted = false, createContext, onTrace, parameterLevel = () => 1 }) {
   /** @type {any} */
   let ctx = null;
   let master = null;
@@ -250,7 +250,7 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
       loops.delete(id);
     }
     for (let [id, { source, level }] of wanted) {
-      let gain = (source.gain ?? 1) * level;
+      let gain = (source.gain ?? 1) * level * (source.gainParameter === undefined ? 1 : parameterLevel(source.gainParameter));
       let running = loops.get(id);
       if (running) {
         running.gain.gain.setTargetAtTime(gain, ctx.currentTime, SMOOTH_S);

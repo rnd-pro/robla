@@ -98,6 +98,26 @@ export function nearestScale(composition, depth) {
 }
 
 /**
+ * The width in device pixels each asset's widest layer takes at the camera's nearest point, for a composition drawn at
+ * `fit` (see stageFit).
+ *
+ * @param {import('./format.js').SceneDocument} scene
+ * @param {'desktop' | 'portrait'} name
+ * @param {{ scale: number }} fit
+ * @returns {Map<string, number>} by asset id
+ */
+export function layerWidthsPx(scene, name, fit) {
+  let composition = scene.compositions[name];
+  let widths = new Map();
+  for (let layer of scene.layers) {
+    let at = placed(scene, name, layer);
+    let px = at.width * fit.scale * nearestScale(composition, at.depth);
+    widths.set(layer.asset, Math.max(widths.get(layer.asset) ?? 0, px));
+  }
+  return widths;
+}
+
+/**
  * The plate images to load for a composition drawn at `fit` (see stageFit): per asset, the smallest image that still
  * has a texel for every device pixel at the camera's nearest point.
  *
@@ -108,14 +128,7 @@ export function nearestScale(composition, depth) {
  * @returns {Map<string, import('./format.js').SceneImage>} by asset id
  */
 export function plateChoices(scene, name, fit, maxTextureSize = Infinity) {
-  let composition = scene.compositions[name];
-  let widths = new Map();
-  for (let layer of scene.layers) {
-    let at = placed(scene, name, layer);
-    let px = at.width * fit.scale * nearestScale(composition, at.depth);
-    widths.set(layer.asset, Math.max(widths.get(layer.asset) ?? 0, px));
-  }
-  return new Map([...widths].map(([id, widthPx]) => [id, pickPlate(scene.assets.find((asset) => asset.id === id), {
+  return new Map([...layerWidthsPx(scene, name, fit)].map(([id, widthPx]) => [id, pickPlate(scene.assets.find((asset) => asset.id === id), {
     widthPx,
     maxTextureSize,
   })]));

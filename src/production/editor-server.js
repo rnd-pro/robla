@@ -38,6 +38,13 @@ const BROWSER_PACKAGES = [
   'symbiote-ui',
 ];
 
+/** A served SVG is a document in its own right: it runs no script and loads nothing from outside. */
+const EXTRA_HEADERS = {
+  '.svg': {
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+  },
+};
+
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -260,9 +267,11 @@ export function createEditorHandler(folders, options = {}) {
       send(response, 404, { error: 'not found' });
       return;
     }
+    let type = extname(file).toLowerCase();
     response.writeHead(200, {
-      'content-type': CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+      'content-type': CONTENT_TYPES[type] ?? 'application/octet-stream',
       'cache-control': 'no-store',
+      ...EXTRA_HEADERS[type],
     });
     if (request.method === 'HEAD') {
       response.end();

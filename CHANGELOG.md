@@ -5,6 +5,7 @@ All notable changes to `robla` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `robla/editor`: the scene inspector previews the declared run-time parameters with one range per parameter and a reset action; a preview sets the stage only and never changes the document.
 - `robla/avatar/layout`: the `center` and `top` placement anchors of `standAvatarPlacement`: `center` puts the middle of the region at the middle of the free region, limited by the head's reach; `top` puts the top of the region on the stage's top edge, with no head clearance. Both join the vertical anchors of `<robla-placement-editor>`.
 - `robla/editor`: the layers and timeline panels show the scene's loading, empty and failed states as the stage does; the save states (saving, not saved) and the folder check states (outdated after a save) are told apart; a progress bar runs while a scene, the stage or a view loads.
 - `robla/editor`: the scene timeline opens fitted to the panel, keeps the zoom chosen for each scene, and keeps keys and cues wide enough to select when zoomed out.

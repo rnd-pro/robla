@@ -4,6 +4,7 @@ import { editor } from './editor-session.js';
 import { EDITOR_TEXT } from './editor-text.js';
 import { addCue, addDust, addFog, itemOf, moveItem, moveTimed, placeAsset, previewOf, removeItem, scaleItem, setField, setKeyAt, shiftDepth } from './scene-edits.js';
 import { SCENE_STATE, sceneContext } from './scene-state.js';
+import { addEffect, presentSingleton } from './scene-effect-edits.js';
 import { sceneStatus } from './scene-views.js';
 
 export { SCENE_STATE, sceneContext, sceneEditor } from './scene-state.js';
@@ -25,6 +26,8 @@ export class SceneSession {
   timelineZoom = 0;
   /** Counts the edits of the page's copy, so a save answered after later edits does not undo them. */
   #edits = 0;
+  /** Preview values of the parameters, by id: not part of the document, so they never make it dirty. */
+  parameterValues = {};
 
   /**
    * @param {{ id: string, name: string, folder: string, base: string }} entry a workspace the server lists
@@ -394,6 +397,21 @@ export class SceneSession {
     this.edit((doc) => {
       key = addDust(doc);
     });
+    this.select(key);
+  }
+
+  /**
+   * Adds an effect (rain, hail, wind, lightning or grade) and selects it; a singleton already present is only selected.
+   *
+   * @param {string} name
+   */
+  addEffect(name) {
+    let key = presentSingleton(this.state.doc, name);
+    if (!key) {
+      this.edit((doc) => {
+        key = addEffect(doc, name);
+      });
+    }
     this.select(key);
   }
 

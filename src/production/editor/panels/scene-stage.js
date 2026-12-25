@@ -11,6 +11,7 @@ import { stateAt } from '../../../scene/timeline.js';
 import { EDITOR_TEXT } from '../editor-text.js';
 import { sceneContext, sceneEditor } from '../scene-session.js';
 import { moveSound, soundMarkers } from '../scene-sound-edits.js';
+import { keptParameters } from '../scene-parameter-fields.js';
 
 const TEXT = EDITOR_TEXT.scene;
 /** How much one wheel step scales the selected item. */
@@ -151,6 +152,8 @@ export class RoblaSceneStage extends Symbiote {
     this.#player = player;
     this.#session = session;
     session.player = player;
+    let kept = keptParameters(session);
+    if (Object.keys(kept).length) player.setParameters(kept);
     player.seek(session.state.playheadMs);
     this.#follow();
   }

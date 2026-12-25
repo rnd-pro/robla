@@ -133,3 +133,82 @@ export function plateChoices(scene, name, fit, maxTextureSize = Infinity) {
     maxTextureSize,
   })]));
 }
+
+/**
+ * A layer's pivot in stage units: the share `[u, v]` of its unrotated rectangle (see SWING_SHAPE).
+ *
+ * @param {{ x: number, y: number, width: number, height: number }} rect
+ * @param {number[]} [pivot]
+ */
+export function pivotPoint(rect, pivot = [0.5, 0]) {
+  return [rect.x + pivot[0] * rect.width, rect.y + pivot[1] * rect.height];
+}
+
+/**
+ * A point turned around a centre by an angle in radians (clockwise on screen, y down, as CSS rotate).
+ *
+ * @param {{ x: number, y: number }} point
+ * @param {number[]} centre
+ * @param {number} rotation
+ * @returns {{ x: number, y: number }}
+ */
+export function turnPoint(point, centre, rotation) {
+  let c = Math.cos(rotation);
+  let s = Math.sin(rotation);
+  let dx = point.x - centre[0];
+  let dy = point.y - centre[1];
+  return { x: centre[0] + c * dx - s * dy, y: centre[1] + s * dx + c * dy };
+}
+
+/**
+ * Where a layer is drawn on the drawing buffer in one frame, for page text that follows it. `x` and `y` are the centre
+ * after the layer's swing; `width` and `height` are the drawn size before it; `scale` is buffer pixels per stage unit
+ * at that layer. `visible` is true while the layer is not clear and its turned bounds meet the buffer; covering by
+ * nearer layers is not considered. Null for an id that is not a layer of the scene.
+ *
+ * @param {{
+ *   scene: import('./format.js').SceneDocument,
+ *   name: 'desktop' | 'portrait',
+ *   state: import('./timeline.js').SceneState,
+ *   fit: { scale: number, x: number, y: number },
+ *   width: number,
+ *   height: number,
+ * }} frame
+ * @param {string} id
+ */
+export function layerPlace({ scene, name, state, fit, width, height }, id) {
+  let layer = scene.layers.find((item) => item.id === id);
+  if (!layer) return null;
+  let at = placed(scene, name, layer);
+  let rect = layerRect(scene, name, layer, state);
+  let box = {
+    x: fit.x + rect.x * fit.scale,
+    y: fit.y + rect.y * fit.scale,
+    width: rect.width * fit.scale,
+    height: rect.height * fit.scale,
+  };
+  let rotation = state.layers[id]?.rotation ?? 0;
+  let opacity = state.layers[id]?.opacity ?? 1;
+  let pivot = pivotPoint(box, layer.swing?.pivot);
+  let corners = [
+    { x: box.x, y: box.y },
+    { x: box.x + box.width, y: box.y },
+    { x: box.x, y: box.y + box.height },
+    { x: box.x + box.width, y: box.y + box.height },
+  ].map((point) => turnPoint(point, pivot, rotation));
+  let centre = turnPoint({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, pivot, rotation);
+  let xs = corners.map((point) => point.x);
+  let ys = corners.map((point) => point.y);
+  let onBuffer = Math.max(...xs) >= 0 && Math.min(...xs) <= width && Math.max(...ys) >= 0 && Math.min(...ys) <= height;
+  return {
+    x: centre.x,
+    y: centre.y,
+    width: box.width,
+    height: box.height,
+    scale: box.width / at.width,
+    rotation,
+    opacity,
+    visible: opacity > 0 && onBuffer,
+    composition: name,
+  };
+}

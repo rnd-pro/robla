@@ -7,7 +7,9 @@ import { EDITOR_TEXT } from './editor-text.js';
 import { EFFECT_KINDS_FIELDS, reducedParticlesRow } from './scene-effect-fields.js';
 import { itemOf, keyAt, parseKey } from './scene-edits.js';
 import { choices, removing, row } from './scene-field-rows.js';
-import { parameterActions, parameterRows } from './scene-parameter-fields.js';
+import { declaredParameterFields, parameterActions, parameterRows } from './scene-parameter-fields.js';
+import { bindRows } from './scene-bind-fields.js';
+import { layerMotionFields } from './scene-motion-fields.js';
 import { SOUND_KINDS, soundSceneRows } from './scene-sound-fields.js';
 
 const TEXT = EDITOR_TEXT.scene;
@@ -114,6 +116,7 @@ const KINDS = {
       dy: 'keyDy',
       opacity: 'keyOpacity',
     });
+    let motion = layerMotionFields(session, key);
     return {
       title: `${layer.id} (${layer.asset})`,
       rows: [
@@ -134,11 +137,14 @@ const KINDS = {
             ...choices(doc.actors.map((actor) => actor.id)),
           ],
         }),
+        ...bindRows(session, key, 'opacity', TEXT.fields.opacity),
         ...keys.rows,
+        ...motion.rows,
       ],
-      note: keys.note,
+      note: [keys.note, motion.note].filter(Boolean).join(' '),
       actions: [
         ...keys.actions,
+        ...motion.actions,
         removing(session, key),
       ],
     };
@@ -194,6 +200,7 @@ const KINDS = {
         row('windSway', fog.windSway ?? 0, set('windSway'), {
           label: TEXT.effects.fields.windSway,
         }),
+        ...bindRows(session, key, 'intensity', TEXT.effects.fields.intensity),
       ],
       actions: [removing(session, key)],
     };
@@ -283,6 +290,8 @@ const KINDS = {
       actions: [removing(session, key)],
     };
   },
+  /** @param {import('./scene-session.js').SceneSession} session */
+  parameter: (session, key) => declaredParameterFields(session, key),
   ...SOUND_KINDS,
   ...EFFECT_KINDS_FIELDS,
 };

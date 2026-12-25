@@ -4,7 +4,8 @@ import 'symbiote-ui/control/segmented-control';
 import 'symbiote-ui/display/EmptyState/EmptyState.js';
 import 'symbiote-ui/display/Progress/Progress.js';
 import { placed } from '../../../scene/format.js';
-import { actorRect, layerRect } from '../../../scene/geometry.js';
+import { actorRect, layerRect, pivotPoint, turnPoint } from '../../../scene/geometry.js';
+import { createParameters } from '../../../scene/parameters.js';
 import { createScenePlayer } from '../../../scene/player.js';
 import { isSceneSoundOn, saveSceneSound } from '../../../scene/sound.js';
 import { stateAt } from '../../../scene/timeline.js';
@@ -18,7 +19,38 @@ const TEXT = EDITOR_TEXT.scene;
 const WHEEL_SCALE = 0.0015;
 
 /**
+ * The document the stage shows: the parameters at their defaults, with the kept preview values, written into a copy.
+ * The stage eases toward these values; the outline and the hit test read the goals, which need no layout read.
+ *
+ * @param {any} doc
+ * @param {Record<string, number>} values the kept preview values, by parameter id
+ */
+function shownOf(doc, values) {
+  let copy = structuredClone(doc);
+  let defaults = Object.fromEntries((copy.parameters ?? []).map(({ id, default: value }) => [id, value]));
+  let parameters = createParameters(copy);
+  parameters.set({
+    ...defaults,
+    ...values,
+  }, true);
+  parameters.write();
+  return copy;
+}
+
+/**
+ * What the outline and the hit test read: the stage's document, or, while the session has validation errors, the
+ * document as it is, since a parameter it names may be undeclared and the parameters cannot be applied to it.
+ *
+ * @param {import('../scene-session.js').SceneSession} session
+ */
+function displayedOf(session) {
+  let doc = session.state.doc;
+  return session.state.errors.length ? doc : shownOf(doc, keptParameters(session));
+}
+
+/**
  * The rectangles of the layers and actors at a time, in stage units, nearest first (the order a click finds them).
+ * A layer's rectangle is unturned; its `turn` gives the swing rotation and the pivot it turns about.
  *
  * @param {any} doc
  * @param {'desktop' | 'portrait'} name
@@ -27,17 +59,26 @@ const WHEEL_SCALE = 0.0015;
  */
 function itemRects(doc, name, timeMs, avatars) {
   let state = stateAt(doc, name, timeMs);
-  let layers = doc.layers.map((layer) => ({
-    key: `layer:${layer.id}`,
-    depth: placed(doc, name, layer).depth,
-    rect: layerRect(doc, name, layer, state),
-  }));
+  let layers = doc.layers.map((layer) => {
+    let rect = layerRect(doc, name, layer, state);
+    return {
+      key: `layer:${layer.id}`,
+      depth: placed(doc, name, layer).depth,
+      rect,
+      turn: {
+        rotation: state.layers[layer.id]?.rotation ?? 0,
+        share: layer.swing?.pivot ?? [0.5, 0],
+        centre: pivotPoint(rect, layer.swing?.pivot),
+      },
+    };
+  });
   let actors = doc.actors.flatMap((actor) => {
     let canvas = avatars.find((entry) => entry.source === 'scene' && entry.src === actor.src)?.canvas;
     return canvas ? [{
       key: `actor:${actor.id}`,
       depth: actor.depth,
       rect: actorRect(doc, name, actor, canvas, state),
+      turn: null,
     }] : [];
   });
   return [...layers, ...actors].sort((a, b) => a.depth - b.depth);
@@ -48,7 +89,7 @@ function itemRects(doc, name, timeMs, avatars) {
  * @param {{ x: number, y: number, width: number, height: number } | null} rect
  * @param {{ width: number, height: number }} stage
  */
-function outline(element, rect, stage) {
+function outline(element, rect, stage, turn = null) {
   element.hidden = !rect;
   if (!rect) return;
   Object.assign(element.style, {
@@ -56,6 +97,22 @@ function outline(element, rect, stage) {
     top: `${(rect.y / stage.height) * 100}%`,
     width: `${(rect.width / stage.width) * 100}%`,
     height: `${(rect.height / stage.height) * 100}%`,
+    transformOrigin: turn ? `${turn.share[0] * 100}% ${turn.share[1] * 100}%` : '',
+    transform: turn?.rotation ? `rotate(${turn.rotation}rad)` : '',
+  });
+}
+
+/**
+ * The first item (in click order) whose unturned rectangle holds the point once the point is turned back about the
+ * item's pivot by its swing.
+ *
+ * @param {ReturnType<typeof itemRects>} items
+ * @param {{ x: number, y: number }} point
+ */
+function itemAt(items, point) {
+  return items.find(({ rect, turn }) => {
+    let at = turn?.rotation ? turnPoint(point, turn.centre, -turn.rotation) : point;
+    return at.x >= rect.x && at.x <= rect.x + rect.width && at.y >= rect.y && at.y <= rect.y + rect.height;
   });
 }
 
@@ -193,8 +250,9 @@ export class RoblaSceneStage extends Symbiote {
       return;
     }
     let { doc, composition, playheadMs, avatars, selected } = session.state;
+    let item = itemRects(displayedOf(session), composition, playheadMs, avatars).find((entry) => entry.key === selected);
     outline(this.ref.safe, doc.compositions[composition].safe ?? null, stage);
-    outline(this.ref.selection, itemRects(doc, composition, playheadMs, avatars).find((item) => item.key === selected)?.rect ?? null, stage);
+    outline(this.ref.selection, item?.rect ?? null, stage, item?.turn ?? null);
     this.ref.sounds.replaceChildren(...soundMarkers(doc, composition, playheadMs).map((marker) => {
       let button = document.createElement('button');
       button.type = 'button';
@@ -249,7 +307,7 @@ export class RoblaSceneStage extends Symbiote {
       };
       return;
     }
-    let hit = itemRects(doc, composition, playheadMs, avatars).find(({ rect }) => point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height);
+    let hit = itemAt(itemRects(displayedOf(session), composition, playheadMs, avatars), point);
     session.select(hit?.key ?? 'scene');
     if (!hit) return;
     this.ref.frame.setPointerCapture(event.pointerId);
@@ -320,6 +378,7 @@ export class RoblaSceneStage extends Symbiote {
     this.sub('SCENE/shown', () => this.#show());
     this.sub('SCENE/selected', () => this.#outline(), false);
     this.sub('SCENE/playheadMs', () => this.#outline(), false);
+    this.sub('SCENE/previewed', () => this.#outline(), false);
     let actions = () => {
       let writable = sceneContext.read('writable');
       this.$.canCreate = writable && sceneContext.read('phase') === 'empty';

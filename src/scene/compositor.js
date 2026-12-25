@@ -4,7 +4,7 @@
 // geometry: no timers, fetches or DOM beyond the canvas of the context; the player owns the clock and the loading.
 // With a focus in the state (see focus.js), plates, avatars and dust are drawn blurred by their distance from it.
 import { PICK_ALPHA, blurOf, createLayerTarget, pickItem } from './focus.js';
-import { actorRect, layerRect, stageFit } from './geometry.js';
+import { actorRect, layerPlace, layerRect, pivotPoint, stageFit } from './geometry.js';
 import { drawFlash, drawGrade, drawStreaks } from './effects-draw.js';
 import {
   DUST_FRAGMENT,
@@ -15,6 +15,7 @@ import {
   PARTICLE_FRAGMENT,
   PARTICLE_VERTEX,
   PLATE_FRAGMENT,
+  PLATE_VERTEX,
   QUAD_VERTEX,
   link,
 } from './shaders.js';
@@ -141,7 +142,7 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
 
   function build() {
     programs = {
-      plate: link(gl, QUAD_VERTEX, PLATE_FRAGMENT),
+      plate: link(gl, PLATE_VERTEX, PLATE_FRAGMENT),
       fog: link(gl, QUAD_VERTEX, FOG_FRAGMENT),
       dust: link(gl, DUST_VERTEX, DUST_FRAGMENT),
       particles: link(gl, PARTICLE_VERTEX, PARTICLE_FRAGMENT),
@@ -178,6 +179,7 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
   let onLost = (event) => {
     event.preventDefault();
     lost = true;
+    drawn = null;
   };
   let onRestored = () => {
     // The handles of the lost context are gone with it; the decoded images are uploaded again.
@@ -203,13 +205,16 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
    * @param {number[]} rect x, y, width, height in buffer pixels
    * @param {number[]} uv the texture coordinates of the rectangle: origin and size
    * @param {{ blur: number, haze: number, opacity: number }} look `blur` in buffer pixels
+   * @param {{ pivot: number[], rotation: number } | null} [turn] the turn around `pivot` (buffer pixels), none by default
    */
-  function drawPlate(texture, rect, uv, { blur, haze, opacity }) {
+  function drawPlate(texture, rect, uv, { blur, haze, opacity }, turn = null) {
     let { plate } = programs;
     gl.useProgram(plate.made);
     gl.uniform4f(plate.uniforms.u_rect, ...rect);
     gl.uniform4f(plate.uniforms.u_uv, ...uv);
     gl.uniform2f(plate.uniforms.u_resolution, width, height);
+    gl.uniform2f(plate.uniforms.u_pivot, ...(turn?.pivot ?? [0, 0]));
+    gl.uniform2f(plate.uniforms.u_turn, Math.cos(turn?.rotation ?? 0), Math.sin(turn?.rotation ?? 0));
     gl.uniform3f(plate.uniforms.u_haze, ...(atmosphere.haze?.colour ?? [0, 0, 0]));
     gl.uniform1f(plate.uniforms.u_hazeAmount, haze);
     gl.uniform1f(plate.uniforms.u_opacity, opacity);
@@ -260,11 +265,13 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       // A blurred plate spreads past its rectangle: the quad grows by the blur, its texture coordinates with it.
       let [x, y, w, h] = toBuffer(layerRect(scene, name, item.layer, state));
       let pad = blur >= 0.5 ? Math.ceil(blur) : 0;
+      let rotation = state.layers[item.id]?.rotation ?? 0;
+      let turn = rotation ? { pivot: pivotPoint({ x, y, width: w, height: h }, item.layer.swing?.pivot), rotation } : null;
       drawPlate(textures.get(item.layer.asset), [x - pad, y - pad, w + 2 * pad, h + 2 * pad], [-pad / w, -pad / h, 1 + (2 * pad) / w, 1 + (2 * pad) / h], {
         blur,
         haze: plateHaze(item.layer),
         opacity,
-      });
+      }, turn);
     } else if (item.kind === 'actor') {
       placeActor(item, name, state, fit);
       if (blur < 0.5) {
@@ -380,11 +387,24 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       }
       gl.bindVertexArray(null);
       drawn = {
+        scene,
         state,
         name,
         nowMs,
         fit,
+        width,
+        height,
       };
+    },
+    /**
+     * Where a layer is drawn in the last frame (see layerPlace in geometry.js), in drawing-buffer pixels; null while
+     * the context is lost, before the first frame, or for an unknown id.
+     *
+     * @param {string} id
+     */
+    place(id) {
+      if (lost || !drawn) return null;
+      return layerPlace(drawn, id);
     },
     /**
      * What the last frame drew at a drawing-buffer pixel, near to far (see pickItem): a plate where it is not clear,

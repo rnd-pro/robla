@@ -3,6 +3,7 @@ import 'symbiote-ui/display/EmptyState/EmptyState.js';
 import 'symbiote-ui/tree/TreePanel';
 import { EDITOR_TEXT } from '../editor-text.js';
 import { parseKey } from '../scene-edits.js';
+import { addParameterAction } from '../scene-parameter-actions.js';
 import { sceneEditor } from '../scene-session.js';
 import { sceneTreeItems } from '../scene-views.js';
 import { nameTreeRows } from '../tree-names.js';
@@ -41,6 +42,7 @@ export class RoblaSceneLayers extends Symbiote {
       'add-wind': () => session.addEffect('wind'),
       'add-lightning': () => session.addEffect('lightning'),
       'add-grade': () => session.addEffect('grade'),
+      'add-parameter': () => addParameterAction(session),
     };
     actions[action]?.();
   }
@@ -60,6 +62,7 @@ export class RoblaSceneLayers extends Symbiote {
       'group:layers',
       'group:actors',
       'group:atmosphere',
+      'group:parameters',
       'group:sound',
     ];
     this.sub('SCENE/shown', () => this.#fill());

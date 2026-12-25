@@ -293,6 +293,20 @@ export function sceneTreeItems(doc, hidden, text) {
         },
       ],
     },
+    {
+      ...group('parameters', text.groups.parameters, 'tune', (doc.parameters ?? []).map((parameter) => ({
+        id: `parameter:${parameter.id}`,
+        label: parameter.id,
+        icon: 'tune',
+      }))),
+      actions: [
+        {
+          id: 'add-parameter',
+          icon: 'add',
+          label: text.addParameter,
+        },
+      ],
+    },
     soundTreeGroup(doc, visibility, text),
   ];
 }

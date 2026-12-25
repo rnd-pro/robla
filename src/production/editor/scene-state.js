@@ -55,6 +55,7 @@ export const sceneContext = PubSub.registerCtx({
   activeId: '',
   /** Counts the documents the stage should show: bumped by every edit, load and visibility change. */
   shown: 0,
+  previewed: 0,
 }, 'SCENE');
 
 /** The scene sessions the server serves and the one in front; the Scene workspace's panels act on `active`. */

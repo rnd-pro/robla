@@ -2,6 +2,7 @@
 // scrubbing to a time gives the same picture as playing to it; gestures and lines are events of playback only.
 import { REDUCED_MOTION, placed } from './format.js';
 import { flashOf, gradeOf, swayOf, swayPeriodOf, windOf } from './effects.js';
+import { swingRotation, travelOffset } from './motion-format.js';
 
 /** Smoothstep easing between two keys. */
 export const ease = (t) => t * t * (3 - 2 * t);
@@ -103,7 +104,7 @@ export function actorStatesAt(scene, timeMs) {
  * @typedef {{
  *   timeMs: number,
  *   camera: { x: number, y: number, z: number, focusDepth: number },
- *   layers: Record<string, { dx: number, dy: number, opacity: number }>,
+ *   layers: Record<string, { dx: number, dy: number, opacity: number, rotation?: number }>,
  *   actors: Record<string, { mood: string, look: number[] | null }>,
  *   fogSeconds: number,
  *   dustSeconds: number | null,
@@ -152,11 +153,14 @@ export function stateAt(scene, name, timeMs, { reducedMotion = false, ambientMs 
       opacity: 1,
     });
     let sway = layer.windSway ? swayOf(wind, period, layer.id, layer.windSway, ambientAt('layers', 'rest')) : 0;
-    return [layer.id, {
-      dx: layer.windSway ? moved.dx + sway : moved.dx,
-      dy: moved.dy,
+    let [travelX, travelY] = layer.travel ? travelOffset(layer.travel, composition.place?.[layer.id]?.travel) : [0, 0];
+    let state = {
+      dx: (layer.windSway ? moved.dx + sway : moved.dx) + travelX,
+      dy: moved.dy + travelY,
       opacity: opacity * moved.opacity,
-    }];
+    };
+    if (layer.swing) state.rotation = reduced?.layers === 'rest' ? 0 : swingRotation(swayOf(wind, period, layer.id, layer.swing.angle, ambientAt('layers', 'rest')));
+    return [layer.id, state];
   }));
   let fogSway = Object.fromEntries((scene.atmosphere?.fog ?? []).map((fog) => [fog.id, fog.windSway
     ? swayOf(wind, period, fog.id, fog.windSway, ambientAt('fog', 'still'))

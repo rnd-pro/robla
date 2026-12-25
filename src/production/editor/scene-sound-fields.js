@@ -6,6 +6,7 @@ import { SOUND_DEFAULTS, SOUND_TRIGGERS } from '../../scene/sound-format.js';
 import { sourcePoint, windowOf } from '../../scene/sound-timeline.js';
 import { EDITOR_TEXT } from './editor-text.js';
 import { itemOf } from './scene-edits.js';
+import { bindRows } from './scene-bind-fields.js';
 import { choices, removing, row } from './scene-field-rows.js';
 import { soundLevels } from './scene-sound-edits.js';
 
@@ -21,6 +22,17 @@ const OWN_PLACE = '.';
 
 /** A list of numbers or ids typed as text, comma separated. */
 const listOf = (text, number) => String(text).split(',').map((part) => part.trim()).filter(Boolean).map((part) => (number ? Number(part) : part));
+
+/**
+ * Sets a source's loop. Unticking it also removes its gain binding, which only a looping source may keep.
+ *
+ * @param {any} item
+ * @param {boolean} value
+ */
+function setLoop(item, value) {
+  item.loop = value;
+  if (!value) delete item.gainParameter;
+}
 
 /**
  * The fields of the source selected.
@@ -48,6 +60,7 @@ function sourceFields(session, key) {
   });
   let trigger = (value) => change((item, next) => {
     delete item.loop;
+    delete item.gainParameter;
     delete item.every;
     delete item.times;
     item.trigger = value;
@@ -99,12 +112,13 @@ function sourceFields(session, key) {
   let { fromMs, toMs } = windowOf(doc, source);
   let byTrigger = {
     start: () => [
-      row('loop', source.loop ?? false, set('loop'), {
+      row('loop', source.loop ?? false, (value) => change((item) => setLoop(item, value)), {
         type: 'flag',
       }),
       ...(source.loop ? [
         row('fadeInMs', source.fadeInMs ?? SOUND_DEFAULTS.fadeInMs, set('fadeInMs')),
         row('fadeOutMs', source.fadeOutMs ?? SOUND_DEFAULTS.fadeOutMs, set('fadeOutMs')),
+        ...bindRows(session, key, 'gainParameter', TEXT.fields.gain, (next) => itemOf(next, key)),
       ] : []),
     ],
     random: () => [

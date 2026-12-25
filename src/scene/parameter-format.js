@@ -2,7 +2,7 @@
 // effect fields each one drives. Shapes and rules, read by effects-format.js and validate.js; pure, without imports.
 
 /** The most parameters a scene declares. */
-const PARAMETER_LIMIT = 8;
+export const PARAMETER_LIMIT = 8;
 
 /** The ease of a parameter change when its declaration gives none, in ms. */
 export const DEFAULT_EASE_MS = 800;
@@ -14,6 +14,7 @@ const BIND_FIELDS = Object.freeze({
   grade: Object.freeze(['strength']),
   lightning: Object.freeze(['intensity']),
   layer: Object.freeze(['opacity']),
+  travel: Object.freeze(['at']),
   fog: Object.freeze(['intensity']),
 });
 
@@ -30,6 +31,7 @@ export const PARAMETER_SHAPES = {
     intensity: ['id', false],
     strength: ['id', false],
     opacity: ['id', false],
+    at: ['id', false],
   },
 };
 
@@ -55,6 +57,13 @@ export function targetsOf(doc) {
   add('grade', atmosphere.grade ? [atmosphere.grade] : [], 'atmosphere.grade', false);
   add('fog', atmosphere.fog ?? [], 'atmosphere.fog', true);
   add('layer', doc.layers ?? [], 'layers', true);
+  (doc.layers ?? []).forEach((layer, index) => {
+    if (layer.travel) targets.push({
+      kind: 'travel',
+      path: `layers[${index}].travel`,
+      holder: layer.travel,
+    });
+  });
   return targets;
 }
 

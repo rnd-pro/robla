@@ -4,6 +4,8 @@
 import { SOUND_FIELDS, SOUND_SHAPES, soundErrors } from './sound-format.js';
 import { EFFECT_FIELDS, EFFECT_SHAPES, effectErrors } from './effects-format.js';
 import { cueErrors } from './cue-format.js';
+import { LAYER_KEY, MOTION_FIELDS, SWING_SHAPE, TRAVEL_SHAPE } from './motion-format.js';
+import { PLACE, travelOverrideErrors } from './place-format.js';
 
 export const SCENE_SCHEMA = 'robla-scene-v1';
 /** The versions `migrateScene` reads: v0 is v1 without `sound`. */
@@ -103,6 +105,7 @@ const FIELD = {
   cueValue: () => '',
   ...SOUND_FIELDS,
   ...EFFECT_FIELDS,
+  ...MOTION_FIELDS,
 };
 
 /**
@@ -131,20 +134,6 @@ const IMAGE = {
   src: ['path', true],
   width: ['size', true],
   height: ['size', true],
-};
-const LAYER_KEY = {
-  atMs: ['number', true],
-  dx: ['number', false],
-  dy: ['number', false],
-  opacity: ['share', false],
-};
-const PLACE = {
-  x: ['number', false],
-  y: ['number', false],
-  width: ['positive', false],
-  bottom: ['number', false],
-  height: ['positive', false],
-  keys: [[LAYER_KEY], false],
 };
 const SHAPES = {
   document: {
@@ -186,6 +175,8 @@ const SHAPES = {
     parallax: ['number', false],
     opacity: ['share', false],
     windSway: ['windSway', false],
+    travel: [TRAVEL_SHAPE, false],
+    swing: [SWING_SHAPE, false],
     haze: ['flag', false],
     crossing: ['id', false],
     keys: [[LAYER_KEY], false],
@@ -380,6 +371,7 @@ function referenceErrors(doc) {
     for (let [id, override] of Object.entries(doc.compositions[name].place ?? {})) {
       if (!layers.has(id) && !actors.has(id) && !sources.has(id)) errors.push(`compositions.${name}.place.${id}: no layer, actor or sound source "${id}"`);
       if (actors.has(id) && override.keys) errors.push(`compositions.${name}.place.${id}.keys: an actor has no keys`);
+      errors.push(...travelOverrideErrors(doc, name, id, override));
       let extra = sources.has(id) ? Object.keys(override).filter((key) => key !== 'x' && key !== 'y') : [];
       if (extra.length) errors.push(`compositions.${name}.place.${id}: a sound source places x and y only, not ${extra.join(', ')}`);
     }

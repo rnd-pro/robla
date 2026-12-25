@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  RATE, biquad, brownNoise, createRandom, curve, edges, loopify, mixInto, normalize, pinkNoise, room, samples, shape, tone,
+  RATE, biquad, createRandom, curve, edges, loopify, mixInto, normalize, pinkNoise, room, samples, shape, tone,
   wavBytes, whiteNoise,
 } from './sound-synth.js';
 import { SOUNDS, TRACKS } from './scene-sounds-library.js';
@@ -39,20 +39,9 @@ function note(random, seconds, from, to, { attack = 0.008, vibrato = 0, harmonic
   ]), harmonics);
 }
 
-/** One loop channel of the forest bed: soft pink air, leaves that swell in slow gusts, a low rumble. */
-function bedChannel(random, seconds, phase) {
-  let length = samples(seconds);
-  let air = shape(biquad(pinkNoise(length, random), 'lowpass', 900), (t) => 0.85 + 0.15 * Math.sin((TAU * t) / 16 + phase));
-  let gust = (t) => 0.15 + 0.35 * (0.5 + 0.5 * Math.sin((TAU * t) / 8 + phase * 2)) * (0.6 + 0.4 * Math.sin((TAU * t) / (16 / 3) + phase));
-  let leaves = shape(biquad(whiteNoise(length, random), 'bandpass', 4500, 0.6), gust);
-  let rustle = shape(biquad(whiteNoise(length, random), 'bandpass', 1500, 0.8), (t) => gust(t + 2));
-  let rumble = biquad(brownNoise(length, random), 'lowpass', 120);
-  let out = new Float32Array(length);
-  mixInto(out, air, 0, 1);
-  mixInto(out, leaves, 0, 0.5);
-  mixInto(out, rustle, 0, 0.25);
-  mixInto(out, rumble, 0, 0.12);
-  return out;
+/** One loop channel of the forest bed: a steady, soft air with no swells and no low rumble (the birds and leaves are events). */
+function bedChannel(random, seconds) {
+  return biquad(biquad(pinkNoise(samples(seconds), random), 'highpass', 240), 'lowpass', 1800);
 }
 
 /** One loop channel of the wind: a band of noise whose centre and level move in gusts, with a faint whistle. */
@@ -293,10 +282,13 @@ const FILES = [
 
 const args = process.argv.slice(2);
 const work = args.includes('--work') ? args[args.indexOf('--work') + 1] : mkdtempSync(join(tmpdir(), 'robla-sounds-'));
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null;
 mkdirSync(work, { recursive: true });
 mkdirSync(OUT, { recursive: true });
+const previous = only ? new Map(JSON.parse(readFileSync(join(OUT, 'library.json'), 'utf8')).files.map((file) => [file.id, file])) : null;
 
 let files = FILES.map(({ id, make, kind = 'one-shot' }) => {
+  if (only && !only.includes(id)) return previous.get(id);
   let seed = `robla-sound:${id}`;
   let channels = make(createRandom(seed));
   if (kind === 'one-shot') channels = normalize(channels, -3);
@@ -324,10 +316,11 @@ let files = FILES.map(({ id, make, kind = 'one-shot' }) => {
 
 let library = addPeaks({
   schemaVersion: LIBRARY_SCHEMA,
-  files,
+  files: files.filter((file) => !only || only.includes(file.id)),
   tracks: TRACKS,
   sounds: SOUNDS,
 }, OUT, work);
+library.files = files;
 writeFileSync(join(OUT, 'library.json'), `${JSON.stringify(library, null, 2)}\n`);
 writeFileSync(join(OUT, 'CREDITS.md'), [
   '# Scene sound library: credits and rights',

@@ -35,17 +35,6 @@ export function pinkNoise(length, random) {
   return out;
 }
 
-/** Brown noise: a leaky walk, for a low rumble. */
-export function brownNoise(length, random) {
-  let out = new Float32Array(length);
-  let last = 0;
-  for (let i = 0; i < length; i += 1) {
-    last = (last + 0.02 * (random() * 2 - 1)) / 1.02;
-    out[i] = last * 3.5;
-  }
-  return out;
-}
-
 /**
  * An RBJ biquad over a signal. `freq` is a number or a function of the time in seconds (coefficients follow it every
  * 32 samples).

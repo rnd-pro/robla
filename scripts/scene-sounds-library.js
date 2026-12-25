@@ -30,7 +30,7 @@ export const SOUNDS = [
       track: 'ambience',
       trigger: 'start',
       loop: true,
-      gain: 0.55,
+      gain: 0.08,
       fadeInMs: 2500,
       fadeOutMs: 1500,
     },

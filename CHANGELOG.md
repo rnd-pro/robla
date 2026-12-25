@@ -11,6 +11,7 @@ All notable changes to `robla` are documented in this file.
 - `robla/editor`: a packed layer chosen in the Layer view is shown in the avatar viewport and in the Passport.
 
 ### Changed
+- `robla/scene/sound`: the library's `forest-bed` is a steady, soft air bed with no gusts, swells or low rumble (it was a swelling bed with a 120 Hz rumble), and its default gain is 0.08 (it was 0.55); the forest character comes from the sparse birds and leaves. `wind` is unchanged and stays in the library. The forest bed's new content keeps its file name.
 - `robla/editor`: the scene timeline counts frames at 20 per second (50 ms steps; it was 60), and its playhead, keys and drags move in those steps; a second ruler in seconds is drawn over the timeline's own ruler, with finer steps as the zoom grows; the New scene offer appears in the empty state of a writable folder (it appeared for any writable folder without a scene).
 - `robla/avatar/layout`: the `tour-mobile` placement profile takes the `adaptive` anchor by default (it was `stand`); `tour-desktop` keeps `stand`.
 

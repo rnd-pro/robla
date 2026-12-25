@@ -3,7 +3,7 @@
 Every file here is made by `node scripts/scene-sounds.mjs` from code and a seed. Synthesized from code by scripts/scene-sounds.mjs in this repository (seeded noise, filters and tones); no recordings, samples or generator services. License: MIT, as the robla repository.
 Encoded to AAC with macOS `afconvert`. The same list with sizes and hashes is in library.json.
 
-- forest-bed.m4a: loop, stereo, 16.00 s, 105833 bytes, sha256 5043ded36fe3223ba3d766675588aa0d2e049428578fab45426966302a2e8a4b; recipe scripts/scene-sounds.mjs: stereoLoop, seed `robla-sound:forest-bed`; origin synthesized; MIT, as the robla repository.
+- forest-bed.m4a: loop, stereo, 16.00 s, 98399 bytes, sha256 4ad183d010dc31c1fc6781eb3826d872c97fce7a45324c087818dcad94caac36; recipe scripts/scene-sounds.mjs: stereoLoop, seed `robla-sound:forest-bed`; origin synthesized; MIT, as the robla repository.
 - wind.m4a: loop, stereo, 11.00 s, 77492 bytes, sha256 6dc53f0c88ffeb62f9bf47ff719a9f17eb846132165dad1a5f91d440bd1e4c71; recipe scripts/scene-sounds.mjs: stereoLoop, seed `robla-sound:wind`; origin synthesized; MIT, as the robla repository.
 - warbler-1.m4a: one-shot, mono, 2.08 s, 10910 bytes, sha256 4873df2fb9237bbd00d18f57115fd95f427c5eb4e8d0d79571bad653c30bd4a1; recipe scripts/scene-sounds.mjs: warbler, seed `robla-sound:warbler-1`; origin synthesized; MIT, as the robla repository.
 - warbler-2.m4a: one-shot, mono, 1.82 s, 8632 bytes, sha256 ce562f9389020399571d52bf5ce5181b519bfd505ca88e7301cc081af765711a; recipe scripts/scene-sounds.mjs: warbler, seed `robla-sound:warbler-2`; origin synthesized; MIT, as the robla repository.

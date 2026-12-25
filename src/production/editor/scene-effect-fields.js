@@ -4,6 +4,7 @@
 // only when edited.
 import { itemOf } from './scene-edits.js';
 import { EDITOR_TEXT } from './editor-text.js';
+import { bindRows } from './scene-bind-fields.js';
 import { choices, removing, row } from './scene-field-rows.js';
 
 const TEXT = EDITOR_TEXT.scene;
@@ -55,6 +56,7 @@ function particleFields(session, key) {
       effectRow('depth', item.depth, set('depth')),
       effectRow('count', item.count, set('count')),
       effectRow('intensity', item.intensity ?? 1, set('intensity')),
+      ...bindRows(session, key, 'intensity', TEXT.effects.fields.intensity),
       effectRow('angle', item.angle ?? 0, set('angle')),
       effectRow('speedMin', item.speed[0], part('speed', 0)),
       effectRow('speedMax', item.speed[1], part('speed', 1)),
@@ -92,6 +94,7 @@ export const EFFECT_KINDS_FIELDS = {
       title: TEXT.effects.names.wind,
       rows: [
         effectRow('strength', wind.strength ?? 0, set('strength')),
+        ...bindRows(session, key, 'strength', TEXT.effects.fields.strength),
         effectRow('direction', wind.direction ?? 0, set('direction')),
       ],
       actions: [removing(session, key)],
@@ -109,6 +112,7 @@ export const EFFECT_KINDS_FIELDS = {
       title: TEXT.effects.names.lightning,
       rows: [
         effectRow('intensity', lightning.intensity ?? 0, set('intensity')),
+        ...bindRows(session, key, 'intensity', TEXT.effects.fields.intensity),
         effectRow('intervalMin', lightning.intervalMs[0], part(0)),
         effectRow('intervalMax', lightning.intervalMs[1], part(1)),
         effectRow('durationMs', lightning.durationMs ?? 180, set('durationMs')),
@@ -129,6 +133,7 @@ export const EFFECT_KINDS_FIELDS = {
       title: TEXT.effects.names.grade,
       rows: [
         effectRow('strength', grade.strength ?? 0, set('strength')),
+        ...bindRows(session, key, 'strength', TEXT.effects.fields.strength),
         effectRow('tintR', grade.tint[0], part(0)),
         effectRow('tintG', grade.tint[1], part(1)),
         effectRow('tintB', grade.tint[2], part(2)),

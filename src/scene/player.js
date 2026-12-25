@@ -165,6 +165,8 @@ export async function createScenePlayer(canvas, scene, {
   });
   steerer.read(scene);
   let listeners = new Set();
+  /** Called after each drawn frame (see onDraw). */
+  let drawListeners = new Set();
   let firstFrame = null;
   let ready = new Promise((resolve) => {
     firstFrame = resolve;
@@ -276,6 +278,7 @@ export async function createScenePlayer(canvas, scene, {
       timeMs,
       composition: name,
     });
+    for (let listener of drawListeners) listener();
   };
 
   let lostTimer = 0;
@@ -437,10 +440,43 @@ export async function createScenePlayer(canvas, scene, {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    /**
+     * Where a layer is drawn in the last frame, in CSS pixels of the canvas (top left origin): `x` and `y` the centre
+     * after its swing, `width` and `height` the drawn size before it, `scale` CSS pixels per stage unit, `rotation`
+     * in radians (clockwise), `opacity`, `visible`, `composition`. Null for an unknown id, before the first frame or
+     * while the context is lost. Place page text with translate(x px, y px) translate(-50%, -50%) rotate(rotation rad).
+     *
+     * @param {string} id
+     * @returns {{ x: number, y: number, width: number, height: number, scale: number, rotation: number, opacity: number, visible: boolean, composition: string } | null}
+     */
+    layerPlace(id) {
+      let at = compositor.place(id);
+      if (!at) return null;
+      return {
+        ...at,
+        x: at.x / dpr,
+        y: at.y / dpr,
+        width: at.width / dpr,
+        height: at.height / dpr,
+        scale: at.scale / dpr,
+      };
+    },
+    /**
+     * Calls `listener` with no arguments after each frame is drawn, so a page can read layerPlace in step with the
+     * scene. Returns a function that stops it. Without listeners a frame does no extra work.
+     *
+     * @param {() => void} listener
+     * @returns {() => boolean}
+     */
+    onDraw(listener) {
+      drawListeners.add(listener);
+      return () => drawListeners.delete(listener);
+    },
     dispose() {
       globalThis.cancelAnimationFrame(frame);
       globalThis.clearTimeout(lostTimer);
       disposed = true;
+      drawListeners.clear();
       globalThis.clearTimeout(rasterTimer);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);

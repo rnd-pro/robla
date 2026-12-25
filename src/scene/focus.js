@@ -1,7 +1,7 @@
 // Depth of field for the scene compositor: how blurred an item at a depth is for a focus, the blur the plate pass
 // samples with (the plates' own mipmaps under a disc of taps), an offscreen target to blur hosted avatars as one
 // image, the eased focus a player shows, and what a point of the stage hits, near to far, to focus on.
-import { actorRect, layerRect } from './geometry.js';
+import { actorRect, layerRect, pivotPoint, turnPoint } from './geometry.js';
 
 /** Largest blur radius, in stage units, whatever the distance from the focus. */
 export const MAX_BLUR = 14;
@@ -154,8 +154,10 @@ export function pickItem({ scene, name, state, items, images, grids, point, acto
       };
     } else if (item.kind === 'plate' && (state.layers[item.id]?.opacity ?? 1) > 0) {
       let rect = layerRect(scene, name, item.layer, state);
-      let u = (point.x - rect.x) / rect.width;
-      let v = (point.y - rect.y) / rect.height;
+      let rotation = state.layers[item.id]?.rotation ?? 0;
+      let local = rotation ? turnPoint(point, pivotPoint(rect, item.layer.swing.pivot), -rotation) : point;
+      let u = (local.x - rect.x) / rect.width;
+      let v = (local.y - rect.y) / rect.height;
       let image = images.get(item.layer.asset);
       if (u < 0 || u >= 1 || v < 0 || v >= 1 || !image) continue;
       if (!grids.has(image)) grids.set(image, alphaGrid(image));

@@ -9,6 +9,7 @@ import { resolveGestures, resolveMoods } from '../avatar/moods.js';
 import { sha256Hex } from '../hash.js';
 import { actorRect, layerRect, nearestScale, plateChoices, stageFit } from '../scene/geometry.js';
 import { SCENE_COMPOSITIONS, migrateScene, placed, sceneShowErrors, validateScene } from '../scene/format.js';
+import { createParameters } from '../scene/parameters.js';
 import { stateAt } from '../scene/timeline.js';
 
 export const SCENE_FILE = 'scene.json';
@@ -287,8 +288,10 @@ export function checkSceneFolder(folder, { show = null, uncut = [] } = {}) {
     soundFindings(folder, scene, add);
     let avatars = actorFindings(folder, scene, add);
     if (show) for (let error of sceneShowErrors(scene, show)) add('cue.line', 'hard', error);
-    bottomCutFindings(scene, avatars, uncut, add);
-    crossingFindings(scene, avatars, add);
+    let judged = structuredClone(scene);
+    createParameters(judged).write();
+    bottomCutFindings(judged, avatars, uncut, add);
+    crossingFindings(judged, avatars, add);
     transferBytes = budgetFindings(folder, scene, avatars, add);
   }
   return {

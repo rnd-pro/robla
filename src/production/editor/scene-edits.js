@@ -7,6 +7,7 @@ import { placed } from '../../scene/format.js';
 import { sampleKeys } from '../../scene/timeline.js';
 import { moveSoundTimed, previewSound, removeSound } from './scene-sound-edits.js';
 import { effectItemOf, removeEffect } from './scene-effect-edits.js';
+import { removeParameter } from './scene-parameter-edits.js';
 
 const EFFECT_KINDS = ['particles', 'wind', 'lightning', 'grade'];
 
@@ -103,6 +104,7 @@ export function itemOf(doc, key) {
     cue: doc.cues,
     sound: doc.sound?.sources,
     track: doc.sound?.tracks,
+    parameter: doc.parameters,
   };
   return lists[kind]?.find((item) => item.id === id) ?? null;
 }
@@ -297,6 +299,7 @@ export function removeItem(doc, key, composition) {
     },
     sound: () => removeSound(doc, 'sound', id),
     track: () => removeSound(doc, 'track', id),
+    parameter: () => removeParameter(doc, id),
     key: () => {
       let keys = id === 'camera' ? doc.compositions[composition].camera.keys : doc.layers.find((layer) => layer.id === rest[1])?.keys;
       let index = Number(rest.at(-1));

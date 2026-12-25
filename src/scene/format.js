@@ -32,6 +32,8 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   haze?: boolean,
  *   crossing?: string,
  *   keys?: SceneLayerKey[],
+ *   travel?: { from: number[], to: number[], at?: number, bind?: { at: string } },
+ *   swing?: { angle: number, pivot?: number[] },
  * }} SceneLayer
  * @typedef {{
  *   id: string,

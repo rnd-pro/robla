@@ -99,7 +99,7 @@ The optional `sound` part: `clips` (files in `sounds/`, each with its length, ha
 
 - Triggers: `start` plays from the scene's start or from `fromMs` (`loop` keeps it going, seamless across passes, with `fadeInMs` and `fadeOutMs` at its window's edges); `random` plays every `every: [min, max]` ms within `fromMs`..`toMs`, a seeded draw per scene, source and pass (the same plays on each run of a pass, never the same variant twice in a row; `vary` spreads gain and pitch); `at` plays at `times`; `gesture` sounds with its actor's greeting gesture: the hand going up and each turn of the wrist, louder for a longer stroke, read from what the avatar draws, so a gesture that is not played (reduced motion without a line) makes no sound.
 - Place: `at: { x, y, depth }` (composition `place` overrides x and y), or `bind` to a layer or an actor; without either a source is heard in the middle at its own level. A placed source is panned by where the camera shows it, quieter beyond `range` (a depth difference) and duller with distance, and fades out off the stage.
-- Gain by parameter: a looping source may name `gainParameter` (a declared parameter). Its loop gain is the authored `gain` (default 1) times the parameter's normalised value (0..1), each frame, and it does not rewrite the authored gain. Naming it on a source that does not loop, or naming an undeclared parameter, is refused with its path.
+- Gain by parameter: a looping source may name `gainParameter` (a declared parameter; in the editor, unticking Loop or changing the trigger removes it). Its loop gain is the authored `gain` (default 1) times the parameter's normalised value (0..1), each frame, and it does not rewrite the authored gain. Naming it on a source that does not loop, or naming an undeclared parameter, is refused with its path.
 - Ducking: tracks with `duck` go down to `duck.gain` while a line is spoken and come back after it.
 
 The player (`sound` option of `createScenePlayer`, the `sound` attribute of `<robla-scene>`) makes nothing before `unlock()` (`unlockSound()` on the element), which a page calls from the visitor's click: no audio context and no clip request until then, nor while the sound is muted; `setMuted(false)` from the click that turns it on starts it, and each clip is fetched once. It honours the visitor's saved choice (`isSceneSoundOn` and `saveSceneSound`, the `robla.scene-sound.v1` key, `off` mutes), stops every voice on pause, seek and a hidden page, and works out what should sound from the scene's time on every frame, so a pause, seek or replay never leaves a second copy of a loop. `dispose()` closes its audio context. `createContext` takes an `OfflineAudioContext` to render the same graph without a sound device.
@@ -125,7 +125,65 @@ A scene may declare up to eight named parameters that the page sets while it pla
 - `id` matches `[a-z0-9-]+` and is unique; `min < max`; `default` is in `min..max`; `easeMs` (default 800) is the time constant of a change.
 - A bound field takes its value from the parameter and replaces its authored value; with no page values the defaults play. The bound value is the normalised parameter, `(v − min) / (max − min)` clamped to 0..1.
 - Targets: `particles.intensity`, `wind.strength`, `grade.strength`, `lightning.intensity`, the `opacity` of a layer (`layers[].bind`), the `intensity` of a fog sheet and the loop gain of a sound source (`gainParameter`, see Sound) (`atmosphere.fog[].bind`: the sheet's alpha is multiplied by the normalised value, and a fog without a bind draws as before). A bind key that the target does not take, or a parameter that is not declared, is refused with its path. The eased value is written into the player's copy only; an authored `intensity` on fog is refused as an unknown key.
-- Page: `player.setParameters({ rain: 0.6 })` or `<robla-scene>.parameters = { rain: 0.6 }` (before or after `src`; the setter returns nothing) and `player.setParameters` returns `{ applied, clamped, unknown, rejected }`: out-of-range values are clamped, unknown ids are listed and the others still apply, a non-finite value is rejected. `player.parameterValues()` gives the values set. A change eases while the scene draws, so it holds while paused and waits while the page is hidden; reduced motion jumps. In the editor the inspector of a scene with parameters shows one range per parameter, and a reset action returns them to their defaults. The range is a preview: it sets the stage only, it never changes the document or makes it unsaved, and it works in a read-only folder. The editor does not author parameters or bindings; a bound field's authored number has no effect.
+- Page: `player.setParameters({ rain: 0.6 })` or `<robla-scene>.parameters = { rain: 0.6 }` (before or after `src`; the setter returns nothing) and `player.setParameters` returns `{ applied, clamped, unknown, rejected }`: out-of-range values are clamped, unknown ids are listed and the others still apply, a non-finite value is rejected. `player.parameterValues()` gives the values set. A change eases while the scene draws, so it holds while paused and waits while the page is hidden; reduced motion jumps. In the editor the inspector of a scene with parameters shows one range per parameter, and a reset action returns them to their defaults. The range is a preview: it sets the stage only, it never changes the document or makes it unsaved, and it works in a read-only folder. In the editor the Parameters group of the scene tree declares up to 8 parameters (id, min, max, default, ease in ms; 800 when empty), and each bound field's inspector shows a "follows" choice naming a declared parameter: layer opacity, travel `at`, wind strength, grade strength, lightning and particle intensity, fog intensity, and the `gainParameter` of a looping sound source. Renaming a parameter renames its declaration, its binds and its sound gains; removing one removes them. A bound field takes the parameter's normalised value, so its authored number has no effect.
+
+### Travel
+
+A layer may carry `travel`: a vertical or horizontal offset that moves its plate between two authored stage offsets, so scenery can be lowered and raised:
+
+```json
+{ "id": "sky", "travel": { "from": [0, -240], "to": [0, 0], "at": 0, "bind": { "at": "lift" } } }
+```
+
+- `from` and `to` are `[dx, dy]` in stage units; `at` (0..1, default 0) places the plate between them: `from + (to − from) × at`. `at` is a bound target (`travel.bind.at`), eased and clamped like the others.
+- A composition may replace `from` or `to` only: `compositions.<name>.place.<layer>.travel`. Any other key, or a travel override on an actor, a sound source or a layer without `travel`, is refused with its path.
+- Order of combination: the layer's keyed position and `windSway` first, then the travel offset, then the camera projection. Travel therefore moves with the camera, keys and parallax like any layer offset.
+- Reduced motion applies through the same parameter rule: a bound `at` jumps to its goal. A static `at` is unchanged. A document without `travel` is unchanged.
+- The editor adds and removes a layer's travel. Its from and to fields write the desktop travel, or, in the portrait composition, that composition's override. A sound bound to a layer stays at the layer's rest point: travel and swing do not move it, as keys do not.
+
+### Swing
+
+A layer may carry `swing`: a bounded turn about a pivot, driven by the scene's wind:
+
+```json
+{ "id": "sign", "swing": { "angle": 0.2, "pivot": [0.5, 0] } }
+```
+
+- `angle` is the largest turn in radians, 0 to 0.35. The turn is clockwise on screen, as CSS `rotate`.
+- `pivot` is `[u, v]`, the share of the plate's unturned rectangle where it hangs, each -4 to 5 (defaults to `[0.5, 0]`: the top middle). Values from 0 to 1 lie on the plate; values outside it put the pivot off the plate, e.g. `[0.5, -1]` one plate height above it, for scenery hung on a rope. Its stage position is the layer's placed rectangle, so the pivot does not move while the layer swings.
+- `angle` is the upper limit. The turn follows the wind (`atmosphere.wind`): its peak is `angle` times the wind's push, which is the strength times the cosine of the wind direction. With wind 0 the rotation is 0. Each layer swings out of step with the others.
+- Reduced motion holds the layer at rest: rotation 0. A scene may opt in with `motion.reduced.layers: "live"`, and then the swing keeps moving under reduced motion.
+- Order of combination: keys, travel and `windSway` place the layer first; the camera projects that rectangle; the turn then applies about the pivot in buffer pixels. Swing therefore keeps its pivot with the camera, keys, travel and parallax.
+- Plates must have a clear margin. A turned rectangle is not anti-aliased at its edges, so keep a few transparent pixels around the artwork.
+- A document without `swing` is unchanged.
+
+### Placing page text on a layer
+
+A page can place HTML text over a layer that moves or swings, without the engine drawing text. Two reads are offered by the player (`createScenePlayer`, also `element.player` on `<robla-scene>`):
+
+- `player.layerPlace(id)` returns the layer's place in the last drawn frame, in CSS pixels of the canvas (origin top left), or `null` for an unknown id, before the first frame, or while the context is lost. Fields: `x`, `y` (the centre after the swing), `width`, `height` (the drawn size before the swing), `scale` (CSS pixels per stage unit at that layer), `rotation` (radians), `opacity`, `visible` (not clear, and its turned bounds meet the canvas; nearer layers covering it are not considered) and `composition`.
+- `player.onDraw(listener)` calls `listener()` after each drawn frame, so the text is moved in step with the scene. It returns a function that stops it. Without a listener a frame does no extra work.
+
+Place the text with a transform that is read in the same frame:
+
+```js
+let label = document.querySelector('#sign-label');
+player.onDraw(() => {
+  let at = player.layerPlace('sign');
+  label.hidden = !at?.visible;
+  if (at) label.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%) rotate(${at.rotation}rad)`;
+});
+```
+
+```html
+<span id="sign-label" hidden>Lamp sign</span>
+```
+
+Give the label `position: absolute` inside the canvas's box and `left: 0; top: 0`. Measured in the live check (see the task report), the label centre and the drawn layer centre agree within 2 CSS pixels in both compositions.
+
+### Exchanging a plate
+
+A layer's image can be exchanged for another image with an alpha channel of the same width and height. Its motion, its parameters and its bindings do not change, and no code changes.
 
 ## Run-time lines
 

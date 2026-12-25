@@ -13,6 +13,26 @@ void main() {
   gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0) * vec4(1.0, -1.0, 1.0, 1.0);
 }`;
 
+// A plate turns around its pivot (buffer pixels) by the angle whose cosine and sine are u_turn; sine 0 skips the turn, so
+// an unturned plate draws the pixels of QUAD_VERTEX.
+export const PLATE_VERTEX = `#version 300 es
+layout(location = 0) in vec2 a_unit;
+uniform vec4 u_rect;
+uniform vec4 u_uv;
+uniform vec2 u_resolution;
+uniform vec2 u_pivot;
+uniform vec2 u_turn;
+out vec2 v_uv;
+void main() {
+  v_uv = u_uv.xy + a_unit * u_uv.zw;
+  vec2 pixel = u_rect.xy + a_unit * u_rect.zw;
+  if (u_turn.y != 0.0) {
+    vec2 d = pixel - u_pivot;
+    pixel = u_pivot + vec2(u_turn.x * d.x - u_turn.y * d.y, u_turn.y * d.x + u_turn.x * d.y);
+  }
+  gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0) * vec4(1.0, -1.0, 1.0, 1.0);
+}`;
+
 export const PLATE_FRAGMENT = `#version 300 es
 precision mediump float;
 uniform sampler2D u_plate;

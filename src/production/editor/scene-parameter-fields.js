@@ -2,7 +2,9 @@
 // them to their defaults. A preview sets the stage's player only; it never edits the document (scene-session.js).
 import { EDITOR_TEXT } from './editor-text.js';
 import { sceneContext } from './scene-state.js';
-import { row } from './scene-field-rows.js';
+import { removing, row } from './scene-field-rows.js';
+import { setParameterField } from './scene-parameter-edits.js';
+import { renameParameterAction } from './scene-parameter-actions.js';
 
 const TEXT = EDITOR_TEXT.scene;
 
@@ -32,6 +34,7 @@ export function previewParameter(session, id, value) {
   session.player?.setParameters({
     [id]: value,
   });
+  if (session.active) sceneContext.pub('previewed', sceneContext.read('previewed') + 1);
 }
 
 /**
@@ -73,4 +76,41 @@ export function parameterActions(session) {
     preview: true,
     run: () => resetParameters(session),
   }];
+}
+
+/**
+ * The inspector of a declared parameter: its id (renamed through renameParameterAction), its range, its default and
+ * its ease, with what it drives and its removal.
+ *
+ * @param {import('./scene-session.js').SceneSession} session
+ * @param {string} key
+ */
+export function declaredParameterFields(session, key) {
+  let { doc } = session.state;
+  let id = key.slice('parameter:'.length);
+  let declaration = doc.parameters.find((parameter) => parameter.id === id);
+  let set = (field) => (value) => session.edit((next) => setParameterField(next, id, field, value));
+  return {
+    title: `${TEXT.parameter}: ${id}`,
+    rows: [
+      row('id', id, (value) => renameParameterAction(session, id, value), {
+        type: 'text',
+        label: TEXT.parameterId,
+      }),
+      row('min', declaration.min, set('min'), {
+        label: TEXT.parameterMin,
+      }),
+      row('max', declaration.max, set('max'), {
+        label: TEXT.parameterMax,
+      }),
+      row('default', declaration.default, set('default'), {
+        label: TEXT.parameterDefault,
+      }),
+      row('easeMs', declaration.easeMs ?? '', (value) => set('easeMs')(value === '' || value === null ? undefined : value), {
+        label: TEXT.parameterEase,
+      }),
+    ],
+    note: TEXT.parameterNote,
+    actions: [removing(session, key)],
+  };
 }

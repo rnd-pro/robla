@@ -7,9 +7,9 @@ export const PRODUCTION_TEXT = {
   resume: (/** @type {any} */ resume) => [
     resume.checkpoint ? `Last checkpoint: ${resume.checkpoint.label} (${resume.checkpoint.at})` : 'No checkpoint yet',
     resume.stage ? `stage ${resume.stage}` : '',
-    `since then: ${resume.sinceCheckpoint.person} by a person, ${resume.sinceCheckpoint.agent} by an agent`,
-  ].filter(Boolean).join('; '),
-  trust: 'Who acted is what each request said on this machine (the editor page, or an agent over MCP): a local label, not a verified identity.',
+    `${resume.checkpoint ? 'Since then' : 'Changes'} · Person ${resume.sinceCheckpoint.person} · Agent ${resume.sinceCheckpoint.agent}`,
+  ].filter(Boolean).join('\n'),
+  trust: 'Author labels come from local editor and MCP requests. Identities are unverified.',
   checkpointLabel: 'Checkpoint label',
   checkpoint: 'Checkpoint',
   drafts: 'Refused drafts',

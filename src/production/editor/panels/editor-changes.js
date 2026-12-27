@@ -52,7 +52,6 @@ export class RoblaEditorChanges extends Symbiote {
 
 RoblaEditorChanges.template = html`
   <p>{{HISTORY/resumeText}}</p>
-  <small>${PRODUCTION_TEXT.trust}</small>
   <div class="link">
     <sn-field process-inner-html="false">
       <input ref="label" placeholder="${PRODUCTION_TEXT.checkpointLabel}" aria-label="${PRODUCTION_TEXT.checkpointLabel}" ${{'@disabled': '!HISTORY/writable'}}>
@@ -83,6 +82,7 @@ RoblaEditorChanges.template = html`
       </li>
     </template>
   </ul>
+  <small>${PRODUCTION_TEXT.trust}</small>
 `;
 
 RoblaEditorChanges.reg('robla-editor-changes');

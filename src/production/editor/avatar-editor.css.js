@@ -149,7 +149,7 @@ export default css`
       font-size: var(--sn-text-sm);
     }
 
-    & :is(robla-editor-passport, robla-editor-stages, robla-editor-catalog, robla-editor-snapshots, robla-editor-inspector, robla-editor-settings, robla-editor-tours, robla-editor-perform, robla-editor-issues) {
+    & :is(robla-editor-passport, robla-editor-stages, robla-editor-catalog, robla-editor-snapshots, robla-editor-inspector, robla-editor-settings, robla-editor-tours, robla-editor-perform, robla-editor-issues, robla-editor-changes) {
       display: block;
       height: 100%;
       box-sizing: border-box;
@@ -299,6 +299,46 @@ export default css`
 
       & :is([data-severity='advisory'], [data-severity='waived']) {
         color: var(--sn-sys-on-surface-faint);
+      }
+    }
+
+    & robla-editor-changes {
+      overflow-wrap: anywhere;
+      line-height: 1.4;
+
+      & > p:first-child {
+        color: var(--sn-sys-on-surface);
+        white-space: pre-line;
+      }
+
+      & .link {
+        margin-block-start: var(--editor-gap);
+
+        & sn-field {
+          min-width: 0;
+          flex: 1 1 9rem;
+        }
+
+        & input {
+          min-width: 0;
+          width: 100%;
+          box-sizing: border-box;
+        }
+      }
+
+      & li, & li > span + span {
+        flex-wrap: wrap;
+      }
+
+      & li > span + span {
+        display: flex;
+        gap: var(--sn-space-xs);
+      }
+
+      & > small {
+        display: block;
+        margin-block-start: var(--editor-pad);
+        color: var(--sn-sys-on-surface-dim);
       }
     }
 

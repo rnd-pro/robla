@@ -77,15 +77,15 @@ test('a declared parameter and its binds validate; each bad declaration or bind 
   }
 });
 
-test('more than eight parameters are refused', () => {
+test('more than 24 parameters are refused', () => {
   let scene = parameterScene();
-  scene.parameters = Array.from({ length: 9 }, (_, index) => ({
+  scene.parameters = Array.from({ length: 25 }, (_, index) => ({
     id: `p-${index}`,
     min: 0,
     max: 1,
     default: 0,
   }));
-  assert.ok(validateScene(scene).errors.includes('parameters: at most 8'));
+  assert.ok(validateScene(scene).errors.includes('parameters: at most 24'));
 });
 
 test('no page values play the defaults; set reports applied, clamped, unknown and rejected values', () => {

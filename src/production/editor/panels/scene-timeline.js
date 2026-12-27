@@ -2,7 +2,7 @@ import Symbiote, { html } from '@symbiotejs/symbiote';
 import 'symbiote-ui/display/EmptyState/EmptyState.js';
 import 'symbiote-ui/timeline/editor';
 import { EDITOR_TEXT } from '../editor-text.js';
-import { parseKey } from '../scene-edits.js';
+import { keysOf, parseKey } from '../scene-edits.js';
 import { sceneEditor } from '../scene-session.js';
 import { markFramesAt, rulerTicks, TIMELINE_VIEW_FPS, timelineOf, viewFrameOf, viewMsOf } from '../scene-views.js';
 
@@ -217,10 +217,10 @@ export class RoblaSceneTimeline extends Symbiote {
     if (!session || !clipId) return;
     let { kind, id, rest } = parseKey(clipId);
     if (kind === 'key') {
-      let keys = id === 'camera' ? session.state.doc.compositions[session.state.composition].camera.keys : session.state.doc.layers.find((layer) => layer.id === rest[1])?.keys;
+      let keys = keysOf(session.state.doc, id === 'camera' ? id : rest[1], session.state.composition);
       let key = keys?.[Number(rest.at(-1))];
       if (key) session.seek(key.atMs);
-      session.select(id === 'camera' ? 'camera' : `layer:${rest[1]}`);
+      session.select(id === 'camera' ? 'camera' : `${id}:${rest[1]}`);
       return;
     }
     session.select(kind === 'sound' ? `sound:${id}` : clipId);

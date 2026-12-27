@@ -61,12 +61,14 @@ clay-forest/
 
 - Stage and camera: each composition has a stage in its own units, which covers the viewport, centred. An item is placed at rest by its rectangle (`x`, `y`, `width`; a plate's height follows its asset, an actor stands on `bottom` with its `height`) and its `depth`. The camera pans by `x`, `y` (stage units at `focusDepth`) and dollies by `z`: an item at depth `d` is scaled by `d / (d - z)` around the stage centre and shifted by `pan * focusDepth / (d - z)`, times its `parallax`. Items draw far to near.
 - Compositions: `desktop` and `portrait` are both required; `portrait` is used when the stage is at most `maxAspect` (default 0.8) wide per unit of height. `place` overrides an item's placement and layer keys per composition.
-- Keys are eased (smoothstep) and held before the first and after the last. Layer keys move (`dx`, `dy`) and fade (`opacity`) a plate; camera keys are the shots.
+- Keys are eased (smoothstep) and held before the first and after the last. Camera keys define shots. Actor and plate keys control motion.
 - Cues: `mood` (a state of the avatar), `gesture` (one of its own gestures, or `wave`), `look` (`[x, y]` in -1..1, or `null` to follow its gaze again) and `line` (a ShowMD turn, by its scene folder name or turn id). Cues fire once per pass of a looping scene.
 - Text: a scene document holds no narration or captions; spoken lines stay in ShowMD (or are supplied at play time, see Runtime lines), so translation stays in its locales.
 - Reduced motion: by default the camera and layers hold the composition's `restAtMs` (so a layer's wind sway is held at that time), fog stands still (its sway too), and dust and particles are off, pointer sway and tilt are off, and lightning does not flash (`motion.reduced` changes each part: `particles` and `dust` take `still` to hold them at the rest time instead); the grade is not a motion and stays. Avatars hold still but keep blinking and speaking (mouth and gaze), cues still set their states, and a `wave` gesture cue waves (smaller) only while its actor speaks a line, otherwise it is left out.
 
 `validateScene(doc)` refuses unknown keys with their path and lists every reason: ids (unique among assets, and among layers, actors, fog, dust, cues and sound sources), relative paths, references, times within `durationMs` and keys in order, every depth beyond the nearest camera `z`, both compositions, a `safe` area inside its stage, cue values of the right form and the sound rules below. `migrateScene(doc)` reads a `robla-scene-v0` document as v1 (the same document without sound); `loadScene` and the editor apply it, and a save writes v1.
+
+Actor keys use `atMs` and optional stage offsets `dx`, `dy`. Layer keys also support `opacity`, positive `scaleY` (default 1) and `rotation` in radians, added to wind swing about the same pivot. Composition placement keys replace the item’s keys. Reduced motion samples both at the rest frame.
 
 ## Effects
 
@@ -100,7 +102,7 @@ The optional `sound` part: `clips` (files in `sounds/`, each with its length, ha
 - Triggers: `start` plays from the scene's start or from `fromMs` (`loop` keeps it going, seamless across passes, with `fadeInMs` and `fadeOutMs` at its window's edges); `random` plays every `every: [min, max]` ms within `fromMs`..`toMs`, a seeded draw per scene, source and pass (the same plays on each run of a pass, never the same variant twice in a row; `vary` spreads gain and pitch); `at` plays at `times`; `gesture` sounds with its actor's greeting gesture: the hand going up and each turn of the wrist, louder for a longer stroke, read from what the avatar draws, so a gesture that is not played (reduced motion without a line) makes no sound.
 - Place: `at: { x, y, depth }` (composition `place` overrides x and y), or `bind` to a layer or an actor; without either a source is heard in the middle at its own level. A placed source is panned by where the camera shows it, quieter beyond `range` (a depth difference) and duller with distance, and fades out off the stage.
 - Gain by parameter: a looping source may name `gainParameter` (a declared parameter; in the editor, unticking Loop or changing the trigger removes it). Its loop gain is the authored `gain` (default 1) times the parameter's normalised value (0..1), each frame, and it does not rewrite the authored gain. Naming it on a source that does not loop, or naming an undeclared parameter, is refused with its path.
-- Ducking: tracks with `duck` go down to `duck.gain` while a line is spoken and come back after it.
+- Ducking: tracks with `duck` go down to the track’s `duckGain` (0–1, defaults to `duck.gain`) while a line is spoken and come back after it.
 
 The player (`sound` option of `createScenePlayer`, the `sound` attribute of `<robla-scene>`) makes nothing before `unlock()` (`unlockSound()` on the element), which a page calls from the visitor's click: no audio context and no clip request until then, nor while the sound is muted; `setMuted(false)` from the click that turns it on starts it, and each clip is fetched once. It honours the visitor's saved choice (`isSceneSoundOn` and `saveSceneSound`, the `robla.scene-sound.v1` key, `off` mutes), stops every voice on pause, seek and a hidden page, and works out what should sound from the scene's time on every frame, so a pause, seek or replay never leaves a second copy of a loop. `dispose()` closes its audio context. `createContext` takes an `OfflineAudioContext` to render the same graph without a sound device.
 
@@ -108,7 +110,7 @@ robla ships a small sound library in `assets/sounds/` (`library.json`, `CREDITS.
 
 ## Run-time parameters
 
-A scene may declare up to eight named parameters that the page sets while it plays, so one authored scene can show data known only when the visitor opens it:
+A scene may declare up to 24 named parameters that the page sets while it plays, so one authored scene can show data known only when the visitor opens it:
 
 ```json
 {

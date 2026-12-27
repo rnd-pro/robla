@@ -1,11 +1,11 @@
 // The scene inspector's fields for the item selected: what each shows and how a new value edits the page's copy of
 // the document (scene-session.js). Placement fields show the composition in use (its `place` override over the
-// item); keyed fields show the camera or layer at the playhead.
+// item); keyed fields show the camera, layer or actor at the playhead.
 import { placed } from '../../scene/format.js';
 import { SCENE_CUE_KINDS, SCENE_GAZES } from '../../scene/validate.js';
 import { EDITOR_TEXT } from './editor-text.js';
 import { EFFECT_KINDS_FIELDS, reducedParticlesRow } from './scene-effect-fields.js';
-import { itemOf, keyAt, parseKey } from './scene-edits.js';
+import { itemOf, keyAt, keysOf, parseKey } from './scene-edits.js';
 import { choices, removing, row } from './scene-field-rows.js';
 import { declaredParameterFields, parameterActions, parameterRows } from './scene-parameter-fields.js';
 import { bindRows } from './scene-bind-fields.js';
@@ -15,7 +15,7 @@ import { SOUND_KINDS, soundSceneRows } from './scene-sound-fields.js';
 const TEXT = EDITOR_TEXT.scene;
 
 /**
- * The keyed fields of the camera or a layer at the playhead, with the action that adds or removes the key there.
+ * The keyed fields of the camera, layer or actor at the playhead, with the action that adds or removes the key there.
  *
  * @param {import('./scene-session.js').SceneSession} session
  * @param {string} target "camera" or a layer id
@@ -25,8 +25,9 @@ function keyed(session, target, labels) {
   let { doc, composition, playheadMs } = session.state;
   let { values, index } = keyAt(doc, target, composition, playheadMs);
   let rows = Object.entries(labels).map(([field, label]) => row(label, values[field], (value) => session.setKeyAt(target, field, value)));
-  let keys = target === 'camera' ? doc.compositions[composition].camera.keys : itemOf(doc, `layer:${target}`)?.keys ?? [];
-  let clip = target === 'camera' ? `key:camera:${index}` : `key:layer:${target}:${index}`;
+  let keys = keysOf(doc, target, composition) ?? [];
+  let kind = doc.actors.some((actor) => actor.id === target) ? 'actor' : 'layer';
+  let clip = target === 'camera' ? `key:camera:${index}` : `key:${kind}:${target}:${index}`;
   let action = index < 0 ? {
     id: 'add-key',
     label: TEXT.addKey,
@@ -115,6 +116,8 @@ const KINDS = {
       dx: 'keyDx',
       dy: 'keyDy',
       opacity: 'keyOpacity',
+      rotation: 'keyRotation',
+      scaleY: 'keyScaleY',
     });
     let motion = layerMotionFields(session, key);
     return {
@@ -157,6 +160,10 @@ const KINDS = {
     let { doc, composition } = session.state;
     let actor = itemOf(doc, key);
     let at = placed(doc, composition, actor);
+    let keys = keyed(session, actor.id, {
+      dx: 'keyDx',
+      dy: 'keyDy',
+    });
     let set = (field) => (value) => session.setField(key, field, value);
     return {
       title: `${actor.id} (${actor.avatar})`,
@@ -170,8 +177,11 @@ const KINDS = {
           type: 'choice',
           options: choices([...SCENE_GAZES], TEXT.gazes),
         }),
+        ...keys.rows,
       ],
+      note: keys.note,
       actions: [
+        ...keys.actions,
         {
           id: 'add-cue',
           label: TEXT.addCue,

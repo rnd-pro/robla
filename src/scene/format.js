@@ -18,7 +18,8 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   recipes?: string[],
  *   note?: string,
  * }} SceneAsset
- * @typedef {{ atMs: number, dx?: number, dy?: number, opacity?: number }} SceneLayerKey
+ * @typedef {{ atMs: number, dx?: number, dy?: number }} SceneActorKey
+ * @typedef {SceneActorKey & { scaleY?: number, rotation?: number, opacity?: number }} SceneLayerKey
  * @typedef {{
  *   id: string,
  *   asset: string,
@@ -47,6 +48,7 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   height: number,
  *   mood?: string,
  *   gaze?: 'pointer' | 'camera' | 'none',
+ *   keys?: SceneActorKey[],
  * }} SceneActor
  * @typedef {{ id: string, depth: number, colour: number[], band: number[], drift?: number, windSway?: number }} SceneFog
  * @typedef {{
@@ -101,7 +103,7 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   library?: string,
  *   note?: string,
  * }} SceneSoundClip
- * @typedef {{ id: string, label?: string, gain?: number, duck?: boolean, muted?: boolean }} SceneSoundTrack
+ * @typedef {{ id: string, label?: string, gain?: number, duck?: boolean, duckGain?: number, muted?: boolean }} SceneSoundTrack
  * @typedef {{
  *   id: string,
  *   track: string,

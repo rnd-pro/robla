@@ -108,7 +108,7 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
       let gain = ctx.createGain();
       let ducker = ctx.createGain();
       gain.gain.value = track.muted ? 0 : track.gain ?? 1;
-      ducker.gain.value = track.duck && speaking ? duck().gain : 1;
+      ducker.gain.value = track.duck && speaking ? track.duckGain ?? duck().gain : 1;
       gain.connect(ducker).connect(master);
       tracks.set(track.id, {
         gain,
@@ -362,7 +362,7 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
     let { gain, attackMs, releaseMs } = duck();
     for (let track of sound()?.tracks ?? []) {
       if (!track.duck) continue;
-      tracks.get(track.id)?.duck.gain.setTargetAtTime(speaking ? gain : 1, ctx.currentTime, (speaking ? attackMs : releaseMs) / 3000);
+      tracks.get(track.id)?.duck.gain.setTargetAtTime(speaking ? track.duckGain ?? gain : 1, ctx.currentTime, (speaking ? attackMs : releaseMs) / 3000);
     }
     trace('duck', {
       speaking,

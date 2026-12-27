@@ -8,6 +8,9 @@ import { test } from 'node:test';
 import { EDITOR_TEXT } from '../src/production/editor/editor-text.js';
 import { packedLayerView } from '../src/production/editor/packed-layer.js';
 import { markFramesAt, rulerTicks, sceneStatus, TIMELINE_VIEW_FPS, timelineOf } from '../src/production/editor/scene-views.js';
+import { keyAt, moveTimed, removeItem, setKeyAt } from '../src/production/editor/scene-edits.js';
+import { validateScene } from '../src/scene/format.js';
+import { stateAt } from '../src/scene/timeline.js';
 import { sceneFixture } from './helpers/scene.js';
 
 const TEXT = EDITOR_TEXT.scene;
@@ -144,4 +147,27 @@ test('a packed layer with no source slot is drawn from its atlas frame at its re
     value: EDITOR_TEXT.packedLayer.packedOnly,
   });
   assert.equal(packedLayerView(rig, 'no.such.layer', 'http://127.0.0.1/', EDITOR_TEXT.packedLayer), null);
+});
+
+test('actor and plate keys survive editing and playback in the selected composition', () => {
+  let doc = sceneFixture();
+  let place = doc.compositions.portrait.place;
+  place.grass = { ...place.grass, keys: [{ atMs: 0, rotation: 0.2, scaleY: 1.1 }] };
+  setKeyAt(doc, 'grass', 'portrait', 0, 'rotation', 0.35);
+  setKeyAt(doc, 'host', 'portrait', 500, 'dy', -12);
+  let tracks = timelineOf(doc, 'portrait', TEXT, 1).tracks;
+  let clip = tracks.flatMap((track) => track.clips).find((item) => item.id === 'key:actor:host:0');
+  assert.ok(clip);
+  moveTimed(doc, clip.id, 100, 'portrait');
+  assert.equal(keyAt(doc, 'host', 'portrait', 600).index, 0);
+  assert.deepEqual(validateScene(doc).errors, []);
+  let state = stateAt(doc, 'portrait', 600);
+  assert.equal(state.actorOffsets.host.dy, -12);
+  assert.equal(state.layers.grass.rotation, 0.35);
+  assert.equal(state.layers.grass.scaleY, 1.1);
+  assert.equal(stateAt(doc, 'desktop', 600).layers.grass.rotation, undefined);
+  removeItem(doc, clip.id, 'portrait');
+  assert.deepEqual(doc.actors[0].keys, []);
+  place.host = { keys: [{ atMs: 0, rotation: 0.2 }] };
+  assert.equal(validateScene(doc).valid, false);
 });

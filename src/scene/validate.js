@@ -4,7 +4,7 @@
 import { SOUND_FIELDS, SOUND_SHAPES, soundErrors } from './sound-format.js';
 import { EFFECT_FIELDS, EFFECT_SHAPES, effectErrors } from './effects-format.js';
 import { cueErrors } from './cue-format.js';
-import { LAYER_KEY, MOTION_FIELDS, SWING_SHAPE, TRAVEL_SHAPE } from './motion-format.js';
+import { ACTOR_KEY, LAYER_KEY, MOTION_FIELDS, SWING_SHAPE, TRAVEL_SHAPE } from './motion-format.js';
 import { PLACE, travelOverrideErrors } from './place-format.js';
 
 export const SCENE_SCHEMA = 'robla-scene-v1';
@@ -194,6 +194,7 @@ const SHAPES = {
     height: ['positive', true],
     mood: ['text', false],
     gaze: ['gaze', false],
+    keys: [[ACTOR_KEY], false],
   },
   atmosphere: {
     clear: ['colour', true],
@@ -370,7 +371,9 @@ function referenceErrors(doc) {
   for (let name of SCENE_COMPOSITIONS) {
     for (let [id, override] of Object.entries(doc.compositions[name].place ?? {})) {
       if (!layers.has(id) && !actors.has(id) && !sources.has(id)) errors.push(`compositions.${name}.place.${id}: no layer, actor or sound source "${id}"`);
-      if (actors.has(id) && override.keys) errors.push(`compositions.${name}.place.${id}.keys: an actor has no keys`);
+      if (actors.has(id) && override.keys?.some((key) => key.rotation !== undefined || key.scaleY !== undefined || key.opacity !== undefined)) {
+        errors.push(`compositions.${name}.place.${id}.keys: actors take only atMs, dx and dy`);
+      }
       errors.push(...travelOverrideErrors(doc, name, id, override));
       let extra = sources.has(id) ? Object.keys(override).filter((key) => key !== 'x' && key !== 'y') : [];
       if (extra.length) errors.push(`compositions.${name}.place.${id}: a sound source places x and y only, not ${extra.join(', ')}`);
@@ -391,6 +394,7 @@ function timingErrors(doc) {
       if (index > 0 && key.atMs <= keys[index - 1].atMs) errors.push(`${path}[${index}].atMs: keys must be in ascending atMs`);
     });
   };
+  doc.actors.forEach((actor, index) => ordered(actor.keys, `actors[${index}].keys`));
   doc.layers.forEach((layer, index) => ordered(layer.keys, `layers[${index}].keys`));
   (doc.cues ?? []).forEach((cue, index) => within(cue.atMs, `cues[${index}]`));
   for (let name of SCENE_COMPOSITIONS) {

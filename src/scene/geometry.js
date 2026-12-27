@@ -59,7 +59,7 @@ export function layerRect(scene, name, layer, state) {
     x: at.x + moved.dx,
     y: at.y + moved.dy,
     width: at.width,
-    height: (at.width * asset.height) / asset.width,
+    height: (at.width * asset.height * (moved.scaleY ?? 1)) / asset.width,
     depth: at.depth,
     parallax: at.parallax,
   }, state.camera, scene.compositions[name].stage);
@@ -77,10 +77,11 @@ export function layerRect(scene, name, layer, state) {
  */
 export function actorRect(scene, name, actor, canvas, state) {
   let at = placed(scene, name, actor);
+  let offset = state.actorOffsets?.[actor.id];
   let width = (at.height * canvas.width) / canvas.height;
   return project({
-    x: at.x - width / 2,
-    y: at.bottom - at.height,
+    x: at.x + (offset?.dx ?? 0) - width / 2,
+    y: at.bottom + (offset?.dy ?? 0) - at.height,
     width,
     height: at.height,
     depth: at.depth,

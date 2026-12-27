@@ -2,7 +2,7 @@
 // effect fields each one drives. Shapes and rules, read by effects-format.js and validate.js; pure, without imports.
 
 /** The most parameters a scene declares. */
-export const PARAMETER_LIMIT = 8;
+export const PARAMETER_LIMIT = 24;
 
 /** The ease of a parameter change when its declaration gives none, in ms. */
 export const DEFAULT_EASE_MS = 800;

@@ -104,7 +104,8 @@ export function actorStatesAt(scene, timeMs) {
  * @typedef {{
  *   timeMs: number,
  *   camera: { x: number, y: number, z: number, focusDepth: number },
- *   layers: Record<string, { dx: number, dy: number, opacity: number, rotation?: number }>,
+ *   layers: Record<string, { dx: number, dy: number, opacity: number, rotation?: number, scaleY?: number }>,
+ *   actorOffsets: Record<string, { dx: number, dy: number }>,
  *   actors: Record<string, { mood: string, look: number[] | null }>,
  *   fogSeconds: number,
  *   dustSeconds: number | null,
@@ -151,6 +152,7 @@ export function stateAt(scene, name, timeMs, { reducedMotion = false, ambientMs 
       dx: 0,
       dy: 0,
       opacity: 1,
+      scaleY: 1,
     });
     let sway = layer.windSway ? swayOf(wind, period, layer.id, layer.windSway, ambientAt('layers', 'rest')) : 0;
     let [travelX, travelY] = layer.travel ? travelOffset(layer.travel, composition.place?.[layer.id]?.travel) : [0, 0];
@@ -159,7 +161,13 @@ export function stateAt(scene, name, timeMs, { reducedMotion = false, ambientMs 
       dy: moved.dy + travelY,
       opacity: opacity * moved.opacity,
     };
-    if (layer.swing) state.rotation = reduced?.layers === 'rest' ? 0 : swingRotation(swayOf(wind, period, layer.id, layer.swing.angle, ambientAt('layers', 'rest')));
+    if (moved.scaleY !== 1) state.scaleY = moved.scaleY;
+    if (layer.swing || moved.rotation !== undefined) {
+      let angle = layer.swing && reduced?.layers !== 'rest'
+        ? swingRotation(swayOf(wind, period, layer.id, layer.swing.angle, ambientAt('layers', 'rest')))
+        : 0;
+      state.rotation = (moved.rotation ?? 0) + angle;
+    }
     return [layer.id, state];
   }));
   let fogSway = Object.fromEntries((scene.atmosphere?.fog ?? []).map((fog) => [fog.id, fog.windSway
@@ -177,6 +185,10 @@ export function stateAt(scene, name, timeMs, { reducedMotion = false, ambientMs 
     },
     layers,
     actors: actorStatesAt(scene, timeMs),
+    actorOffsets: Object.fromEntries(scene.actors.map((actor) => {
+      let { keys } = placed(scene, name, actor);
+      return [actor.id, sampleKeys(keys, at('layers', 'rest'), { dx: 0, dy: 0 })];
+    })),
     fogSeconds: at('fog', 'still') / 1000,
     dustSeconds: dust === null ? null : dust / 1000,
     wind,

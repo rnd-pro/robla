@@ -155,7 +155,7 @@ export function pickItem({ scene, name, state, items, images, grids, point, acto
     } else if (item.kind === 'plate' && (state.layers[item.id]?.opacity ?? 1) > 0) {
       let rect = layerRect(scene, name, item.layer, state);
       let rotation = state.layers[item.id]?.rotation ?? 0;
-      let local = rotation ? turnPoint(point, pivotPoint(rect, item.layer.swing.pivot), -rotation) : point;
+      let local = rotation ? turnPoint(point, pivotPoint(rect, item.layer.swing?.pivot), -rotation) : point;
       let u = (local.x - rect.x) / rect.width;
       let v = (local.y - rect.y) / rect.height;
       let image = images.get(item.layer.asset);

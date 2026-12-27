@@ -2,6 +2,7 @@
 // layers tree. Pure; the ids are the item keys of scene-edits.js, so a choice in either names the item to select or
 // edit.
 
+import { placed } from '../../scene/format.js';
 import { effectTreeItems } from './scene-effect-edits.js';
 import { soundTimeline, soundTreeGroup } from './scene-sound-edits.js';
 
@@ -106,12 +107,17 @@ export function timelineOf(doc, composition, text, markFrames = MARK_FRAMES) {
         label: text.camera,
         clips: camera.keys.map((key, index) => mark(`key:camera:${index}`, key.atMs, `${key.x}, ${key.y}, ${key.z}`)),
       },
-      ...doc.layers.filter((layer) => layer.keys?.length).map((layer) => ({
-        id: `layer:${layer.id}`,
-        type: 'effect',
-        label: layer.id,
-        clips: layer.keys.map((key, index) => mark(`key:layer:${layer.id}:${index}`, key.atMs, layer.id)),
-      })),
+      ...[...doc.layers, ...doc.actors].flatMap((item) => {
+        let { keys } = placed(doc, composition, item);
+        if (!keys?.length) return [];
+        let kind = item.avatar ? 'actor' : 'layer';
+        return [{
+          id: kind === 'layer' ? `layer:${item.id}` : `motion:${item.id}`,
+          type: 'effect',
+          label: item.id,
+          clips: keys.map((key, index) => mark(`key:${kind}:${item.id}:${index}`, key.atMs, item.id)),
+        }];
+      }),
       ...doc.actors.map((actor) => ({
         id: `actor:${actor.id}`,
         type: 'voice',

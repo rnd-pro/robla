@@ -207,6 +207,7 @@ export const SOUND_KINDS = {
         row('duck', track.duck ?? false, set('duck'), {
           type: 'flag',
         }),
+        row('duckGain', track.duckGain ?? soundLevels(session.state.doc).duck, set('duckGain')),
         row('muted', track.muted ?? false, set('muted'), {
           type: 'flag',
         }),

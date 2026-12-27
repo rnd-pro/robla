@@ -1,5 +1,7 @@
 // Copy of the production editor (English). Components take their text from here, never from their own templates.
 
+import { PARAMETER_LIMIT } from '../../scene/parameter-format.js';
+
 export const EDITOR_TEXT = {
   title: 'Avatar production',
   appName: 'Robla',
@@ -293,6 +295,8 @@ export const EDITOR_TEXT = {
       keyZ: 'Dolly at the playhead',
       keyDx: 'Shift X at the playhead',
       keyDy: 'Shift Y at the playhead',
+      keyRotation: 'Rotation at the playhead (rad)',
+      keyScaleY: 'Vertical scale at the playhead',
       keyOpacity: 'Opacity at the playhead',
       restAtMs: 'Rest frame (ms)',
       atMs: 'At (ms)',
@@ -359,7 +363,7 @@ export const EDITOR_TEXT = {
     parameterDefault: 'Default',
     parameterEase: 'Ease (ms, empty for 800)',
     parameterNote: 'A page sets this value at run time; the fields it follows take the value between min and max.',
-    parameterLimit: 'A scene declares at most 8 parameters.',
+    parameterLimit: `A scene declares at most ${PARAMETER_LIMIT} parameters.`,
     parameterRefused: 'The parameter is not renamed:',
     follows: 'follows',
     motion: {

@@ -2,7 +2,7 @@
 // edit changes the document it is given (the session hands it a copy) and reads nothing else. Items are named by
 // keys: `scene`, `camera`, `layer:<id>`, `actor:<id>`, `fog:<id>`, `dust:<id>`, `cue:<id>`, the sound part's
 // `sound:<id>` and `track:<id>` (scene-sound-edits.js), and the timed keys `key:camera:<index>` (of the composition in
-// view) and `key:layer:<id>:<index>`.
+// view) and `key:layer:<id>:<index>` or `key:actor:<id>:<index>`.
 import { placed } from '../../scene/format.js';
 import { sampleKeys } from '../../scene/timeline.js';
 import { moveSoundTimed, previewSound, removeSound } from './scene-sound-edits.js';
@@ -263,7 +263,7 @@ export function addDust(doc) {
 
 /**
  * Removes an item, with what refers to it: a layer's place overrides, an actor's cues and place overrides, a camera
- * key or a layer key.
+ * key, a layer key or an actor key.
  *
  * @param {any} doc
  * @param {string} key
@@ -301,7 +301,7 @@ export function removeItem(doc, key, composition) {
     track: () => removeSound(doc, 'track', id),
     parameter: () => removeParameter(doc, id),
     key: () => {
-      let keys = id === 'camera' ? doc.compositions[composition].camera.keys : doc.layers.find((layer) => layer.id === rest[1])?.keys;
+      let keys = keysOf(doc, id === 'camera' ? id : rest[1], composition);
       let index = Number(rest.at(-1));
       if (keys && (id !== 'camera' || keys.length > 1)) keys.splice(index, 1);
     },
@@ -309,14 +309,20 @@ export function removeItem(doc, key, composition) {
   kinds[kind]?.();
 }
 
-/** The keyed fields of the camera and of a layer's own motion, with their values where no key gives one. */
+/** The keyed fields of the camera, layers and actors, with their values where no key gives one. */
 const KEYED = {
   camera: {
     x: 0,
     y: 0,
     z: 0,
   },
+  actor: {
+    dx: 0,
+    dy: 0,
+  },
   layer: {
+    rotation: 0,
+    scaleY: 1,
     dx: 0,
     dy: 0,
     opacity: 1,
@@ -324,28 +330,31 @@ const KEYED = {
 };
 
 /**
- * The keys of the camera of a composition (`target` "camera") or of a layer (its id).
+ * The keys of the camera of a composition (`target` "camera") or of a layer or actor (its id).
  *
  * @param {any} doc
  * @param {string} target
  * @param {'desktop' | 'portrait'} composition
  * @returns {any[] | null}
  */
-function keysOf(doc, target, composition) {
+export function keysOf(doc, target, composition) {
   if (target === 'camera') return doc.compositions[composition].camera.keys;
-  return doc.layers.find((layer) => layer.id === target)?.keys ?? null;
+  let override = doc.compositions[composition].place?.[target];
+  return override?.keys ?? doc.layers.find((layer) => layer.id === target)?.keys
+    ?? doc.actors.find((actor) => actor.id === target)?.keys ?? null;
 }
 
 /**
- * The keyed values of the camera or a layer at a time, and the index of its key at that timeline frame (-1 for none).
+ * The keyed values of the camera, layer or actor at a time, and the index of its key at that timeline frame (-1 for none).
  *
  * @param {any} doc
- * @param {string} target "camera" or a layer id
+ * @param {string} target "camera" or a layer or actor id
  * @param {'desktop' | 'portrait'} composition
  * @param {number} atMs
  */
 export function keyAt(doc, target, composition, atMs) {
-  let defaults = KEYED[target === 'camera' ? 'camera' : 'layer'];
+  let kind = doc.actors.some((actor) => actor.id === target) ? 'actor' : 'layer';
+  let defaults = KEYED[target === 'camera' ? 'camera' : kind];
   let keys = keysOf(doc, target, composition) ?? [];
   let sampled = sampleKeys(keys, atMs, defaults);
   let round = (value) => Math.round(value * 100) / 100;
@@ -356,11 +365,11 @@ export function keyAt(doc, target, composition, atMs) {
 }
 
 /**
- * Sets a keyed value of the camera or a layer at a time, adding a key there (with the values as they are) when there
+ * Sets a keyed value of the camera, layer or actor at a time, adding a key there (with the values as they are) when there
  * is none.
  *
  * @param {any} doc
- * @param {string} target "camera" or a layer id
+ * @param {string} target "camera" or a layer or actor id
  * @param {'desktop' | 'portrait'} composition
  * @param {number} atMs
  * @param {string} [field]
@@ -370,9 +379,9 @@ export function setKeyAt(doc, target, composition, atMs, field, value) {
   let now = keyAt(doc, target, composition, atMs);
   let keys = keysOf(doc, target, composition);
   if (!keys) {
-    let layer = doc.layers.find((item) => item.id === target);
-    if (!layer) return;
-    keys = (layer.keys = []);
+    let item = [...doc.layers, ...doc.actors].find((entry) => entry.id === target);
+    if (!item) return;
+    keys = (item.keys = []);
   }
   let key = keys[now.index];
   if (!key) {
@@ -432,7 +441,7 @@ export function moveTimed(doc, key, deltaMs, composition) {
     return;
   }
   if (kind !== 'key') return;
-  let keys = id === 'camera' ? doc.compositions[composition].camera.keys : doc.layers.find((layer) => layer.id === rest[1])?.keys;
+  let keys = keysOf(doc, id === 'camera' ? id : rest[1], composition);
   let moved = keys?.[Number(rest.at(-1))];
   if (!moved) return;
   moved.atMs = clamp(moved.atMs + deltaMs);

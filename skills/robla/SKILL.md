@@ -420,3 +420,9 @@ When wiring compiled `robla` output into a browser player:
 **Tuning a finished avatar:** never edit a packed `avatar.json` by hand to tune motion or expressions. Tune with an overrides file (`robla-avatar-overrides` v1, next to the avatar.json): it names `avatarId` and `avatarSha256` and holds only changed values, each within its declared bounds (`describeOverrides` lists them). Moods and the greeting gesture are avatar data (`moods`, `gestures` in avatar.json, over the engine's `AVATAR_MOODS` and `AVATAR_GESTURES`), so a character can have its own faces and states. Re-packing changes the hash and refuses old overrides: tune again on the new avatar. Run `robla avatar-overrides <avatar.json> [overrides.json]` before shipping; it refuses out-of-bounds values and hash mismatches and reports findings the overrides add (for example `mood.flat`).
 
 **Proven shipped examples:** [`docs/avatars-example.md`](../../docs/avatars-example.md) walks through two characters built this way (`dino`, `rocker`) — their buildscripts, shipped atlases, `avatar-check` results, and the caveat that generated layer sources live outside Git.
+
+## Scene authoring and editor compatibility
+
+Before delivering a scene, open its actual folder with `robla avatar-editor --scene <folder>` using the engine revision intended for playback. Check both compositions, scrub the timeline and inspect the actor, plate and sound controls. Save a working copy, reopen it and compare its keys and track settings. Verify the same scene through the host page with live parameter changes.
+
+When adding a scene property, update the shared schema, runtime, editor controls and timeline where applicable, documentation and a round-trip regression check together. Validate the host’s source and generated scenes with the editor’s engine. A separately bundled player can accept fields missing from the editor. Resolve version drift before release, preserving the authored keys.

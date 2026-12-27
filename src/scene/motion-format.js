@@ -1,11 +1,18 @@
 // The travel of a layer: an offset that moves its plate between two authored stage offsets, by a static `at` or by a
 // parameter bound to `at`. Shapes and the offset rule, read by validate.js, parameter-format.js and timeline.js; pure.
 
-/** Shape of a keyed layer state: `layers[].keys` entries. */
-export const LAYER_KEY = {
+/** Actor motion is limited to translation. */
+export const ACTOR_KEY = {
   atMs: ['number', true],
   dx: ['number', false],
   dy: ['number', false],
+};
+
+/** Plates can also stretch, rotate about the swing pivot and fade. */
+export const LAYER_KEY = {
+  ...ACTOR_KEY,
+  scaleY: ['positive', false],
+  rotation: ['number', false],
   opacity: ['share', false],
 };
 

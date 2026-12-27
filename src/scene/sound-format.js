@@ -76,6 +76,7 @@ export const SOUND_SHAPES = {
     label: ['text', false],
     gain: ['share', false],
     duck: ['flag', false],
+    duckGain: ['share', false],
     muted: ['flag', false],
   },
   soundSource: {

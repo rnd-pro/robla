@@ -426,7 +426,7 @@ export class SceneSession {
   /**
    * Set a keyed value of the camera or a layer at the playhead, adding a key there when there is none.
    *
-   * @param {string} target "camera" or a layer id
+   * @param {string} target "camera" or a layer or actor id
    * @param {string} [field]
    * @param {number} [value]
    */

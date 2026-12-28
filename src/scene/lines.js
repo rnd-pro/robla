@@ -190,6 +190,7 @@ export function createSceneLines({
   };
 
   const self = {
+    audible: () => Boolean(list?.begun && !list.paused && list.voice.audible),
     /**
      * Starts a script, replacing any list in progress (its current line is cancelled with reason `replaced`). Resolves
      * to { status: 'speaking' | 'queued' } or { status: 'refused', errors }. `playing` says whether the scene runs now:

@@ -1,4 +1,5 @@
 import './panels/editor-layers.js';
+import './panels/editor-graph.js';
 import './panels/editor-viewport.js';
 import './panels/editor-inspector.js';
 import './panels/editor-passport.js';
@@ -27,6 +28,11 @@ import { PRODUCTION_TEXT } from './production-text.js';
  * character tab in front.
  */
 export const PANELS = {
+  graph: {
+    title: EDITOR_TEXT.workspaces.production,
+    icon: 'schema',
+    component: 'robla-editor-graph',
+  },
   layers: {
     title: EDITOR_TEXT.layers,
     icon: 'account_tree',

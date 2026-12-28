@@ -1,6 +1,7 @@
 // Scene geometry: where the camera puts an item on the stage, how the stage covers a drawing buffer, and which plate
 // image a composition needs. Pure: shared by the compositor, the player and the file checks.
 import { pickPlate, placed } from './format.js';
+import { fitFrameEdges } from './frame-edges.js';
 
 /**
  * Where an item placed at rest at the stage rectangle `rect` and `depth` is drawn for the camera: scaled around the
@@ -47,9 +48,10 @@ export function stageFit(stage, width, height) {
  * @param {'desktop' | 'portrait'} name
  * @param {import('./format.js').SceneLayer} layer
  * @param {import('./timeline.js').SceneState} state
+ * @param {{ scale: number, x?: number, y?: number }} [fit] Defaults to the full stage.
  */
-export function layerRect(scene, name, layer, state) {
-  let at = placed(scene, name, layer);
+export function layerRect(scene, name, layer, state, fit = { scale: 1 }) {
+  let at = fitFrameEdges(scene, name, placed(scene, name, layer), fit);
   let asset = scene.assets.find((item) => item.id === layer.asset);
   let moved = state.layers[layer.id] ?? {
     dx: 0,
@@ -111,7 +113,7 @@ export function layerWidthsPx(scene, name, fit) {
   let composition = scene.compositions[name];
   let widths = new Map();
   for (let layer of scene.layers) {
-    let at = placed(scene, name, layer);
+    let at = fitFrameEdges(scene, name, placed(scene, name, layer), fit);
     let px = at.width * fit.scale * nearestScale(composition, at.depth);
     widths.set(layer.asset, Math.max(widths.get(layer.asset) ?? 0, px));
   }
@@ -181,7 +183,7 @@ export function layerPlace({ scene, name, state, fit, width, height }, id) {
   let layer = scene.layers.find((item) => item.id === id);
   if (!layer) return null;
   let at = placed(scene, name, layer);
-  let rect = layerRect(scene, name, layer, state);
+  let rect = layerRect(scene, name, layer, state, fit);
   let box = {
     x: fit.x + rect.x * fit.scale,
     y: fit.y + rect.y * fit.scale,

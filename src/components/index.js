@@ -10,4 +10,5 @@ export { RoblaCaptions } from './robla-captions.js';
 export { RoblaPlayer } from './robla-player.js';
 export { RoblaAvatar } from './robla-avatar.js';
 export { RoblaScene } from './robla-scene.js';
+export { RoblaSceneMenu, sceneMenuLabels } from './robla-scene-menu.js';
 export { createCast } from './cast.js';

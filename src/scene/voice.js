@@ -81,6 +81,7 @@ export function createSceneVoice({ recordings, project = null, createAudio }) {
         }),
       });
       speaking = {
+        paused: false,
         clock,
         bridge,
         adapter,
@@ -95,8 +96,20 @@ export function createSceneVoice({ recordings, project = null, createAudio }) {
     step() {
       speaking?.bridge.time(speaking.clock.position());
     },
+    /** Position within the recorded turn, from the same media clock as the mouth. */
+    positionMs: () => speaking?.clock.position() ?? null,
+    pause() {
+      if (!speaking || speaking.paused) return;
+      speaking.paused = true;
+      speaking.clock.stop();
+    },
+    resume() {
+      if (!speaking?.paused) return;
+      speaking.paused = false;
+      speaking.clock.start(speaking.clock.position());
+    },
     /** The turn id being spoken, or null. */
-    speaking: () => speaking?.clock.speechSnapshot()?.turnId ?? null,
+    speaking: () => speaking?.paused ? null : speaking?.clock.speechSnapshot()?.turnId ?? null,
     /** The avatar speaking a line, or null. */
     speaker: () => speaking?.adapter ?? null,
     stop,

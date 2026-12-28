@@ -109,6 +109,10 @@ export class RoblaEditorViewport extends Symbiote {
     });
     this.sub('EDITOR/compareOptions', (options) => {
       this.ref.compare.replaceChildren(...options.map(({ value, label }) => new Option(label, value)));
+      this.ref.compare.value = editor.active?.state.compareValue ?? '';
+    });
+    this.sub('EDITOR/compareValue', (value) => {
+      this.ref.compare.value = value;
     });
   }
 }

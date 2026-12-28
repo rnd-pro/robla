@@ -11,6 +11,7 @@ import { actorRect, layerRect, nearestScale, plateChoices, stageFit } from '../s
 import { SCENE_COMPOSITIONS, migrateScene, placed, sceneShowErrors, validateScene } from '../scene/format.js';
 import { createParameters } from '../scene/parameters.js';
 import { stateAt } from '../scene/timeline.js';
+import { rehearseFrame } from './frame-rehearsal.js';
 
 export const SCENE_FILE = 'scene.json';
 /** Initial transfer of a composition's files at its reference viewport, in bytes (advisory until measured). */
@@ -292,6 +293,14 @@ export function checkSceneFolder(folder, { show = null, uncut = [] } = {}) {
     createParameters(judged).write();
     bottomCutFindings(judged, avatars, uncut, add);
     crossingFindings(judged, avatars, add);
+    for (let view of rehearseFrame(judged)) {
+      if (!view.gaps.length) continue;
+      let at = view.gaps[0].time;
+      let size = view.width + '×' + view.height;
+      let misses = view.gaps.length + ' of ' + view.samples + ' poses';
+      add('camera.frame', 'advisory',
+        `${view.name} ${size} at ${at} ms: a corner lies outside all visible plates in ${misses}`);
+    }
     transferBytes = budgetFindings(folder, scene, avatars, add);
   }
   return {

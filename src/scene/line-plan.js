@@ -1,6 +1,7 @@
 // The pure part of a scene's runtime lines: the rules a script must meet (with the path of each problem), and its timed
 // plan on the scene clock, and the sources of the live voice element and the media clock. No browser API is used here.
 import { timeNarrationText } from '../player/schedule.js';
+import { applyPronunciations } from '../voice/speech-text.js';
 
 /** The longest text a line may carry, in characters. */
 const MAX_LINE_CHARS = 600;
@@ -48,6 +49,11 @@ function fieldErrors(line, path, scene) {
   if (line.atMs !== undefined && (!finite(line.atMs) || line.atMs < 0 || line.atMs > scene.durationMs)) {
     errors.push(`${path}.atMs: must be 0..${scene.durationMs}`);
   }
+  let dictionary = line.dictionary;
+  if (dictionary !== undefined && (!dictionary || typeof dictionary !== 'object' || Array.isArray(dictionary)
+    || Object.entries(dictionary).some(([key, value]) => !key.trim() || typeof value !== 'string' || !value.trim()))) {
+    errors.push(`${path}.dictionary: expected non-empty pronunciations by word`);
+  }
   for (let key of ['lang', 'voice']) {
     if (line[key] !== undefined && (typeof line[key] !== 'string' || !line[key])) errors.push(`${path}.${key}: must be a non-empty string`);
   }
@@ -90,6 +96,31 @@ export function lineErrors(script, scene) {
 }
 
 /**
+ * Time what the browser pronounces. Caption events and actor cues refer to
+ * authored words, including when a single reading expands to several words.
+ * @param {string} text
+ * @param {Record<string, string>} [dictionary]
+ */
+function speechTiming(text, dictionary) {
+  if (!dictionary || !Object.keys(dictionary).length) return timeNarrationText(text);
+  let prepared = applyPronunciations(text, dictionary);
+  let timed = timeNarrationText(prepared.text);
+  let source = [...text.matchAll(/\S+/gu)];
+  let origins = Array.from(prepared.text.matchAll(/\S+/gu), match => prepared.map[match.index]);
+  let cursor = 0;
+  let words = source.map((token, index) => {
+    let startMs = timed.words[cursor]?.startMs ?? timed.durationMs;
+    let endMs = startMs;
+    let limit = source[index + 1]?.index ?? text.length;
+    while (cursor < timed.words.length && origins[cursor] < limit) {
+      endMs = timed.words[cursor++].endMs;
+    }
+    return { text: token[0], startMs, endMs };
+  });
+  return { words, spoken: timed.words, durationMs: timed.durationMs };
+}
+
+/**
  * The timed plan of a valid script: each line's scene start, its words on the scene clock, and its length. A line
  * without `atMs` starts where the previous one's speech and pause end; the first one starts at `origin`, the scene
  * time when the list is given. An explicit `atMs` is a time of the current pass of a looping scene (the one `origin` is
@@ -99,13 +130,14 @@ export function lineErrors(script, scene) {
  * @param {number} [origin]
  * @param {{ loop?: boolean, durationMs?: number }} [scene]
  * @returns {{ id: string, actor: string, atMs: number, text: string, durationMs: number, lang?: string, voice?: string,
- *   cues: any[], words: { text: string, startMs: number, endMs: number }[] }[]}
+ *   cues: any[], spoken?: { text: string, startMs: number, endMs: number }[],
+ *   words: { text: string, startMs: number, endMs: number }[] }[]}
  */
 export function planLines(script, origin = 0, scene = {}) {
   let end = origin;
   let pass = scene.loop ? Math.floor(origin / scene.durationMs) * scene.durationMs : 0;
   return script.lines.map((line) => {
-    let timed = timeNarrationText(line.text);
+    let timed = speechTiming(line.text, line.dictionary);
     let atMs = line.atMs === undefined ? end : pass + line.atMs;
     end = atMs + timed.durationMs;
     return {
@@ -117,6 +149,7 @@ export function planLines(script, origin = 0, scene = {}) {
       lang: line.lang,
       voice: line.voice,
       cues: line.cues ?? [],
+      ...('spoken' in timed ? { spoken: timed.spoken } : {}),
       words: timed.words.map((word) => ({
         text: word.text,
         startMs: atMs + word.startMs,
@@ -141,7 +174,7 @@ export function lineSources(plan) {
     let source = `line:${line.id}`;
     sources[line.id] = source;
     entries.set(source, {
-      words: line.words.map((word) => ({
+      words: line.spoken ?? line.words.map((word) => ({
         text: word.text,
         startMs: word.startMs - line.atMs,
         endMs: word.endMs - line.atMs,

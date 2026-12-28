@@ -7,6 +7,7 @@ import { test } from 'node:test';
 
 import { EDITOR_TEXT } from '../src/production/editor/editor-text.js';
 import { packedLayerView } from '../src/production/editor/packed-layer.js';
+import { cameraPresetFields } from '../src/production/editor/scene-camera-presets.js';
 import { markFramesAt, rulerTicks, sceneStatus, TIMELINE_VIEW_FPS, timelineOf } from '../src/production/editor/scene-views.js';
 import { keyAt, moveTimed, removeItem, setKeyAt } from '../src/production/editor/scene-edits.js';
 import { validateScene } from '../src/scene/format.js';
@@ -14,6 +15,37 @@ import { stateAt } from '../src/scene/timeline.js';
 import { sceneFixture } from './helpers/scene.js';
 
 const TEXT = EDITOR_TEXT.scene;
+
+test('a camera preset survives reopening and stamps an independent move or cut in its composition', () => {
+  let doc = sceneFixture();
+  let keys = doc.compositions.desktop.camera.keys;
+  keys[0].shotDepth = 3;
+  keys[1].shotDepth = 6;
+  let state = stateOf({ doc, composition: 'desktop', playheadMs: 2500 });
+  let session = {
+    state,
+    edit: (change) => change(state.doc),
+    set: (values) => Object.assign(state, values),
+  };
+  let fields = () => cameraPresetFields(session);
+  let action = (id) => fields().actions.find((item) => item.id === id).run();
+  fields().rows.find((item) => item.field === 'presetName').set('Midway');
+  action('save-preset');
+  state.doc = JSON.parse(JSON.stringify(doc));
+  let { desktop, portrait } = state.doc.compositions;
+  assert.equal(validateScene(state.doc).valid, true);
+  assert.equal(portrait.camera.presets, undefined);
+  assert.deepEqual(desktop.camera.presets, [{ name: 'Midway', x: 0, y: -5, z: 0.4, shotDepth: 4 }]);
+  state.playheadMs = 7500;
+  action('apply-preset');
+  assert.equal(stateAt(state.doc, 'desktop', 6250).camera.x, 50);
+  action('cut-preset');
+  action('remove-preset');
+  assert.equal(validateScene(state.doc).valid, true);
+  assert.equal(desktop.camera.keys.length, 4);
+  assert.equal(stateAt(state.doc, 'desktop', 7499).camera.x, 100);
+  assert.equal(stateAt(state.doc, 'desktop', 7500).shotDepth, 4);
+});
 
 /** A scene tab's state as SCENE_STATE starts it, with changes. */
 function stateOf(changes = {}) {

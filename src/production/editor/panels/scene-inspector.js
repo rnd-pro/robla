@@ -1,6 +1,8 @@
 import Symbiote, { html } from '@symbiotejs/symbiote';
 import 'symbiote-ui/control/button';
 import { EDITOR_TEXT } from '../editor-text.js';
+import { keptParameters } from '../scene-parameter-fields.js';
+import { rehearseEdges, shownOf } from '../scene-rehearsal.js';
 import { sceneFieldsOf } from '../scene-fields.js';
 import { sceneContext, sceneEditor } from '../scene-session.js';
 import './scene-sound-lanes.js';
@@ -93,7 +95,50 @@ export class RoblaSceneInspector extends Symbiote {
     hasErrors: false,
     findingRows: [],
     onCheck: () => sceneEditor.active?.check(),
+    onEdges: () => this.#edges(),
+    testing: false,
+    edgeText: '',
+    reports: [],
   };
+
+  #run = 0;
+
+  async #edges() {
+    let session = sceneEditor.active;
+    let preview = session?.preview();
+    let run = ++this.#run;
+    this.$.reports = [];
+    let canvas = this.closest('robla-avatar-editor')?.querySelector('robla-scene-stage canvas');
+    let gl = session?.player && canvas?.getContext('webgl2');
+    if (!preview || session.state.errors.length || !gl) {
+      this.$.edgeText = TEXT.edgeUnavailable;
+      return;
+    }
+    this.$.testing = true;
+    this.$.edgeText = TEXT.edgeProgress;
+    try {
+      let doc = shownOf(preview, keptParameters(session));
+      let reports = await rehearseEdges(doc, session.state.filesUrl, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      if (run !== this.#run) return;
+      this.$.reports = reports.map(({ width, height, name, gaps, samples }) => {
+        let gap = gaps[0];
+        return {
+          size: `${width}×${height}`,
+          detail: TEXT.edgeResult(samples, gaps.length),
+          point: gap ? TEXT.edgeTime(gap.time, ...gap.missed[0]) : '',
+          visit: () => {
+            session.showComposition(name, [width, height]);
+            if (gap) session.stopAt(gap.time);
+          },
+        };
+      });
+      this.$.edgeText = TEXT.edgePreview;
+    } catch (error) {
+      if (run === this.#run) this.$.edgeText = error.message;
+    } finally {
+      if (run === this.#run) this.$.testing = false;
+    }
+  }
 
   #fill() {
     let session = sceneEditor.active;
@@ -113,6 +158,12 @@ export class RoblaSceneInspector extends Symbiote {
   }
 
   renderCallback() {
+    for (let key of ['activeId', 'doc', 'hidden', 'previewed']) this.sub(`SCENE/${key}`, () => {
+      this.#run++;
+      this.$.testing = false;
+      this.$.reports = [];
+      this.$.edgeText = '';
+    }, false);
     for (let key of ['shown', 'selected', 'writable']) this.sub(`SCENE/${key}`, () => this.#fill(), false);
     this.sub('SCENE/playheadMs', () => {
       if (!sceneContext.read('playing')) this.#fill();
@@ -157,7 +208,19 @@ RoblaSceneInspector.template = html`
   <h3>${TEXT.checks}</h3>
   <div class="actions">
     <sn-button size="sm" ${{onclick: 'onCheck', '@disabled': '!SCENE/hasScene'}}>${TEXT.runCheck}</sn-button>
+    <sn-button size="sm" ${{onclick: 'onEdges', '@hidden': '!SCENE/hasScene', '@disabled': 'testing'}}>${TEXT.rehearseEdges}</sn-button>
   </div>
+  <section aria-live="polite" ${{'@hidden': '!edgeText'}}>
+    <small>{{edgeText}}</small>
+    <ul itemize="reports">
+      <template>
+        <li>
+          <sn-button size="sm" process-inner-html="false" ${{onclick: 'visit'}}>{{size}}</sn-button>
+          <span>{{detail}} <small>{{point}}</small></span>
+        </li>
+      </template>
+    </ul>
+  </section>
   <p ${{'@hidden': '!checkText'}}>{{checkText}}</p>
   <ul itemize="findingRows">
     <template>

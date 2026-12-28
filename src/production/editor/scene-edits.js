@@ -356,11 +356,12 @@ export function keyAt(doc, target, composition, atMs) {
   let kind = doc.actors.some((actor) => actor.id === target) ? 'actor' : 'layer';
   let defaults = KEYED[target === 'camera' ? 'camera' : kind];
   let keys = keysOf(doc, target, composition) ?? [];
-  let sampled = sampleKeys(keys, atMs, defaults);
+  let index = keys.findIndex((key) => frameOf(key.atMs) === frameOf(atMs));
+  let sampled = sampleKeys(keys, target === 'camera' && index >= 0 ? keys[index].atMs : atMs, defaults);
   let round = (value) => Math.round(value * 100) / 100;
   return {
     values: Object.fromEntries(Object.keys(defaults).map((field) => [field, round(sampled[field])])),
-    index: keys.findIndex((key) => frameOf(key.atMs) === frameOf(atMs)),
+    index,
   };
 }
 
@@ -373,7 +374,7 @@ export function keyAt(doc, target, composition, atMs) {
  * @param {'desktop' | 'portrait'} composition
  * @param {number} atMs
  * @param {string} [field]
- * @param {number} [value]
+ * @param {number | boolean} [value]
  */
 export function setKeyAt(doc, target, composition, atMs, field, value) {
   let now = keyAt(doc, target, composition, atMs);
@@ -392,7 +393,8 @@ export function setKeyAt(doc, target, composition, atMs, field, value) {
     keys.push(key);
     keys.sort((a, b) => a.atMs - b.atMs);
   }
-  if (field) key[field] = value;
+  if (field && value === undefined) delete key[field];
+  else if (field) key[field] = value;
 }
 
 /**

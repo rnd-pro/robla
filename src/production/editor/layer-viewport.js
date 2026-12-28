@@ -98,7 +98,11 @@ export class RoblaLayerViewport extends Symbiote {
       let image = images[index];
       context.globalAlpha = alpha;
       if (placed.crop) context.drawImage(image, ...placed.crop, placed.x, placed.y, placed.width, placed.height);
-      else context.drawImage(image, placed.x, placed.y, image.naturalWidth * placed.scale, image.naturalHeight * placed.scale);
+      else {
+        let width = image.naturalWidth * placed.scale;
+        let height = image.naturalHeight * (placed.scaleY ?? placed.scale);
+        context.drawImage(image, placed.x, placed.y, width, height);
+      }
     });
     context.globalAlpha = 1;
   }

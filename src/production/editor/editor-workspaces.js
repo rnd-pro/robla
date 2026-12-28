@@ -27,6 +27,21 @@ export const UI_WORKSPACES = [
       0.26),
   },
   {
+    id: 'production',
+    icon: 'schema',
+    view: {
+      stage: 'S2',
+      mode: 'onion',
+    },
+    layout: () => createSplit('horizontal',
+      createPanel('graph'),
+      createSplit('horizontal',
+        createSplit('vertical', createPanel('viewport'), createPanel('perform'), 0.68),
+        createSplit('vertical', createPanel('layers'), createPanel('passport'), 0.52),
+        0.73),
+      0.28),
+  },
+  {
     id: 'sources',
     icon: 'photo_library',
     view: {

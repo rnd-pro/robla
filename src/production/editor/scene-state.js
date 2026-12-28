@@ -42,6 +42,8 @@ export const SCENE_STATE = {
   sounds: null,
   /** @type {string[]} keys of the items hidden in the preview */
   hidden: [],
+  /** @type {number[] | null} Optional preview viewport, independent of the authored stage. */
+  screen: null,
   composition: 'desktop',
   selected: 'scene',
   playheadMs: 0,

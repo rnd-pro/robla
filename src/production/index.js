@@ -6,4 +6,7 @@ export * from './passport.js';
 export { ALPHA_NOISE_MAX, ALPHA_SOLID, SPECK_CONTENT_ALPHA, SPECK_PIXELS, alphaNoise, noiseFindings } from './alpha.js';
 export * from './register.js';
 export * from './commands.js';
+export { inspectGraph, planPart, readyBranch, recordGeneration } from './production-graph.js';
+export { rehearseAvatar } from '../avatar/rehearsal.js';
+export { rehearseFrame } from './frame-rehearsal.js';
 export * from './overrides.js';

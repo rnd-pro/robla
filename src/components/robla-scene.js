@@ -136,7 +136,7 @@ export class RoblaScene extends Symbiote {
   /** Opens or closes the player's aperture as `depth-of-field` asks. */
   #applyFocus() {
     this.#player?.setFocus({
-      aperture: this.hasAttribute('depth-of-field') ? DEFAULT_APERTURE : 0,
+      aperture: this.hasAttribute('depth-of-field') ? null : 0,
     });
   }
 
@@ -197,6 +197,7 @@ export class RoblaScene extends Symbiote {
       if (!current()) return;
       let player = await createScenePlayer(this.ref.canvas, scene, {
         base,
+        defaultAperture: DEFAULT_APERTURE,
         reducedMotion: this.hasAttribute('still') || undefined,
         voice: this.#voice,
         sound: this.hasAttribute('sound') ? {

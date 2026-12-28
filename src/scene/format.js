@@ -20,6 +20,10 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  * }} SceneAsset
  * @typedef {{ atMs: number, dx?: number, dy?: number }} SceneActorKey
  * @typedef {SceneActorKey & { scaleY?: number, rotation?: number, opacity?: number }} SceneLayerKey
+ * @typedef {{ wick: [number, number], height: number, seed?: number }} SceneFlame Wick coordinates from the top left
+ *   and flame height are fractions of the plate, before projection and motion.
+ * @typedef {{ center: [number, number], radius: number, intensity: number, peakMs: number, phase?: number }} SceneCrystal
+ *   Center in plate fractions, radius in plate heights, peak in scene time. Optional lunar angle in degrees from new.
  * @typedef {{
  *   id: string,
  *   asset: string,
@@ -28,8 +32,11 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   y: number,
  *   width: number,
  *   parallax?: number,
+ *   frameEdges?: { left?: number, right?: number, top?: number, bottom?: number, pivotY?: number },
  *   opacity?: number,
  *   windSway?: number,
+ *   flames?: SceneFlame[],
+ *   crystal?: SceneCrystal,
  *   haze?: boolean,
  *   crossing?: string,
  *   keys?: SceneLayerKey[],
@@ -129,13 +136,16 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   tracks: SceneSoundTrack[],
  *   sources: SceneSoundSource[],
  * }} SceneSound
- * @typedef {{ atMs: number, x: number, y: number, z: number }} SceneCameraKey
+ * @typedef {{ name: string, x: number, y: number, z: number, shotDepth?: number }} SceneCameraPreset
+ * @typedef {{ atMs: number, x: number, y: number, z: number, cut?: boolean, shotDepth?: number }} SceneCameraKey
+ *   A cut holds the previous framing and focus until this key. Moves between optical depths ease in inverse depth.
+ *   The composition's focusDepth remains the reference plane for pan and parallax.
  * @typedef {{
  *   stage: { width: number, height: number },
  *   safe?: SceneRect,
  *   maxAspect?: number,
  *   restAtMs?: number,
- *   camera: { focusDepth: number, keys: SceneCameraKey[] },
+ *   camera: { focusDepth: number, aperture?: number, keys: SceneCameraKey[], presets?: SceneCameraPreset[] },
  *   place?: Record<string, Partial<SceneLayer & SceneActor>>,
  * }} SceneComposition
  * @typedef {{
@@ -149,7 +159,7 @@ export const DEFAULT_PORTRAIT_ASPECT = 0.8;
  *   actors: SceneActor[],
  *   atmosphere?: SceneAtmosphere,
  *   cues?: SceneCue[],
- *   interaction?: { pointer?: { reach: number }, tilt?: { reach: number, optional?: boolean } },
+ *   interaction?: { idleOnly?: boolean, pointer?: { reach: number }, tilt?: { reach: number, optional?: boolean } },
  *   compositions: { desktop: SceneComposition, portrait: SceneComposition },
  *   motion?: { reduced?: Partial<Record<keyof typeof import('./validate.js').REDUCED_MOTION, string>> },
  *   fallback?: { posters?: Partial<Record<'desktop' | 'portrait', string>> },

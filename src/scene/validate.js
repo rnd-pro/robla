@@ -1,11 +1,12 @@
 // Validation of a `robla-scene-v1` document: its vocabulary, the shape of every part (unknown keys are refused with
-// their path) and the rules between the parts; `migrateScene` brings an older document up to it. Pure, importing only
-// the sound part's shapes, so every scene module can read its constants.
+// their path) and the rules between the parts. The module is pure so every scene module can read its constants.
 import { SOUND_FIELDS, SOUND_SHAPES, soundErrors } from './sound-format.js';
 import { EFFECT_FIELDS, EFFECT_SHAPES, effectErrors } from './effects-format.js';
 import { cueErrors } from './cue-format.js';
 import { ACTOR_KEY, LAYER_KEY, MOTION_FIELDS, SWING_SHAPE, TRAVEL_SHAPE } from './motion-format.js';
 import { PLACE, travelOverrideErrors } from './place-format.js';
+import { CAMERA_SHAPE, cameraPresetErrors } from './camera-presets.js';
+import { FRAME_EDGE_SHAPE, frameEdgeErrors } from './frame-edges.js';
 
 export const SCENE_SCHEMA = 'robla-scene-v1';
 /** The versions `migrateScene` reads: v0 is v1 without `sound`. */
@@ -173,8 +174,11 @@ const SHAPES = {
     y: ['number', true],
     width: ['positive', true],
     parallax: ['number', false],
+    frameEdges: [FRAME_EDGE_SHAPE, false],
     opacity: ['share', false],
     windSway: ['windSway', false],
+    flames: [['flame'], false],
+    crystal: ['crystal', false],
     travel: [TRAVEL_SHAPE, false],
     swing: [SWING_SHAPE, false],
     haze: ['flag', false],
@@ -234,6 +238,7 @@ const SHAPES = {
     turn: ['text', false],
   },
   interaction: {
+    idleOnly: ['flag', false],
     pointer: [{ reach: ['atLeastZero', true] }, false],
     tilt: [{
       reach: ['atLeastZero', true],
@@ -249,15 +254,7 @@ const SHAPES = {
     safe: [RECT, false],
     maxAspect: ['positive', false],
     restAtMs: ['number', false],
-    camera: [{
-      focusDepth: ['positive', true],
-      keys: [[{
-        atMs: ['number', true],
-        x: ['number', true],
-        y: ['number', true],
-        z: ['number', true],
-      }], true],
-    }, true],
+    camera: [CAMERA_SHAPE, true],
     place: ['place', false],
   },
   motion: {
@@ -395,7 +392,10 @@ function timingErrors(doc) {
     });
   };
   doc.actors.forEach((actor, index) => ordered(actor.keys, `actors[${index}].keys`));
-  doc.layers.forEach((layer, index) => ordered(layer.keys, `layers[${index}].keys`));
+  doc.layers.forEach((layer, index) => {
+    ordered(layer.keys, `layers[${index}].keys`);
+    if (layer.crystal?.peakMs > doc.durationMs) errors.push(`layers[${index}].crystal.peakMs: exceeds scene duration`);
+  });
   (doc.cues ?? []).forEach((cue, index) => within(cue.atMs, `cues[${index}]`));
   for (let name of SCENE_COMPOSITIONS) {
     let composition = doc.compositions[name];
@@ -409,7 +409,10 @@ function timingErrors(doc) {
 }
 
 /** The nearest z any composition's camera comes to. */
-const nearestOf = (doc) => Math.max(...SCENE_COMPOSITIONS.flatMap((name) => doc.compositions[name].camera.keys.map((key) => key.z)));
+const nearestOf = (doc) => Math.max(...SCENE_COMPOSITIONS.flatMap((name) => {
+  let { keys, presets = [] } = doc.compositions[name].camera;
+  return [...keys, ...presets].map((key) => key.z);
+}));
 
 /** Every item stays farther than the nearest the camera comes, so the projection never divides by zero or flips. */
 function depthErrors(doc) {
@@ -435,6 +438,7 @@ function compositionErrors(doc) {
   let errors = [];
   for (let name of SCENE_COMPOSITIONS) {
     let { stage, safe, maxAspect } = doc.compositions[name];
+    errors.push(...cameraPresetErrors(doc.compositions[name].camera.presets, `compositions.${name}.camera.presets`));
     if (maxAspect !== undefined && name !== 'portrait') errors.push(`compositions.${name}.maxAspect: only the portrait composition has one`);
     if (safe && (safe.x < 0 || safe.y < 0 || safe.x + safe.width > stage.width || safe.y + safe.height > stage.height)) {
       errors.push(`compositions.${name}.safe: must lie inside the stage`);
@@ -479,6 +483,7 @@ export function validateScene(doc) {
     errors.push(
       ...duplicateErrors(scene),
       ...referenceErrors(scene),
+      ...frameEdgeErrors(scene),
       ...timingErrors(scene),
       ...depthErrors(scene),
       ...compositionErrors(scene),

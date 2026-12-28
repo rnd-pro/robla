@@ -105,6 +105,16 @@ test('a preloaded line plays from memory on the element that loaded it', async (
   assert.equal(made.length, 1, 'no new element for the line');
   assert.equal(made[0].loads, 1, 'the clip is not loaded again');
   assert.equal(made[0].paused, false);
+  made[0].currentTime = .315;
+  voice.pause();
+  assert.equal(made[0].paused, true);
+  assert.equal(voice.positionMs(), 315);
+  assert.equal(voice.speaking(), null);
+  voice.resume();
+  assert.equal(made[0].paused, false);
+  assert.equal(made[0].currentTime, .315);
+  assert.equal(voice.speaking(), 'guest');
   voice.dispose();
+  assert.equal(voice.positionMs(), null);
   assert.equal(made[0].paused, true);
 });

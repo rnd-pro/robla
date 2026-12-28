@@ -13,6 +13,8 @@ import { assertWriter, writeAtomic } from './lock.js';
 import { sha256Hex } from '../hash.js';
 import { avatarFindings, checkOverrides, OVERRIDES_FILE } from './overrides.js';
 import { inventoryCharacter } from './passport.js';
+import { graphCommands } from './graph-commands.js';
+import { inspectGraph } from './production-graph.js';
 import { qualityCommands } from './quality-commands.js';
 import { reviewCommands } from './review-commands.js';
 import { sourceCommands } from './source-commands.js';
@@ -80,6 +82,11 @@ export function createProductionCommands({ catalogFolder = DEFAULT_CATALOG } = {
 
   /** @type {Record<string, { stages: string[], description: string, run: (args: any) => any }>} */
   let commands = {
+    ...graphCommands({
+      liveAvatar: LIVE_AVATAR,
+      readWorkspace,
+      change,
+    }),
     ...reviewCommands({
       readWorkspace,
       change,
@@ -411,11 +418,19 @@ const SEVERITY_WEIGHT = {
 export function suggest(workspace, severities = new Map()) {
   if (!workspace) return [];
   let actions = ws.staleVariants(workspace).map((entry) => ({
-    action: 'variant.judge',
+    action: workspace.graph?.[entry.slot] ? 'production.prepare' : 'variant.judge',
     target: `${entry.slot}/${entry.variant}`,
     reason: `stale: ${entry.reason}`,
     weight: 3,
   }));
+  for (let branch of inspectGraph(workspace)) {
+    if (branch.open.length) actions.push({
+      action: 'production.plan',
+      target: branch.slot,
+      reason: branch.open.join(', '),
+      weight: 3,
+    });
+  }
   let now = new Date().toISOString();
   // A waiver a person granted, or one an agent proposed and a person has yet to decide, needs no further action.
   let waived = (check, subject) => workspace.decisions.some((decision) => decision.type === 'waiver' && decision.state !== 'declined'
@@ -469,4 +484,3 @@ export function suggest(workspace, severities = new Map()) {
   }
   return actions.sort((a, b) => b.weight - a.weight);
 }
-

@@ -25,12 +25,13 @@ const vec2 TAPS[12] = vec2[12](
   vec2(0.433, 0.25), vec2(0.0, 0.5), vec2(-0.433, 0.25), vec2(-0.433, -0.25), vec2(0.0, -0.5), vec2(0.433, -0.25)
 );
 vec4 blurred(sampler2D image, vec2 uv) {
-  vec2 perPixel = vec2(dFdx(uv.x), dFdy(uv.y));
+  // Project the whole screen-space disc into texture space, including at quarter turns.
+  mat2 perPixel = mat2(dFdx(uv), dFdy(uv));
   if (u_blur < 0.5) return texture(image, uv);
   float bias = max(0.0, log2(u_blur / 3.0));
   vec4 sum = vec4(0.0);
   for (int i = 0; i < 12; i++) {
-    vec2 at = uv + TAPS[i] * u_blur * perPixel;
+    vec2 at = uv + (perPixel * TAPS[i]) * u_blur;
     float inside = step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0);
     sum += texture(image, at, bias) * inside;
   }
@@ -61,36 +62,39 @@ export function blurOf(focus, depth, cameraZ) {
  * items takes as long as one between far ones), the aperture opens and closes. Without easing it jumps.
  *
  * @param {{ depth: number }} start
+ * @param {() => number} [apertureOf] Current composition's setting, including edits and layout switches.
  */
-export function createFocusEase(start) {
+export function createFocusEase(start, apertureOf = () => 0) {
   let shown = {
     inverse: 1 / start.depth,
-    aperture: 0,
+    aperture: apertureOf(),
   };
-  let goal = {
-    inverse: shown.inverse,
-    aperture: 0,
-  };
+  let inverse = shown.inverse;
+  /** @type {number | null} */
+  let override = null;
   return {
     /**
-     * @param {Partial<SceneFocus>} next `aperture` 0 turns depth of field off
+     * @param {{depth?: number, aperture?: number | null}} next Zero disables blur. Null restores the camera setting.
      */
     set(next) {
-      if (next.depth !== undefined) goal.inverse = 1 / next.depth;
-      if (next.aperture !== undefined) goal.aperture = next.aperture;
+      if (next.depth !== undefined) inverse = 1 / next.depth;
+      if (next.aperture !== undefined) override = next.aperture;
     },
     /**
      * Moves the shown focus on by `dt` seconds and returns it, or null while it is off.
      *
      * @param {number} dt
      * @param {boolean} [jump]
+     * @param {number} [shotDepth] Authored optical focus takes effect on this frame. Keep the requested aperture.
      * @returns {SceneFocus | null}
      */
-    step(dt, jump = false) {
+    step(dt, jump = false, shotDepth) {
       let k = jump ? 1 : 1 - Math.exp(-dt / FOCUS_S);
-      shown.inverse += (goal.inverse - shown.inverse) * k;
-      shown.aperture += (goal.aperture - shown.aperture) * k;
-      if (goal.aperture === 0 && shown.aperture < 0.05) shown.aperture = 0;
+      if (shotDepth !== undefined) shown.inverse = 1 / shotDepth;
+      else shown.inverse += (inverse - shown.inverse) * k;
+      let aperture = override ?? apertureOf();
+      shown.aperture += (aperture - shown.aperture) * k;
+      if (aperture === 0 && shown.aperture < 0.05) shown.aperture = 0;
       return shown.aperture > 0 ? {
         depth: 1 / shown.inverse,
         aperture: shown.aperture,
@@ -98,8 +102,8 @@ export function createFocusEase(start) {
     },
     /** The focus asked for. */
     goal: () => ({
-      depth: 1 / goal.inverse,
-      aperture: goal.aperture,
+      depth: 1 / inverse,
+      aperture: override ?? apertureOf(),
     }),
   };
 }
@@ -134,6 +138,7 @@ function alphaGrid(image) {
  *   scene: import('./format.js').SceneDocument,
  *   name: 'desktop' | 'portrait',
  *   state: import('./timeline.js').SceneState,
+ *   fit?: ReturnType<typeof import('./geometry.js').stageFit>,
  *   items: { kind: string, id: string, depth: number, layer?: any, actor?: any }[],
  *   images: Map<string, CanvasImageSource & { width: number, height: number }>,
  *   grids: WeakMap<object, ReturnType<typeof alphaGrid>>,
@@ -142,7 +147,7 @@ function alphaGrid(image) {
  * }} options `items` far to near, as drawn; `point` in stage units
  * @returns {{ kind: 'plate' | 'actor', id: string, depth: number } | null}
  */
-export function pickItem({ scene, name, state, items, images, grids, point, actorAt }) {
+export function pickItem({ scene, name, state, fit, items, images, grids, point, actorAt }) {
   for (let item of [...items].reverse()) {
     if (item.kind === 'actor') {
       let rect = actorRect(scene, name, scene.actors.find((actor) => actor.id === item.id), item.actor.canvas, state);
@@ -153,7 +158,7 @@ export function pickItem({ scene, name, state, items, images, grids, point, acto
         depth: item.depth,
       };
     } else if (item.kind === 'plate' && (state.layers[item.id]?.opacity ?? 1) > 0) {
-      let rect = layerRect(scene, name, item.layer, state);
+      let rect = layerRect(scene, name, item.layer, state, fit);
       let rotation = state.layers[item.id]?.rotation ?? 0;
       let local = rotation ? turnPoint(point, pivotPoint(rect, item.layer.swing?.pivot), -rotation) : point;
       let u = (local.x - rect.x) / rect.width;

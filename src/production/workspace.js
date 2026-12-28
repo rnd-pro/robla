@@ -5,6 +5,7 @@
 // Pure functions over plain data; every change returns a new workspace, so the caller decides when to write it.
 
 import { STAGES, SEVERITIES, compareVersions, diffCatalogItem } from './catalog.js';
+import { staleGraphVariants, validateGraph } from './production-graph.js';
 
 export const WORKSPACE_SCHEMA = 'robla-avatar-workspace';
 export const WORKSPACE_FILE = 'avatar.workspace.json';
@@ -41,6 +42,7 @@ export function createWorkspace({ id, name = id, canvas, lock = {} }) {
       note: '',
     }])),
     slots: {},
+    graph: {},
     snapshots: [],
     decisions: [],
     lessons: [],
@@ -58,6 +60,11 @@ export function validateWorkspace(workspace) {
     return { valid: false, errors: [`workspace: schema must be "${WORKSPACE_SCHEMA}" version 1`] };
   }
   if (!isText(workspace.id)) errors.push('workspace: needs an id');
+  try {
+    validateGraph(workspace);
+  } catch (error) {
+    errors.push(error.message);
+  }
   if (!(Number.isInteger(workspace.canvas?.width) && Number.isInteger(workspace.canvas?.height))) errors.push('workspace: canvas needs an integer width and height');
   for (let [id, version] of Object.entries(workspace.catalog?.lock ?? {})) {
     if (!/^\d+\.\d+\.\d+$/.test(version)) errors.push(`workspace: catalog lock pins ${id} to "${version}", not x.y.z`);
@@ -115,8 +122,9 @@ export const selectedVariant = (workspace, slotId) => {
  * @returns {Array<{ slot: string, variant: string, reason: string }>}
  */
 export function staleVariants(workspace) {
-  let stale = [];
+  let stale = staleGraphVariants(workspace);
   for (let [slotId, slot] of Object.entries(workspace.slots)) {
+    if (workspace.graph?.[slotId]) continue;
     for (let [variantId, passport] of Object.entries(slot.variants)) {
       if (!passport.parent) continue;
       let parentSlot = workspace.slots[passport.parent.slot];
@@ -143,6 +151,10 @@ export function selectVariant(workspace, slotId, variantId) {
  * person sees which judgements an agent made and can overrule them).
  */
 export function judgeVariant(workspace, slotId, variantId, status, note = '', judgedBy = null) {
+  if (status === 'accepted' && workspace.graph?.[slotId]) {
+    let stale = staleVariants(workspace).find((item) => item.slot === slotId && item.variant === variantId);
+    if (stale) throw new Error(slotId + ': ' + stale.reason);
+  }
   if (!VARIANT_STATUSES.includes(status)) throw new Error(`workspace: unknown variant status ${status}`);
   if (!workspace.slots[slotId]?.variants[variantId]) throw new Error(`workspace: ${slotId} has no variant ${variantId}`);
   let next = clone(workspace);

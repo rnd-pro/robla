@@ -169,6 +169,7 @@ export function parseTreeId(id) {
  * @property {number} x
  * @property {number} y
  * @property {number} scale parent pixels per image pixel
+ * @property {number} [scaleY] vertical scale of a separately generated map
  */
 
 /**
@@ -176,6 +177,10 @@ export function parseTreeId(id) {
  * @returns {PlacedImage}
  */
 function placed(variant) {
+  if (variant.placement) return {
+    file: variant.file,
+    ...variant.placement,
+  };
   let registration = variant.registration;
   return {
     file: variant.file,
@@ -224,9 +229,9 @@ export function variantView(workspace, slotId, variantId = null, selection = {})
     parent: parentVariant ? {
       slot: parentSlotId,
       ...placed(parentVariant),
-      x: 0,
-      y: 0,
-      scale: 1,
+      x: parentVariant.placement?.x ?? 0,
+      y: parentVariant.placement?.y ?? 0,
+      scale: parentVariant.placement?.scale ?? 1,
     } : null,
     siblings: Object.keys(slot.variants).filter((other) => other !== id),
     passport: variant,

@@ -333,9 +333,10 @@ export class SceneSession {
   /**
    * @param {'desktop' | 'portrait'} composition
    */
-  showComposition(composition) {
+  showComposition(composition, screen = null) {
     this.set({
       composition,
+      screen,
     });
   }
 
@@ -428,7 +429,7 @@ export class SceneSession {
    *
    * @param {string} target "camera" or a layer or actor id
    * @param {string} [field]
-   * @param {number} [value]
+   * @param {number | boolean} [value]
    */
   setKeyAt(target, field, value) {
     this.edit((doc) => setKeyAt(doc, target, this.state.composition, this.state.playheadMs, field, value));

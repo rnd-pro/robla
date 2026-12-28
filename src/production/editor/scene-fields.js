@@ -4,7 +4,9 @@
 import { placed } from '../../scene/format.js';
 import { SCENE_CUE_KINDS, SCENE_GAZES } from '../../scene/validate.js';
 import { EDITOR_TEXT } from './editor-text.js';
-import { EFFECT_KINDS_FIELDS, reducedParticlesRow } from './scene-effect-fields.js';
+import { cameraPresetFields } from './scene-camera-presets.js';
+import { frameEdgeFields } from './scene-edge-fields.js';
+import { EFFECT_KINDS_FIELDS, crystalFields, flameFields, reducedParticlesRow } from './scene-effect-fields.js';
 import { itemOf, keyAt, keysOf, parseKey } from './scene-edits.js';
 import { choices, removing, row } from './scene-field-rows.js';
 import { declaredParameterFields, parameterActions, parameterRows } from './scene-parameter-fields.js';
@@ -26,6 +28,15 @@ function keyed(session, target, labels) {
   let { values, index } = keyAt(doc, target, composition, playheadMs);
   let rows = Object.entries(labels).map(([field, label]) => row(label, values[field], (value) => session.setKeyAt(target, field, value)));
   let keys = keysOf(doc, target, composition) ?? [];
+  if (target === 'camera' && index >= 0) {
+    let key = keys[index];
+    if (index > 0) {
+      rows.push(row('keyCut', key.cut ?? false, (value) => session.setKeyAt(target, 'cut', value || undefined), {
+        type: 'flag',
+      }));
+    }
+    rows.push(row('keyShotDepth', key.shotDepth, (value) => session.setKeyAt(target, 'shotDepth', value)));
+  }
   let kind = doc.actors.some((actor) => actor.id === target) ? 'actor' : 'layer';
   let clip = target === 'camera' ? `key:camera:${index}` : `key:${kind}:${target}:${index}`;
   let action = index < 0 ? {
@@ -73,6 +84,13 @@ const KINDS = {
           type: 'flag',
         }),
         row('pointerReach', doc.interaction?.pointer?.reach ?? 0, sway('pointer')),
+        row('idleOnly', doc.interaction?.idleOnly ?? false, (idleOnly) => {
+          session.edit((next) => {
+            (next.interaction ??= {}).idleOnly = idleOnly;
+          });
+        }, {
+          type: 'flag',
+        }),
         row('tiltReach', doc.interaction?.tilt?.reach ?? 0, sway('tilt')),
         reducedParticlesRow(session),
         ...soundSceneRows(session),
@@ -85,6 +103,7 @@ const KINDS = {
   camera: (session) => {
     let { doc, composition } = session.state;
     let entry = doc.compositions[composition];
+    let presets = cameraPresetFields(session);
     let keys = keyed(session, 'camera', {
       x: 'keyX',
       y: 'keyY',
@@ -94,12 +113,14 @@ const KINDS = {
       title: `${TEXT.groups.camera}: ${TEXT.compositions[composition]}`,
       rows: [
         row('focusDepth', entry.camera.focusDepth, (value) => session.setField('camera', 'focusDepth', value)),
+        row('aperture', entry.camera.aperture ?? 0, (value) => session.setField('camera', 'aperture', value)),
         row('restAtMs', entry.restAtMs ?? 0, (value) => session.edit((next) => {
           next.compositions[composition].restAtMs = value;
         })),
         ...keys.rows,
+        ...presets.rows,
       ],
-      actions: keys.actions,
+      actions: [...keys.actions, ...presets.actions],
       note: keys.note,
     };
   },
@@ -112,21 +133,27 @@ const KINDS = {
     let layer = itemOf(doc, key);
     let at = placed(doc, composition, layer);
     let set = (field) => (value) => session.setField(key, field, value);
-    let keys = keyed(session, layer.id, {
+    let fixed = layer.frameEdges;
+    let stationary = { rows: [], actions: [], note: '' };
+    let keys = fixed ? stationary : keyed(session, layer.id, {
       dx: 'keyDx',
       dy: 'keyDy',
       opacity: 'keyOpacity',
       rotation: 'keyRotation',
       scaleY: 'keyScaleY',
     });
-    let motion = layerMotionFields(session, key);
+    let motion = fixed ? stationary : layerMotionFields(session, key);
+    let edges = frameEdgeFields(session, key);
+    let flames = flameFields(session, key);
+    let crystal = crystalFields(session, key);
     return {
       title: `${layer.id} (${layer.asset})`,
       rows: [
         ...['x', 'y', 'width', 'depth', 'parallax', 'opacity'].map((field) => row(field, at[field] ?? (field === 'opacity' || field === 'parallax' ? 1 : ''), set(field))),
-        row('windSway', layer.windSway ?? 0, set('windSway'), {
+        ...edges.rows,
+        ...(fixed ? [] : [row('windSway', layer.windSway ?? 0, set('windSway'), {
           label: TEXT.effects.fields.windSway,
-        }),
+        })]),
         row('haze', layer.haze ?? false, set('haze'), {
           type: 'flag',
         }),
@@ -143,11 +170,16 @@ const KINDS = {
         ...bindRows(session, key, 'opacity', TEXT.fields.opacity),
         ...keys.rows,
         ...motion.rows,
+        ...flames.rows,
+        ...crystal.rows,
       ],
-      note: [keys.note, motion.note].filter(Boolean).join(' '),
+      note: [edges.note, keys.note, motion.note].filter(Boolean).join(' '),
       actions: [
+        ...edges.actions,
         ...keys.actions,
         ...motion.actions,
+        ...flames.actions,
+        ...crystal.actions,
         removing(session, key),
       ],
     };

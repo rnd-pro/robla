@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { decodePng } from '../avatar/png.js';
+import { sourcePlacements } from './source-placements.js';
 import { ALPHA_NOISE_MAX, ALPHA_SOLID, alphaNoise, cleaned, noiseFindings, noiseMeasures, withoutStudioBackground } from './alpha.js';
 import { colourMatchIn, landmarkResidual, registerLayer } from './register.js';
 import { MASTER_SLOT, createWorkspace } from './workspace.js';
@@ -344,18 +345,23 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
     return images.get(path);
   };
   let masterFile = files[MASTER_SLOT].files.master;
-  let { image: masterImage } = read(masterFile);
+  let { image: masterImage, sha256: masterHash } = read(masterFile);
   let canvas = {
     width: masterImage.width,
     height: masterImage.height,
   };
   let workspace = previous ? structuredClone(previous) : createWorkspace({ id, name, canvas, lock });
+  let layouts = sourcePlacements(folder, masterHash, workspace.graph);
   let findings = [];
   let order = Object.keys(files).sort((a, b) => (a === MASTER_SLOT ? -1 : b === MASTER_SLOT ? 1 : a.localeCompare(b)));
   for (let slotId of order) {
     let { files: variants, selected } = files[slotId];
-    let parentSlot = slotId === MASTER_SLOT ? null : parents[slotId] ?? MASTER_SLOT;
-    let register = !(Object.hasOwn(parents, slotId) && parents[slotId] === null);
+    let pose = workspace.graph?.[slotId]?.inputs.find((input) => input.role === 'pose');
+    let parentSlot = slotId === MASTER_SLOT ? null : pose?.slot ?? parents[slotId] ?? MASTER_SLOT;
+    let reference = layouts.isGuide(slotId) || workspace.graph?.[slotId]?.kind === 'map';
+    let register = !reference && !(Object.hasOwn(parents, slotId) && parents[slotId] === null);
+    let framing = slotId === MASTER_SLOT && !layouts.scene;
+    let layer = slotId !== MASTER_SLOT && !reference;
     let known = workspace.slots[slotId];
     let slotClass = known?.layerClass ?? layerClass(slotId);
     let slot = {
@@ -371,30 +377,36 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
       if (seen.has(sha256)) continue;
       seen.set(sha256, variantId);
       let old = Object.values(known?.variants ?? {}).find((passport) => passport.sha256 === sha256);
+      let placement = layouts.get(slotId, sha256);
       let parent = null;
       if (parentSlot) {
-        let parentPath = files[parentSlot]?.files[files[parentSlot].selected];
+        let source = files[parentSlot];
+        let parentPath = source?.files[workspace.slots[parentSlot]?.selected ?? source.selected];
         if (parentPath) parent = { slot: parentSlot, ...read(parentPath) };
       }
       // An unchanged file keeps its passport, parent included: a layer made from an older master stays stale until it is
       // remade or judged, even though it could be registered on the new one. A passport from before the landmark
       // residual is measured again on the same parent, keeping what people decided.
       let remeasure = Boolean(old?.registration && !old.registration.landmarkMethod && parent && old.parent?.sha256 === parent.sha256);
-      let passport = old && !remeasure ? old : {
+      let layoutChanged = Boolean(placement) !== Boolean(old?.placement)
+        || reference !== Boolean(old?.reference)
+        || (slotId === MASTER_SLOT && framing === Boolean(old?.sceneMaster));
+      let passport = old && !remeasure && !layoutChanged ? old : {
         ...passportFor(image, {
           file: path,
           sha256,
-          canvas: register ? canvas : undefined,
+          canvas: register && !placement ? canvas : undefined,
           parent,
           register,
-          framing: slotId === MASTER_SLOT,
-          layer: slotId !== MASTER_SLOT,
+          framing,
+          layer,
           layerClass: slotClass,
           at,
         }),
         status: old?.status ?? (slotId === MASTER_SLOT && variantId === 'master' ? 'accepted' : 'candidate'),
         note: old?.note ?? '',
         ...(old?.judgedBy ? { judgedBy: old.judgedBy } : {}),
+        ...(old?.generation ? { generation: old.generation } : {}),
       };
       if (passport === old) {
         // A passport measured on another noise baseline, or before there was one, gets its alpha measured again on the
@@ -402,17 +414,21 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
         let alpha = old.alpha?.noiseBaseline === ALPHA_NOISE_MAX ? old.alpha : alphaMeasures(image);
         let kept = {
           ...old,
+          file: path,
           alpha,
         };
         passport = {
           ...kept,
           findings: [
             ...old.findings.filter((finding) => !finding.check.startsWith('registration.') && finding.check !== 'layer.alpha-noise'),
-            ...noiseFindings(kept, slotId !== MASTER_SLOT),
+            ...noiseFindings(kept, layer),
             ...registrationFindings(kept, canvas),
           ],
         };
       }
+      if (slotId === MASTER_SLOT && layouts.scene) passport.sceneMaster = true;
+      if (reference) passport.reference = true;
+      if (placement) passport.placement = placement;
       slot.variants[variantId] = passport;
       findings.push(...passport.findings);
     }

@@ -5,8 +5,9 @@ import { test } from 'node:test';
 
 import { createSceneLines } from '../src/scene/lines.js';
 import { createLineRun } from '../src/scene/line-run.js';
-import { createAmbientClock } from '../src/scene/ambient.js';
-import { lineErrors, planLines } from '../src/scene/line-plan.js';
+import { createAmbientClock, createMotionClock } from '../src/scene/ambient.js';
+import { lineErrors, lineSources, planLines } from '../src/scene/line-plan.js';
+import { prepareSceneSpeech } from '../src/scene/pronunciation.js';
 import { stateAt } from '../src/scene/timeline.js';
 import { sceneFixture } from './helpers/scene.js';
 
@@ -18,6 +19,30 @@ function script(lines = [
 ]) {
   return { lines };
 }
+
+test('Rioplatense speech is opt-in, locale-bound and keeps the caption and cue indices', async () => {
+  let text = '¿Ya llegó? Mirá el brillo.';
+  let languages = ['es-AR', 'es', 'es-ES', 'es-MX', 'ru-RU', 'en-US'];
+  let source = script(languages.map((lang, i) => ({ id: 's' + i, actor: 'host', text, lang })));
+  assert.deepEqual(await prepareSceneSpeech(source), source);
+  let filtered = await prepareSceneSpeech(source, { rioplatense: true });
+  assert.deepEqual(filtered.lines.slice(1), source.lines.slice(1));
+  let plan = planLines(filtered, 3000);
+  let voice = lineSources(plan).entries.get('line:s0');
+  assert.equal(voice.words.map(word => word.text).join(' '), '¿sha shegó? Mirá el brisho.');
+  assert.equal(plan[0].words.map(word => word.text).join(' '), text);
+  assert.equal(voice.words.at(-1).startMs + 3000, plan[0].words.at(-1).startMs);
+  assert.equal(source.lines[0].dictionary, undefined);
+});
+
+test('manual readings override accent hints without shifting the next word', async () => {
+  let line = { id: 's', actor: 'host', text: 'Ya   llegó', lang: 'es-AR', dictionary: { Ya: 'Ahora mismo' } };
+  let prepared = await prepareSceneSpeech(script([line]), { rioplatense: true });
+  let plan = planLines(prepared);
+  let spoken = lineSources(plan).entries.get('line:s').words;
+  assert.deepEqual(spoken.map(word => word.text), ['Ahora', 'mismo', 'shegó']);
+  assert.equal(plan[0].words[1].startMs, spoken[2].startMs);
+});
 
 /** A clock the test moves by hand, and a voice that records what it was asked to do. */
 function harness({ noAvatar = false } = {}) {
@@ -282,6 +307,28 @@ test('a jump of the scene clock leaves ambient time where it was; a seek brings 
   assert.equal(ambient.at(4000), before, 'ambient time does not jump with the scene clock');
   ambient.reset(5000);
   assert.equal(ambient.at(5000), 5000);
+});
+
+test('a corrected word advances the mechanism continuously while pause holds and replay resets its time', () => {
+  let clock = createMotionClock();
+  let cue = 1000;
+  clock.step(cue, 0, true);
+  cue += 277;
+  let shown = clock.step(cue, 17, true);
+  assert.ok(shown > 1016 && shown < 1020);
+  let corrected = stateAt(scene, 'desktop', cue, { motionMs: shown });
+  assert.deepEqual(corrected.layers, stateAt(scene, 'desktop', shown).layers);
+  assert.deepEqual(corrected.camera, stateAt(scene, 'desktop', cue).camera);
+  assert.equal(clock.step(cue, 0, true), shown);
+  for (let frame = 0; frame < 120; frame++) {
+    cue += 17;
+    let next = clock.step(cue, 17, false);
+    assert.ok(next >= shown && next - shown < 29);
+    shown = next;
+  }
+  assert.ok(Math.abs(shown - cue) < 1);
+  clock.reset();
+  assert.equal(clock.step(300, 17, true), 300);
 });
 
 test('ambient time drives only particles, sway and lightning: the camera keeps the scene time', () => {

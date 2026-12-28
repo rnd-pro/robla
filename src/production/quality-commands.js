@@ -19,6 +19,10 @@ const MASKED_CHECKS = new Set([
 ]);
 /** The longest side of a mask view, in pixels, unless asked otherwise. */
 const MASK_VIEW = 320;
+const frameTime = (message) => {
+  let match = /at ([\d.]+) ms/.exec(message);
+  return match ? Number(match[1]) : null;
+};
 /** Pixels of context around the problem pixels. */
 const MASK_MARGIN = 8;
 const WAIVER_ORDER = [
@@ -303,7 +307,7 @@ export function sceneQualityReview(folder, { uncut = [] } = {}) {
       } : null,
       frame: composition ? {
         composition,
-        timeMs: /at rest/.test(finding.message) ? 0 : null,
+        timeMs: /at rest/.test(finding.message) ? 0 : frameTime(finding.message),
       } : null,
     };
   });

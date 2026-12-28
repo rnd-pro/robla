@@ -51,13 +51,12 @@ function replace(state, pattern, replacer) {
 }
 
 /**
- * @param {string} source
- * @param {{ dictionary?: Record<string, string> | Map<string, string> | null }} [options]
- * @returns {{ text: string, sourceIndex: (spokenIndex: number) => number }}
+ * Apply only the authored word readings. Keep punctuation and caption offsets.
+ * @param {string} original
+ * @param {Record<string, string> | Map<string, string> | null} dictionary
+ * @returns {ReturnType<typeof start>}
  */
-export function prepareSpeech(source, { dictionary = null } = {}) {
-  let original = String(source ?? '');
-  let words = WORDS[isRussian(original) ? 'ru' : 'en'];
+export function applyPronunciations(original, dictionary) {
   let state = start(original);
 
   let entries = dictionary instanceof Map ? [...dictionary.entries()] : Object.entries(dictionary || {});
@@ -66,6 +65,18 @@ export function prepareSpeech(source, { dictionary = null } = {}) {
     let lookup = new Map(entries);
     state = replace(state, new RegExp(`(?<![\\p{L}\\p{N}_])(${keys.join('|')})(?![\\p{L}\\p{N}_])`, 'gu'), (match) => lookup.get(match) ?? match);
   }
+  return state;
+}
+
+/**
+ * @param {string} source
+ * @param {{ dictionary?: Record<string, string> | Map<string, string> | null }} [options]
+ * @returns {{ text: string, sourceIndex: (spokenIndex: number) => number }}
+ */
+export function prepareSpeech(source, { dictionary = null } = {}) {
+  let original = String(source ?? '');
+  let words = WORDS[isRussian(original) ? 'ru' : 'en'];
+  let state = applyPronunciations(original, dictionary);
 
   let steps = [
     [/[₀-₉]/g, (ch) => SUBSCRIPT[ch]],

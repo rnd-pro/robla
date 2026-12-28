@@ -182,6 +182,11 @@ export function createLiveVoiceAudio({
       rate = value;
       audio.playbackRate = value;
     },
+    /** Silent stand-ins advance the clock but have no voice for the mixer to follow. */
+    get audible() {
+      if (line) return Boolean(utterance && speaking && started);
+      return !audio.paused && !audio.ended;
+    },
     get paused() { return line ? !speaking : audio.paused; },
     get seeking() { return line ? false : audio.seeking; },
     get ended() { return line ? ended : audio.ended; },

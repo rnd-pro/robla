@@ -3,14 +3,17 @@
 // pure state at that time (camera, layers, moods, looks), with no gesture replayed and no line spoken. Its sound, when
 // asked for, follows the same clock. An editor shows each change of the document at once with setScene.
 import { createActorHost } from './actor-host.js';
-import { createAmbientClock } from './ambient.js';
+import { createAmbientClock, createMotionClock } from './ambient.js';
 import { createSceneCompositor } from './compositor.js';
 import { createFocusEase } from './focus.js';
 import { createSceneRuntime } from './scene-runtime.js';
+import { planLines } from './line-plan.js';
 import { stageFit } from './geometry.js';
 import { compositionFor, validateScene } from './format.js';
 import { createPlateCache } from './plates.js';
 import { createPointerSteer } from './pointer-steer.js';
+import { sceneView } from './scene-view.js';
+import { createShotEase, createShotReturn } from './shot-return.js';
 import { createSceneSound } from './sound.js';
 import { actorStatesAt, cuesBetween, sceneTime, stateAt } from './timeline.js';
 import { createSceneVoice } from './voice.js';
@@ -25,6 +28,11 @@ export { loadScene } from './load.js';
 /**
  * @typedef {{
  *   base: string | URL,
+ *   resolveAsset?: (path: string) => string,
+ *   followSpeech?: boolean,
+ *   speechTiming?: 'auto' | 'sync' | 'async',
+ *   finishPush?: boolean,
+ *   defaultAperture?: number,
  *   reducedMotion?: boolean,
  *   autoplay?: boolean,
  *   voice?: import('./voice.js').SceneVoiceOptions | null,
@@ -35,7 +43,11 @@ export { loadScene } from './load.js';
  * }} ScenePlayerOptions `base` resolves the scene's file references; `voice` speaks its line cues (without it they
  *   are skipped); `sound` plays the scene's sound part (see createSceneSound; silent until `player.sound.unlock()` from a
  *   gesture); `onFail` is called when a lost context has not come back after `lostTimeoutMs`; `onFrame` reports
- *   each drawn frame with the CPU time of its update and draw.
+ *   each drawn frame with the CPU time of its update and draw. With `followSpeech: false` the scene keeps its own
+ *   clock through speech corrections. Auto uses aligned recording time for clips and smooth, speech-triggered
+ *   movement for browser lines. `finishPush` accelerates the final camera move before easing to its endpoint.
+ *   `resolveAsset` maps the document's relative paths to packaged resources.
+ *   `defaultAperture` applies only when a composition omits its own setting.
  */
 
 /**
@@ -50,6 +62,11 @@ export { loadScene } from './load.js';
  */
 export async function createScenePlayer(canvas, scene, {
   base,
+  resolveAsset,
+  followSpeech = true,
+  speechTiming = 'auto',
+  finishPush = false,
+  defaultAperture = 0,
   reducedMotion = prefersReducedMotion(),
   autoplay = true,
   voice: voiceOptions = null,
@@ -58,6 +75,7 @@ export async function createScenePlayer(canvas, scene, {
   onFail,
   onFrame,
 }) {
+  if (!['auto', 'sync', 'async'].includes(speechTiming)) throw new RangeError('Unknown scene speech timing.');
   scene = structuredClone(scene);
   let gl = canvas.getContext('webgl2', {
     premultipliedAlpha: true,
@@ -76,7 +94,17 @@ export async function createScenePlayer(canvas, scene, {
   let name = compositionFor(scene, canvas.clientWidth, canvas.clientHeight);
   let fit = stageFit(scene.compositions[name].stage, width, height);
   let maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  let url = (path) => new URL(path, base).href;
+  let url = resolveAsset ?? ((path) => new URL(path, base).href);
+  let transition = createShotReturn();
+  let shot = createShotEase({ finishPush });
+  let shotName = name;
+  let cutAtMs;
+  let settling = false;
+
+  let resetShot = () => {
+    shot.reset();
+    settling = false;
+  };
 
   let compositor = null;
   let plates = createPlateCache({
@@ -107,29 +135,34 @@ export async function createScenePlayer(canvas, scene, {
   let actorById = new Map(actors.map((actor) => [actor.id, actor]));
   let voice = voiceOptions ? createSceneVoice(voiceOptions) : null;
   let ambient = createAmbientClock();
+  let motion = createMotionClock();
   let runtime = createSceneRuntime({
     scene,
     reducedMotion,
     actorOf: (id) => actorById.get(id)?.live ?? null,
     onEnd: (ms) => {
+      if (!followSpeech) return;
       position = ms;
       if (playing) anchor = performance.now() - position;
     },
     onJump: ({ from, to }) => {
+      if (!followSpeech) return;
       ambient.jump(from, to);
+      motion.reset();
+      resetShot();
       firedTo = to;
       applyStates(sceneTime(scene, to));
     },
   });
   let sound = soundOptions ? createSceneSound(scene, {
-    base, parameterLevel: (id) => runtime.parameterLevel(id),
+    base, resolveAsset, parameterLevel: (id) => runtime.parameterLevel(id),
     ...soundOptions,
   }) : null;
   let liveOf = (id) => actorById.get(id)?.live;
   let lineTurns = (doc) => doc.cues.filter((cue) => cue.kind === 'line').map((cue) => cue.turn);
   let focus = createFocusEase({
     depth: scene.compositions[name].camera.focusDepth,
-  });
+  }, () => scene.compositions[name].camera.aperture ?? defaultAperture);
   /** Counts setScene calls, so a slower load of an older version never replaces a newer one. */
   let version = 0;
   let resizes = 0;
@@ -161,6 +194,8 @@ export async function createScenePlayer(canvas, scene, {
     canvas,
     reducedMotion,
     looks,
+    lens: () => player,
+    restDepth: () => scene.compositions[name].camera.focusDepth,
     actors: () => actors,
   });
   steerer.read(scene);
@@ -174,8 +209,26 @@ export async function createScenePlayer(canvas, scene, {
   // The line clips load after the first frame, so they never delay it.
   ready.then(() => voice?.preload(lineTurns(scene)));
 
-  /** Elapsed scene time, not wrapped: a looping scene counts its passes. */
-  let elapsed = (now) => (runtime.lines.active() ? runtime.lines.positionMs() : playing ? now - anchor : position);
+  let recordingAt = 0;
+  let timing = () => {
+    if (!followSpeech) return 'timeline';
+    if (runtime.lines.active()) return speechTiming === 'auto' ? 'async' : speechTiming;
+    if (voice?.speaker()) return speechTiming === 'auto' ? 'sync' : speechTiming;
+    return 'timeline';
+  };
+  /** Elapsed scene time, counting each pass of a looping scene. */
+  let elapsed = (now) => {
+    if (followSpeech && runtime.lines.active()) return runtime.lines.positionMs();
+    if (!playing) return position;
+    if (voice && timing() === 'sync') {
+      // Do not re-fire the triggering cue while the decoder starts. Hand off
+      // continuously to the scene clock when this turn ends or is blocked.
+      let at = Math.max(firedTo, recordingAt + voice.positionMs());
+      anchor = now - at;
+      return at;
+    }
+    return now - anchor;
+  };
 
   let lineContext = () => ({
     scene,
@@ -190,7 +243,7 @@ export async function createScenePlayer(canvas, scene, {
     }
   };
 
-  let perform = (cue) => {
+  let perform = (cue, pass) => {
     let actor = actorById.get(cue.actor);
     if (actor) {
       let { live } = actor;
@@ -201,9 +254,17 @@ export async function createScenePlayer(canvas, scene, {
           else if (!reducedMotion || voice?.speaker() === live) live.wave();
         },
         look: () => looks.set(actor.id, cue.value),
-        line: () => runtime.lines.active() || voice?.say(cue, live, () => {
-          live.setState(actorStatesAt(scene, sceneTime(scene, elapsed(performance.now())))[actor.id].mood);
-        }),
+        line: () => {
+          if (runtime.lines.active() || !voice) return;
+          recordingAt = pass + cue.atMs;
+          if (speechTiming !== 'async' && followSpeech) {
+            resetShot();
+            motion.reset();
+          }
+          voice.say(cue, live, () => {
+            live.setState(actorStatesAt(scene, sceneTime(scene, elapsed(performance.now())))[actor.id].mood);
+          });
+        },
       };
       kinds[cue.kind]?.();
     }
@@ -217,7 +278,7 @@ export async function createScenePlayer(canvas, scene, {
     while (start < to) {
       let pass = scene.loop ? Math.floor(start / length) * length : 0;
       let end = scene.loop ? Math.min(to, pass + length) : to;
-      for (let cue of cuesBetween(scene, start - pass, end - pass)) perform(cue);
+      for (let cue of cuesBetween(scene, start - pass, end - pass)) perform(cue, pass);
       if (!scene.loop) break;
       start = end;
     }
@@ -243,6 +304,7 @@ export async function createScenePlayer(canvas, scene, {
     runtime.frame(ran, dt * 1000);
     if (playing && !scene.loop && !holding && ran >= scene.durationMs) {
       fire(firedTo, scene.durationMs + 1);
+      voice?.stop();
       playing = false;
       position = scene.durationMs;
       ran = position;
@@ -251,23 +313,41 @@ export async function createScenePlayer(canvas, scene, {
       firedTo = ran;
     }
     voice?.step();
-    steerer.steer(dt);
     let timeMs = sceneTime(scene, ran);
-    ambient.step(ran, dt * 1000, playing && runtime.lines.active() && !runtime.lines.paused());
+    let inShot = playing || (timeMs > 0 && timeMs < scene.durationMs);
+    steerer.steer(dt, inShot || transition.active());
+    ambient.step(ran, dt * 1000, followSpeech && playing && runtime.lines.active() && !runtime.lines.paused());
     let ambientMs = ambient.at(ran);
     if (scene.loop) ambientMs = sceneTime(scene, ambientMs);
-    let state = stateAt(scene, name, timeMs, { reducedMotion, ambientMs });
+    let tracking = timing() === 'async';
+    let advancing = playing || (!scene.loop && ran >= scene.durationMs);
+    let motionElapsed = motion.step(ran, advancing ? dt * 1000 : 0, tracking);
+    // Keep a cut behind both its spoken cue and the action it concludes.
+    let frameMs = sceneTime(scene, Math.min(ran, motionElapsed));
+    let motionMs = sceneTime(scene, motionElapsed);
+    let state = stateAt(scene, name, frameMs, { reducedMotion, ambientMs, motionMs });
+    state.practicalSeconds = reducedMotion ? 0 : now / 1000;
+    if (name !== shotName || state.cutAtMs !== cutAtMs || transition.active()) resetShot();
+    shotName = name;
+    cutAtMs = state.cutAtMs;
+    if (!reducedMotion && (tracking || settling)) {
+      let steady = shot.step(state, scene.compositions[name].camera, playing || !inShot ? dt : 0);
+      settling = tracking || inShot || !steady;
+      if (!settling) shot.reset();
+    }
     state.camera.x += steerer.sway.x;
     state.camera.y += steerer.sway.y;
-    state.focus = focus.step(dt, reducedMotion);
+    transition.frame(state, name, dt);
+    state.focus = focus.step(dt, reducedMotion || !dt, inShot ? state.shotDepth : undefined);
     compositor.draw(state, name, now);
     sound?.step({
-      elapsedMs: ran,
-      timeMs,
+      elapsedMs: motionElapsed,
+      motionRate: motion.rate(),
+      timeMs: motionMs,
       playing,
       composition: name,
       camera: state.camera,
-      speaking: Boolean(voice?.speaking()),
+      speaking: Boolean(voice?.speaking()) || runtime.lines.audible(),
       actor: liveOf,
     });
     let cpuMs = performance.now() - begin;
@@ -293,11 +373,14 @@ export async function createScenePlayer(canvas, scene, {
       frame = 0;
       if (playing) position = elapsed(performance.now());
       runtime.lines.pause();
-      voice?.stop();
+      voice?.pause();
       sound?.halt();
     } else if (!frame) {
       if (playing) anchor = performance.now() - position;
-      if (playing) runtime.lines.resume(lineContext());
+      if (playing) {
+        runtime.lines.resume(lineContext());
+        voice?.resume();
+      }
       last = null;
       frame = globalThis.requestAnimationFrame(draw);
     }
@@ -317,18 +400,22 @@ export async function createScenePlayer(canvas, scene, {
     /** Plays from the current position; a scene that ended starts again. */
     play() {
       if (playing) return;
+      transition.cancel();
       if (!scene.loop && position >= scene.durationMs) player.seek(0);
       playing = true;
       anchor = performance.now() - position;
       firedTo = position;
-      if (!document.hidden) runtime.lines.resume(lineContext());
+      if (!document.hidden) {
+        runtime.lines.resume(lineContext());
+        voice?.resume();
+      }
     },
     pause() {
       if (!playing) return;
       position = elapsed(performance.now());
       playing = false;
       runtime.lines.pause();
-      voice?.stop();
+      voice?.pause();
       sound?.halt();
     },
     /**
@@ -338,17 +425,30 @@ export async function createScenePlayer(canvas, scene, {
      */
     seek(timeMs) {
       if (runtime.lines.active()) return;
+      transition.cancel();
+      resetShot();
       position = sceneTime(scene, timeMs);
       anchor = performance.now() - position;
       firedTo = position;
       ambient.reset(position);
+      motion.reset();
       voice?.stop();
       sound?.halt();
       applyStates(position);
     },
+    /** Stop speech and ease the camera and props from the displayed frame to the resting composition. */
+    returnToRest(durationMs = 850) {
+      player.pause();
+      player.stopLines();
+      player.seek(scene.compositions[name].restAtMs ?? 0);
+      focus.set({ depth: scene.compositions[name].camera.focusDepth });
+      return transition.start(reducedMotion ? 0 : durationMs);
+    },
     /** The scene time now, in ms. */
     position: () => sceneTime(scene, elapsed(performance.now())),
     playing: () => playing,
+    /** Current clock selection, including an ordinary timeline without voice. */
+    speechTiming: timing,
     /** The composition in use: `desktop` or `portrait`. */
     composition: () => name,
     /** The hosted avatar of an actor, by id. */
@@ -357,27 +457,13 @@ export async function createScenePlayer(canvas, scene, {
     uncut: () => actors.filter((actor) => actor.uncut()).map((actor) => actor.id),
     /**
      * Depth of field: focuses on a scene depth, and opens or closes the aperture (blur radius in stage units of what
-     * lies far behind the focus; 0 turns it off). The focus eases to it, or jumps with reduced motion.
-     *
-     * @param {Partial<import('./focus.js').SceneFocus>} next
+     * lies far behind the focus). Zero turns it off, null follows the active camera again.
      */
-    setFocus(next) {
-      focus.set(next);
-    },
+    setFocus: focus.set,
     /** The focus asked for last: `{ depth, aperture }`. */
-    focus: () => focus.goal(),
-    /**
-     * What the last frame shows at a point of the viewport, near to far: a plate where it is not clear, or an actor
-     * where its avatar draws; null for none (see pickItem).
-     *
-     * @param {number} clientX
-     * @param {number} clientY
-     * @returns {{ kind: 'plate' | 'actor', id: string, depth: number } | null}
-     */
-    pick(clientX, clientY) {
-      let box = canvas.getBoundingClientRect();
-      return compositor.pick(((clientX - box.left) / box.width) * canvas.width, ((clientY - box.top) / box.height) * canvas.height);
-    },
+    focus: focus.goal,
+    setAutoFocus: steerer.setAutoFocus,
+    ...sceneView(canvas, compositor, dpr),
     /**
      * Shows another version of the scene from the next frame on, at the same time: plates and actors it shares with
      * the one shown are kept, new ones are loaded first. Resolves false when a later call replaced this one.
@@ -399,6 +485,9 @@ export async function createScenePlayer(canvas, scene, {
         return false;
       }
       let at = sceneTime(next, elapsed(performance.now()));
+      voice?.stop();
+      resetShot();
+      motion.reset();
       scene = structuredClone(next);
       runtime.replaceScene(scene, actors.filter((actor) => !nextActors.includes(actor)).map((actor) => actor.id));
       for (let actor of actors) if (!nextActors.includes(actor)) actor.live.dispose();
@@ -421,6 +510,8 @@ export async function createScenePlayer(canvas, scene, {
     setParameters: (values) => runtime.setParameters(values),
     /** The values set now, by parameter id. */
     parameterValues: () => runtime.parameterValues(),
+    /** Returns the same timed words and line starts that speak() uses, from scene time zero. */
+    planLines: (script) => planLines(script, 0, scene),
     /** Speaks runtime lines (lines.js): resolves `{ status }`, or `{ status: 'refused', errors }`. */
     speak: (script) => (voice?.stop(), runtime.lines.speak(script, lineContext())),
     /** Cancels the line in progress and ends the list; the scene keeps playing. */
@@ -441,27 +532,6 @@ export async function createScenePlayer(canvas, scene, {
       return () => listeners.delete(listener);
     },
     /**
-     * Where a layer is drawn in the last frame, in CSS pixels of the canvas (top left origin): `x` and `y` the centre
-     * after its swing, `width` and `height` the drawn size before it, `scale` CSS pixels per stage unit, `rotation`
-     * in radians (clockwise), `opacity`, `visible`, `composition`. Null for an unknown id, before the first frame or
-     * while the context is lost. Place page text with translate(x px, y px) translate(-50%, -50%) rotate(rotation rad).
-     *
-     * @param {string} id
-     * @returns {{ x: number, y: number, width: number, height: number, scale: number, rotation: number, opacity: number, visible: boolean, composition: string } | null}
-     */
-    layerPlace(id) {
-      let at = compositor.place(id);
-      if (!at) return null;
-      return {
-        ...at,
-        x: at.x / dpr,
-        y: at.y / dpr,
-        width: at.width / dpr,
-        height: at.height / dpr,
-        scale: at.scale / dpr,
-      };
-    },
-    /**
      * Calls `listener` with no arguments after each frame is drawn, so a page can read layerPlace in step with the
      * scene. Returns a function that stops it. Without listeners a frame does no extra work.
      *
@@ -473,6 +543,7 @@ export async function createScenePlayer(canvas, scene, {
       return () => drawListeners.delete(listener);
     },
     dispose() {
+      transition.cancel();
       globalThis.cancelAnimationFrame(frame);
       globalThis.clearTimeout(lostTimer);
       disposed = true;

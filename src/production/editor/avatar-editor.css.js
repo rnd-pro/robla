@@ -157,6 +157,48 @@ export default css`
       padding: var(--editor-pad);
     }
 
+    & :is(robla-editor-rehearsal, robla-editor-graph) {
+      display: grid;
+      gap: var(--editor-gap);
+    }
+
+    & robla-editor-graph {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      height: 100%;
+      overflow: auto;
+      padding: var(--editor-pad);
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+
+      & .actions {
+        display: flex;
+        flex-wrap: wrap;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding-block: var(--editor-gap);
+        gap: var(--editor-gap);
+        background: var(--sn-sys-surface);
+      }
+
+      & article {
+        padding: var(--editor-gap);
+        border-inline-start: 2px solid var(--sn-sys-accent);
+        background: var(--sn-sys-surface-raised);
+
+        &[data-open] {
+          border-color: var(--sn-sys-on-surface-faint);
+        }
+      }
+
+      & label {
+        display: grid;
+        min-width: 0;
+        gap: var(--sn-space-xs);
+      }
+    }
+
     & robla-editor-layers {
       --sn-empty-state-height: auto;
 
@@ -202,13 +244,8 @@ export default css`
           min-height: 0;
         }
 
-        & robla-layer-viewport {
+        & :is(robla-layer-viewport, robla-avatar) {
           width: calc(100% * var(--view-scale));
-          height: calc(100% * var(--view-scale));
-          place-self: safe center;
-        }
-
-        & robla-avatar {
           height: calc(100% * var(--view-scale));
           place-self: safe center;
         }

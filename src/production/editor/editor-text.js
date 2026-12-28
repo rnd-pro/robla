@@ -1,6 +1,6 @@
 // Copy of the production editor (English). Components take their text from here, never from their own templates.
-
 import { PARAMETER_LIMIT } from '../../scene/parameter-format.js';
+import { MAX_CAMERA_PRESETS, MAX_PRESET_NAME } from '../../scene/camera-presets.js';
 
 export const EDITOR_TEXT = {
   title: 'Avatar production',
@@ -22,6 +22,7 @@ export const EDITOR_TEXT = {
   noRig: 'No packed rig (out/avatar.json) yet: pack the character to see its layers',
   viewport: 'Viewport',
   view: 'View',
+  master: 'Master',
   background: 'Background',
   inspector: 'Inspector',
   noLiveAvatar: 'The inspector tunes the packed rig: pack the character (out/avatar.json) first',
@@ -71,6 +72,7 @@ export const EDITOR_TEXT = {
   },
   compareWith: 'Compare with',
   workspaces: {
+    production: 'Production graph',
     overview: 'Overview',
     sources: 'Sources',
     rig: 'Rig',
@@ -231,6 +233,16 @@ export const EDITOR_TEXT = {
     addLightning: 'Add lightning',
     addGrade: 'Add colour grade',
     effects: {
+      addCrystal: 'Add crystal glow',
+      removeCrystal: 'Remove crystal glow',
+      addFlame: 'Add flame',
+      removeFlame: (number) => `Remove flame ${number}`,
+      flame: {
+        wickX: (number) => `Wick ${number} X (0–1)`,
+        wickY: (number) => `Wick ${number} Y (0–1)`,
+        height: (number) => `Flame ${number} height (0–1)`,
+        seed: (number) => `Flame ${number} seed`,
+      },
       names: {
         particles: 'Particles',
         wind: 'Wind',
@@ -243,6 +255,12 @@ export const EDITOR_TEXT = {
         live: 'Live',
       },
       fields: {
+        crystalX: 'Crystal centre X (0–1)',
+        crystalY: 'Crystal centre Y (0–1)',
+        crystalRadius: 'Radius in plate heights',
+        crystalPeak: 'Glow peak (ms)',
+        crystalMoon: 'Show moon',
+        crystalPhase: 'Moon phase (0–360°)',
         depth: 'Depth',
         count: 'Drops',
         intensity: 'Intensity',
@@ -290,9 +308,14 @@ export const EDITOR_TEXT = {
       mood: 'Mood at start',
       gaze: 'Gaze',
       focusDepth: 'Focus depth',
+      aperture: 'Aperture (0 = off)',
       keyX: 'Pan X at the playhead',
       keyY: 'Pan Y at the playhead',
       keyZ: 'Dolly at the playhead',
+      keyCut: 'Cut to this shot',
+      keyShotDepth: 'Shot focus depth (optional)',
+      presetName: 'New preset name',
+      cameraPreset: 'Saved shot',
       keyDx: 'Shift X at the playhead',
       keyDy: 'Shift Y at the playhead',
       keyRotation: 'Rotation at the playhead (rad)',
@@ -311,6 +334,7 @@ export const EDITOR_TEXT = {
       drift: 'Drift',
       count: 'Motes',
       pointerReach: 'Pointer sway',
+      idleOnly: 'Follow pointer and tilt only at rest',
       tiltReach: 'Tilt sway (0 for none)',
       gain: 'Gain',
       range: 'Range (depth, empty for none)',
@@ -352,8 +376,23 @@ export const EDITOR_TEXT = {
     removeKey: 'Remove the key at the playhead',
     keyAt: (/** @type {number} */ atMs) => `Key at ${atMs} ms`,
     noKeyHere: 'No key at the playhead: the values shown are interpolated',
+    savePreset: 'Save current shot',
+    applyPreset: 'Apply smoothly',
+    cutPreset: 'Cut to shot',
+    removePreset: 'Remove preset',
+    invalidPreset: `Enter a unique preset name (1–${MAX_PRESET_NAME} characters).`,
+    presetLimit: `This composition already has ${MAX_CAMERA_PRESETS} presets.`,
+    presetSaved: (name) => `Saved camera preset “${name}”.`,
     checks: 'Checks',
     runCheck: 'Check the folder',
+    rehearseEdges: 'Rehearse edges',
+    edgePreview: 'Preview only · Select a size to see the first gap or inspect the shot.',
+    edgeProgress: 'Checking plate transparency…',
+    edgeUnavailable: 'Open a valid stage to check plate transparency.',
+    edgeResult: (count, missing) => missing
+      ? `${missing} of ${count} frames with gaps`
+      : `${count} frames sampled · No gaps found`,
+    edgeTime: (time, x, y) => `First gap at ${time} ms (${x}, ${y})`,
     resetParameters: 'Reset parameters',
     addParameter: 'Add parameter',
     parameter: 'Parameter',

@@ -6,8 +6,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { encodePng } from '../src/avatar/png.js';
+import { rehearseFrame } from '../src/production/frame-rehearsal.js';
+import { previewSize } from '../src/production/editor/scene-rehearsal.js';
 import { checkSceneFolder, imageSize } from '../src/production/scene-check.js';
 import { sceneFixture } from './helpers/scene.js';
+import { layerRect, stageFit, stateAt, validateScene } from '../src/scene/index.js';
 
 const EXAMPLE_AVATAR = new URL('../examples/avatar/avatar.json', import.meta.url);
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -37,6 +40,13 @@ function sceneFolder(t, change = () => {}) {
   copyFileSync(EXAMPLE_AVATAR, join(folder, 'avatars', 'test-host', 'avatar.json'));
   scene.actors[0].avatar = 'robla-example';
   scene.actors[0].sha256 = sha256(readFileSync(EXAMPLE_AVATAR));
+  // The original timeline fixture leaves the lower edge bare when the grass travels.
+  scene.layers[0].width = 2000;
+  scene.compositions.portrait.place.sky = {
+    x: -1250,
+    y: -50,
+    width: 3400,
+  };
   // The grass covers the actor's bottom line at rest in both compositions.
   scene.layers[1].x = 0;
   scene.layers[1].width = 1600;
@@ -58,6 +68,69 @@ function sceneFolder(t, change = () => {}) {
 }
 
 const ids = (result) => result.findings.map((finding) => `${finding.severity} ${finding.id}`);
+
+test('a camera move can uncover a corner even when the opening frame is covered', (t) => {
+  let folder = sceneFolder(t, (scene) => {
+    scene.compositions.desktop.camera.keys[1].y = 1200;
+  });
+  let gaps = checkSceneFolder(folder).findings.filter((item) => item.id === 'camera.frame');
+  assert.ok(gaps.length > 0);
+  assert.ok(gaps.every((item) => /desktop .* at [1-9]/.test(item.message)));
+});
+
+test('a shared landscape stage opens in the chosen camera and tests transparency between corners', () => {
+  let scene = sceneFixture();
+  scene.compositions.portrait.stage = scene.compositions.desktop.stage;
+  assert.deepEqual(previewSize(scene, 'portrait', null), [390, 844]);
+  let views = [previewSize(scene, 'desktop', [160, 90])];
+  scene.layers[0].width = 2000;
+  scene.layers[0].x = -200;
+  let masks = new Map(scene.assets.map(({ id, width, height }) => [id, {
+    width,
+    height,
+    alpha: new Uint8Array(width * height).fill(255),
+  }]));
+  assert.equal(rehearseFrame(scene, views, masks)[0].gaps.length, 0);
+  let { alpha, width } = masks.get('sky');
+  for (let i = 0; i < 8; i++) alpha.fill(0, i * width + 28, i * width + 36);
+  assert.equal(rehearseFrame(scene, views)[0].gaps.length, 0);
+  let [gap] = rehearseFrame(scene, views, masks)[0].gaps;
+  assert.equal(gap.time, 0);
+  assert.equal(gap.missed[0][1], 0.5);
+  assert.ok(gap.missed[0][0] > 0.5 && gap.missed[0][0] < 159.5);
+});
+
+test('a protected plate keeps its contact line and hides its margins across cuts, moves and pointer travel', () => {
+  let scene = sceneFixture();
+  let sky = scene.layers[0];
+  let { stage, camera } = scene.compositions.desktop;
+  let fit = stageFit(stage, 829, 720);
+  Object.assign(sky, {
+    width: 920,
+    x: 340,
+    parallax: 0.7,
+    frameEdges: { left: 0.08, right: 0.12, pivotY: 0.7 },
+  });
+  Object.assign(camera.keys[1], { cut: true, x: 650, z: -1 });
+  assert.deepEqual(validateScene(scene).errors, []);
+  let widths = [];
+  for (let time of [0, 4999, 5000, 7400, 10000]) {
+    for (let offset of [-70, 70]) {
+      let state = stateAt(scene, 'desktop', time);
+      state.camera.x += offset;
+      let rect = layerRect(scene, 'desktop', sky, state, fit);
+      let plain = layerRect(scene, 'desktop', { ...sky, frameEdges: undefined }, state, fit);
+      assert.ok(fit.x + (rect.x + rect.width * 0.08) * fit.scale < 0);
+      assert.ok(fit.x + (rect.x + rect.width * 0.88) * fit.scale > 829);
+      assert.ok(Math.abs(rect.y + rect.height * 0.7 - plain.y - plain.height * 0.7) < 1e-6);
+      widths.push(rect.width / plain.width);
+    }
+  }
+  assert.ok(Math.max(...widths) - Math.min(...widths) < 1e-6);
+  assert.ok(widths[0] < 2, 'fit the viewport crop, not the entire stage');
+  scene.compositions.portrait.place.sky = { keys: [{ atMs: 0, dx: 5 }] };
+  assert.ok(validateScene(scene).errors.some((message) => message.includes('stationary plate')));
+});
 
 test('image sizes come from PNG and WebP headers', () => {
   assert.deepEqual(imageSize(png(7, 5)), {

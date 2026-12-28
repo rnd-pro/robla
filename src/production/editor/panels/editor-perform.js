@@ -4,6 +4,7 @@ import 'symbiote-ui/display/EmptyState/EmptyState.js';
 import { editor } from '../editor-session.js';
 import { avatarGestures, avatarMoods, listPhrases, playGesture, playMood, speakPhrase, stopSpeaking } from '../editor-perform.js';
 import { EDITOR_TEXT } from '../editor-text.js';
+import './editor-rehearsal.js';
 
 /**
  * `<robla-editor-perform>`: the live avatar's emotions, its own gestures and phrases. An emotion button shows that
@@ -99,6 +100,7 @@ export class RoblaEditorPerform extends Symbiote {
 RoblaEditorPerform.template = html`
   <sn-empty-state ${{'@hidden': 'EDITOR/hasRig'}}>${EDITOR_TEXT.noLiveAvatar}</sn-empty-state>
   <div ${{'@hidden': '!EDITOR/hasRig'}}>
+    <robla-editor-rehearsal></robla-editor-rehearsal>
     <h3>${EDITOR_TEXT.emotions}</h3>
     <div class="actions" itemize="moodRows">
       <template>

@@ -4,8 +4,7 @@ import 'symbiote-ui/control/segmented-control';
 import 'symbiote-ui/display/EmptyState/EmptyState.js';
 import 'symbiote-ui/display/Progress/Progress.js';
 import { placed } from '../../../scene/format.js';
-import { actorRect, layerRect, pivotPoint, turnPoint } from '../../../scene/geometry.js';
-import { createParameters } from '../../../scene/parameters.js';
+import { actorRect, layerRect, pivotPoint, stageFit, turnPoint } from '../../../scene/geometry.js';
 import { createScenePlayer } from '../../../scene/player.js';
 import { isSceneSoundOn, saveSceneSound } from '../../../scene/sound.js';
 import { stateAt } from '../../../scene/timeline.js';
@@ -13,29 +12,11 @@ import { EDITOR_TEXT } from '../editor-text.js';
 import { sceneContext, sceneEditor } from '../scene-session.js';
 import { moveSound, soundMarkers } from '../scene-sound-edits.js';
 import { keptParameters } from '../scene-parameter-fields.js';
+import { previewSize, shownOf } from '../scene-rehearsal.js';
 
 const TEXT = EDITOR_TEXT.scene;
 /** How much one wheel step scales the selected item. */
 const WHEEL_SCALE = 0.0015;
-
-/**
- * The document the stage shows: the parameters at their defaults, with the kept preview values, written into a copy.
- * The stage eases toward these values; the outline and the hit test read the goals, which need no layout read.
- *
- * @param {any} doc
- * @param {Record<string, number>} values the kept preview values, by parameter id
- */
-function shownOf(doc, values) {
-  let copy = structuredClone(doc);
-  let defaults = Object.fromEntries((copy.parameters ?? []).map(({ id, default: value }) => [id, value]));
-  let parameters = createParameters(copy);
-  parameters.set({
-    ...defaults,
-    ...values,
-  }, true);
-  parameters.write();
-  return copy;
-}
 
 /**
  * What the outline and the hit test read: the stage's document, or, while the session has validation errors, the
@@ -56,11 +37,14 @@ function displayedOf(session) {
  * @param {'desktop' | 'portrait'} name
  * @param {number} timeMs
  * @param {any[]} avatars scene.avatars
+ * @param {number[] | null} screen
  */
-function itemRects(doc, name, timeMs, avatars) {
+function itemRects(doc, name, timeMs, avatars, screen) {
   let state = stateAt(doc, name, timeMs);
+  let [width, height] = previewSize(doc, name, screen);
+  let fit = stageFit(doc.compositions[name].stage, width, height);
   let layers = doc.layers.map((layer) => {
-    let rect = layerRect(doc, name, layer, state);
+    let rect = layerRect(doc, name, layer, state, fit);
     return {
       key: `layer:${layer.id}`,
       depth: placed(doc, name, layer).depth,
@@ -81,7 +65,8 @@ function itemRects(doc, name, timeMs, avatars) {
       turn: null,
     }] : [];
   });
-  return [...layers, ...actors].sort((a, b) => a.depth - b.depth);
+  // At equal depths the compositor draws the last item over its siblings.
+  return [...layers, ...actors].sort((a, b) => b.depth - a.depth).reverse();
 }
 
 /**
@@ -171,7 +156,17 @@ export class RoblaSceneStage extends Symbiote {
     let session = sceneEditor.active;
     let preview = session?.preview();
     let stage = this.#stage();
-    if (stage) this.ref.frame.style.setProperty('--stage-aspect', `${stage.width} / ${stage.height}`);
+    if (stage) {
+      let [width, height] = previewSize(session.state.doc, session.state.composition, session.state.screen);
+      let fit = stageFit(stage, width, height);
+      this.ref.frame.style.setProperty('--stage-aspect', `${width} / ${height}`);
+      Object.assign(this.ref.overlays.style, {
+        left: `${100 * fit.x / width}%`,
+        top: `${100 * fit.y / height}%`,
+        width: `${100 * stage.width * fit.scale / width}%`,
+        height: `${100 * stage.height * fit.scale / height}%`,
+      });
+    }
     this.#outline();
     if (!preview || session.state.errors.length) return;
     if (this.#player && this.#session === session) {
@@ -250,7 +245,7 @@ export class RoblaSceneStage extends Symbiote {
       return;
     }
     let { doc, composition, playheadMs, avatars, selected } = session.state;
-    let item = itemRects(displayedOf(session), composition, playheadMs, avatars).find((entry) => entry.key === selected);
+    let item = itemRects(displayedOf(session), composition, playheadMs, avatars, session.state.screen).find((entry) => entry.key === selected);
     outline(this.ref.safe, doc.compositions[composition].safe ?? null, stage);
     outline(this.ref.selection, item?.rect ?? null, stage, item?.turn ?? null);
     this.ref.sounds.replaceChildren(...soundMarkers(doc, composition, playheadMs).map((marker) => {
@@ -275,7 +270,7 @@ export class RoblaSceneStage extends Symbiote {
    */
   #pointAt(event) {
     let stage = this.#stage();
-    let box = this.ref.frame.getBoundingClientRect();
+    let box = this.ref.overlays.getBoundingClientRect();
     return {
       x: ((event.clientX - box.left) / box.width) * stage.width,
       y: ((event.clientY - box.top) / box.height) * stage.height,
@@ -307,7 +302,7 @@ export class RoblaSceneStage extends Symbiote {
       };
       return;
     }
-    let hit = itemAt(itemRects(displayedOf(session), composition, playheadMs, avatars), point);
+    let hit = itemAt(itemRects(displayedOf(session), composition, playheadMs, avatars, session.state.screen), point);
     session.select(hit?.key ?? 'scene');
     if (!hit) return;
     this.ref.frame.setPointerCapture(event.pointerId);
@@ -403,9 +398,11 @@ RoblaSceneStage.template = html`
   <div class="area">
     <div class="frame" ref="frame" ${{'@hidden': '!SCENE/hasScene'}}>
       <canvas ref="canvas" aria-label="${TEXT.stage}"></canvas>
-      <div class="safe" ref="safe" hidden></div>
-      <div class="selection" ref="selection" hidden></div>
-      <div class="sounds" ref="sounds"></div>
+      <div class="stage-overlays" ref="overlays">
+        <div class="safe" ref="safe" hidden></div>
+        <div class="selection" ref="selection" hidden></div>
+        <div class="sounds" ref="sounds"></div>
+      </div>
       <sn-progress-bar indeterminate aria-label="${TEXT.loadingStage}" ${{'@hidden': '!loading'}}></sn-progress-bar>
     </div>
     <div class="empty" ${{'@hidden': 'SCENE/hasScene'}}>

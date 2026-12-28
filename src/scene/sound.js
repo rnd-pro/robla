@@ -1,8 +1,8 @@
 // A scene's sound played with Web Audio: its loops, its seeded one-shots, and the strokes of a gesture, each source
 // placed by the camera (pan, gain and air) and its tracks ducked under speech. Nothing is made before `unlock`, which
 // a page calls from the reader's gesture, and nothing is made, fetched or heard while muted. The scene player drives
-// it once per frame (`step`) and stops it on pause, seek and hidden pages (`halt`): what should sound is worked out
-// again on every frame from the scene's time, so a pause, a seek or a replay never leaves a second copy of a loop.
+// it once per frame (`step`) and stops it on pause, seek and hidden pages (`halt`). The next playing frame restores
+// loops and sustained backing tracks at scene time without replaying missed sound effects.
 import { SOUND_DEFAULTS } from './sound-format.js';
 import { hearing, loopOffsetMs, loopsAt, soundPlaysBetween, sourcePoint } from './sound-timeline.js';
 
@@ -27,6 +27,8 @@ export function saveSceneSound(on) {
 
 /** One-shots are scheduled this far ahead of the frame, at their exact times. */
 const AHEAD_MS = 120;
+/** Only unplaced, timed clips lasting at least this long in seconds can resume mid-phrase. */
+const BACKING_MIN_S = 5;
 /** How fast voices stop on a halt or a mute. */
 const STOP_S = 0.08;
 /** The time constant of the per-frame moves of pan, gain and air. */
@@ -40,6 +42,7 @@ const FULL_STROKE = 0.3;
 /**
  * @typedef {{
  *   elapsedMs: number,
+ *   motionRate?: number,
  *   timeMs: number,
  *   playing: boolean,
  *   composition: 'desktop' | 'portrait',
@@ -54,18 +57,21 @@ const FULL_STROKE = 0.3;
  * @param {import('./format.js').SceneDocument} scene
  * @param {{
  *   base: string | URL,
+ *   resolveAsset?: (path: string) => string,
  *   muted?: boolean,
  *   createContext?: () => BaseAudioContext,
  *   onTrace?: (type: string, detail: Record<string, unknown>) => void,
  * }} options `base` resolves the clips' files; `createContext` makes the audio context (an OfflineAudioContext
  *   renders the same graph without a sound device)
  */
-export function createSceneSound(scene, { base, muted = false, createContext, onTrace, parameterLevel = () => 1 }) {
+export function createSceneSound(scene, { base, resolveAsset, muted = false, createContext, onTrace, parameterLevel = () => 1 }) {
   /** @type {any} */
   let ctx = null;
   let master = null;
   /** @type {Map<string, AudioBuffer>} */
   let buffers = new Map();
+  /** @type {Set<string>} clips that may have missed their cue while loading */
+  let decoded = new Set();
   /** @type {Map<string, Promise<void>>} the fetches under way, by clip */
   let fetching = new Map();
   /** Whether the page asked for the sound (`unlock`): a muted scene makes and fetches nothing until it is on. */
@@ -74,9 +80,9 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
   let tracks = new Map();
   /** @type {Map<string, { input: AudioNode, filter?: BiquadFilterNode, panner?: StereoPannerNode, gain?: GainNode }>} */
   let buses = new Map();
-  /** @type {Map<string, { node: AudioBufferSourceNode, gain: GainNode }>} */
+  /** @type {Map<string, { node: AudioBufferSourceNode, gain: GainNode, at: number }>} */
   let loops = new Map();
-  /** @type {Set<{ node: AudioBufferSourceNode, gain: GainNode }>} */
+  /** @type {Set<{ node: AudioBufferSourceNode, gain: GainNode, at: number }>} */
   let shots = new Set();
   /** @type {Map<string, { up: boolean, last: number, direction: number, from: number }>} */
   let strokes = new Map();
@@ -153,10 +159,13 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
     if (!fetching.has(clip.id)) {
       fetching.set(clip.id, (async () => {
         try {
-          let response = await fetch(new URL(clip.src, base));
+          let response = await fetch(resolveAsset?.(clip.src) ?? new URL(clip.src, base));
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           let buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-          if (!disposed) buffers.set(clip.id, buffer);
+          if (!disposed) {
+            buffers.set(clip.id, buffer);
+            decoded.add(clip.id);
+          }
         } catch (error) {
           trace('clip-error', {
             clip: clip.id,
@@ -180,6 +189,10 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
 
   let stopVoice = (voice, seconds = STOP_S) => {
     let now = ctx.currentTime;
+    if (voice.at > now) {
+      voice.node.stop(now);
+      return;
+    }
     voice.gain.gain.cancelScheduledValues(now);
     voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
     voice.gain.gain.linearRampToValueAtTime(0, now + seconds);
@@ -217,6 +230,7 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
     let made = {
       node,
       gain: level,
+      at,
     };
     trace('play', {
       source: sourceId,
@@ -225,6 +239,7 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
       gain,
       rate,
       loop,
+      offsetS,
     });
     return made;
   };
@@ -271,27 +286,44 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
 
   /** Schedules the one-shots from where the last frame left off to a little ahead, pass by pass, at their times. */
   let schedule = (frame) => {
-    let to = frame.elapsedMs + AHEAD_MS;
+    // Predict only the contact time. A moving clock must never change a clip's pitch.
+    let speed = Math.max(.1, frame.motionRate ?? 1);
+    let to = frame.elapsedMs + Math.min(1, speed) * AHEAD_MS;
     let from = scheduledTo ?? frame.elapsedMs;
-    scheduledTo = to;
     let length = scene.durationMs;
     while (from < to) {
       let pass = scene.loop ? Math.floor(from / length) : 0;
       let offset = pass * length;
       let end = scene.loop ? Math.min(to, offset + length) : to;
-      for (let play of soundPlaysBetween(scene, from - offset, end - offset, pass)) {
+      // Only revisit earlier cues in this pass after a halt or a decode. Never duplicate a scheduled voice.
+      let first = scheduledTo === null || decoded.size ? 0 : from - offset;
+      for (let play of soundPlaysBetween(scene, first, end - offset, pass)) {
+        if (play.gain === 0) continue;
+        let cue = play.atMs + offset;
+        if (cue < from && scheduledTo !== null && !decoded.has(play.clip)) continue;
         let source = sound().sources.find((item) => item.id === play.source);
-        if (tracks.get(source.track) && !(sound().tracks.find((track) => track.id === source.track)?.muted)) {
-          shot(play.source, play.clip, {
-            at: ctx.currentTime + Math.max(0, play.atMs + offset - frame.elapsedMs) / 1000,
-            gain: play.gain,
-            rate: play.rate,
-          });
+        if (!tracks.has(source.track) || sound().tracks.find((track) => track.id === source.track)?.muted) continue;
+        let delay = (cue - frame.elapsedMs) / 1000;
+        let offsetS = 0;
+        if (cue < from && delay < 0) {
+          if (source.at || source.bind !== undefined || source.trigger === 'random') continue;
+          let buffer = buffers.get(play.clip);
+          offsetS = -delay * play.rate;
+          if (!buffer || buffer.duration / play.rate < BACKING_MIN_S || offsetS >= buffer.duration) continue;
         }
+        shot(play.source, play.clip, {
+          at: ctx.currentTime + Math.max(0, delay / speed),
+          gain: play.gain,
+          rate: play.rate,
+          offsetS,
+          fadeS: offsetS ? SMOOTH_S : 0,
+        });
       }
       if (!scene.loop) break;
       from = end;
     }
+    scheduledTo = Math.max(scheduledTo ?? to, to);
+    decoded.clear();
   };
 
   /**
@@ -460,6 +492,7 @@ export function createSceneSound(scene, { base, muted = false, createContext, on
       master?.disconnect();
       if (live()) ctx?.close?.().catch(() => {});
       buffers.clear();
+      decoded.clear();
       buses.clear();
       tracks.clear();
       ctx = null;

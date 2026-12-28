@@ -29,3 +29,41 @@ export function createAmbientClock() {
     offset: () => offset,
   };
 }
+
+/**
+ * The speech clock may hold for a syllable or skip forward at a word boundary.
+ * Drive an entire mechanism, including its sound, with one continuous phase.
+ * Correct the rate over several frames. Only an explicit jump may change phase.
+ * @returns {{reset: () => void, rate: () => number, step: (cue: number, dt: number, tracking: boolean) => number}}
+ */
+export function createMotionClock() {
+  let shown = null;
+  let rate = 1;
+  function reset() {
+    shown = null;
+    rate = 1;
+  }
+  return {
+    reset,
+    rate: () => rate,
+    /** @param {number} cue Unwrapped scene time in ms.
+     * @param {number} dt Displayed frame interval in ms, zero on pause.
+     * @param {boolean} tracking Whether speech is driving the clock. */
+    step(cue, dt, tracking) {
+      if (shown === null) {
+        if (tracking) shown = cue;
+        return cue;
+      }
+      if (dt <= 0) return shown;
+      let drift = cue - (shown + dt);
+      let target = Math.max(0, Math.min(1.65, 1 + drift / 400));
+      rate += (target - rate) * (1 - Math.exp(-dt / 150));
+      shown += dt * rate;
+      if (!tracking && Math.abs(cue - shown) < 1 && Math.abs(rate - 1) < .01) {
+        reset();
+        return cue;
+      }
+      return shown;
+    },
+  };
+}

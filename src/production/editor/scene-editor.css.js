@@ -185,7 +185,17 @@ export default css`
         aspect-ratio: var(--stage-aspect);
         width: min(100cqw, calc(100cqh * (var(--stage-aspect))));
         max-height: 100cqh;
+        overflow: clip;
         touch-action: none;
+
+        & .stage-overlays {
+          position: absolute;
+          pointer-events: none;
+
+          & .sounds button {
+            pointer-events: auto;
+          }
+        }
 
         & canvas {
           display: block;

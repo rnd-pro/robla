@@ -1,6 +1,7 @@
 import { PubSub } from '@symbiotejs/symbiote';
 import { createEditorClient } from './editor-client.js';
 import { EDITOR_TEXT } from './editor-text.js';
+import { inspectGraph } from '../production-graph.js';
 import { PRODUCTION_TEXT } from './production-text.js';
 import { decisionRows, passportRows, readOnlyNotice, rigTreeItems, slotTreeItems, snapshotSelection, TREE_IDS, variantView } from './editor-model.js';
 
@@ -22,6 +23,7 @@ export const EDITOR_STATE = {
   statusText: EDITOR_TEXT.loading,
   writable: false,
   treeItems: [],
+  branches: [],
   selectedTreeId: '',
   focusLabel: '',
   passportRows: [],
@@ -39,6 +41,7 @@ export const EDITOR_STATE = {
   hasRig: false,
   view: null,
   compareOptions: [],
+  compareValue: '',
   compare: null,
   liveAvatar: null,
   hiddenLayers: [],
@@ -162,6 +165,7 @@ export class EditorSession {
       this.workspace = workspace;
       this.set({
         name: workspace.name ?? workspace.id,
+        branches: inspectGraph(workspace),
         statusText: '',
         tours: workspace.tours ?? [],
         suggestions: suggestions.map(({ action, target, reason }) => ({
@@ -382,6 +386,10 @@ export class EditorSession {
         value: sibling,
         label: sibling,
       })),
+      view.slot !== 'master' && this.workspace.slots.master ? {
+        value: '@master',
+        label: EDITOR_TEXT.master,
+      } : null,
     ].filter(Boolean);
     this.set({
       focusLabel: `${view.slot} / ${view.variant}`,
@@ -397,17 +405,20 @@ export class EditorSession {
       })),
       view,
       compareOptions,
-      compare: compareOptions[0]?.value ? variantView(this.workspace, view.slot, compareOptions[0].value, this.#selection)?.layer ?? null : null,
     });
+    this.setCompare(compareOptions[0]?.value ?? '');
     this.#renderTree();
   }
 
   /**
-   * @param {string} value a sibling variant id, or '' for the parent
+   * @param {string} value a sibling variant id, '@master' or '' for the parent
    */
   setCompare(value) {
-    let other = value && this.#focus ? variantView(this.workspace, this.#focus.slot, value, this.#selection) : null;
+    let other = null;
+    if (value === '@master') other = variantView(this.workspace, 'master', null, this.#selection);
+    else if (value && this.#focus) other = variantView(this.workspace, this.#focus.slot, value, this.#selection);
     this.set({
+      compareValue: value,
       compare: other?.layer ?? null,
     });
   }

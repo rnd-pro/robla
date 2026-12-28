@@ -6,6 +6,8 @@
 import { PICK_ALPHA, blurOf, createLayerTarget, pickItem } from './focus.js';
 import { actorRect, layerPlace, layerRect, pivotPoint, stageFit } from './geometry.js';
 import { drawFlash, drawGrade, drawStreaks } from './effects-draw.js';
+import { drawFlames, FLAME_FRAGMENT } from './flame.js';
+import { CRYSTAL_FRAGMENT, drawCrystal } from './crystal.js';
 import {
   DUST_FRAGMENT,
   DUST_VERTEX,
@@ -143,6 +145,7 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
   function build() {
     programs = {
       plate: link(gl, PLATE_VERTEX, PLATE_FRAGMENT),
+      flame: link(gl, PLATE_VERTEX, FLAME_FRAGMENT),
       fog: link(gl, QUAD_VERTEX, FOG_FRAGMENT),
       dust: link(gl, DUST_VERTEX, DUST_FRAGMENT),
       particles: link(gl, PARTICLE_VERTEX, PARTICLE_FRAGMENT),
@@ -263,15 +266,28 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       let opacity = state.layers[item.id]?.opacity ?? 1;
       if (opacity <= 0) return;
       // A blurred plate spreads past its rectangle: the quad grows by the blur, its texture coordinates with it.
-      let [x, y, w, h] = toBuffer(layerRect(scene, name, item.layer, state));
+      let [x, y, w, h] = toBuffer(layerRect(scene, name, item.layer, state, fit));
       let pad = blur >= 0.5 ? Math.ceil(blur) : 0;
       let rotation = state.layers[item.id]?.rotation ?? 0;
       let turn = rotation ? { pivot: pivotPoint({ x, y, width: w, height: h }, item.layer.swing?.pivot), rotation } : null;
-      drawPlate(textures.get(item.layer.asset), [x - pad, y - pad, w + 2 * pad, h + 2 * pad], [-pad / w, -pad / h, 1 + (2 * pad) / w, 1 + (2 * pad) / h], {
+      let view = {
+        width,
+        height,
+        turn,
+        opacity,
         blur,
         haze: plateHaze(item.layer),
-        opacity,
-      }, turn);
+        colour: atmosphere.haze?.colour,
+        seconds: state.practicalSeconds ?? state.timeMs / 1000,
+      };
+      let uv = [-pad / w, -pad / h, 1 + (2 * pad) / w, 1 + (2 * pad) / h];
+      drawPlate(textures.get(item.layer.asset), [x - pad, y - pad, w + 2 * pad, h + 2 * pad], uv, view, turn);
+      let { crystal, flames } = item.layer;
+      if (crystal?.intensity) {
+        programs.crystal ??= link(gl, PLATE_VERTEX, CRYSTAL_FRAGMENT);
+        drawCrystal(gl, programs.crystal, crystal, [x, y, w, h], view, state.layers[item.id]?.reveal ?? 0);
+      }
+      if (flames?.length) drawFlames(gl, programs.flame, item.layer, [x, y, w, h], view);
     } else if (item.kind === 'actor') {
       placeActor(item, name, state, fit);
       if (blur < 0.5) {
@@ -417,9 +433,8 @@ export function createSceneCompositor({ gl, scene, images, actors = [] }) {
       if (lost || !programs || !drawn) return null;
       let { state, name, nowMs, fit } = drawn;
       return pickItem({
+        ...drawn,
         scene,
-        name,
-        state,
         items,
         images,
         grids,

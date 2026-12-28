@@ -1,4 +1,4 @@
-// The scene inspector's fields for the effects part: the particle emitters (`particles:<id>`) and the singletons
+// The scene inspector's fields for the effects part: plate flames and crystals, particle emitters and the singletons
 // `wind`, `lightning` and `grade`, plus the reduced-motion choice of particles on the scene item. A field of a range
 // or a colour edits one element of its array; an absent optional field shows the contract default and is written
 // only when edited.
@@ -37,6 +37,130 @@ function partOf(session, key, field, index) {
   return (value) => {
     let item = itemOf(session.state.doc, key);
     session.setField(key, field, item[field].map((part, at) => (at === index ? value : part)));
+  };
+}
+
+/**
+ * Each wick belongs to its plate in both compositions. Read the current document on every edit so that changing
+ * one coordinate keeps the other coordinate and the other flames on the plate.
+ *
+ * @param {import('./scene-session.js').SceneSession} session
+ * @param {string} key a layer key
+ * @returns {{ rows: import('./scene-field-rows.js').SceneFieldRow[], actions: import('./scene-field-rows.js').SceneFieldAction[] }}
+ */
+export function flameFields(session, key) {
+  let rows = [];
+  let actions = [];
+  let current = () => itemOf(session.state.doc, key).flames ?? [];
+  let write = (flames) => session.setField(key, 'flames', flames.length ? flames : undefined);
+  current().forEach((flame, index) => {
+    let number = index + 1;
+    let field = (name, value, set) => rows.push(row(`flame-${number}-${name}`, value, (next) => {
+      session.edit((doc) => set(itemOf(doc, key).flames[index], next));
+    }, {
+      label: TEXT.effects.flame[name](number),
+    }));
+    field('wickX', flame.wick[0], (item, value) => {
+      item.wick[0] = value;
+    });
+    field('wickY', flame.wick[1], (item, value) => {
+      item.wick[1] = value;
+    });
+    field('height', flame.height, (item, value) => {
+      item.height = value;
+    });
+    field('seed', flame.seed ?? 0, (item, value) => {
+      if (value === undefined) delete item.seed;
+      else item.seed = value;
+    });
+    actions.push({
+      id: `remove-flame-${number}`,
+      label: TEXT.effects.removeFlame(number),
+      run: () => write(current().filter((_, at) => at !== index)),
+    });
+  });
+  actions.push({
+    id: 'add-flame',
+    label: TEXT.effects.addFlame,
+    run: () => {
+      let flames = current();
+      let seeds = new Set(flames.map((flame) => flame.seed ?? 0));
+      let seed = 0;
+      while (seeds.has(seed)) seed++;
+      write([
+        ...flames,
+        {
+          wick: [
+            0.5,
+            0.5,
+          ],
+          height: 0.065,
+          seed,
+        },
+      ]);
+    },
+  });
+  return {
+    rows,
+    actions,
+  };
+}
+
+/**
+ * The crystal is in plate coordinates. An absent phase hides the moon. Zero still draws a new moon.
+ *
+ * @param {import('./scene-session.js').SceneSession} session
+ * @param {string} key a layer key
+ * @returns {{ rows: import('./scene-field-rows.js').SceneFieldRow[], actions: import('./scene-field-rows.js').SceneFieldAction[] }}
+ */
+export function crystalFields(session, key) {
+  let crystal = itemOf(session.state.doc, key).crystal;
+  if (!crystal) {
+    return {
+      rows: [],
+      actions: [{
+        id: 'add-crystal',
+        label: TEXT.effects.addCrystal,
+        run: () => session.setField(key, 'crystal', {
+          center: [
+            0.5,
+            0.5,
+          ],
+          radius: 0.15,
+          intensity: 1,
+          peakMs: session.state.playheadMs,
+        }),
+      }],
+    };
+  }
+  let set = (field) => (value) => session.edit((doc) => {
+    let target = itemOf(doc, key).crystal;
+    if (value === undefined) delete target[field];
+    else target[field] = value;
+  });
+  let center = (axis) => (value) => session.edit((doc) => {
+    itemOf(doc, key).crystal.center[axis] = value;
+  });
+  let moon = crystal.phase !== undefined;
+  let phase = set('phase');
+  let rows = [
+    effectRow('crystalX', crystal.center[0], center(0)),
+    effectRow('crystalY', crystal.center[1], center(1)),
+    effectRow('crystalRadius', crystal.radius, set('radius')),
+    effectRow('intensity', crystal.intensity, set('intensity')),
+    effectRow('crystalPeak', crystal.peakMs, set('peakMs')),
+    effectRow('crystalMoon', moon, (show) => phase(show ? 180 : undefined), {
+      type: 'flag',
+    }),
+  ];
+  if (moon) rows.push(effectRow('crystalPhase', crystal.phase, phase));
+  return {
+    rows,
+    actions: [{
+      id: 'remove-crystal',
+      label: TEXT.effects.removeCrystal,
+      run: () => session.setField(key, 'crystal', undefined),
+    }],
   };
 }
 

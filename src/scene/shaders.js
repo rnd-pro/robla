@@ -34,7 +34,7 @@ void main() {
 }`;
 
 export const PLATE_FRAGMENT = `#version 300 es
-precision mediump float;
+precision highp float;
 uniform sampler2D u_plate;
 uniform vec3 u_haze;
 uniform float u_hazeAmount;

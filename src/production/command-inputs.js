@@ -6,6 +6,7 @@ import { SCENE_ASSET_ORIGINS, SCENE_COMPOSITIONS } from '../scene/validate.js';
 import { STAGES } from './catalog.js';
 import { BASE_INPUT, OPERATION_INPUTS } from './operation-inputs.js';
 import { STAGE_STATUSES, VARIANT_STATUSES } from './workspace.js';
+import { graphInputs } from './graph-inputs.js';
 
 const text = {
   type: 'string',
@@ -28,6 +29,11 @@ const noInput = {
 
 /** @type {Readonly<Record<string, any>>} */
 export const COMMAND_INPUTS = Object.freeze({
+  ...graphInputs({
+    noInput,
+    text,
+    slotVariant,
+  }),
   'workspace.get': noInput,
   'stage.suggest': noInput,
   'base.report': noInput,

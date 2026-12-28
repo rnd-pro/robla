@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { createLiveVoiceAudio } from '../src/player/live-voice.js';
 import { createSceneLines } from '../src/scene/lines.js';
 import { createLineRun } from '../src/scene/line-run.js';
 import { createAmbientClock, createMotionClock } from '../src/scene/ambient.js';
@@ -19,6 +20,40 @@ function script(lines = [
 ]) {
   return { lines };
 }
+
+test('pitch reaches only the intended browser line and leaves its word timings intact', async () => {
+  let source = script();
+  let original = planLines(source);
+  for (let pitch of ['1', NaN, 0.49, 2.01]) {
+    source.lines[0].pitch = pitch;
+    assert.deepEqual(lineErrors(source, scene), ['lines[0].pitch: must be 0.5..2']);
+  }
+  source.lines[0].pitch = 0.96;
+  assert.deepEqual(lineErrors(source, scene), []);
+  let plan = planLines(source);
+  assert.deepEqual(plan[0].words, original[0].words);
+  let said = [];
+  let voice = createLiveVoiceAudio({
+    lines: lineSources(plan).entries,
+    audio: Object.assign(new EventTarget(), { pause() {} }),
+    synth: {
+      speak(utterance) {
+        said.push(utterance.pitch);
+        utterance.onend();
+      },
+    },
+    createUtterance: () => ({ pitch: 1 }),
+  });
+  try {
+    for (let line of plan) {
+      voice.src = 'line:' + line.id;
+      await voice.play();
+    }
+    assert.deepEqual(said, [0.96, 1]);
+  } finally {
+    voice.dispose();
+  }
+});
 
 test('Rioplatense speech is opt-in, locale-bound and keeps the caption and cue indices', async () => {
   let text = '¿Ya llegó? Mirá el brillo.';

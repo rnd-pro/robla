@@ -15,7 +15,10 @@ const START_TIMEOUT_MS = 2500;
 /**
  * @param {{
  *   audio: any,
- *   lines: Map<string, { words: { text: string, startMs: number, endMs: number }[], durationMs: number, lang?: string, voice?: string, recording?: string | null }>,
+ *   lines: Map<string, {
+ *     words: { text: string, startMs: number, endMs: number }[], durationMs: number,
+ *     lang?: string, voice?: string, pitch?: number, recording?: string | null
+ *   }>,
  *   synth?: any,
  *   createUtterance?: (text: string) => any,
  *   now?: () => number,
@@ -125,6 +128,7 @@ export function createLiveVoiceAudio({
     if (silent || !synth || !text) return standIn(silent ? 'muted' : 'unavailable');
     const next = createUtterance(text);
     next.rate = rate;
+    if (line.pitch !== undefined) next.pitch = line.pitch;
     if (line.lang) next.lang = line.lang;
     const voice = line.voice ? synth.getVoices?.().find((item) => item.name === line.voice) : null;
     if (voice) next.voice = voice;

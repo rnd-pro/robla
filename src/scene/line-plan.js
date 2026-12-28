@@ -49,6 +49,9 @@ function fieldErrors(line, path, scene) {
   if (line.atMs !== undefined && (!finite(line.atMs) || line.atMs < 0 || line.atMs > scene.durationMs)) {
     errors.push(`${path}.atMs: must be 0..${scene.durationMs}`);
   }
+  if (line.pitch !== undefined && (!finite(line.pitch) || line.pitch < 0.5 || line.pitch > 2)) {
+    errors.push(`${path}.pitch: must be 0.5..2`);
+  }
   let dictionary = line.dictionary;
   if (dictionary !== undefined && (!dictionary || typeof dictionary !== 'object' || Array.isArray(dictionary)
     || Object.entries(dictionary).some(([key, value]) => !key.trim() || typeof value !== 'string' || !value.trim()))) {
@@ -129,7 +132,8 @@ function speechTiming(text, dictionary) {
  * @param {any} script
  * @param {number} [origin]
  * @param {{ loop?: boolean, durationMs?: number }} [scene]
- * @returns {{ id: string, actor: string, atMs: number, text: string, durationMs: number, lang?: string, voice?: string,
+ * @returns {{ id: string, actor: string, atMs: number, text: string, durationMs: number,
+ *   lang?: string, voice?: string, pitch?: number,
  *   cues: any[], spoken?: { text: string, startMs: number, endMs: number }[],
  *   words: { text: string, startMs: number, endMs: number }[] }[]}
  */
@@ -148,6 +152,7 @@ export function planLines(script, origin = 0, scene = {}) {
       durationMs: timed.durationMs,
       lang: line.lang,
       voice: line.voice,
+      ...(line.pitch === undefined ? {} : { pitch: line.pitch }),
       cues: line.cues ?? [],
       ...('spoken' in timed ? { spoken: timed.spoken } : {}),
       words: timed.words.map((word) => ({
@@ -182,6 +187,7 @@ export function lineSources(plan) {
       durationMs: line.durationMs,
       lang: line.lang,
       voice: line.voice,
+      ...(line.pitch === undefined ? {} : { pitch: line.pitch }),
       recording: null,
     });
     return {

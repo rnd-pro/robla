@@ -1,5 +1,6 @@
 // The pointer and tilt steering of a playing scene: the camera's sway eases toward the pointer (and the device tilt),
-// and each avatar looks at the pointer or, under a look cue, at the cue's point. It listens to the canvas until disposed.
+// and each avatar looks at the pointer or, under a look cue, at the cue's point. The camera only picks on the canvas.
+import { watchGazePointer } from './gaze-pointer.js';
 import { reducedMotionOf } from './timeline.js';
 import { watchTilt } from './tilt.js';
 
@@ -21,6 +22,7 @@ export function createPointerSteer({ canvas, reducedMotion, looks, actors, lens,
   let tiltReach = 0;
   let tilt = null;
   let pointer = null;
+  let gaze = null;
   let idleOnly = false;
   let directed = false;
   let autoFocus = false;
@@ -42,13 +44,21 @@ export function createPointerSteer({ canvas, reducedMotion, looks, actors, lens,
     tiltReach = reduced?.tilt === 'off' ? 0 : scene.interaction?.tilt?.reach ?? 0;
     tilt ??= tiltReach ? watchTilt() : null;
   };
+  /** @param {PointerEvent} event */
   let onMove = (event) => {
     if (directed || (event.type === 'pointerdown' && !autoFocus && !idleOnly)) return;
+    if (event.isPrimary === false) return;
+    // Hover over the controls moves only the eyes and head. Keep the last camera offset and focus.
+    let onCanvas = event.target === canvas;
+    if (!onCanvas && event.pointerType === 'touch') return;
+    gaze = {
+      x: event.clientX,
+      y: event.clientY,
+    };
+    if (!onCanvas) return;
     let box = canvas.getBoundingClientRect();
     if (!box.width || !box.height) return;
     pointer = {
-      clientX: event.clientX,
-      clientY: event.clientY,
       x: ((event.clientX - box.left) / box.width) * 2 - 1,
       y: ((event.clientY - box.top) / box.height) * 2 - 1,
     };
@@ -60,16 +70,19 @@ export function createPointerSteer({ canvas, reducedMotion, looks, actors, lens,
       });
     }
   };
+  /** @param {PointerEvent | FocusEvent} event */
   let onLeave = (event) => {
-    if ((autoFocus || idleOnly) && event?.type === 'pointerleave' && event.pointerType === 'touch') return;
+    if ('isPrimary' in event && !event.isPrimary) return;
+    if ((autoFocus || idleOnly) && event.type === 'pointerleave' && 'pointerType' in event && event.pointerType === 'touch') return;
+    gaze = null;
     pointer = null;
-    if (autoFocus && !directed && lens && restDepth) lens().setFocus({ depth: restDepth() });
+    if (autoFocus && !directed && lens && restDepth) lens().setFocus({
+      depth: restDepth(),
+    });
   };
   canvas.addEventListener('pointerdown', onMove);
-  canvas.addEventListener('pointermove', onMove);
-  canvas.addEventListener('pointerleave', onLeave);
-  canvas.addEventListener('pointercancel', onLeave);
-  canvas.ownerDocument?.defaultView?.addEventListener('blur', onLeave);
+  let stage = canvas.closest?.('[data-robla-stage]') ?? canvas;
+  let stopPointer = watchGazePointer(stage, onMove, onLeave);
   return {
     /** The camera's sway now, in stage units (added to the camera by the player). */
     sway,
@@ -92,7 +105,10 @@ export function createPointerSteer({ canvas, reducedMotion, looks, actors, lens,
     steer(dt, inShow = false) {
       directed = idleOnly && inShow;
       // Release the visitor's last offset with the same damping as a pointer leave.
-      if (directed) pointer = null;
+      if (directed) {
+        pointer = null;
+        gaze = null;
+      }
       let tilted = directed ? null : tilt?.read(dt);
       let goal = {
         x: (pointer?.x ?? 0) * pointerReach + (tilted?.live ? tilted.x * tiltReach : 0),
@@ -104,11 +120,8 @@ export function createPointerSteer({ canvas, reducedMotion, looks, actors, lens,
       for (let actor of actors()) {
         let look = idleOnly && !inShow ? null : looks.get(actor.id);
         if (look) actor.live.lookAt(look[0], look[1]);
-        else if (actor.gaze === 'pointer' && pointer && pointerReach) {
-          let aim = actor.live.aimAt({
-            x: pointer.clientX,
-            y: pointer.clientY,
-          });
+        else if (actor.gaze === 'pointer' && gaze && pointerReach) {
+          let aim = actor.live.aimAt(gaze);
           // On a cropped stage the head has a long reach. Let the eyes lead within the visible area.
           if (idleOnly && aim) actor.live.lookAt(aim.x, aim.y, [aim.x * 2, aim.y * 1.3]);
           else actor.live.lookAt(aim ? aim.x : null, aim?.y);
@@ -117,10 +130,7 @@ export function createPointerSteer({ canvas, reducedMotion, looks, actors, lens,
     },
     dispose() {
       canvas.removeEventListener('pointerdown', onMove);
-      canvas.removeEventListener('pointermove', onMove);
-      canvas.removeEventListener('pointerleave', onLeave);
-      canvas.removeEventListener('pointercancel', onLeave);
-      canvas.ownerDocument?.defaultView?.removeEventListener('blur', onLeave);
+      stopPointer();
       tilt?.stop();
     },
   };

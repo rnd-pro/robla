@@ -108,9 +108,14 @@ test('<robla-scene>: poster first, then live; poster without WebGL2; reduced mot
     deviceScaleFactor: 1,
     mobile: false,
   });
+  let visit = 0;
   let open = async () => {
-    await browser.evaluate(`location.href = ${JSON.stringify(origin)}`);
-    await waitFor(() => browser.evaluate('Boolean(window.sceneEvents)'), 'the page', 30000);
+    // A previous document can still answer while Chrome is navigating to the next test case.
+    let url = `${origin}?visit=${++visit}`;
+    await browser.send('Page.navigate', { url });
+    await waitFor(() => browser.evaluate(
+      `location.href === ${JSON.stringify(url)} && Boolean(window.sceneEvents)`,
+    ), 'the current scene page', 30000);
   };
   let facts = () => browser.evaluate(`(() => {
     let element = document.querySelector('robla-scene');

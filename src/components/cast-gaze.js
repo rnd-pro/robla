@@ -1,3 +1,5 @@
+import { watchGazePointer } from '../scene/gaze-pointer.js';
+
 /** Seconds the lead's head takes to reach its target: on its own lines, and while it waits. */
 const SPRING_ACTIVE_S = 0.14;
 const SPRING_WAITING_S = 0.2;
@@ -108,8 +110,7 @@ export function startCastGaze({ tour, members, lead, performerOf, sings }) {
   let onLeave = () => {
     pointer = null;
   };
-  addEventListener('pointermove', onMove);
-  document.documentElement.addEventListener('pointerleave', onLeave);
+  let stopPointer = watchGazePointer(document.documentElement, onMove, onLeave);
   let { tilt, listen, stop: stopTilt } = createTilt();
   let look = { x: 0, y: 0, vx: 0, vy: 0 };
   let placeOf = (name) => members[name].place ?? members[name].avatar;
@@ -189,8 +190,7 @@ export function startCastGaze({ tour, members, lead, performerOf, sings }) {
 
   return () => {
     cancelAnimationFrame(frame);
-    removeEventListener('pointermove', onMove);
-    document.documentElement.removeEventListener('pointerleave', onLeave);
+    stopPointer();
     stopTilt();
   };
 }

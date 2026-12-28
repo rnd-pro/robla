@@ -1,3 +1,4 @@
+import { watchGazePointer } from '../scene/gaze-pointer.js';
 import { watchTilt } from '../scene/tilt.js';
 
 /** Seconds the head's spring takes to follow the pointer. */
@@ -5,13 +6,14 @@ const SPRING_S = 0.2;
 
 /**
  * Turns an avatar towards the pointer (the head on a spring, the eyes straight at it) and, at rest on a device with
- * an orientation sensor, along the device's tilt. Returns a function that stops it.
+ * an orientation sensor, along the device's tilt.
  * @param {{
  *   adapter: { lookAt: (x: number | null, y?: number, gaze?: number[]) => void },
  *   aim: (point: { x: number, y: number }) => { x: number, y: number },
  *   held: () => boolean,
  * }} options `aim` gives the `lookAt` coordinates of a point of the viewport; while `held` is true the gaze is left
  *   to someone else (a cue gesture).
+ * @returns {() => void} Stops tracking and cancels the animation frame.
  */
 export function followGaze({ adapter, aim, held }) {
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -36,8 +38,7 @@ export function followGaze({ adapter, aim, held }) {
   };
   let tilt = watchTilt({ allowed: () => !reduceMotion.matches });
 
-  addEventListener('pointermove', onMove);
-  document.documentElement.addEventListener('pointerleave', onLeave);
+  let stopPointer = watchGazePointer(document.documentElement, onMove, onLeave);
 
   let spring = 1 / SPRING_S;
   let step = (now) => {
@@ -65,7 +66,6 @@ export function followGaze({ adapter, aim, held }) {
   return () => {
     cancelAnimationFrame(frame);
     tilt.stop();
-    removeEventListener('pointermove', onMove);
-    document.documentElement.removeEventListener('pointerleave', onLeave);
+    stopPointer();
   };
 }

@@ -140,4 +140,8 @@ let tour = createNarratedTour({ project, anchor, ...cast.tourOptions });
 cast.attach(tour);
 ```
 
+On pause the cast returns to idle and gives each performer a null speech clock.
+The player keeps the current word for captions and resumes from the same position.
+Continue drawing the avatars while the tour is paused.
+
 The names are the `persona`s of the scenes; the lead is the one in the project's [`@cast`](showmd-v1.md#showmd-shared-settings-and-a-track), or `lead`. `place` is where a performer stands, when its element covers more than that. A line shows in its performer's `captions` box as a `.caption-line` of `.caption-word` spans, the current one with `data-current`; the robot's lines show in its speech cloud. `cast.setSubtitles(on)` switches both. As a line starts, the members who say it play its scene's `gesture`, those whose avatar has it.

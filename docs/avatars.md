@@ -153,7 +153,9 @@ The result includes the pose and three offsets per material, keyed by its
 ID followed by 0, 1 or 2. Sample a registered weight field in the rest pose
 to interpolate from a fixed point through these three responses. The optional
 `manual` object overrides pose channels for inspection. Use `cues.paused` to
-hold a pose and `reset()` to begin an independent performance.
+hold a pose for inspection and `reset()` to begin an independent performance.
+When a viewer pauses a tour, keep drawing with a null speech clock and an idle
+mood so the jaw relaxes and breathing, blinking and gaze continue.
 
 For a complete WebGL 2 bust, call `loadPortraitRig(canvas, directory, signal)`
 with a trailing slash on the directory. The renderer reads the registered

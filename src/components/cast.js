@@ -41,6 +41,9 @@ export function createCast({ project, members, lead = project.cast?.find((member
   let subtitles = true;
   let shownTurn = null;
 
+  // Keep the paused word available to captions, but let every performer rest.
+  let playingSpeech = () => tour?.player.state().playing ? tour.getSpeechClock() : null;
+
   let setStates = () => {
     let turnId = tour?.getSpeechClock()?.turnId;
     let mood = tour?.player.timeline.turns.find((turn) => turn.id === turnId)?.mood || 'speaking';
@@ -56,7 +59,7 @@ export function createCast({ project, members, lead = project.cast?.find((member
     setSpeechClock() {
       for (let [name, { avatar }] of Object.entries(members)) {
         avatar.setSpeechClock(() => {
-          let speech = tour?.getSpeechClock();
+          let speech = playingSpeech();
           return speech && sings(speech.turnId, name) ? speech : null;
         });
         let beats = project.track?.beats;
@@ -104,7 +107,7 @@ export function createCast({ project, members, lead = project.cast?.find((member
       let unsubscribe = tour.player.subscribe(({ type }) => {
         if (!['time', 'state', 'end'].includes(type)) return;
         showCaption();
-        let turnId = tour.player.state().playing ? tour.getSpeechClock()?.turnId : null;
+        let turnId = playingSpeech()?.turnId;
         if (!turnId || turnId === shownTurn) return;
         shownTurn = turnId;
         // A new line may pass between performers while the playback state stays the same.

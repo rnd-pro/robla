@@ -144,7 +144,7 @@ export function portraitPhysics(materials) {
 
 // The listener follows live targets, while a recorded line can start or end
 // facing elsewhere. Ease from the last displayed pose to the moving target.
-// Leave speech, blinks and the clock on their original sample.
+// Sample the current word throughout. Ease the jaw at the boundary with idle.
 let approach = (from, to, ms, duration) => {
   let t = clamp(ms / duration);
   return from + (to - from) * t * t * (3 - 2 * t);
@@ -219,6 +219,7 @@ export function createPortraitMotion(rig) {
       transition = {
         from: previous,
         start: elapsed,
+        fromIdle: source === null,
         duration: clamp(120 + angle * 1400, track === null ? 400 : 140, 640),
       };
     }
@@ -240,6 +241,16 @@ export function createPortraitMotion(rig) {
         'x',
         'y',
       ]) head[key] = approach(from[key], head[key], ms, Math.min(160, duration));
+      if (track === null && !clock?.playing) {
+        for (let key of [
+          'open',
+          'form',
+          'press',
+        ]) head[key] = approach(from[key], head[key], ms, 110);
+      } else if (transition.fromIdle && track !== null) {
+        // A mid-vowel resume may open wide. Never delay a lip closure.
+        head.open = Math.min(head.open, approach(from.open, head.open, ms, 55));
+      }
       if (ms >= duration) transition = undefined;
     }
     head.channels = channels;

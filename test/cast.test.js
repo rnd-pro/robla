@@ -34,7 +34,9 @@ function fakeAvatar() {
   return {
     played,
     setState() {},
-    setSpeechClock() {},
+    setSpeechClock(read) {
+      this.speech = read;
+    },
     setMusicClock() {},
     playGesture: (name) => played.push(name),
   };
@@ -121,10 +123,16 @@ describe('createCast', () => {
     });
     let tour = fakeTour();
     let stop = cast.attach(tour);
+    cast.tourOptions.avatarAdapter.setSpeechClock();
     tour.say('hello');
+    assert.equal(host.speech().turnId, 'hello');
+    assert.equal(guest.speech(), null);
     tour.say('hello');
     tour.say(null);
+    assert.equal(tour.getSpeechClock().turnId, 'hello');
+    assert.equal(host.speech(), null);
     tour.say('hello');
+    assert.equal(host.speech().turnId, 'hello');
     assert.deepEqual(host.played, ['needle-swing'], 'once per line, also after a pause');
     tour.say('answer');
     tour.say('question');

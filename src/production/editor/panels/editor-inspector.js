@@ -28,8 +28,7 @@ const CHECK_DELAY_MS = 300;
 export class RoblaEditorInspector extends Symbiote {
   init$ = {
     'EDITOR/hasRig': false,
-    'EDITOR/portrait': null,
-    '+hideRigNotice': () => Boolean(this.$['EDITOR/hasRig'] || this.$['EDITOR/portrait']),
+    'EDITOR/hideRigNotice': false,
   };
 
   #checkTimer = null;
@@ -112,7 +111,7 @@ export class RoblaEditorInspector extends Symbiote {
 RoblaEditorInspector.template = html`
   <robla-portrait-graph hidden></robla-portrait-graph>
   <sn-empty-state ${{
-    '@hidden': 'hideRigNotice',
+    '@hidden': 'EDITOR/hideRigNotice',
   }}><span class="material-symbols-outlined">tune</span>${EDITOR_TEXT.noLiveAvatar}</sn-empty-state>
   <robla-avatar-inspector ref="inspector" ${INSPECTOR_LABELS} ${{'@hidden': '!EDITOR/hasRig'}}></robla-avatar-inspector>
   <robla-placement-editor ref="placement" storage-key="robla.placement.v1" ${PLACEMENT_LABELS} ${{'@hidden': '!EDITOR/hasRig'}}></robla-placement-editor>

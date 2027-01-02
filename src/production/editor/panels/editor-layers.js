@@ -15,9 +15,7 @@ import { nameTreeRows } from '../tree-names.js';
  */
 export class RoblaEditorLayers extends Symbiote {
   init$ = {
-    'EDITOR/hasRig': false,
-    'EDITOR/portrait': null,
-    '+hideRigNotice': () => Boolean(this.$['EDITOR/hasRig'] || this.$['EDITOR/portrait']),
+    'EDITOR/hideRigNotice': false,
     'EDITOR/writable': false,
   };
 
@@ -101,7 +99,7 @@ RoblaEditorLayers.template = html`
     collapse-title="${EDITOR_TEXT.collapseAll}"
   ></sn-tree-panel>
   <sn-empty-state ${{
-    '@hidden': 'hideRigNotice',
+    '@hidden': 'EDITOR/hideRigNotice',
   }}>${EDITOR_TEXT.noRig}</sn-empty-state>
 `;
 

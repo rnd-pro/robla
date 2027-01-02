@@ -41,6 +41,7 @@ export const EDITOR_STATE = {
   mode: 'onion',
   background: 'checker',
   hasRig: false,
+  hideRigNotice: false,
   view: null,
   compareOptions: [],
   compareValue: '',
@@ -102,6 +103,13 @@ export class EditorSession {
    */
   set(changes) {
     Object.assign(this.state, changes);
+    if ('hasRig' in changes || 'portrait' in changes) {
+      this.state.hideRigNotice = Boolean(this.state.hasRig || this.state.portrait);
+      changes = {
+        ...changes,
+        hideRigNotice: this.state.hideRigNotice,
+      };
+    }
     if (this.active) editorContext.multiPub(changes);
   }
 

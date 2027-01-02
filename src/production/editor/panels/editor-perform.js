@@ -23,7 +23,7 @@ export class RoblaEditorPerform extends Symbiote {
   init$ = {
     'EDITOR/hasRig': false,
     'EDITOR/portrait': null,
-    '+hidePlaceholder': () => Boolean(this.$['EDITOR/portrait'] || this.$['EDITOR/hasRig']),
+    'EDITOR/hideRigNotice': false,
     captures: [],
     hasCaptures: false,
     'EDITOR/liveReady': 0,
@@ -125,7 +125,7 @@ export class RoblaEditorPerform extends Symbiote {
 
 RoblaEditorPerform.template = html`
   <sn-empty-state ${{
-    '@hidden': '+hidePlaceholder',
+    '@hidden': 'EDITOR/hideRigNotice',
   }}>${EDITOR_TEXT.noLiveAvatar}</sn-empty-state>
   <section ${{
     '@hidden': '!EDITOR/portrait',

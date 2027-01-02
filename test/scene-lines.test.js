@@ -407,3 +407,62 @@ test('a line ends when its speech ends, not at its estimate; the next line waits
   let kinds = events.filter((event) => event.type === 'end' || event.type === 'start').map((event) => `${event.type}:${event.id}`);
   assert.deepEqual(kinds, ['start:a', 'end:a', 'start:b']);
 });
+
+for (let boundary of [false, true]) {
+  for (let tempo of ['fast', 'slow']) {
+    test(`live line: ${tempo} speech, boundary=${boundary}, preserves the authored tail and word events`, () => {
+      let ms = 0;
+      let speaking;
+      let exitAt;
+      let face;
+      let events = [];
+      let source = script([{ id: 'talk', actor: 'host', atMs: 300, text: 'Hello there friend' }]);
+      let [planned] = planLines(source);
+      let lines = createSceneLines({
+        actorOf: () => ({}),
+        emit: (event) => events.push(event),
+        onEnd: (at) => { exitAt = at; },
+        synth: {},
+        createAudio: (entries, onStandIn) => createLiveVoiceAudio({
+          audio: Object.assign(new EventTarget(), { pause() {} }),
+          lines: entries, onStandIn, now: () => ms,
+          createUtterance: (text) => ({ text }),
+          synth: {
+            speak(utterance) {
+              speaking = utterance;
+              utterance.onstart();
+            },
+            cancel() {},
+          },
+        }),
+        createBridge: ({ speechClock }) => {
+          face = speechClock;
+          return { time() {}, state() {}, dispose() {} };
+        },
+      });
+      lines.speak(source, { scene });
+      lines.step();
+      assert.equal(lines.audibleLine(), source.lines[0].text);
+      ms = 180;
+      if (boundary) speaking.onboundary({ name: 'word', charIndex: 6 });
+      lines.step();
+      let end = planned.atMs + planned.durationMs;
+      if (tempo === 'slow') {
+        ms = planned.durationMs + 500;
+        lines.step();
+        let first = face().positionMs;
+        ms += 150;
+        lines.step();
+        assert.notEqual(face().positionMs, first);
+        assert.equal(lines.positionMs(), end);
+        assert.equal(events.filter((e) => e.type === 'word').length, planned.words.length);
+        assert.equal(exitAt, undefined);
+      } else assert.ok(lines.positionMs() < end);
+      speaking.onend();
+      assert.equal(lines.audibleLine(), null);
+      assert.equal(exitAt, end);
+      assert.deepEqual(events.filter((e) => e.type === 'end').map((e) => e.id), ['talk']);
+      lines.dispose();
+    });
+  }
+}

@@ -9,11 +9,12 @@
  *   actorOf: (id: string) => any,
  *   emit: (event: object) => void,
  *   createBridge: (options: { adapter: any, speechClock: () => any }) => any,
+ *   overrun?: () => number,
  *   isMuted: () => boolean,
  *   synth: any,
  * }} options
  */
-export function createLineRun({ plan, clock, actorOf, emit, createBridge, isMuted, synth }) {
+export function createLineRun({ plan, clock, actorOf, emit, createBridge, isMuted, synth, overrun = () => 0 }) {
   const states = plan.map((line) => ({
     line,
     started: false,
@@ -37,7 +38,14 @@ export function createLineRun({ plan, clock, actorOf, emit, createBridge, isMute
   const speechOf = (id) => {
     const snapshot = clock.speechSnapshot();
     const owner = states.find((state) => state.line.id === snapshot?.turnId)?.line.actor;
-    return owner === id ? snapshot : null;
+    if (owner !== id) return null;
+    const extra = overrun();
+    if (!extra || !snapshot.playing || !snapshot.words.length) return snapshot;
+    // No new word boundaries: reuse the final syllables only for the mouth.
+    // The next boundary immediately restores the real word position.
+    const start = (snapshot.words.at(-3) ?? snapshot.words[0]).startMs;
+    const span = snapshot.words.at(-1).endMs - start;
+    return span > 0 ? { ...snapshot, positionMs: start + extra % span } : snapshot;
   };
 
   /** Whether the clock still speaks this line: its estimate has passed, but its voice has not ended. */

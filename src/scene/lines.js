@@ -92,6 +92,9 @@ export function createSceneLines({
 
   const finish = () => {
     if (!list) return;
+    // The last audio end can arrive between frames, well before the estimate.
+    // Continue with just the authored tail, as we do between adjacent lines.
+    list.held = Math.max(heldOf(list), list.clock.position());
     list.run.endOpen();
     leave();
   };
@@ -172,6 +175,7 @@ export function createSceneLines({
       actorOf,
       emit,
       createBridge,
+      overrun: () => voice.overrunMs ?? 0,
       isMuted: () => muted,
       synth,
     });
@@ -191,6 +195,10 @@ export function createSceneLines({
 
   const self = {
     audible: () => Boolean(list?.begun && !list.paused && list.voice.audible),
+    audibleLine() {
+      if (!self.audible()) return null;
+      return list.plan.find((line) => 'line:' + line.id === list.voice.src)?.text ?? null;
+    },
     /**
      * Starts a script, replacing any list in progress (its current line is cancelled with reason `replaced`). Resolves
      * to { status: 'speaking' | 'queued' } or { status: 'refused', errors }. `playing` says whether the scene runs now:

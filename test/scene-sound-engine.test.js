@@ -135,3 +135,29 @@ test('a scene whose sound is on makes nothing before the click, and the click st
   assert.ok(after.length > 0);
   sound.dispose();
 });
+
+test('a stalled clip times out, reports its failure and releases the pending request', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let failures = [];
+  let requests = [];
+  t.mock.method(globalThis, 'fetch', (_, { signal }) => {
+    requests.push(signal);
+    return new Promise(() => {});
+  });
+  let sound = createSceneSound(soundSceneFixture(), {
+    base: 'https://example.test/scene/',
+    muted: false,
+    createContext: standInContext,
+    onTrace(type, { clip }) {
+      if (type === 'clip-error') failures.push(clip);
+    },
+  });
+  let ready = sound.unlock();
+  assert.ok(requests.length > 0);
+  t.mock.timers.tick(15001);
+  await ready;
+  assert.ok(requests.every((signal) => signal.aborted));
+  assert.equal(failures.length, requests.length);
+  assert.equal(sound.stats().fetching, 0);
+  sound.dispose();
+});

@@ -1,5 +1,6 @@
 // Production tools for building avatars in Node: the catalog, the workspace and passports of a character, and the
 // one command module the editor and agents share. Not for pages: the public runtime is `robla/avatar`.
+export { checkSceneFolder } from './scene-check.js';
 export * from './catalog.js';
 export * from './workspace.js';
 export * from './passport.js';

@@ -35,7 +35,6 @@ export function createVoiceListener({
   let recognition = null;
   let restartTimer = 0;
   let consecutiveErrors = 0;
-  let lastFinal = { text: '', at: 0 };
 
   let emitStatus = () => {
     if (typeof onStatusChange === 'function') {
@@ -83,11 +82,6 @@ export function createVoiceListener({
   let handleFinalText = (rawText, meta) => {
     let text = String(rawText || '').trim();
     if (!text) return;
-    let now = Date.now();
-    if (text === lastFinal.text && now - lastFinal.at < DEDUP_WINDOW_MS) {
-      return;
-    }
-    lastFinal = { text, at: now };
     if (typeof onFinal === 'function') onFinal(text, meta);
   };
 
@@ -108,6 +102,9 @@ export function createVoiceListener({
       emitStatus();
     };
 
+    // Only discard a duplicate delivery of the same recognizer result.
+    // A new segment or an explicit text submission can repeat any phrase.
+    let lastFinal = null;
     rec.onresult = (event) => {
       if (recognition !== rec || speaking) return;
       let interim = '';
@@ -115,11 +112,15 @@ export function createVoiceListener({
         let item = event.results[i];
         let transcript = item?.[0]?.transcript || '';
         if (item.isFinal) {
+          let at = Date.now();
+          if (lastFinal?.index === i && lastFinal.text === transcript && at - lastFinal.at < DEDUP_WINDOW_MS) continue;
+          lastFinal = { index: i, text: transcript, at };
           handleFinalText(transcript, {
             source: 'speech',
             confidence: item?.[0]?.confidence,
           });
         } else {
+          lastFinal = null;
           interim += transcript;
         }
       }

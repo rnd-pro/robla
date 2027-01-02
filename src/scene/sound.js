@@ -74,6 +74,7 @@ export function createSceneSound(scene, { base, resolveAsset, muted = false, cre
   let decoded = new Set();
   /** @type {Map<string, Promise<void>>} the fetches under way, by clip */
   let fetching = new Map();
+  let pending = new Set();
   /** Whether the page asked for the sound (`unlock`): a muted scene makes and fetches nothing until it is on. */
   let wanted = false;
   /** @type {Map<string, { gain: GainNode, duck: GainNode }>} */
@@ -158,21 +159,35 @@ export function createSceneSound(scene, { base, resolveAsset, muted = false, cre
   let load = () => Promise.all((sound()?.clips ?? []).filter((clip) => !buffers.has(clip.id)).map((clip) => {
     if (!fetching.has(clip.id)) {
       fetching.set(clip.id, (async () => {
+        let controller = new AbortController();
+        pending.add(controller);
+        let timer = globalThis.setTimeout(() => controller.abort(), 15000);
+        let { signal } = controller;
         try {
-          let response = await fetch(resolveAsset?.(clip.src) ?? new URL(clip.src, base));
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          let buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          let decode = async () => {
+            let response = await fetch(resolveAsset?.(clip.src) ?? new URL(clip.src, base), { signal });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return ctx.decodeAudioData(await response.arrayBuffer());
+          };
+          // decodeAudioData itself cannot be aborted. Ignore a late decode.
+          let timeout = new Promise((_, reject) => {
+            signal.addEventListener('abort', () => reject(new Error('Clip load timed out')), { once: true });
+          });
+          let buffer = await Promise.race([decode(), timeout]);
           if (!disposed) {
             buffers.set(clip.id, buffer);
             decoded.add(clip.id);
           }
         } catch (error) {
-          trace('clip-error', {
+          if (!disposed) trace('clip-error', {
             clip: clip.id,
             message: String(error?.message ?? error),
           });
+        } finally {
+          globalThis.clearTimeout(timer);
+          pending.delete(controller);
+          fetching.delete(clip.id);
         }
-        fetching.delete(clip.id);
       })());
     }
     return fetching.get(clip.id);
@@ -488,6 +503,7 @@ export function createSceneSound(scene, { base, resolveAsset, muted = false, cre
       if (disposed) return;
       halt();
       disposed = true;
+      for (let controller of pending) controller.abort();
       for (let running of loops.values()) running.node.disconnect();
       master?.disconnect();
       if (live()) ctx?.close?.().catch(() => {});

@@ -363,12 +363,15 @@ export async function createScenePlayer(canvas, scene, {
 
   let lostTimer = 0;
   let onLost = () => {
+    // A return must resolve even if the compositor never draws another frame.
+    transition.cancel();
     globalThis.clearTimeout(lostTimer);
     lostTimer = globalThis.setTimeout(() => onFail?.('lost'), lostTimeoutMs);
   };
   let onRestored = () => globalThis.clearTimeout(lostTimer);
   let onVisibility = () => {
     if (document.hidden) {
+      transition.cancel();
       globalThis.cancelAnimationFrame(frame);
       frame = 0;
       if (playing) position = elapsed(performance.now());
@@ -442,7 +445,7 @@ export async function createScenePlayer(canvas, scene, {
       player.stopLines();
       player.seek(scene.compositions[name].restAtMs ?? 0);
       focus.set({ depth: scene.compositions[name].camera.focusDepth });
-      return transition.start(reducedMotion ? 0 : durationMs);
+      return transition.start(reducedMotion || compositor.lost() || document.hidden ? 0 : durationMs);
     },
     /** The scene time now, in ms. */
     position: () => sceneTime(scene, elapsed(performance.now())),
@@ -520,6 +523,8 @@ export async function createScenePlayer(canvas, scene, {
     replay: () => runtime.lines.replay(lineContext()),
     /** Mutes or unmutes the lines' voice; their captions and timing go on. */
     setMuted: (muted) => runtime.lines.setMuted(muted),
+    /** The text currently being voiced, excluding silent estimates and lead-ins. */
+    audibleLine: () => runtime.lines.audibleLine(),
     /** Calls `listener` with each line event (start, word, end, cancel, no-voice); returns a stop function. */
     onLine: (listener) => runtime.onLine(listener),
     /**

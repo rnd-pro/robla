@@ -58,9 +58,8 @@ export function createLiveVoiceAudio({
   const forward = Object.fromEntries(Object.keys(listeners).map((type) => [type, () => { if (!line) emit(type); }]));
   for (const type of Object.keys(listeners)) audio.addEventListener(type, forward[type]);
 
-  const position = () => (speaking && started
-    ? Math.min(line.durationMs, anchorMs + Math.max(0, now() - anchorAt) * rate)
-    : anchorMs);
+  const elapsed = () => anchorMs + Math.max(0, now() - anchorAt) * rate;
+  const position = () => (speaking && started ? Math.min(line.durationMs, elapsed()) : anchorMs);
 
   const silence = () => {
     if (timer !== null) clearTimer(timer);
@@ -156,6 +155,7 @@ export function createLiveVoiceAudio({
     };
     next.onerror = () => {
       if (utterance !== next) return;
+      anchorMs = position();
       standIn('blocked');
     };
     utterance = next;
@@ -190,6 +190,10 @@ export function createLiveVoiceAudio({
     get audible() {
       if (line) return Boolean(utterance && speaking && started);
       return !audio.paused && !audio.ended;
+    },
+    /** Extra time for facial motion only. Scene cues remain capped at the planned end. */
+    get overrunMs() {
+      return line && this.audible ? Math.max(0, elapsed() - line.durationMs) : 0;
     },
     get paused() { return line ? !speaking : audio.paused; },
     get seeking() { return line ? false : audio.seeking; },

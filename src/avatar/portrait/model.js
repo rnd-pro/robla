@@ -294,7 +294,7 @@ export async function loadPortraitModel(canvas, directory, signal) {
     gl.viewport(Math.round((canvas.width - side) / 2), canvas.height - side, side, side);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(loc('framing'), framing?.scale ?? 1, framing?.top ?? 0);
-    gl.uniform2f(loc('joint'), joint.anchor, joint.lift);
+    gl.uniform4f(loc('joint'), joint.anchor, joint.lift, joint.left, joint.right);
     // Bound the soft shoulder edge by the visible window, in portrait coordinates.
     let width = framing ? canvas.width / (2 * side * framing.scale) : 0;
     let bottom = framing ? (framing.bottom - framing.top) / framing.scale : 0;

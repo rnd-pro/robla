@@ -22,7 +22,8 @@ uniform vec3 rotation;
 uniform vec4 lips, muscles;
 uniform vec3 bun, sweep, curlLeft, curlRight, collar;
 uniform float breath;
-uniform vec2 cell, framing, joint;
+uniform vec2 cell, framing;
+uniform vec4 joint;
 out vec4 viewA, viewB;
 out vec4 visibility;
 out vec4 expressionViews;
@@ -109,11 +110,19 @@ void main() {
   float lowerBody = smoothstep(.59,.86,uv.y);
   float free = smoothstep(.0,.07,min(uv.y,1.-uv.y));
   motion.y -= free * breath * .46;
+  shadow = vec2(0., geom.y);
   if (part == BODY) {
     // Pull the neck under the chin in the common moving frame. Release
     // the fit above the lapels and keep the outer shoulder contour fixed.
-    float support = 1. - smoothstep(62.,86.,abs(base.x-256.));
-    motion.y -= joint.y * support * (1. - smoothstep(joint.x,joint.x+50.,base.y));
+    float radius = abs(base.x - 256.);
+    float support = 1. - smoothstep(62.,86.,radius);
+    float edge = base.x < 256. ? joint.z : joint.w;
+    if (edge > 0.) {
+      float wing = 1. - smoothstep(80.,100.,radius);
+      support = mix(wing,support,smoothstep(edge,edge+48.,base.y));
+    }
+    shadow.x = joint.y * support * (1. - smoothstep(joint.x,joint.x+50.,base.y));
+    motion.y -= shadow.x;
     motion.x += free * lowerBody * (rotation.x * 8. + cloth);
     motion.y -= free * (breath * lowerBody * 1.7 + .42 * cloth);
     material.rgb = vec3(0.);
@@ -147,7 +156,6 @@ void main() {
   depth += material.w * breath * 1.8 + material.z * curl * .3;
   rest = vec3(base,geom.x);
   point = vec3(base + motion, depth);
-  shadow = vec2(geom.w, geom.y);
   vec2 framed = (point.xy / 512. - vec2(.5,0.)) * framing.x + vec2(.5,framing.y);
   gl_Position = vec4(framed * vec2(2.,-2.) + vec2(-1,1),-depth/512.,1.);
 }`;
@@ -305,8 +313,10 @@ void main() {
     value -= shade(UPDO,vec2(1.5+hairShift.x,3.),4.) * .19;
     value -= shade(STRANDS,vec2(1.+hairShift.y,1.5),2.6) * .16;
   } else if (part == BODY) {
-    value -= shade(HEAD,vec2(3.,9.+3.*lips.x),5.1) * .24;
-    value -= shade(HEAD,vec2(1.,2.),3.3) * .16;
+    // The torso was lifted relative to the head. Trace the light from the
+    // fitted receiver so both shadow widths meet the moving jaw.
+    value -= shade(HEAD,vec2(3.,shadow.x+9.+3.*lips.x),5.1) * .24;
+    value -= shade(HEAD,vec2(1.,shadow.x+2.),3.3) * .16;
   }
   color = vec4(layer.rgb * (1. + value),layer.a);
   if (debugLayer == 1) color.rgb = (material.rgb + material.w)*layer.a;

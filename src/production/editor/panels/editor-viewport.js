@@ -3,6 +3,7 @@ import 'symbiote-ui/control/segmented-control';
 import 'symbiote-ui/display/Progress/Progress.js';
 import '../../../components/robla-avatar.js';
 import '../layer-viewport.js';
+import '../portrait-preview.js';
 import { editor, editorContext, RIG_MODES } from '../editor-session.js';
 import { EDITOR_TEXT } from '../editor-text.js';
 
@@ -37,13 +38,17 @@ export class RoblaEditorViewport extends Symbiote {
   #showMode() {
     let mode = editorContext.read('mode');
     let rigMode = RIG_MODES.includes(mode);
-    this.$.rigMode = rigMode;
+    let portrait = mode === 'portrait';
+    let session = editor.active;
+    this.ref.portrait.show((session?.base ?? '') + 'character/portrait/',
+      session?.state.portraitRevision, portrait && Boolean(session?.state.portraitRevision));
+    this.$.rigMode = rigMode || portrait;
     this.ref.mode.value = mode;
-    this.ref.layer.hidden = rigMode;
+    this.ref.layer.hidden = rigMode || portrait;
     this.ref.rig.hidden = !rigMode;
     this.#showLoading();
     this.ref.rig.toggleAttribute('still', mode === 'assembled');
-    if (!rigMode) this.ref.layer.setAttribute('mode', mode);
+    if (!rigMode && !portrait) this.ref.layer.setAttribute('mode', mode);
   }
 
   /**
@@ -51,7 +56,11 @@ export class RoblaEditorViewport extends Symbiote {
    */
   #fillModes(hasRig) {
     let modes = Object.keys(EDITOR_TEXT.modes).filter((mode) => hasRig || !RIG_MODES.includes(mode));
-    this.ref.mode.replaceChildren(...segmentButtonsFor(modes, EDITOR_TEXT.modes));
+    if (editor.active?.state.portraitRevision) modes.unshift('portrait');
+    this.ref.mode.replaceChildren(...segmentButtonsFor(modes, {
+      ...EDITOR_TEXT.modes,
+      portrait: 'Portrait',
+    }));
     this.#showMode();
   }
 
@@ -59,6 +68,7 @@ export class RoblaEditorViewport extends Symbiote {
   #showLoading() {
     let { rig, layer } = this.ref;
     let loading = rig.hidden ? layer.hasAttribute('loading') : rig.hasAttribute('src') && !rig.hasAttribute('ready');
+    if (!this.ref.portrait.hidden) loading = false;
     if (loading !== this.$.loading) {
       this.$.loading = loading;
     }
@@ -84,6 +94,7 @@ export class RoblaEditorViewport extends Symbiote {
       editor.liveElement = this.ref.rig;
       editorContext.pub('liveReady', editorContext.read('liveReady') + 1);
     });
+    this.sub('EDITOR/portraitRevision', () => this.#fillModes(editor.active?.state.hasRig));
     this.sub('EDITOR/hasRig', (hasRig) => this.#fillModes(hasRig));
     this.sub('EDITOR/mode', () => this.#showMode());
     this.sub('EDITOR/background', (background) => {
@@ -125,6 +136,7 @@ RoblaEditorViewport.template = html`
   </div>
   <div class="stage" ref="stage" background="checker">
     <robla-layer-viewport ref="layer" mode="onion"></robla-layer-viewport>
+    <robla-portrait-preview ref="portrait" hidden></robla-portrait-preview>
     <robla-avatar ref="rig" stand hidden></robla-avatar>
     <sn-progress-bar indeterminate aria-label="${EDITOR_TEXT.loadingView}" ${{'@hidden': '!loading'}}></sn-progress-bar>
     <p ${{'@hidden': '!EDITOR/statusText'}}>{{EDITOR/statusText}}</p>

@@ -22,6 +22,8 @@ import { validateWorkspace, WORKSPACE_FILE } from './workspace.js';
 
 /** Commands that read; each gets the character folder from the server. */
 export const READ_COMMANDS = new Set([
+  'portrait.status',
+  'portrait.rehearse',
   'production.graph',
   'rehearsal.run',
   'production.prepare',
@@ -47,6 +49,9 @@ export const READ_COMMANDS = new Set([
 
 /** Commands that write the character folder. */
 export const WRITE_COMMANDS = new Set([
+  'portrait.plan',
+  'portrait.record',
+  'portrait.observe',
   'production.plan',
   'rehearsal.configure',
   'production.record',

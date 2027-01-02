@@ -111,5 +111,54 @@ Use `speechPose(clock)` from `robla/avatar` for independent sequence samples or
 on each animation frame. Use the frame timestamp and gesture onset in monotonic
 milliseconds, normalized axes from −1 to 1 and the player's word clock.
 The returned pose includes bilateral weights (0–1), head angles in radians
-and signed jawLag and turnLag offsets for tissue deformation. Set reduced
+and signed `jawLag` and `turnLag` offsets for tissue deformation. Keep
+`gestureAt` fixed at the event timestamp. A single nod adds up to 0.036
+radians to `pitch` and eases back to rest over 960 ms in total. Set `reduced`
 to suppress spontaneous motion and gestures while retaining speech.
+
+For a renderer that drives head rotation separately, record `yaw`, `pitch`
+and `roll` from the same sample as the expression weights. Render the
+expression pass with those three angles set to zero on a copy of the pose.
+Apply the recorded rotation once, relative to the neutral pose, after
+converting the axes and units to the target renderer's convention.
+
+### Runtime portraits
+
+Use `portraitPhysics(materials)` to bind a renderer’s material channels to
+three-segment chains. Each material has a unique `id`, a segment `length`,
+`gravity`, `stiffness`, `damping`, `wind`, horizontal `leverage` per radian of
+yaw and `tilt` in degrees per radian of roll. The returned rig supplies
+`describeOverrides(rig).physics` for the inspector. Its nodes and layers describe
+the control bindings. Supply the surface and the view textures in the renderer.
+
+Create one `createPortraitMotion(rig)` per performer. Sample
+`tick(now, cues, aligned, manual)` with the same monotonic timestamps and gaze
+targets as `createFaceMotion`. For a measured performance, supply `open` and
+`press` from 0 to 1 and `form` from −1 to 1 in `aligned`. Optional yaw, pitch
+and roll are in radians. Without an aligned track the mouth follows estimated
+letter timing within the supplied word clock. `soundLetters(text)` returns
+the letters used by this estimator and the word-based mouth controls.
+
+Keep the same performer instance when switching between a listener and a
+speaker. Supply a stable `cues.clock.turnId` for each recorded line. When the
+angle source changes or playback seeks, head and gaze ease from the last
+displayed pose before the material simulation runs. Speech stays on its audio
+clock. Manual control and reduced motion bypass the transition.
+
+Set `cues.yawScale` between 0 and 1 to reduce horizontal head turns for
+both live targets and recorded lines. The default is 1. Eye targets and
+manual inspection keep their full range.
+
+The result includes the pose and three offsets per material, keyed by its
+ID followed by 0, 1 or 2. Sample a registered weight field in the rest pose
+to interpolate from a fixed point through these three responses. The optional
+`manual` object overrides pose channels for inspection. Use `cues.paused` to
+hold a pose and `reset()` to begin an independent performance.
+
+For a complete WebGL 2 bust, call `loadPortraitRig(canvas, directory, signal)`
+with a trailing slash on the directory. The renderer reads the registered
+layers, pose atlases, fields and speech samples defined in the
+[interactive portrait guide](../skills/robla/photoreal-human.md#live-review).
+Set the canvas size from the returned `resolution`. Pass the current time
+in milliseconds and the cast cues to `draw(now, cues)`. Call `dispose()`
+when leaving the page. The editor uses the same renderer for rehearsal.

@@ -15,6 +15,7 @@ import { overridesDraftOf, showHistoryOf } from './editor-history.js';
 import { readHandoffs } from './editor-handoff.js';
 import { findWorkspace, forgetWorkspace, keepWorkspaceView, UI_WORKSPACES, WORKSPACE_STORAGE, workspaceLayout, workspaceView } from './editor-workspaces.js';
 import sceneStyles from './scene-editor.css.js';
+import portraitStyles from './portrait-review.css.js';
 import { sceneContext, sceneEditor, SceneSession } from './scene-session.js';
 
 /** The longest a viewport capture waits for the avatar to load before it reads the canvas as it is. */
@@ -175,9 +176,12 @@ export class RoblaAvatarEditor extends Symbiote {
     this.#restoring = true;
     // The key is set after the layout, so a workspace left as it opened keeps nothing.
     layout.$['@storage-key'] = '';
+    let portrait = !this.#sceneFront() && editor.active?.state.portraitRevision;
+    if (portrait && this.#workspace === 'overview') layout.setAttribute('min-panel-inline-size', '176');
+    else layout.removeAttribute('min-panel-inline-size');
     layout.setLayout(workspaceLayout(folder, this.#workspace));
     if (folder) layout.$['@storage-key'] = WORKSPACE_STORAGE.layout(folder, this.#workspace);
-    this.#showView(workspaceView(folder, this.#workspace));
+    this.#showView(workspaceView(folder, this.#workspace, Boolean(editor.active?.state.portraitRevision)));
     this.#restoring = false;
   }
 
@@ -188,6 +192,7 @@ export class RoblaAvatarEditor extends Symbiote {
     let session = editor.active;
     if (!this.#opened || !session?.workspace || this.#sceneFront()) return;
     if (!stage || session.stageTitles[stage]) session.showStage(stage);
+    if (mode === 'portrait' && !session.state.portraitRevision) mode = EDITOR_STATE.mode;
     session.set({
       mode: session.state.hasRig || !RIG_MODES.includes(mode) ? mode : EDITOR_STATE.mode,
       background,
@@ -274,7 +279,9 @@ export class RoblaAvatarEditor extends Symbiote {
     if (this.#sceneFront()) return this.querySelector('robla-scene-stage canvas');
     let viewport = this.querySelector('robla-editor-viewport');
     if (!viewport) return null;
-    let shown = [...viewport.querySelectorAll('.stage > :is(robla-layer-viewport, robla-avatar)')].find((element) => !element.hidden);
+    let shown = [
+      ...viewport.querySelectorAll('.stage > :is(robla-layer-viewport, robla-avatar, robla-portrait-preview)'),
+    ].find((element) => !element.hidden);
     if (shown?.localName === 'robla-avatar' && shown.hasAttribute('src') && !shown.hasAttribute('ready')) {
       await new Promise((resolve) => {
         let timer = setTimeout(resolve, AVATAR_READY_MS);
@@ -285,6 +292,10 @@ export class RoblaAvatarEditor extends Symbiote {
           once: true,
         });
       });
+    }
+    if (shown?.localName === 'robla-portrait-preview') {
+      let preview = /** @type {import('./portrait-preview.js').RoblaPortraitPreview} */ (shown);
+      return preview.readyCanvas();
     }
     return shown?.querySelector('canvas') ?? null;
   }
@@ -467,5 +478,6 @@ RoblaAvatarEditor.template = html`
 
 RoblaAvatarEditor.rootStyles = styles;
 RoblaAvatarEditor.addRootStyles(sceneStyles);
+RoblaAvatarEditor.addRootStyles(portraitStyles);
 
 RoblaAvatarEditor.reg('robla-avatar-editor');

@@ -6,6 +6,7 @@
 
 import { STAGES, SEVERITIES, compareVersions, diffCatalogItem } from './catalog.js';
 import { staleGraphVariants, validateGraph } from './production-graph.js';
+import { validatePortrait } from './portrait-plan.js';
 
 export const WORKSPACE_SCHEMA = 'robla-avatar-workspace';
 export const WORKSPACE_FILE = 'avatar.workspace.json';
@@ -62,6 +63,7 @@ export function validateWorkspace(workspace) {
   if (!isText(workspace.id)) errors.push('workspace: needs an id');
   try {
     validateGraph(workspace);
+    validatePortrait(workspace);
   } catch (error) {
     errors.push(error.message);
   }

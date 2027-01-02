@@ -1,0 +1,30 @@
+{
+  "schema": "robla-catalog-item",
+  "version": 1,
+  "id": "recipe/interactive-portrait",
+  "itemVersion": "1.0.0",
+  "kind": "recipe",
+  "status": "trial",
+  "title": "Interactive portrait",
+  "summary": "Build a new photoreal portrait from a registered mask and generated transparent layers. Track motion maps, graded expressions, articulation, turns and review captures against their inputs. Reserve single-master cuts for existing rigs.",
+  "stages": [
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6"
+  ],
+  "knowledge": [
+    {
+      "doc": "robla:skills/robla/photoreal-human.md",
+      "anchor": "Interactive portrait in the agent editor"
+    }
+  ],
+  "code": [
+    "src/production/portrait-commands.js#portraitCommands",
+    "src/production/portrait-rehearsal.js#reviewMotion"
+  ],
+  "evidence": [
+    "test/production-portrait.test.js"
+  ]
+}

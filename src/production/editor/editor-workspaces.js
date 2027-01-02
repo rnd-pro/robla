@@ -215,12 +215,20 @@ export function workspaceLayout(folder, id) {
  *
  * @param {string} folder
  * @param {string} id
+ * @param {boolean} [portrait] Whether the current assembly is an interactive portrait
  * @returns {{ stage: string, mode: string, background: string }}
  */
-export function workspaceView(folder, id) {
+export function workspaceView(folder, id, portrait = false) {
   let fallback = (findWorkspace(id) ?? UI_WORKSPACES[0]).view;
   return {
     ...fallback,
+    ...(portrait && (id === 'overview' || [
+      'assembled',
+      'live',
+    ].includes(fallback.mode))
+      ? {
+        mode: 'portrait',
+      } : {}),
     ...readKept(WORKSPACE_STORAGE.view(folder, id)),
   };
 }

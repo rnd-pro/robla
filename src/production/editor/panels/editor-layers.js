@@ -16,6 +16,8 @@ import { nameTreeRows } from '../tree-names.js';
 export class RoblaEditorLayers extends Symbiote {
   init$ = {
     'EDITOR/hasRig': false,
+    'EDITOR/portrait': null,
+    '+hideRigNotice': () => Boolean(this.$['EDITOR/hasRig'] || this.$['EDITOR/portrait']),
     'EDITOR/writable': false,
   };
 
@@ -78,7 +80,12 @@ export class RoblaEditorLayers extends Symbiote {
     this.sub('EDITOR/view', select, false);
     tree.addEventListener('sn-tree-select', (event) => {
       let target = parseTreeId(/** @type {CustomEvent} */ (event).detail.item.id);
-      if (target.kind === 'slot') editor.active?.focusOn(target.slot, target.variant);
+      if (target.kind === 'slot') {
+        editor.active?.focusOn(target.slot, target.variant);
+        if (editor.active?.state.mode === 'portrait') editor.active.set({
+          mode: 'layer',
+        });
+      }
       if (target.kind === 'layer') this.#showPacked(target.layer);
     });
     tree.addEventListener('sn-tree-action', (event) => this.#onAction(/** @type {CustomEvent} */ (event)));
@@ -93,7 +100,9 @@ RoblaEditorLayers.template = html`
     filter-placeholder="${EDITOR_TEXT.filter}"
     collapse-title="${EDITOR_TEXT.collapseAll}"
   ></sn-tree-panel>
-  <sn-empty-state ${{'@hidden': 'EDITOR/hasRig'}}>${EDITOR_TEXT.noRig}</sn-empty-state>
+  <sn-empty-state ${{
+    '@hidden': 'hideRigNotice',
+  }}>${EDITOR_TEXT.noRig}</sn-empty-state>
 `;
 
 RoblaEditorLayers.reg('robla-editor-layers');

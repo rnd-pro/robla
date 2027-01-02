@@ -31,7 +31,7 @@ const LONG_I_WORDS = new Set(['i', "i'm", "i'll", "i've", "i'd", 'hi', 'bye', 'b
  * @param {string} text
  * @returns {string[]}
  */
-function soundLetters(text) {
+export function soundLetters(text) {
   let word = String(text).toLowerCase().replace(/’/gu, "'").replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
   if (LONG_I_WORDS.has(word)) word = word.replace(/uy|eye|ye|[iy]/u, 'a').replace(/(?<=a.+)e$/u, '');
   return [...word.replace(/igh/gu, 'a')].filter((ch) => /\p{L}/u.test(ch));

@@ -364,6 +364,21 @@ export function createUiTools(shell) {
       },
     },
     {
+      name: 'robla_ui_portrait_rehearse',
+      description: 'Run 15 graded expression takes on the interactive portrait in front. Return the sampled motion, coverage, joint fit and warnings without writing files.',
+      inputSchema: {
+        type: 'object',
+        properties: {},
+      },
+      readOnly: true,
+      execute: async () => {
+        let canvas = await shell.viewportCanvas();
+        let preview = canvas?.closest('robla-portrait-preview');
+        if (!preview) throw new Error('Open a current portrait in the viewport first');
+        return /** @type {import('./portrait-preview.js').RoblaPortraitPreview} */ (preview).rehearse();
+      },
+    },
+    {
       name: 'robla_ui_capture',
       description: 'A PNG screenshot (data URL with its pixel size). target "viewport" reads the viewport canvas itself: a source layer at its full resolution or the avatar as drawn, no permission needed. target "page", "panel", "element" or "region" cuts a frame of this tab at the device\'s resolution; that needs tab capture, which a person allows once in the Settings workspace. For more detail, raise robla_ui_scale_set first.',
       inputSchema: {

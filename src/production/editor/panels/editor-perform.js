@@ -4,7 +4,14 @@ import 'symbiote-ui/display/EmptyState/EmptyState.js';
 import { editor } from '../editor-session.js';
 import { avatarGestures, avatarMoods, listPhrases, playGesture, playMood, speakPhrase, stopSpeaking } from '../editor-perform.js';
 import { EDITOR_TEXT } from '../editor-text.js';
+import { GRAPH_TEXT } from '../graph-text.js';
 import './editor-rehearsal.js';
+
+const CAPTURES = new Set([
+  'rehearsal',
+  'comparison',
+  'tour',
+]);
 
 /**
  * `<robla-editor-perform>`: the live avatar's emotions, its own gestures and phrases. An emotion button shows that
@@ -15,6 +22,10 @@ import './editor-rehearsal.js';
 export class RoblaEditorPerform extends Symbiote {
   init$ = {
     'EDITOR/hasRig': false,
+    'EDITOR/portrait': null,
+    '+hidePlaceholder': () => Boolean(this.$['EDITOR/portrait'] || this.$['EDITOR/hasRig']),
+    captures: [],
+    hasCaptures: false,
     'EDITOR/liveReady': 0,
     'EDITOR/performMood': 'idle',
     'EDITOR/performSpeaking': '',
@@ -87,6 +98,21 @@ export class RoblaEditorPerform extends Symbiote {
   }
 
   renderCallback() {
+    this.sub('EDITOR/portrait', report => {
+      let captures = [];
+      for (let step of report?.steps ?? []) {
+        if (!step.revision || !CAPTURES.has(step.slot)) continue;
+        for (let file of step.record.files) {
+          if (!/\.(png|jpg|webp)$/i.test(file.path)) continue;
+          captures.push({
+            label: GRAPH_TEXT.steps[step.slot],
+            url: editor.active.base + 'character/' + file.path + '?v=' + file.sha256,
+          });
+        }
+      }
+      this.$.captures = captures;
+      this.$.hasCaptures = captures.length > 0;
+    });
     this.sub('EDITOR/liveReady', () => {
       this.#renderMoods();
       this.#renderGestures();
@@ -98,7 +124,29 @@ export class RoblaEditorPerform extends Symbiote {
 }
 
 RoblaEditorPerform.template = html`
-  <sn-empty-state ${{'@hidden': 'EDITOR/hasRig'}}>${EDITOR_TEXT.noLiveAvatar}</sn-empty-state>
+  <sn-empty-state ${{
+    '@hidden': '+hidePlaceholder',
+  }}>${EDITOR_TEXT.noLiveAvatar}</sn-empty-state>
+  <section ${{
+    '@hidden': '!EDITOR/portrait',
+  }}>
+    <h3>${GRAPH_TEXT.observations}</h3>
+    <p ${{
+      '@hidden': 'hasCaptures',
+    }}>${GRAPH_TEXT.noCaptures}</p>
+    <div class="portrait-captures" itemize="captures">
+      <template>
+        <a target="_blank" rel="noopener" ${{
+          '@href': 'url',
+        }}>
+          <img alt="" ${{
+            '@src': 'url',
+          }} />
+          {{label}} ↗
+        </a>
+      </template>
+    </div>
+  </section>
   <div ${{'@hidden': '!EDITOR/hasRig'}}>
     <robla-editor-rehearsal></robla-editor-rehearsal>
     <h3>${EDITOR_TEXT.emotions}</h3>

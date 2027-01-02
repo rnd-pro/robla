@@ -3,6 +3,7 @@ import { join, sep } from 'node:path';
 import { rehearseAvatar } from '../avatar/rehearsal.js';
 import { sha256Hex } from '../hash.js';
 import { inspectGraph, planPart, readyBranch, recordGeneration } from './production-graph.js';
+import { portraitCommands } from './portrait-commands.js';
 
 function checkedFile(root, passport) {
   let path = realpathSync(join(root, passport.file));
@@ -43,6 +44,11 @@ export function graphCommands({ readWorkspace, change, liveAvatar }) {
     'S3',
   ];
   return {
+    ...portraitCommands({
+      readWorkspace,
+      change,
+      verifyFile: checkedFile,
+    }),
     'rehearsal.run': {
       stages: rigStages,
       description: 'Inspect the packed rig at intermediate poses, limits, gestures and physics responses. Return the worst pose per metric.',

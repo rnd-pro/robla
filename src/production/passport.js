@@ -351,6 +351,8 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
     height: masterImage.height,
   };
   let workspace = previous ? structuredClone(previous) : createWorkspace({ id, name, canvas, lock });
+  let resized = workspace.canvas.width !== canvas.width || workspace.canvas.height !== canvas.height;
+  workspace.canvas = canvas;
   let layouts = sourcePlacements(folder, masterHash, workspace.graph);
   let findings = [];
   let order = Object.keys(files).sort((a, b) => (a === MASTER_SLOT ? -1 : b === MASTER_SLOT ? 1 : a.localeCompare(b)));
@@ -388,7 +390,9 @@ export function inventoryCharacter(folder, { id, name, previous = null, lock = {
       // remade or judged, even though it could be registered on the new one. A passport from before the landmark
       // residual is measured again on the same parent, keeping what people decided.
       let remeasure = Boolean(old?.registration && !old.registration.landmarkMethod && parent && old.parent?.sha256 === parent.sha256);
-      let layoutChanged = Boolean(placement) !== Boolean(old?.placement)
+      let movedMaster = slotId === MASTER_SLOT && (resized || old?.file !== path
+        || old?.findings?.some(finding => finding.subject !== path));
+      let layoutChanged = movedMaster || Boolean(placement) !== Boolean(old?.placement)
         || reference !== Boolean(old?.reference)
         || (slotId === MASTER_SLOT && framing === Boolean(old?.sceneMaster));
       let passport = old && !remeasure && !layoutChanged ? old : {

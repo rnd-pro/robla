@@ -12,6 +12,7 @@ export default css`
     --sn-button-bg: var(--sn-sys-surface-overlay);
 
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     height: 100vh;
     background-color: var(--sn-sys-surface);
@@ -244,7 +245,7 @@ export default css`
           min-height: 0;
         }
 
-        & :is(robla-layer-viewport, robla-avatar) {
+        & :is(robla-layer-viewport, robla-avatar, robla-portrait-preview) {
           width: calc(100% * var(--view-scale));
           height: calc(100% * var(--view-scale));
           place-self: safe center;
@@ -256,20 +257,25 @@ export default css`
         }
       }
 
-      & .stage :is(robla-layer-viewport, robla-avatar) canvas {
+      & .stage :is(robla-layer-viewport, robla-avatar, robla-portrait-preview) canvas {
         background: repeating-conic-gradient(var(--checker-light) 0 25%, var(--checker-dark) 0 50%) 0 0 / var(--checker-size) var(--checker-size);
       }
 
-      & .stage[background='light'] :is(robla-layer-viewport, robla-avatar) canvas {
+      & .stage[background='light'] :is(robla-layer-viewport, robla-avatar, robla-portrait-preview) canvas {
         background: #fff;
       }
 
-      & .stage[background='dark'] :is(robla-layer-viewport, robla-avatar) canvas {
+      & .stage[background='dark'] :is(robla-layer-viewport, robla-avatar, robla-portrait-preview) canvas {
         background: #111;
       }
     }
 
     & robla-editor-passport {
+      @container layout-panel (max-width: 280px) {
+        --sn-description-list-columns: minmax(0, 1fr);
+        --sn-description-list-gap-y: var(--sn-space-xs);
+      }
+
       & header {
         display: flex;
         flex-wrap: wrap;

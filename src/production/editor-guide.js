@@ -24,6 +24,13 @@ export const GUIDE_RULES = [
   'Plan each character and scene branch with robla_production_plan. Inspect unresolved decisions with robla_production_graph. Use robla_production_prepare before generation. Send those exact inputs in order in a new conversation per branch or resume the returned conversation for corrections. Inventory the new variant. Record actual input digests, prompt and conversation with robla_production_record. Compare to the master before judgement. A blocked branch does not stop independent work.',
   'The rig follows the master: leave out a part the master does not show and list it in the avatar\'s absent; never add one. Every avatar meets the base standard, whatever its style: the speech states, the base emotions, blink, breath and a mouth that moves as its declared mouthMechanics allow (a realistic human declares anatomical, a mechanical robot jaw), plus the workspace criteria. Before asking for the owner\'s review, read robla_base_report (standard) and robla_issues_list: no criterion missing, and each open issue settled or stated.',
   'Interface tools (robla_ui_*) act on the editor page a person has open; without one they answer that the page is closed.',
+  'For an interactive human bust use robla_portrait_plan after inventory. ' +
+    'Keep artwork on the production graph. Read robla_portrait_status before computing derived ' +
+    'files. Save the exact input revision and record existing jobs with robla_portrait_record. ' +
+    'Track a separate run with robla_portrait_observe. Never resubmit a waiting job. ' +
+    'In the Portrait view, run robla_ui_portrait_rehearse, inspect the Strain overlay and ' +
+    'verify the saved trace with robla_portrait_rehearse. ' +
+    'Evidence does not constitute owner approval.',
   'Stop only the processes you started, by their pid; never kill by name or pattern (pkill, killall): other work on the machine runs the same programs.',
 ];
 
@@ -112,7 +119,16 @@ export function buildGuide(endpoint, { stage, knowledge = defaultKnowledge } = {
     },
   ];
   let next = advice.filter((entry) => entry.who === 'agent');
+  let portrait = found?.portrait ? read('portrait.status', {}).result : null;
   return {
+    ...(portrait ? {
+      portrait: {
+        next: portrait.next,
+        observations: portrait.observations,
+        waiting: portrait.steps.filter(row => portrait.waiting.includes(row.slot)),
+        evidenceComplete: portrait.evidenceComplete,
+      },
+    } : {}),
     folder: workspace.name ?? workspace.id ?? null,
     revision,
     stage: stages.find((entry) => entry.id === current),

@@ -34,6 +34,11 @@ function lid(ms) {
   return x * x * (3 - 2 * x);
 }
 
+function nodPitch(elapsedMs) {
+  let t = unit(elapsedMs / 960);
+  return .036 * (4 * t * (1 - t)) ** 3;
+}
+
 /** One instance per performer. Sample once per display frame with monotonic milliseconds. */
 export function createFaceMotion() {
   let previous, blinkAt, cycle = 0;
@@ -56,7 +61,7 @@ export function createFaceMotion() {
       pose[key] = follow(key, pose[key], key === 'jawOpen' ? 32 : 25);
     }
     let t = reduced ? 0 : now / 1000;
-    let nod = reduced ? 0 : unit((now - gestureAt) / 650);
+    let nod = reduced ? 0 : nodPitch(now - gestureAt);
     let yaw = follow('yaw', .27 * axis(turn), 75) + .025 * Math.sin(t * 1.4);
     let pitch = follow('pitch', .13 * axis(tilt), 75) + .015 * Math.sin(t * 1.9);
     let horizontal = follow('x', .58 * axis(gazeX) + .019 * Math.sin(t * 3.7), 43);
@@ -67,7 +72,10 @@ export function createFaceMotion() {
     if (now > blinkAt + 250) blinkAt = now + 3500 + 930 * Math.sin(++cycle * 2.4);
     let blink = reduced ? 0 : now - blinkAt;
     return {
-      ...pose, yaw, pitch: pitch - .075 * Math.sin(nod * Math.PI * 2), roll: .025 * Math.sin(t * 1.2),
+      ...pose,
+      yaw,
+      pitch: pitch + nod,
+      roll: .025 * Math.sin(t * 1.2),
       jawLag: follow('chin', pose.jawOpen, 56) - pose.jawOpen,
       turnLag: follow('cheeks', yaw, 82) - yaw,
       mouthSmileLeft: unit(pose.mouthSmileLeft + smile),

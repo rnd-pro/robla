@@ -20,3 +20,7 @@ export * from './stance.js';
 export * from './cut.js';
 export * from './coordinates.js';
 export * from './face-motion.js';
+export * from './portrait-motion.js';
+export * from './portrait/performance.js';
+export { loadPortraitModel } from './portrait/model.js';
+export { surfaceFragment, surfaceVertex } from './portrait/surface.js';

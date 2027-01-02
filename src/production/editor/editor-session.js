@@ -24,6 +24,8 @@ export const EDITOR_STATE = {
   writable: false,
   treeItems: [],
   branches: [],
+  portrait: null,
+  portraitRevision: '',
   selectedTreeId: '',
   focusLabel: '',
   passportRows: [],
@@ -162,8 +164,20 @@ export class EditorSession {
         });
         return;
       }
+      let portrait = workspace.portrait ? await this.client.call('portrait.status') : null;
+      if (ticket !== this.#loads) return;
+      let assembly = portrait?.steps.find(row => row.slot === 'assembly');
+      let portraitRevision = assembly?.revision
+        && assembly.record.files.some(file => file.path === 'portrait/portrait.json')
+        ? assembly.revision : '';
+      let mode = this.state.mode;
+      if (!this.workspace && portraitRevision) mode = 'portrait';
+      if (mode === 'portrait' && !portraitRevision) mode = 'onion';
       this.workspace = workspace;
       this.set({
+        portrait,
+        portraitRevision,
+        mode,
         name: workspace.name ?? workspace.id,
         branches: inspectGraph(workspace),
         statusText: '',
@@ -178,7 +192,8 @@ export class EditorSession {
       this.#renderSnapshots();
       this.#renderDecisions();
       let slots = workspace.slots;
-      let first = Object.keys(slots).find((slotId) => slots[slotId].parent) ?? Object.keys(slots)[0];
+      let first = portrait && slots.master ? 'master'
+        : Object.keys(slots).find(slot => slots[slot].parent) ?? Object.keys(slots)[0];
       if (this.#focus && slots[this.#focus.slot]) this.focusOn(this.#focus.slot, this.#focus.variant);
       else if (first) this.focusOn(first, null);
       else this.#renderTree();
